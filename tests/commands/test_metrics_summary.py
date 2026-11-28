@@ -4,7 +4,8 @@ from rco.core.output import Exit
 from rco.measure import metrics
 
 
-def test_summary_is_summarize_and_json_flag_means_json(repo, tmp_path, capsys, direct):
+def test_summary_is_summarize_and_json_flag_means_json(repo, tmp_path, capsys, direct, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the events line goes to the cwd's repo: never this checkout's
     root, base, head = repo
     m = tmp_path / "m"
     m.mkdir()
