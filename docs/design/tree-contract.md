@@ -261,7 +261,11 @@ and returns `[]`.
 - Applied (card 1372): `EXTRACTORS` is still one fixed tuple sorted by name.
   It holds the four extractors above plus one extractor per language in
   `rco.registry.LANGUAGES` (`rco/lang/<language>/extract.py`). The
-  `Extractor` protocol now lives in `rco/lang/spec.py`.
+  `Extractor` protocol now lives in `rco/lang/spec.py`. Since step 3 the
+  list is `rco/extract.py`: Python is a registry language like the others,
+  so `rco/lang/python/` holds the Python, routes and CLI extractors
+  (`extract.py`, `routes.py`, `cli.py`), and the SQL extractor is
+  `rco/lang/sql/extract.py`. Names, versions and order are unchanged.
 
 Rules every extractor follows. Tests enforce them:
 
@@ -447,6 +451,12 @@ module.
 | 4 | `src/rco/extract/cli.py`, `tests/test_extract_cli.py`, `tests/fixtures/cli_*` |
 | 5 | `src/rco/redact.py`, `src/rco/output.py`, `tests/test_redact.py`, `tests/test_output.py` |
 | 6 | `src/rco/diff.py`, the `diff` branch of `cli.py`, `tests/test_diff.py` |
+
+The paths above are where each step put its files. Card 1372 later moved
+them: the extractors into `src/rco/lang/python/` and `src/rco/lang/sql/`
+(tests in `tests/lang/python/` and `tests/lang/sql/`), the other modules
+into `src/rco/core/`, `src/rco/ci/` and `src/rco/measure/`, and each
+command's run into `src/rco/commands/`.
 
 Changing a frozen type in `model.py` or `canon.py` is a step-1 follow-up
 PR, and the change must go to every open step first. Golden files under

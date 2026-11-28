@@ -5,6 +5,8 @@ usage: python ci/check_dist.py DIST_DIR
 - The sdist file list holds no junk or private paths: no .rco/, work/,
   .git/, dist/, __pycache__ or *.pyc, and passes the hygiene text checks
   (tools/check_hygiene.py) on its member names.
+- The sdist carries every file under tests/ (MANIFEST.in), so the test
+  packages and fixtures ship, not only the top-level tests/test*.py.
 - The wheel carries every module under src/rco, so a new subpackage cannot
   be left out of the install.
 Exit 0 clean, 1 findings, 2 usage. Findings name the member, never more.
@@ -40,6 +42,14 @@ def sdist_findings(names: list[str]) -> list[str]:
     return out
 
 
+def tests_findings(names: list[str], tests: Path = ROOT / "tests") -> list[str]:
+    have = {"/".join(n.split("/")[1:]) for n in names}
+    want = sorted(f"tests/{p.relative_to(tests).as_posix()}" for p in tests.rglob("*")
+                  if p.is_file() and not p.name.endswith(".pyc")
+                  and not any(x == "__pycache__" or x.startswith(".") for x in p.relative_to(tests).parts))
+    return [f"missing from sdist: {w}" for w in want if w not in have]
+
+
 def wheel_findings(names: list[str], src: Path = ROOT / "src") -> list[str]:
     want = sorted(p.relative_to(src).as_posix() for p in (src / "rco").rglob("*.py")
                   if "__pycache__" not in p.parts)
@@ -61,7 +71,7 @@ def main(argv: list[str]) -> int:
         snames = [m.name for m in t.getmembers() if m.isfile()]
     with zipfile.ZipFile(wheels[0]) as z:
         wnames = z.namelist()
-    found = sdist_findings(snames) + wheel_findings(wnames)
+    found = sdist_findings(snames) + tests_findings(snames) + wheel_findings(wnames)
     for f in found:
         print(f"check_dist: {f}")
     print(f"check_dist: {len(snames)} sdist files, {len(wnames)} wheel files, {len(found)} findings")

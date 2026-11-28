@@ -65,6 +65,19 @@
   the frozen model and output contract are re-taken at their new paths.
   Output is byte-identical on the same replay and per-file checks as step 1
   (#120, card 1372)
+- Source layout, step 3 of 3 (card 1372): each command's run is one file in
+  `rco/commands/`, and `rco/cli.py` only parses and routes;
+  `tests/test_commands_cap.py` caps the logic a command file may hold.
+  Python is a registry language under `rco/lang/python/` (its extractors,
+  import edges, test rule, build files and entry points) and the SQL
+  extractor moves to `rco/lang/sql/`; `rco/extract.py` lists every
+  extractor. No module outside `rco/lang/`, `rco/registry.py` and
+  `rco/extract.py` names a language id or suffix or imports a language
+  package, and `tests/test_no_language_branches.py` checks it. The layout
+  check now requires `test_<name>.py` itself and lists every entry under
+  `src/rco`. The sdist ships every test package. Output is byte-identical
+  on the same replay and per-file checks, with Python's import edges
+  compared too (card 1372)
 
 ## 0.1.8 - 2026-11-27
 
