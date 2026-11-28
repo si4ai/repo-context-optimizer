@@ -54,9 +54,9 @@ from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
 from rco import gitread, imports
-from rco.extract.langs import lang_of
 from rco.modules import dir_of, glob_regex
 from rco.output import Exit, counted
+from rco.registry import LANGUAGES, lang_of, pick
 
 SCHEMA_AFFECTED = "rco.affected/1"
 _TEST_DIRS = {"tests", "test"}
@@ -75,19 +75,10 @@ BUILD_FILES: dict[str, tuple[str, ...]] = {
                ".coveragerc", "sitecustomize.py", "Pipfile", "Pipfile.lock", "poetry.lock",
                "uv.lock", "requirements*.txt", "requirements*.in", "constraints*.txt",
                "constraints*.in"),
-    "js": ("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
-    "go": ("go.mod", "go.sum"),
-    "rust": ("Cargo.toml", "Cargo.lock"),
-    "java": ("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
-             "settings.gradle.kts", "gradle.properties", "libs.versions.toml", "*.gradle",
-             "*.gradle.kts"),
-    "kotlin": ("build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle",
-               "gradle.properties", "libs.versions.toml", "pom.xml", "*.gradle.kts"),
-    "php": ("composer.json", "composer.lock", "phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml"),
-    "csharp": ("*.csproj", "*.sln", "*.slnx", "*.props", "*.targets", "global.json",
-               "nuget.config", "NuGet.Config"),
+    **{lang.name: lang.build_files for lang in LANGUAGES if lang.build_files is not None},
 }
-NO_BUILD_FILES = frozenset({"sh"})  # languages whose files carry no build manifest
+# languages whose files carry no build manifest
+NO_BUILD_FILES = frozenset(lang.name for lang in LANGUAGES if lang.build_files is None)
 _INFRA_NAMES = {"Makefile", "rco.toml"} | {
     n for names in BUILD_FILES.values() for n in names if "*" not in n}
 _INFRA_SUFFIX = tuple(n[1:] for names in BUILD_FILES.values() for n in names
@@ -104,30 +95,11 @@ def is_code(path: str) -> bool:
 
 def is_test(path: str) -> bool:
     parts = path.split("/")
-    name, dirs = parts[-1], set(parts[:-1])
+    name = parts[-1]
     if name.endswith(".py"):  # pytest's default python_files
         return name.startswith("test_") or name.endswith("_test.py")
-    if name.endswith("_test.go"):
-        return True
     lang = lang_of(path)
-    if lang == "js":
-        stem = name.split(".")
-        return "__tests__" in dirs or (len(stem) > 2 and stem[-2] in ("test", "spec"))
-    if lang == "java":  # Maven/Gradle src/test/java, and the usual *Test class names
-        return (name.removesuffix(".java").endswith(("Test", "Tests", "IT", "TestCase"))
-                or name.startswith("Test") or "test" in dirs or "tests" in dirs)
-    if lang == "csharp":  # xUnit, NUnit, MSTest: *Tests.cs, or a *.Tests project directory
-        return (name.removesuffix(".cs").endswith(("Test", "Tests", "TestCase", "Fixture"))
-                or any(d.lower() in ("test", "tests") or d.endswith((".Tests", ".Test", ".UnitTests"))
-                       for d in dirs))
-    if lang == "kotlin":  # Gradle src/test, src/jvmTest, src/commonTest, and *Test names
-        return (name.removesuffix(".kt").endswith(("Test", "Tests", "IT", "TestCase", "Spec"))
-                or any(d in ("test", "tests") or (d.endswith("Test") and d != "Test") for d in dirs))
-    if lang == "php":  # PHPUnit: tests/ or *Test.php
-        return name.removesuffix(".php").endswith(("Test", "Tests", "TestCase")) or "tests" in dirs or "test" in dirs
-    if lang == "rust":  # cargo integration tests: <crate>/tests/*.rs
-        return len(parts) >= 2 and parts[-2] in _TEST_DIRS
-    return False
+    return bool(lang) and pick(lang).is_test(parts)
 
 
 def is_infra(path: str) -> bool:

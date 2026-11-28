@@ -188,7 +188,7 @@ def test_every_language_has_build_files_that_select_every_test():
     """A new language must name its build files here, or say it has none."""
     from rco.affected import BUILD_FILES, NO_BUILD_FILES
     from rco import edges
-    from rco.extract.langs import LANG_OF
+    from rco.registry import LANG_OF
 
     langs = set(LANG_OF.values()) | {"python"}
     assert langs <= set(BUILD_FILES) | NO_BUILD_FILES, langs - set(BUILD_FILES) - NO_BUILD_FILES

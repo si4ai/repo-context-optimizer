@@ -492,7 +492,7 @@ Applied in 0.1.2 (bundled parsers for other languages):
   children reuse CLASS (with a `kind` attr: `class`, `interface`, `type`,
   `enum`, `struct`, `trait`, `impl`, `alias`, `mod`), FUNCTION, METHOD,
   FIELD, CONSTANT and EXPORT. The extractors share one deterministic
-  scanner (`rco/extract/scan.py`): it masks comments and strings, tracks
+  scanner (`rco/lang/engine.py`): it masks comments and strings, tracks
   brace depth, and reads top-level declarations only (plus the body of a
   top-level IIFE in a JS script). There is no tree-sitter dependency, so
   `pip install` stays dependency-free and the same bytes come out
@@ -503,7 +503,7 @@ Applied in 0.1.2 (bundled parsers for other languages):
 
 Applied in 0.2.0 (card 1362):
 
-- Applied: a `java` extractor (`rco/extract/java.py`) on the same scanner
+- Applied: a `java` extractor (`rco/lang/java/extract.py`) on the same scanner
   (`scan.py`, lang `java`: it also masks `"""` text blocks and char
   literals). Declarations are read in order, so annotations, modifiers and
   one-line declarations work. Children: CLASS (`kind` is `class`,
@@ -514,12 +514,12 @@ Applied in 0.2.0 (card 1362):
   `public` or `protected` member; every non-`private` member of an
   interface or annotation; every enum constant. Attrs record `abstract`,
   `final`, `static`, `sealed` and `default` where present. The helpers for
-  annotations, modifiers and brackets are in `rco/extract/brace.py` so the
+  annotations, modifiers and brackets are in `rco/lang/brace.py` so the
   other brace languages can share them.
 
 Applied in 0.2.0 (card 1363):
 
-- Applied: a `csharp` extractor (`rco/extract/csharp.py`) on the same scanner
+- Applied: a `csharp` extractor (`rco/lang/csharp/extract.py`) on the same scanner
   (`scan.py`, lang `csharp`: it also masks verbatim `@"..."` strings, `"""`
   raw strings and preprocessor lines such as `#if`). Namespaces are
   flattened, both the block form and `namespace X;`; the first one is the
@@ -533,11 +533,11 @@ Applied in 0.2.0 (card 1363):
   protected`); every member of an interface and every enum member. Explicit
   interface implementations are left out. Attrs record `abstract`,
   `sealed`, `static`, `virtual`, `override`, `readonly` and `partial` where
-  present. `[Attr]` lists are skipped by `rco/extract/brace.py`.
+  present. `[Attr]` lists are skipped by `rco/lang/brace.py`.
 
 Applied in 0.2.0 (card 1364):
 
-- Applied: a `kotlin` extractor (`rco/extract/kotlin.py`) on the same scanner
+- Applied: a `kotlin` extractor (`rco/lang/kotlin/extract.py`) on the same scanner
   (`scan.py`, lang `kotlin`: nested block comments, strings with `${...}`
   templates, `"""` raw strings, and backtick names). Top-level functions and
   properties are children of the SRCMODULE (as in Go), whose `package` attr
@@ -557,7 +557,7 @@ Applied in 0.2.0 (card 1364):
 
 Applied in 0.2.0 (card 1365):
 
-- Applied: a `php` extractor (`rco/extract/php.py`) on the same scanner
+- Applied: a `php` extractor (`rco/lang/php/extract.py`) on the same scanner
   (`scan.py`, lang `php`: only the code between `<?php` and `?>` is read;
   `#` and `//` comments, heredocs and nowdocs, and `"` strings with
   `{$...}` are masked, while `#[...]` is an attribute). Top-level functions

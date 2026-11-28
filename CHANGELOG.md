@@ -40,6 +40,21 @@
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
 
+### changed
+
+- Source layout, step 1 of 3 (card 1372): each language besides Python is a
+  package under `rco/lang/<language>/` (its extractor, its import edge rule
+  and a `LANGUAGE` spec with its test-file, build-file, call and reference
+  rules) on the shared scanner `rco/lang/engine.py`. `rco/registry.py` picks
+  a language's algorithms by repo type and language, so `rco.edges`,
+  `rco.affected`, `rco.refs`, `rco.render` and the call graph look a
+  language's rules up instead of an if/elif over language ids; every repo
+  has the one type "any" today. The
+  tests mirror the layout under `tests/lang/`, and
+  `tests/test_layout_mirror.py` checks every module there has its test file.
+  Output is byte-identical: the replay on three repos and every file's edges
+  and Tree on nine repos match the previous main (#119, card 1372)
+
 ## 0.1.8 - 2026-11-27
 
 `rco pack --for` now outlines only the files those paths import, caps

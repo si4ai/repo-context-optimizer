@@ -888,3 +888,13 @@ zero
 expr
 spans
 svc
+# card 1372
+bare
+brace
+dict
+extractor
+integer
+language
+languages
+pick
+types

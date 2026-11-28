@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from rco import canon
 from rco.model import Kind, Map, Node
+from rco.registry import LANGUAGES
 
 _PREFIX = {
     Kind.CLASS: "class ", Kind.FUNCTION: "def ", Kind.METHOD: "def ",
@@ -11,8 +12,8 @@ _PREFIX = {
 }
 
 
-_FN_WORD = {"js": "function ", "ts": "function ", "go": "func ", "java": "", "kotlin": "", "php": "", "csharp": "", "rust": "fn ", "sh": "function ",
-            "powershell": "function "}
+# SRCMODULE lang attr -> the word before a function, from each language's spec
+_FN_WORD = {k: v for lang in LANGUAGES for k, v in lang.fn_words.items()}
 
 
 def node_line(n: Node, lang: str = "") -> str:

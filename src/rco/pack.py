@@ -33,10 +33,10 @@ from rco.forest_model import (DEFAULT_BUDGET, BuiltFrom, ForestEntry, HopLine, P
                               estimate_tokens, is_stale, pack_to_obj)
 from rco.model import Kind, Map, Node, Tree, node_key
 from rco.output import Exit, UsageError
-from rco.render import node_line
-from rco.extract.langs import lang_of
 from rco.prose import derived_prose
 from rco.prose.derive import call_index, with_derived_docs
+from rco.registry import lang_of
+from rco.render import node_line
 from rco.store import NodeKind, Store
 
 MIN_BUDGET = 128  # header, built line, a short warning and the footer need about this much

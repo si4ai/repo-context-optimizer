@@ -16,7 +16,7 @@ Python (ast, one pass per file):
   counted: rco can miss a caller, but never invents one.
 
 JS/TS, Go, Rust, shell and PowerShell (masked comments and strings,
-rco.extract.scan): candidate files are the defining file, the files that
+rco.lang.engine): candidate files are the defining file, the files that
 import it (rco.imports.file_graph), and for Go the files of the same
 package directory. A top-level name counts as a whole-word use; a member
 counts as `.name` (or `::name` in Rust). The declaration itself is not a
@@ -31,9 +31,9 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-from rco.extract.langs import lang_of
-from rco.extract.scan import scan
+from rco.lang.engine import scan
 from rco.model import CONTAINERS, Kind, Map, qualname
+from rco.registry import lang_of, pick
 
 SYMBOL_KINDS = frozenset({Kind.CLASS, Kind.FUNCTION, Kind.METHOD, Kind.FIELD, Kind.CONSTANT})
 
@@ -296,10 +296,10 @@ def _src_refs(path: str, data: bytes, targets: Iterable[Target]) -> dict[Target,
     for t in targets:
         if "." in t.qn:
             attr = re.escape(t.qn.rsplit(".", 1)[1])
-            sep = r"(?:\.|::)" if lang == "rust" else r"\."
+            sep = pick(lang).member_sep
             rx = re.compile(rf"{sep}\s*{attr}(?![\w$])", flags)
         else:
-            dot = "" if lang == "go" and path != t.path else "."  # Go: pkg.Name from importers
+            dot = "" if pick(lang).package_scope and path != t.path else "."  # pkg.Name from importers
             rx = re.compile(rf"(?<![\w${dot}-]){re.escape(t.qn)}(?![\w$-])", flags)
         for m in rx.finditer(code):
             ls = text.rfind("\n", 0, m.start()) + 1
@@ -307,7 +307,7 @@ def _src_refs(path: str, data: bytes, targets: Iterable[Target]) -> dict[Target,
             if path == t.path and "." not in t.qn:
                 if _DECL_BEFORE.search(before):
                     continue
-                if lang == "sh" and re.fullmatch(r"\s*", before) and \
+                if pick(lang).paren_decl and re.fullmatch(r"\s*", before) and \
                         re.match(r"\s*\(\s*\)", code[m.end():]):
                     continue  # name() { ... }: a shell function declaration
             out[t].add(_line_of(starts, m.start()))
@@ -356,7 +356,7 @@ def references(targets: Iterable[Target], m: Map, sources: Mapping[str, bytes],
                 continue
             mine = [t for t in src_t if lang_of(t.path) == lang_of(p) and (
                     p == t.path or p in importers.get(t.path, ())
-                    or (lang_of(p) == "go" and p.rpartition("/")[0] == t.path.rpartition("/")[0]))]
+                    or (pick(lang_of(p)).package_scope and p.rpartition("/")[0] == t.path.rpartition("/")[0]))]
             if mine:
                 for t, lines in _src_refs(p, sources[p], mine).items():
                     hits[t].update((p, ln) for ln in lines)
