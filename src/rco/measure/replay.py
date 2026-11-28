@@ -41,6 +41,7 @@ from rco.measure.metrics import _regular
 from rco.measure.meter import (arms, call_site_in_pack, call_sites, changed_names,
                                interface_changed, merge_graphs, read_set)
 from rco.core.output import Exit, UsageError, timed
+from rco.registry import side_file
 
 SCHEMA = "rco.replay/1"
 HEADING_METHOD = "## How this is estimated (method and limits)"
@@ -182,7 +183,7 @@ def _one(repo: Path, sha: str, parent: str, budget: int,
     code = {p: raw[tree[p]] for p in code_paths}
     # card 1350: manifests belong in the import graph, same as forest.read_sources
     manifest_paths = [p for p in tree
-                      if p == "pyproject.toml" or is_manifest(p)]
+                      if side_file(p) or is_manifest(p)]
     need = [p for p in manifest_paths if p not in code]
     if need:
         extra = gitread.read_blobs(repo, (tree[p] for p in need))
@@ -215,7 +216,7 @@ def _one(repo: Path, sha: str, parent: str, budget: int,
         else:
             base_all = dict(base_code)
         base_manifest = [p for p in base_tree
-                         if p == "pyproject.toml" or is_manifest(p)]
+                         if side_file(p) or is_manifest(p)]
         need_m = [p for p in base_manifest if p not in base_all]
         if need_m:
             extra_b = gitread.read_blobs(repo, (base_tree[p] for p in need_m))

@@ -6,14 +6,13 @@ module's Tree owns. No prose: that is step 4.
 """
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from rco.core import build, canon, gitread, imports, modules
+from rco.core import build, canon, gitread, imports
 from rco.ci.check import Finding
-from rco.extract.python import module_name
+from rco.registry import entry_points
 from rco.core.forest_model import Forest, ForestEntry, Owns, forest_to_obj
 from rco.core.model import Kind, Map, Module, Tree, walk
 from rco.core.output import Exit
@@ -78,27 +77,6 @@ def layers(ids: list[str], edges: Mapping[str, tuple[str, ...]]) -> tuple[dict[s
     return {m: layer_of_comp[comp_of[m]] for m in ids}, sorted(notes)
 
 
-def _scripts(sources: Mapping[str, bytes], index: Mapping[str, str],
-             owner: Mapping[str, str]) -> dict[str, set[str]]:
-    """Module id -> [project.scripts] names whose target lives there."""
-    raw = sources.get("pyproject.toml")
-    out: dict[str, set[str]] = {}
-    if raw is None:
-        return out
-    try:
-        scripts = tomllib.loads(raw.decode("utf-8")).get("project", {}).get("scripts", {})
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError, AttributeError):
-        return out
-    if not isinstance(scripts, dict):
-        return out
-    for name, target in scripts.items():
-        mod = str(target).split(":", 1)[0].strip()
-        path = index.get(mod)
-        if path is not None:
-            out.setdefault(owner.get(path, modules.dir_of(path)), set()).add(str(name))
-    return out
-
-
 def _owns(t: Tree) -> tuple[Owns, set[str]]:
     got: dict[str, set[str]] = {"commands": set(), "tables": set(), "routes": set()}
     top_cmds: set[str] = set()
@@ -115,7 +93,7 @@ def compute_forest(m: Map, edges: Mapping[str, tuple[str, ...]],
                    sources: Mapping[str, bytes]) -> Forest:
     """Forest of m: layer, depends_on/used_by mirrors, entry points, owns. No prose.
 
-    sources is used only for entry points ([project.scripts] in pyproject.toml).
+    sources is used only for entry points (each language's rule in rco.registry).
     """
     ids = sorted(t.module for t in m.trees)
     known = set(ids)
@@ -125,16 +103,13 @@ def compute_forest(m: Map, edges: Mapping[str, tuple[str, ...]],
         for d in ds:
             used[d].add(i)
     layer, notes = layers(ids, deps)
-    py = [p for t in m.trees for p in _tree_paths(t)]
-    index = {module_name(p): p for p in sorted(py) if p.endswith(".py")}
+    paths = [p for t in m.trees for p in _tree_paths(t)]
     owner = {p: t.module for t in m.trees for p in _tree_paths(t)}
-    scripts = _scripts(sources, index, owner)
+    scripts = entry_points(paths, sources, owner)
     entries = []
     for t in sorted(m.trees, key=lambda t: t.module):
         owns, top_cmds = _owns(t)
         eps = set(scripts.get(t.module, ())) | top_cmds
-        if any(p.endswith("/__main__.py") or p == "__main__.py" for p in _tree_paths(t)):
-            eps.add("__main__")
         entries.append(ForestEntry(
             id=t.module, layer=layer[t.module], depends_on=deps[t.module],
             used_by=tuple(sorted(used[t.module])), entry_points=tuple(sorted(eps)),
@@ -152,14 +127,13 @@ def _tree_paths(t: Tree) -> list[str]:
 
 
 def read_sources(repo: Path, sha: str) -> dict[str, bytes]:
-    """Code the edge rules read at sha: Python, bundled languages, pyproject.toml and
-    the package.json, go.mod and Cargo.toml manifests; no symlinks, no submodules."""
+    """Code the edge rules read at sha: every registry language's files, the side files its
+    entry point rule reads, and the manifests its index reads; no symlinks, no submodules."""
     from rco.core.edges import is_manifest
-    from rco.registry import lang_of
+    from rco.registry import lang_of, side_file
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (e.path.endswith(".py") or e.path == "pyproject.toml" or lang_of(e.path)
-                 or is_manifest(e.path))]
+            and (lang_of(e.path) or side_file(e.path) or is_manifest(e.path))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return {e.path: data[e.blob] for e in ents}
 

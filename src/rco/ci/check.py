@@ -227,3 +227,24 @@ def selftest() -> SelftestReport:
         rep = selftest_on(build.build_map(repo, sha))
     print(f"rco check --selftest: {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return rep
+
+
+def read_claim(path: str):
+    """A claimed rco.map/1 or rco.forest/1 file (rco check MAP)."""
+    import json
+    from rco.core.output import UsageError
+    try:
+        obj = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise UsageError(f"unreadable map {path}: {e}") from None
+    schema = obj.get("schema") if isinstance(obj, dict) else None
+    try:
+        if schema == "rco.map/1":
+            return canon.map_from_obj(obj)
+        if schema == "rco.forest/1":
+            from rco.core.forest_model import forest_from_obj
+            return forest_from_obj(obj)
+    except (ValueError, KeyError, TypeError) as e:
+        kind = "map" if schema == "rco.map/1" else "forest"
+        raise UsageError(f"unreadable {kind} {path}: {e}") from None
+    raise UsageError(f"unreadable map {path}: schema must be rco.map/1 or rco.forest/1")

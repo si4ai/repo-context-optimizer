@@ -292,10 +292,10 @@ def _measure(p: Pack, label: str) -> int:
 
 
 def _code_sources(repo: Path, sha: str) -> dict[str, bytes]:
-    """Bytes of every Python or bundled-language file at sha, for the call index."""
+    """Bytes of every registry-language file at sha, for the call index."""
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (e.path.endswith(".py") or lang_of(e.path))]
+            and lang_of(e.path)]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return {e.path: data[e.blob] for e in ents}
 
@@ -575,3 +575,15 @@ class PackReport:
 
     def exit_code(self) -> Exit:
         return Exit.FINDINGS if self.pack.stale else Exit.OK
+
+
+def event_fields(p: Pack) -> dict:
+    """Pack token fields for the events line (card 1351)."""
+    used = int(p.used)
+    budget = int(p.budget)
+    return {
+        "pack_tokens": used,
+        "pack_budget": budget,
+        "pack_skipped": any(n in p.notes for n in NOOP_NOTES),
+        "pack_overrun": max(0, used - budget),
+    }

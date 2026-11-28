@@ -13,10 +13,10 @@ import pytest
 
 from rco.ci import check
 from rco.core import build, canon, fixture
-from rco.extract.cli import CliExtractor
+from rco.lang.python.cli import CliExtractor
 from rco.core.model import Kind, Module, Node, SourceFile, walk
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parents[2]
 ROOT = HERE.parent
 FIX = HERE / "fixtures" / "cli_basic"
 EX = CliExtractor()

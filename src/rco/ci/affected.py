@@ -71,12 +71,7 @@ _DOC_NAMES = {"LICENSE", "LICENCE", "COPYING", "NOTICE", "AUTHORS", "CONTRIBUTOR
 # it selects every test. A "*.x" entry is a suffix. A language with no entry must be in
 # NO_BUILD_FILES (tests/test_affected.py walks every language in LANG_OF).
 BUILD_FILES: dict[str, tuple[str, ...]] = {
-    "python": ("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",
-               ".coveragerc", "sitecustomize.py", "Pipfile", "Pipfile.lock", "poetry.lock",
-               "uv.lock", "requirements*.txt", "requirements*.in", "constraints*.txt",
-               "constraints*.in"),
-    **{lang.name: lang.build_files for lang in LANGUAGES if lang.build_files is not None},
-}
+    lang.name: lang.build_files for lang in LANGUAGES if lang.build_files is not None}
 # languages whose files carry no build manifest
 NO_BUILD_FILES = frozenset(lang.name for lang in LANGUAGES if lang.build_files is None)
 _INFRA_NAMES = {"Makefile", "rco.toml"} | {
@@ -90,16 +85,12 @@ _INFRA_DIRS = (".github/workflows/",)
 
 
 def is_code(path: str) -> bool:
-    return path.endswith(".py") or bool(lang_of(path))
+    return bool(lang_of(path))
 
 
 def is_test(path: str) -> bool:
-    parts = path.split("/")
-    name = parts[-1]
-    if name.endswith(".py"):  # pytest's default python_files
-        return name.startswith("test_") or name.endswith("_test.py")
     lang = lang_of(path)
-    return bool(lang) and pick(lang).is_test(parts)
+    return bool(lang) and pick(lang).is_test(path.split("/"))
 
 
 def is_infra(path: str) -> bool:

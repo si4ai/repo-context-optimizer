@@ -3,11 +3,11 @@ import os
 from pathlib import Path
 
 from rco.core import build, canon, fixture
-from rco.extract.routes import RoutesExtractor
+from rco.lang.python.routes import RoutesExtractor
 from rco.core.model import Kind, Node, SourceFile
 
 EX = RoutesExtractor()
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parents[2]
 CASE = "routes_basic"
 
 

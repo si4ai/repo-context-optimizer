@@ -928,3 +928,20 @@ strongly
 turn
 uses
 verification
+# card 1372 step 3
+emit
+lambda
+namespace
+accounts
+action
+grammatical
+manifest
+mod
+mount
+raw
+regenerate
+routes
+sorted
+starred
+subscript
+tuple

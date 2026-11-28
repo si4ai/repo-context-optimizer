@@ -1,4 +1,4 @@
-"""Import edges for non-Python files (Forest; README "depends-on and used-by").
+"""Import edges of one file in any language (Forest; README "depends-on and used-by").
 
 Each language's rule (rco.lang.<language>.edges, picked through
 rco.registry) reads one file's bytes at a SHA and returns the in-repo paths
@@ -34,11 +34,13 @@ def repo_facts(paths: frozenset[str], sources: Mapping[str, bytes]) -> RepoFacts
     return RepoFacts(frozenset(paths), **fields)
 
 
-def file_edges(path: str, data: bytes, f: RepoFacts) -> tuple[str, ...]:
-    """In-repo paths a non-Python file imports, sorted, itself excluded."""
+def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
+    """In-repo paths a file imports, sorted, itself excluded; () for a file in no language.
+
+    local also tries an unresolved import against the file's own directory,
+    as a script or a test run from there sees it (languages that read it).
+    """
     lang = lang_of(path)
     if not lang:
         return ()
-    got = pick(lang).edges(path, data.decode("utf-8-sig", errors="replace"), f)
-    got.discard(path)
-    return tuple(sorted(got))
+    return pick(lang).file_edges(path, data, f, local)
