@@ -1,15 +1,20 @@
 """tests/ mirrors src/rco: every module of a moved package has its tests (card 1372).
 
 The rule: src/rco/<dir>/<name>.py is tested in tests/<dir>/test_<name>.py or
-in tests/<dir>/test_<name>_<topic>.py. A language package's __init__.py (its
-LANGUAGE spec) is tested in tests/<dir>/test_language.py; an __init__.py that
-holds only a docstring needs no test. MIRRORED lists the packages moved so
-far; each step of card 1372 adds its own. EXEMPT names a module with no tests
-of its own, and why.
+in tests/<dir>/test_<name>_<topic>.py. A topic file does not count for a
+shorter stem when that full name is itself a module in the same package
+(test_forest_model.py covers forest_model.py, not forest.py). A language
+package's __init__.py (its LANGUAGE spec) is tested in
+tests/<dir>/test_language.py; an __init__.py that holds only a docstring
+needs no test. MIRRORED lists the packages moved so far; each step of
+card 1372 adds its own. EXEMPT names a module with no tests of its own,
+and why.
 """
 import ast
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "rco"
@@ -37,11 +42,29 @@ def _stem(rel: str) -> str:
     return "language" if p.name == "__init__.py" else p.stem
 
 
+def _sibling_stems(rel: str) -> set[str]:
+    d = SRC / Path(rel).parent
+    mine = _stem(rel)
+    out: set[str] = set()
+    for p in d.glob("*.py"):
+        s = "language" if p.name == "__init__.py" else p.stem
+        if s != mine:
+            out.add(s)
+    return out
+
+
 def _tests_for(rel: str) -> list[Path]:
     d = TESTS / Path(rel).parent
     stem = _stem(rel)
-    return sorted(t for t in d.glob("test_*.py")
-                  if t.stem == f"test_{stem}" or t.stem.startswith(f"test_{stem}_"))
+    other = _sibling_stems(rel)
+    found: list[Path] = []
+    for t in d.glob("test_*.py"):
+        if t.stem == f"test_{stem}":
+            found.append(t)
+            continue
+        if t.stem.startswith(f"test_{stem}_") and t.stem[len("test_"):] not in other:
+            found.append(t)
+    return sorted(found)
 
 
 def test_every_mirrored_module_has_its_tests_or_a_documented_exemption():
@@ -79,3 +102,46 @@ def test_the_rule_sees_a_module_with_no_tests(tmp_path, monkeypatch):
     monkeypatch.setattr(me, "MIRRORED", ("core",))
     monkeypatch.setattr(me, "TOP_LEVEL", ())
     assert _modules() == ["core/lonely.py"] and _tests_for("core/lonely.py") == []
+
+
+def test_a_longer_module_stem_does_not_cover_the_shorter_one(tmp_path, monkeypatch):
+    # deleting tests/core/test_forest.py must fail: test_forest_model.py is
+    # forest_model.py's test, not a topic test of forest.py (#120 W1)
+    src = tmp_path / "src" / "rco" / "core"
+    tests = tmp_path / "tests" / "core"
+    src.mkdir(parents=True)
+    tests.mkdir(parents=True)
+    (src / "__init__.py").write_text('"""Doc only."""\n')
+    (src / "forest.py").write_text("X = 1\n")
+    (src / "forest_model.py").write_text("Y = 1\n")
+    (tests / "__init__.py").write_text("")
+    (tests / "test_forest_model.py").write_text("def test_ok():\n    assert True\n")
+    me = sys.modules[__name__]
+    monkeypatch.setattr(me, "SRC", tmp_path / "src" / "rco")
+    monkeypatch.setattr(me, "TESTS", tmp_path / "tests")
+    monkeypatch.setattr(me, "MIRRORED", ("core",))
+    monkeypatch.setattr(me, "TOP_LEVEL", ())
+    assert [t.name for t in _tests_for("core/forest.py")] == []
+    assert [t.name for t in _tests_for("core/forest_model.py")] == ["test_forest_model.py"]
+    with pytest.raises(AssertionError):
+        test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
+
+
+def test_src_path_strings_in_tests_name_files_that_exist():
+    # a test that names src/rco/...py must still point at a file (#120 D1)
+    missing: list[str] = []
+    for p in sorted(TESTS.rglob("*.py")):
+        if "fixtures" in p.parts or "golden" in p.parts:
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        for n in ast.walk(tree):
+            if not (isinstance(n, ast.Constant) and isinstance(n.value, str)):
+                continue
+            s = n.value
+            if not s.startswith("src/rco/") or not s.endswith(".py"):
+                continue
+            if "<" in s or "__pycache__" in s or s.endswith(".bak"):
+                continue
+            if not (ROOT / s).is_file():
+                missing.append(f"{p.relative_to(ROOT)}:{n.lineno}: {s}")
+    assert not missing, "path no longer exists; update the test:\n" + "\n".join(missing)

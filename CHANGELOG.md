@@ -46,8 +46,8 @@
   SQL is a package under `rco/lang/<language>/` (its extractor, its import edge rule
   and a `LANGUAGE` spec with its test-file, build-file, call and reference
   rules) on the shared scanner `rco/lang/engine.py`. `rco/registry.py` picks
-  a language's algorithms by repo type and language, so `rco.edges`,
-  `rco.affected`, `rco.refs`, `rco.render` and the call graph look a
+  a language's algorithms by repo type and language, so `rco.core.edges`,
+  `rco.ci.affected`, `rco.core.refs`, `rco.render` and the call graph look a
   language's rules up instead of an if/elif over language ids; every repo
   has the one type "any" today. The
   tests mirror the layout under `tests/lang/`, and
@@ -64,6 +64,7 @@
   `tests/test_layout_mirror.py` now covers all four packages. The pins of
   the frozen model and output contract are re-taken at their new paths.
   Output is byte-identical on the same replay and per-file checks as step 1
+  (#120, card 1372)
 
 ## 0.1.8 - 2026-11-27
 

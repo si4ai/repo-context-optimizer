@@ -12,11 +12,11 @@ from rco.core.pack import MIN_BUDGET, pack, pack_markdown
 
 REPO = Path(__file__).resolve().parents[2]
 FORS = (
-    "src/rco/pack.py",
+    "src/rco/core/pack.py",
     "src/rco/cli.py",
-    "src/rco/replay.py",
-    "src/rco/imports.py",
-    "src/rco/build.py",
+    "src/rco/measure/replay.py",
+    "src/rco/core/imports.py",
+    "src/rco/core/build.py",
 )
 CAPS = (12000, 4000, 1000, MIN_BUDGET)
 
@@ -34,6 +34,7 @@ def test_five_for_files_stay_within_budget():
     # at most N o200k tokens; header and footer residue is named in the note
     sha = gitread.resolve(REPO, "HEAD")
     for path in FORS:
+        assert (REPO / path).is_file(), path
         for cap in CAPS:
             p = pack(REPO, sha, [path], cap)
             text = pack_markdown(p, path)
