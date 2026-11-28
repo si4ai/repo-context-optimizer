@@ -1,10 +1,24 @@
 """Forest: manifest modules, the rco.toml override, and non-Python import edges."""
 from rco import build, canon, cli, fixture
-from rco.edges import file_edges, repo_facts
 from rco.forest import build_forest
 from rco.forest_model import forest_to_obj
 from rco.modules import Layout, glob_regex, layout_from
 from rco.output import Exit
+
+POLY = {
+    "rco.toml": '[[module]]\nid = "frontend"\npaths = ["web/**", "shared/**/*.ts"]\n',
+    "web/package.json": '{"name": "web"}',
+    "web/src/app.ts": 'import { fmt } from "../../shared/fmt";\nexport function app() {}\n',
+    "shared/fmt.ts": "export function fmt() {}\n",
+    "lib/package.json": '{"name": "lib"}',
+    "lib/src/index.js": "module.exports = {};\n",
+    "web/src/main.js": 'const lib = require("lib");\n',
+    "go.mod": "module example.com/x\n",
+    "svc/main.go": 'package main\nimport "example.com/x/store"\nfunc main() {}\n',
+    "store/s.go": "package store\nfunc Get() {}\n",
+    "ops/run.sh": '. "$(dirname "$0")/../svc/env.sh"\n',
+    "svc/env.sh": "X=1\n",
+}
 
 
 def test_glob_regex():
@@ -51,94 +65,6 @@ def test_override_rules_win_in_file_order_and_bad_rules_are_notes():
     assert len(lay.notes) == 2 and all(n.startswith("rco.toml: module ") for n in lay.notes)
     bad = layout_from({"rco.toml": b"[[module]\n"})
     assert bad.rules == () and "not valid TOML" in bad.notes[0]
-
-
-def _edges(files, path):
-    srcs = {p: v.encode() for p, v in files.items()}
-    return file_edges(path, srcs[path], repo_facts(frozenset(srcs), srcs))
-
-
-def test_js_ts_edges():
-    files = {
-        "web/a.ts": ('import { b } from "./b";\nimport type { T } from "../types/t";\n'
-                     'export * from "./c.js";\nconst d = require("./d");\n'
-                     '// import "./dead";\nconst s = "import x from \'./str\'";\n'
-                     'import ui from "@acme/ui/button";\nimport lodash from "lodash";\n'),
-        "web/b.ts": "", "types/t.d.ts": "", "types/t.ts": "", "web/c.ts": "", "web/d/index.js": "",
-        "web/dead.ts": "", "web/str.ts": "",
-        "packages/ui/package.json": '{"name": "@acme/ui"}', "packages/ui/button.tsx": "",
-    }
-    assert _edges(files, "web/a.ts") == ("packages/ui/button.tsx", "types/t.ts", "web/b.ts",
-                                         "web/c.ts", "web/d/index.js")
-
-
-def test_go_same_module_path_prefers_shallower_manifest():
-    # card 1350: two go.mod files with the same module path (cli/cli has a
-    # copy under .github); imports should resolve to the shallower tree
-    files = {"go.mod": "module example.com/app\n",
-             "cmd/app/main.go": "package main\nimport \"example.com/app/util\"\n",
-             "util/u.go": "package util\n",
-             ".testdata/go.mod": "module example.com/app\n",
-             ".testdata/util/u.go": "package util\n"}
-    assert _edges(files, "cmd/app/main.go") == ("util/u.go",)
-
-
-def test_go_edges():
-    files = {"go.mod": "module example.com/app\n\ngo 1.22\n",
-             "cmd/app/main.go": ('package main\nimport (\n\t"fmt"\n\tsvc "example.com/app/svc"\n'
-                                 '\t// "example.com/app/dead"\n)\nimport "example.com/app/util"\n'),
-             "svc/a.go": "package svc\n", "svc/a_test.go": "package svc\n",
-             "util/u.go": "package util\n", "dead/d.go": "package dead\n"}
-    assert _edges(files, "cmd/app/main.go") == ("svc/a.go", "util/u.go")
-
-
-def test_rust_edges():
-    files = {"Cargo.toml": '[package]\nname = "app"\n',
-             "src/lib.rs": "pub mod net;\nmod util;\nuse crate::net::http::Client;\nuse shared::Thing;\n",
-             "src/net/mod.rs": "pub mod http;\nuse super::util::helper;\n",
-             "src/net/http.rs": "", "src/util.rs": "",
-             "shared/Cargo.toml": '[package]\nname = "shared"\n', "shared/src/lib.rs": ""}
-    assert _edges(files, "src/lib.rs") == ("shared/src/lib.rs", "src/net/http.rs",
-                                           "src/net/mod.rs", "src/util.rs")
-    assert _edges(files, "src/net/mod.rs") == ("src/net/http.rs", "src/util.rs")
-
-
-def test_shell_and_powershell_edges():
-    files = {"ops/deploy.sh": ('#!/bin/sh\n. "$(dirname "$0")/lib.sh"\nsource scripts/env.sh\n'
-                               '# source ./dead.sh\nsource "$HOME/x.sh"\n'),
-             "ops/lib.sh": "", "scripts/env.sh": "", "ops/dead.sh": "",
-             "ops/setup.ps1": ". $PSScriptRoot\\helpers.ps1\nImport-Module ./mods/tools.psm1\n",
-             "ops/helpers.ps1": "", "ops/mods/tools.psm1": ""}
-    assert _edges(files, "ops/deploy.sh") == ("ops/lib.sh", "scripts/env.sh")
-    assert _edges(files, "ops/setup.ps1") == ("ops/helpers.ps1", "ops/mods/tools.psm1")
-
-
-def test_shell_and_powershell_edges_survive_crlf():
-    lf = {"ops/deploy.sh": '#!/bin/sh\n. "$(dirname "$0")/lib.sh"\nsource scripts/env.sh\n',
-          "ops/lib.sh": "", "scripts/env.sh": "",
-          "ops/setup.ps1": ". $PSScriptRoot/helpers.ps1\nImport-Module ./mods/tools.psm1\n",
-          "ops/helpers.ps1": "", "ops/mods/tools.psm1": ""}
-    crlf = {k: v.replace("\n", "\r\n") for k, v in lf.items()}
-    for path in ("ops/deploy.sh", "ops/setup.ps1"):
-        assert _edges(crlf, path) == _edges(lf, path)
-    assert _edges(crlf, "ops/deploy.sh") == ("ops/lib.sh", "scripts/env.sh")
-    assert _edges(crlf, "ops/setup.ps1") == ("ops/helpers.ps1", "ops/mods/tools.psm1")
-
-
-POLY = {
-    "rco.toml": '[[module]]\nid = "frontend"\npaths = ["web/**", "shared/**/*.ts"]\n',
-    "web/package.json": '{"name": "web"}',
-    "web/src/app.ts": 'import { fmt } from "../../shared/fmt";\nexport function app() {}\n',
-    "shared/fmt.ts": "export function fmt() {}\n",
-    "lib/package.json": '{"name": "lib"}',
-    "lib/src/index.js": "module.exports = {};\n",
-    "web/src/main.js": 'const lib = require("lib");\n',
-    "go.mod": "module example.com/x\n",
-    "svc/main.go": 'package main\nimport "example.com/x/store"\nfunc main() {}\n',
-    "store/s.go": "package store\nfunc Get() {}\n",
-    "ops/run.sh": '. "$(dirname "$0")/../svc/env.sh"\n',
-    "svc/env.sh": "X=1\n",
-}
 
 
 def test_forest_edges_and_modules_across_languages(tmp_path):

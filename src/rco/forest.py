@@ -155,7 +155,7 @@ def read_sources(repo: Path, sha: str) -> dict[str, bytes]:
     """Code the edge rules read at sha: Python, bundled languages, pyproject.toml and
     the package.json, go.mod and Cargo.toml manifests; no symlinks, no submodules."""
     from rco.edges import is_manifest
-    from rco.extract.langs import lang_of
+    from rco.registry import lang_of
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and (e.path.endswith(".py") or e.path == "pyproject.toml" or lang_of(e.path)

@@ -130,7 +130,7 @@ def file_graph(paths: Sequence[str], sources: Mapping[str, bytes],
     only limits the keys to those files (their imports still resolve repo-wide).
     """
     from rco.edges import file_edges, repo_facts
-    from rco.extract.langs import lang_of
+    from rco.registry import lang_of
     index = _dotted_index([p for p in paths if p in sources])
     facts = repo_facts(frozenset(paths), sources)
     out: dict[str, tuple[str, ...]] = {}

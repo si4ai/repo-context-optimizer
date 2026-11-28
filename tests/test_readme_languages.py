@@ -1,7 +1,7 @@
 """The README names every supported language in its Code contracts list."""
 from pathlib import Path
 
-from rco.extract.langs import LANG_OF
+from rco.registry import LANG_OF
 
 README = Path(__file__).resolve().parents[1] / "README.md"
 NAME = {"js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",

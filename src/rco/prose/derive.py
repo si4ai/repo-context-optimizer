@@ -20,11 +20,11 @@ from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping
 
-from rco.extract.langs import lang_of
-from rco.extract.scan import find_open, match_brace, scan
 from rco.forest_model import PROSE_CAP
+from rco.lang.engine import find_open, match_brace, scan
 from rco.model import CONTAINERS, Kind, Node, Tree
 from rco.prose.mine import cap
+from rco.registry import lang_of, pick
 
 DERIVED_PROMPT_VERSION = "derived/1"
 LIST_MAX = 4  # names per list before "+N more"
@@ -335,26 +335,8 @@ def _py_calls(path: str, data: bytes, defs: Mapping[str, set[str]],
     return out
 
 
-_DECL = {  # declaration shapes per language; {n} is the name
-    "js": (r"function\s*\*?\s*{n}\s*[(<]",
-           r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
-           r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]"),
-    # modifiers and a return type are space-free tokens: no backtracking on blanked comments
-    "java": (r"^[ \t]*(?:(?!return\b|new\b|else\b|throw\b|case\b|yield\b)[^\s(){};=]+[ \t]+)+{n}\s*\(",),
-    "csharp": (r"^[ \t]*(?:(?!return\b|new\b|else\b|throw\b|case\b|yield\b|await\b)[^\s(){};=]+[ \t]+)+"
-               r"{n}\s*[(<]",),
-    "kotlin": (r"^[ \t]*(?:[\w@:]+[ \t]+)*fun[ \t]+(?:<[^>\n]*>[ \t]*)?(?:[\w<>?, ]+\.)?{n}\s*[(<]",
-               r"^[ \t]*(?:[\w@:]+[ \t]+)*(?:class|interface|object|typealias|val|var)[ \t]+{n}\b"),
-    "php": (r"^[ \t]*(?:[a-z]+[ \t]+)*function[ \t]+&?[ \t]*{n}[ \t]*\(",
-            r"^[ \t]*(?:[a-z]+[ \t]+)*(?:class|interface|trait|enum)[ \t]+{n}\b"),
-    "go": (r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
-    "rust": (r"\bfn\s+{n}\b",),
-    "sh": (r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"),
-}
-
-
 def _alts(lang: str) -> tuple[str, ...]:
-    return _DECL[lang]
+    return pick(lang).decls
 
 
 def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set[str]]:
@@ -384,11 +366,7 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
         if o < 0:
             continue
         body = s.code[o + 1:match_brace(s.code, o)]
-        if lang == "sh":
-            got = set(re.findall(r"(?:^|[\s;|&(`])([\w.:-]+)(?=\s|$|;)", body, re.M))
-        else:
-            got = set(re.findall(r"([A-Za-z_$][\w$]*)\s*(?:::<[^>]*>)?\s*\(", body))
-        out[qn] = got - _KW
+        out[qn] = pick(lang).calls(body) - _KW
     return out
 
 

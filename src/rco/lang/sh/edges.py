@@ -1,0 +1,91 @@
+"""Import edges of one shell or PowerShell file, and the repo facts they need (rules in rco.lang.sh)."""
+from __future__ import annotations
+
+import posixpath
+import re
+from typing import Mapping
+
+from rco.lang.engine import scan
+from rco.lang.facts import RepoFacts, _norm
+from rco.modules import dir_of
+
+_SH_SOURCE = re.compile(r"(?:^|[;&|]\s*|\bthen\s+|\bdo\s+)[ \t]*(?:source|\.)[ \t]+(?P<arg>\S)",
+                        re.M)
+_PS_SOURCE = re.compile(r"(?:^|;)[ \t]*(?:\.[ \t]+|Import-Module[ \t]+(?:-Name[ \t]+)?)(?P<arg>\S)",
+                        re.M | re.I)
+
+
+def _shell_word(text: str, i: int) -> str:
+    """The shell word starting at i: quotes and $( ... ) may hold spaces."""
+    out, depth, q = [], 0, ""
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\" and i + 1 < len(text) and not q == "'":
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if q:
+            if ch == q and depth == 0:
+                q = ""
+            elif text.startswith("$(", i) and q == '"':
+                depth += 1
+            elif ch == ")" and depth:
+                depth -= 1
+            out.append(ch)
+            i += 1
+            continue
+        if text.startswith("$(", i):
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+        elif ch in "\"'" and depth == 0:
+            q = ch
+        elif ch in " \t\r\n;|&" and depth == 0:
+            break
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+_SH_DIR_PREFIX = re.compile(
+    r"""^["']?(?:\$\(\s*dirname\s+["']?\$(?:0|\{?BASH_SOURCE(?:\[0\])?\}?)["']?\s*\)|"""
+    r"""\$\{BASH_SOURCE(?:\[0\])?%/\*\}|\$\{0%/\*\}|\$\{?(?:SCRIPT_DIR|SCRIPTDIR|HERE|DIR|BASEDIR)\}?|"""
+    r"""\$PSScriptRoot|\$\{PSScriptRoot\})["']?[/\\]""", re.I)
+
+
+def _sh(path: str, text: str, f: RepoFacts, ps: bool) -> set[str]:
+    s = scan(text, "sh")
+    hits: set[str] = set()
+    rx = _PS_SOURCE if ps else _SH_SOURCE
+    for m in rx.finditer(s.nc):
+        if s.code[m.start("arg")] == " ":
+            continue
+        arg = _shell_word(s.nc, m.start("arg")).rstrip(";")
+        rel_to_file = False
+        stripped = _SH_DIR_PREFIX.sub("", arg)
+        if stripped != arg:
+            rel_to_file, arg = True, stripped
+        arg = arg.replace('"', "").replace("'", "").replace("\\", "/")
+        if not arg or "$" in arg or "`" in arg or arg.startswith("/"):
+            continue
+        here = dir_of(path)
+        cands = [posixpath.join("" if here == "." else here, arg)]
+        if not rel_to_file:
+            cands.append(arg)
+        for c in cands:
+            c = _norm(c)
+            if c is None:
+                continue
+            for cand in (c, c + ".sh", c + ".ps1", c + ".psm1"):
+                if cand in f.paths:
+                    hits.add(cand)
+                    break
+            else:
+                continue
+            break
+    return hits
+
+
+def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
+    """Shell reads no manifest: every edge comes from the file itself."""
+    return {}

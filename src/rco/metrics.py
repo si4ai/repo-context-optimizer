@@ -90,7 +90,7 @@ def counter() -> tuple[str, Callable[[str], int]]:
 
 
 def _is_code(path: str) -> bool:
-    from rco.extract.langs import lang_of
+    from rco.registry import lang_of
     return path.endswith(".py") or bool(lang_of(path))
 
 
@@ -162,7 +162,7 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
     head_sha = gitread.resolve(repo, head)
     tree = _regular(gitread.ls_tree(repo, head_sha))
     from rco.diff import changed_paths
-    from rco.extract.langs import lang_of
+    from rco.registry import lang_of
     changed = changed_paths(gitread.ls_tree(repo, base_sha),
                             gitread.ls_tree(repo, head_sha))
     def _code_and_graph(entries: dict[str, str]) -> tuple[dict[str, bytes], dict]:

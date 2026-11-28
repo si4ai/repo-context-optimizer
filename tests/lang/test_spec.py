@@ -1,0 +1,23 @@
+"""The per-language interfaces and the Language spec (rco.lang.spec)."""
+import dataclasses
+
+import pytest
+
+from rco.lang.spec import Language, default_calls, never
+from rco.registry import LANGUAGES
+
+
+def test_default_calls_reads_c_like_calls_and_turbofish():
+    assert default_calls("a(1); b::<T>(2); c . d; e (3)") == {"a", "b", "e"}
+    assert not never(["tests", "x.sh"])
+
+
+def test_a_spec_is_frozen_and_every_language_fills_the_required_algorithms():
+    lang = LANGUAGES[0]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        lang.name = "x"  # type: ignore[misc]
+    for lang in LANGUAGES:
+        assert isinstance(lang, Language) and lang.exts and all(e.startswith(".") for e in lang.exts)
+        assert callable(lang.index) and callable(lang.edges) and callable(lang.is_test)
+        assert lang.decls and all("{n}" in d for d in lang.decls)
+        assert lang.fn_words, lang.name
