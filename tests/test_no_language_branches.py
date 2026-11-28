@@ -5,7 +5,7 @@ if/elif or match over a language id, a dict keyed by two or more of them, a
 scan()/pick() call with a literal language id, any other string constant
 equal to a language id or a language file suffix (a named set, tuple, list
 or frozenset of them included), and an import of a language package, by
-absolute or relative import, or by a string given to importlib or __import__.
+absolute or relative import, or by a string given to importlib or __import__ (a relative import_module name plus a package argument included).
 EXEMPT lists the constants that only look like one, each with how many times
 it may appear and why: a new one in the same file fails.
 """
@@ -79,15 +79,52 @@ def _is_lang_package(dotted: str) -> bool:
     return parts[:2] == ["rco", "lang"] and len(parts) > 2 and parts[2] in PACKAGES
 
 
+def _const_str(n: ast.AST | None) -> str | None:
+    if isinstance(n, ast.Constant) and isinstance(n.value, str):
+        return n.value
+    return None
+
+
+def _importlib_resolved(n: ast.AST) -> list[str]:
+    """A relative name given to importlib.import_module, resolved against its package argument."""
+    if not isinstance(n, ast.Call):
+        return []
+    name = getattr(n.func, "id", getattr(n.func, "attr", ""))
+    if name != "import_module":
+        return []
+    mod = _const_str(n.args[0]) if n.args else None
+    if not mod or not mod.startswith("."):
+        return []
+    pkg = _const_str(n.args[1]) if len(n.args) > 1 else None
+    for kw in n.keywords:
+        if kw.arg == "package":
+            pkg = _const_str(kw.value)
+    if not pkg:
+        return []
+    level = len(mod) - len(mod.lstrip("."))
+    rest = mod[level:]
+    parts = pkg.split(".")
+    if level - 1 > len(parts):
+        return []
+    if level > 1:
+        parts = parts[: len(parts) - (level - 1)]
+    if rest:
+        parts = [*parts, *rest.split(".")]
+    return [".".join(p for p in parts if p)]
+
+
 def _knows(tree: ast.AST, rel: str = "x.py") -> list[tuple[int, str]]:
     """Language ids and suffixes as constants, imports of a language package, and a string that
-    names one (importlib.import_module, __import__)."""
+    names one (importlib.import_module, __import__, including a relative import_module name)."""
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str):
             if n.value in IDS or n.value in EXTS or _is_lang_package(n.value):
                 out.append((n.lineno, n.value))
         for mod in _imported(n, rel):
+            if _is_lang_package(mod):
+                out.append((n.lineno, mod))
+        for mod in _importlib_resolved(n):
             if _is_lang_package(mod):
                 out.append((n.lineno, mod))
     return out
@@ -171,6 +208,11 @@ def test_the_check_sees_each_kind_of_branch():
     ('importlib.import_module("rco.lang.go.edges")\n', "x.py", ["rco.lang.go.edges"]),
     ('__import__("rco.lang.php")\n', "x.py", ["rco.lang.php"]),
     ('importlib.import_module("rco.lang.common")\n', "x.py", []),
+    # a relative import_module name plus a package argument (W-a)
+    ('importlib.import_module(".go.edges", "rco.lang")\n', "x.py", ["rco.lang.go.edges"]),
+    ('importlib.import_module(".go.edges", package="rco.lang")\n', "x.py", ["rco.lang.go.edges"]),
+    ('importlib.import_module("..java.extract", "rco.lang.foo")\n', "x.py", ["rco.lang.java.extract"]),
+    ('importlib.import_module(".common", "rco.lang")\n', "x.py", []),
 ])
 def test_the_check_sees_each_way_to_name_a_language(src, rel, want):
     assert sorted(what for _, what in _knows(ast.parse(src), rel)) == sorted(want)

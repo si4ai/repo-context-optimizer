@@ -949,3 +949,6 @@ tuple
 absolute
 ownership
 specs
+# card 1372 step 4
+leaner
+spec

@@ -250,7 +250,7 @@ class Extractor(Protocol):
     def claims(self, path: str) -> bool: ...          # by path only, e.g. suffix
     def extract(self, src: SourceFile) -> list[Node]: ...  # top-level nodes for this file
 
-# rco/extract/__init__.py
+# rco/extract.py (step 1: rco/extract/__init__.py)
 EXTRACTORS: tuple[Extractor, ...] = (CliExtractor(), PythonExtractor(),
                                      RoutesExtractor(), SqlExtractor())  # sorted by name
 def versions() -> tuple[tuple[str, str], ...]   # sorted (name, version) + ("redact", redact.VERSION)
@@ -263,8 +263,7 @@ and returns `[]`.
 
 - Applied (card 1372): `EXTRACTORS` is still one fixed tuple sorted by name.
   It holds the SQL extractor plus every registry language's extractors
-  (Python brings python, routes and cli), each in
-  `rco/lang/<language>/extract.py`. The `Extractor` protocol now lives in
+  (Python brings python, routes and cli). The `Extractor` protocol now lives in
   `rco/lang/spec.py`. Since step 3 the list is `rco/extract.py`; the Python,
   routes and CLI extractors are `rco/lang/python/{extract,routes,cli}.py`
   and the SQL extractor is `rco/lang/sql/extract.py`. Names, versions and
