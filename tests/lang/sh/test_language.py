@@ -1,5 +1,5 @@
 """Shell spec: no build files, command-word calls and name() declarations (rco.lang.sh)."""
-from rco.affected import NO_BUILD_FILES, is_test
+from rco.ci.affected import NO_BUILD_FILES, is_test
 from rco.registry import lang_of, pick
 
 

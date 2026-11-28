@@ -1,6 +1,6 @@
 """Python extractor: shapes per the contract table, purity, parse errors."""
 from rco.extract.python import PythonExtractor, module_name
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 EX = PythonExtractor()
 

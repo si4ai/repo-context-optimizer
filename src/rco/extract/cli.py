@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import ClassVar
 
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 SIG_KEYS = ("action", "choices", "metavar", "nargs", "required", "type")
 DEFAULT_MAX = 40      # a default longer than this, or not a literal, becomes ...

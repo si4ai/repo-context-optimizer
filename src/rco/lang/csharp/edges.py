@@ -8,7 +8,7 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _CS_ID = r"[A-Za-z_]\w*"
 _CS_NS = re.compile(rf"\bnamespace\s+(?P<name>{_CS_ID}(?:\s*\.\s*{_CS_ID})*)\s*[{{;]")
@@ -31,7 +31,7 @@ def _cs_file_facts(text: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[t
                       m.group("alias") or "", re.sub(r"\s+", "", m.group("name")))
                      for m in _CS_USING.finditer(code))
         return nss, tuple(sorted(types)), uses
-    from rco import memo
+    from rco.core import memo
     return memo.cached("cs_facts", text, compute)
 
 

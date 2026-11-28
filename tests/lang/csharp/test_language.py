@@ -1,5 +1,5 @@
 """C# spec: registration, test files and build files (rco.lang.csharp), card 1363."""
-from rco.affected import is_test
+from rco.ci.affected import is_test
 from rco.extract import EXTRACTORS
 from rco.lang.csharp.extract import CSharpExtractor
 from rco.registry import lang_of

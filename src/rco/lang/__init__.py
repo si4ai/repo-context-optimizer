@@ -1,4 +1,4 @@
-"""Languages rco reads besides Python, one package each (card 1372).
+"""Languages rco reads besides Python and SQL, one package each (card 1372).
 
 Each rco.lang.<language> package holds that language's extractor
 (extract.py), its import edge rule (edges.py) and, in __init__.py, its

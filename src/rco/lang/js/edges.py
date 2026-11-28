@@ -9,7 +9,7 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
-from rco.modules import JS_EXT, dir_of
+from rco.core.modules import JS_EXT, dir_of
 
 _JS_SPEC = re.compile(
     r"""(?:\bimport\s+(?:type\s+)?(?:[\w$*{}\s,]+?\s+from\s+)?|\bexport\s+(?:type\s+)?[\w$*{}\s,]+?\s+from\s+"""

@@ -1,12 +1,14 @@
 """Kotlin code contract (rco.lang.kotlin.extract), card 1364."""
-from rco import cli, fixture, imports, metrics
-from rco import replay as replay_mod
+from rco import cli
+from rco.core import fixture, imports
+from rco.measure import metrics
+from rco.measure import replay as replay_mod
 from rco.lang.engine import scan
 from rco.lang.kotlin.extract import KotlinExtractor
-from rco.meter import changed_names, interface_changed, read_set
-from rco.model import SourceFile, Tree, walk
-from rco.output import Exit
-from rco.render import _lines
+from rco.measure.meter import changed_names, interface_changed, read_set
+from rco.core.model import SourceFile, Tree, walk
+from rco.core.output import Exit
+from rco.core.render import _lines
 
 SAMPLE = '''\
 @file:JvmName("Util")

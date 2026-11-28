@@ -5,7 +5,7 @@ never depends on what else is installed.
 """
 from __future__ import annotations
 
-from rco import redact
+from rco.core import redact
 from rco.extract.cli import CliExtractor
 from rco.extract.python import PythonExtractor
 from rco.extract.routes import RoutesExtractor

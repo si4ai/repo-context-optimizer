@@ -19,7 +19,7 @@ from pathlib import Path
 
 
 def _rows(metrics_dir: Path, repo: Path) -> list[dict]:
-    from rco import metrics
+    from rco.measure import metrics
     tokenizer, count = metrics.counter()
     rows: list[dict] = []
     skipped: list[str] = []

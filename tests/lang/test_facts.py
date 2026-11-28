@@ -1,5 +1,5 @@
 """Repo facts and the path helpers the edge rules share (rco.lang.facts)."""
-from rco.edges import repo_facts
+from rco.core.edges import repo_facts
 from rco.lang.facts import RepoFacts, _common_dirs, _norm, _token_overlap
 
 

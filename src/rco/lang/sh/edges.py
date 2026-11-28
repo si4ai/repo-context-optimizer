@@ -7,7 +7,7 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _SH_SOURCE = re.compile(r"(?:^|[;&|]\s*|\bthen\s+|\bdo\s+)[ \t]*(?:source|\.)[ \t]+(?P<arg>\S)",
                         re.M)

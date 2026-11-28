@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from rco.lang.engine import Scan, header_doc
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 VALUE_MAX = 80
 

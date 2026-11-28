@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from rco.lang.facts import RepoFacts, _common_dirs, _token_overlap
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 
 def _kt_croot(c: str, f: RepoFacts) -> str:

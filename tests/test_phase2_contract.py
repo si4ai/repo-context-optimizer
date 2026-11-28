@@ -5,12 +5,12 @@ import threading
 import pytest
 
 from rco import cli
-from rco.canon import canonical_json
-from rco.forest_model import (Forest, ForestEntry, HopLine, Owns, Pack, Prose, ProseSource,
-                              estimate_tokens, forest_from_obj, forest_hash, forest_to_obj,
-                              is_stale, pack_from_obj, pack_to_obj)
-from rco.model import Kind, Node, Tree
-from rco.output import Exit
+from rco.core.canon import canonical_json
+from rco.core.forest_model import (Forest, ForestEntry, HopLine, Owns, Pack, Prose, ProseSource,
+                                   estimate_tokens, forest_from_obj, forest_hash, forest_to_obj,
+                                   is_stale, pack_from_obj, pack_to_obj)
+from rco.core.model import Kind, Node, Tree
+from rco.core.output import Exit
 from rco.store import IndexRow, MemoryStore, NodeKind, Store, StoreConflict
 from rco.store.sqlite import SCHEMA_SQL
 
@@ -125,8 +125,8 @@ def test_memory_store_prose_and_queue():
     assert s.queued() == ()
 
 
-@pytest.mark.parametrize("mod", ["rco.store.sqlite", "rco.imports", "rco.forest", "rco.update",
-                                 "rco.pack", "rco.prose", "rco.prose.mine", "rco.prose.check",
+@pytest.mark.parametrize("mod", ["rco.store.sqlite", "rco.core.imports", "rco.core.forest", "rco.core.update",
+                                 "rco.core.pack", "rco.prose", "rco.prose.mine", "rco.prose.check",
                                  "rco.prose.llm"])
 def test_stubs_import(mod):
     importlib.import_module(mod)

@@ -15,9 +15,9 @@ import warnings
 from pathlib import PurePosixPath
 from typing import Mapping
 
-from rco.forest_model import PROSE_CAP
-from rco.model import Module
-from rco.redact import redact_text
+from rco.core.forest_model import PROSE_CAP
+from rco.core.model import Module
+from rco.core.redact import redact_text
 
 _README = re.compile(r"^readme(\.(md|rst|txt))?$", re.IGNORECASE)
 

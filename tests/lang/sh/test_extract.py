@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from rco.lang.sh.extract import ShellExtractor
-from rco.model import SourceFile, Tree, walk
+from rco.core.model import SourceFile, Tree, walk
 
 HERE = Path(__file__).resolve().parents[2]
 

@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
-from rco import __version__, build, canon, check, diff, gitread
-from rco.forest_model import DEFAULT_BUDGET, Forest
-from rco.model import Map
-from rco.output import Exit, UsageError, emit, note
+from rco import __version__
+from rco.ci import check
+from rco.core import build, canon, diff, gitread
+from rco.core.forest_model import DEFAULT_BUDGET, Forest
+from rco.core.model import Map
+from rco.core.output import Exit, UsageError, emit, note
 
 
 class _ParserError(UsageError):
@@ -197,7 +199,7 @@ def _warn_unmatched_for(repo: Path, sha: str | None, for_paths: list[str] | None
     if sha is None:
         note("no module owns the --for paths: " + ", ".join(for_paths))
         return
-    from rco import modules
+    from rco.core import modules
     layout = modules.layout_at(repo, sha)
     known = {layout.module_of(e.path) for e in gitread.ls_tree(repo, sha)
              if e.mode != gitread.MODE_SUBMODULE}
@@ -214,7 +216,7 @@ class MapReport:
         return canon.map_to_obj(self.map)
 
     def to_markdown(self) -> str:
-        from rco.render import map_markdown
+        from rco.core.render import map_markdown
         return map_markdown(self.map)
 
     def exit_code(self) -> Exit:
@@ -232,7 +234,7 @@ def _read_claim(path: str) -> Map | Forest:
         if schema == "rco.map/1":
             return canon.map_from_obj(obj)
         if schema == "rco.forest/1":
-            from rco.forest_model import forest_from_obj
+            from rco.core.forest_model import forest_from_obj
             return forest_from_obj(obj)
     except (ValueError, KeyError, TypeError) as e:
         kind = "map" if schema == "rco.map/1" else "forest"
@@ -242,7 +244,7 @@ def _read_claim(path: str) -> Map | Forest:
 
 def run(args: argparse.Namespace) -> Exit:
     if args.cmd == "metrics" and getattr(args, "metrics_cmd", None) == "check":
-        from rco import metrics
+        from rco.measure import metrics
         return metrics.check_file(Path(args.file))
     repo = Path(args.repo)
     if args.cmd == "tree":
@@ -262,13 +264,14 @@ def run(args: argparse.Namespace) -> Exit:
             return emit(check.check(repo, sha, claimed_forest=claim), args.format, args.out)
         m = claim
         sha = gitread.resolve(repo, args.sha or m.sha)
-        from rco.config import open_store
+        from rco.core.config import open_store
         store = open_store(repo, create=False)  # read only: check never creates a store
         return emit(check.check(repo, sha, m, store), args.format, args.out)
     if args.cmd == "diff":
         return emit(diff.diff(repo, args.base, args.head, args.snapshot), args.format, args.out)
     if args.cmd == "affected":
-        from rco import affected, config
+        from rco.ci import affected
+        from rco.core import config
         ignore = (*config.load(repo).affected_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore)
         return emit(affected.AffectedReport(res, args.as_list), args.format, args.out)
@@ -282,7 +285,7 @@ def run(args: argparse.Namespace) -> Exit:
                         args.metrics, args.agents)
         return emit(rep, args.format, args.out)
     if args.cmd == "metrics":
-        from rco import metrics
+        from rco.measure import metrics
         if args.metrics_cmd == "summary":
             if args.json:
                 args.format = "json"
@@ -304,8 +307,8 @@ def run(args: argparse.Namespace) -> Exit:
             metrics.announce_pack_budget(doc.get("pack_used"), int(doc["pack_budget"]))
             return emit(metrics.MetricsReport(doc), args.format, args.out)
         if args.metrics_cmd == "bypass":
-            from rco import bypass, events
-            from rco.config import worktree_top
+            from rco.measure import bypass, events
+            from rco.core.config import worktree_top
             if args.days is not None and args.base:
                 raise UsageError("bypass takes --base or --days, not both")
             if args.days is not None and args.days < 1:
@@ -319,35 +322,35 @@ def run(args: argparse.Namespace) -> Exit:
             return emit(rep, args.format, args.out)
         raise UsageError(f"unknown command metrics {args.metrics_cmd}")
     if args.cmd == "live":
-        from rco import live
+        from rco.ci import live
         sha = gitread.resolve(repo, args.sha)
         rep = live.live(build.build_map(repo, sha), args.schema, args.openapi, args.help_texts)
         return emit(rep, args.format, args.out)
     if args.cmd == "update":
-        from rco import update
+        from rco.core import update
         from rco.prose import drain_queue
-        from rco.config import open_store
+        from rco.core.config import open_store
         store = open_store(repo, create=True)
         res = update.update(repo, store, args.new, args.name)
         drain_queue(repo, store, args.name)  # mined prose: queue is not a separate CLI step
         return emit(update.UpdateReport(res), args.format, args.out)
     if args.cmd == "triage":
-        from rco import triage
+        from rco.ci import triage
         return emit(triage.triage(repo, args.branches, args.onto), args.format, args.out)
     if args.cmd == "plan":
-        from rco import plan
+        from rco.ci import plan
         return emit(plan.plan(repo, [args.first, *args.rest], args.base), args.format, args.out)
     if args.cmd == "notice":
-        from rco import triage
+        from rco.ci import triage
         return emit(triage.notice(repo, args.base, args.head, args.others), args.format, args.out)
     if args.cmd == "forest":
-        from rco import forest
+        from rco.core import forest
         sha = _resolve_sha(repo, args.sha)
         if sha is None:
             return emit(forest.ForestReport(Forest("HEAD", ())), args.format, args.out)
         return emit(forest.ForestReport(forest.build_forest(repo, sha)), args.format, args.out)
     if args.cmd == "pack":
-        from rco import pack
+        from rco.core import pack
         sha = _resolve_sha(repo, args.sha)
         _warn_unmatched_for(repo, sha, args.for_paths)
         if sha is None:
@@ -356,7 +359,7 @@ def run(args: argparse.Namespace) -> Exit:
                 note(f"pack used ~{p.used} tokens, over the budget of {p.budget}")
             _set_pack_event(p)
             return emit(pack.PackReport(p, " ".join(args.for_paths or ())), args.format, args.out)
-        from rco.config import open_store
+        from rco.core.config import open_store
         store = open_store(repo, create=False)  # read only: pack never creates a store
         p = pack.pack(repo, sha, args.for_paths, args.budget, store)
         if p.used > p.budget:
@@ -364,18 +367,18 @@ def run(args: argparse.Namespace) -> Exit:
         _set_pack_event(p)
         return emit(pack.PackReport(p, " ".join(args.for_paths or ())), args.format, args.out)
     if args.cmd == "replay":
-        from rco import metrics, replay
+        from rco.measure import metrics, replay
         name, count = metrics.counter()
         last = args.last if args.last is not None or args.since else 10
         return emit(replay.replay(repo, last, args.budget, args.max_files, count, name,
                                   since=args.since),
                     args.format, args.out)
     if args.cmd == "pin":
-        from rco import pin
+        from rco.ci import pin
         sha = gitread.resolve(repo, args.sha)
         return emit(pin.make_pin(repo, sha, args.for_paths), args.format, args.out)
     if args.cmd == "drift":
-        from rco import pin
+        from rco.ci import pin
         files = pin.pin_files(args.pins)
         sha = gitread.resolve(repo, args.at)
         return emit(pin.drift(repo, files, sha), args.format, args.out)
@@ -388,7 +391,7 @@ _pack_event: dict | None = None
 def _set_pack_event(p: object) -> None:
     """Stash pack token fields for the events line (card 1351)."""
     global _pack_event
-    from rco.pack import NOOP_NOTES
+    from rco.core.pack import NOOP_NOTES
     notes = getattr(p, "notes", ())
     used = int(getattr(p, "used"))
     budget = int(getattr(p, "budget"))
@@ -442,7 +445,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     cmd = _event_cmd(args)
     # a usage error (args is None) still logs, with cmd null, when .rco/ exists.
     if cmd is not None or args is None:
-        from rco import events
+        from rco.measure import events
         if args is not None:
             repo = Path(getattr(args, "repo", "."))
             for_paths = (getattr(args, "for_paths", None) or []) if args.cmd == "pack" else None

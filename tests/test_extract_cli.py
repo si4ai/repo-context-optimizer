@@ -11,9 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from rco import build, canon, check, fixture
+from rco.ci import check
+from rco.core import build, canon, fixture
 from rco.extract.cli import CliExtractor
-from rco.model import Kind, Module, Node, SourceFile, walk
+from rco.core.model import Kind, Module, Node, SourceFile, walk
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent

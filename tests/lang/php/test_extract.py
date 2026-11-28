@@ -1,12 +1,14 @@
 """PHP code contract (rco.lang.php.extract), card 1365."""
-from rco import cli, fixture, imports, metrics
-from rco import replay as replay_mod
+from rco import cli
+from rco.core import fixture, imports
+from rco.measure import metrics
+from rco.measure import replay as replay_mod
 from rco.lang.engine import scan
 from rco.lang.php.extract import PhpExtractor
-from rco.meter import changed_names, interface_changed, read_set
-from rco.model import SourceFile
-from rco.output import Exit
-from rco.render import _lines
+from rco.measure.meter import changed_names, interface_changed, read_set
+from rco.core.model import SourceFile
+from rco.core.output import Exit
+from rco.core.render import _lines
 
 SAMPLE = '''\
 <?php

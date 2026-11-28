@@ -1,8 +1,8 @@
 """Shared tree helpers (rco.lang.common): a polyglot map is stable and redacted."""
 from pathlib import Path
 
-from rco import build, canon, fixture
-from rco.render import map_markdown
+from rco.core import build, canon, fixture
+from rco.core.render import map_markdown
 
 HERE = Path(__file__).resolve().parents[1]
 

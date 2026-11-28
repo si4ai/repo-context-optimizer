@@ -1,9 +1,10 @@
 """Step-1 skeleton: the package imports, the registry is sorted, the CLI dispatches."""
 from pathlib import Path
 
-from rco import canon, cli, extract
-from rco.model import Kind, Map, Node, Tree, walk
-from rco.output import Exit
+from rco import cli, extract
+from rco.core import canon
+from rco.core.model import Kind, Map, Node, Tree, walk
+from rco.core.output import Exit
 
 
 def test_registry_sorted_and_complete():

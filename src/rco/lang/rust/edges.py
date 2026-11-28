@@ -8,7 +8,7 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _RS_MOD = re.compile(r"^\s*(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+(\w+)\s*;", re.M)
 _RS_USE = re.compile(r"\buse\s+(?P<path>[\w:]+)")

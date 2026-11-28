@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from rco import __version__, cli
-from rco.canon import canonical_json
+from rco.core.canon import canonical_json
 from rco.init import AGENT_BLOCK, agent_block, cursor_install_line
 
 ROOT = Path(__file__).resolve().parent.parent

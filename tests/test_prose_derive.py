@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from rco import build, canon, fixture
-from rco.forest_model import ProseSource, pack_to_obj
-from rco.model import Kind, Node, Tree, walk
-from rco.pack import pack, pack_markdown
+from rco.core import build, canon, fixture
+from rco.core.forest_model import ProseSource, pack_to_obj
+from rco.core.model import Kind, Node, Tree, walk
+from rco.core.pack import pack, pack_markdown
 from rco.prose import drain_queue
 from rco.prose.check import unknown_names
 from rco.prose.derive import (call_index, module_prose, name_words, params_and_return,
@@ -104,7 +104,7 @@ def test_module_prose_cites_only_tree_names(tmp_path):
         files = {p.relative_to(root).as_posix(): p.read_bytes()
                  for p in sorted(root.rglob("*")) if p.is_file() and "__pycache__" not in p.parts}
         repo, sha = fixture.make_repo(tmp_path / case, files)
-        from rco.forest import owns_of
+        from rco.core.forest import owns_of
         for t in build.build_map(repo, sha).trees:
             o = owns_of(t)
             text = module_prose(t, o.commands, o.tables, o.routes)

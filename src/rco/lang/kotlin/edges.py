@@ -8,7 +8,7 @@ from typing import Mapping
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
 from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _KT_ID = r"[A-Za-z_]\w*"
 _KT_MODS = ("public|private|protected|internal|open|abstract|final|sealed|data|enum|annotation|inner|"
@@ -40,7 +40,7 @@ def _kt_file_facts(text: str) -> tuple[str, tuple[str, ...], tuple[tuple[str, bo
         imps = tuple((re.sub(r"\s+", "", m.group("name")), bool(m.group("star")), m.group("alias") or "")
                      for m in _KT_IMPORT.finditer(code))
         return pk, tuple(sorted(n for n in names if n)), imps
-    from rco import memo
+    from rco.core import memo
     return memo.cached("kt_facts", text, compute)
 
 

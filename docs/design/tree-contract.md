@@ -58,7 +58,7 @@ to the pytest rule in `ci/test-select.toml`, so changing a fixture runs the
 tests. CI stays as it is: `pip install pytest`, then `pytest`. The
 `pythonpath` setting means CI never needs to pip-install rco.
 
-## 2. Data model (`rco/model.py`, frozen in step 1)
+## 2. Data model (`rco/core/model.py`, frozen in step 1)
 
 ```python
 from __future__ import annotations
@@ -160,7 +160,7 @@ shapes.
 change in `doc` alone is reported as `doc` and does not count as a finding
 (exit 0).
 
-## 3. Serialization and hashes (`rco/canon.py`)
+## 3. Serialization and hashes (`rco/core/canon.py`)
 
 ```python
 SCHEMA_TREE = "rco.tree/1"
@@ -197,7 +197,7 @@ bytes. Hashes are always computed without that trailing `\n`.
 
 ForestHash is Phase 2 and is not defined here.
 
-## 4. Modules (`rco/modules.py`)
+## 4. Modules (`rco/core/modules.py`)
 
 ```python
 def module_of(path: str) -> str    # package grain: the directory holding the file; root files -> "."
@@ -210,7 +210,7 @@ override file all come later (README Concepts / Module; the override format
 is still an open question). Every tracked file belongs to exactly one
 module, so the "file in no module" check passes by construction.
 
-## 5. Reading git (`rco/gitread.py`)
+## 5. Reading git (`rco/core/gitread.py`)
 
 All reads go through the git object store at a resolved SHA, never through
 the working tree, so a dirty checkout cannot change the output.
@@ -257,6 +257,11 @@ Registration is a fixed tuple. Phase 1 has no entry points, which keeps
 output independent of what is installed. Step 1 ships all four entries, so
 steps 2 to 4 only replace their own module. A stub has `version = "0"`
 and returns `[]`.
+
+- Applied (card 1372): `EXTRACTORS` is still one fixed tuple sorted by name.
+  It holds the four extractors above plus one extractor per language in
+  `rco.registry.LANGUAGES` (`rco/lang/<language>/extract.py`). The
+  `Extractor` protocol now lives in `rco/lang/spec.py`.
 
 Rules every extractor follows. Tests enforce them:
 
@@ -322,7 +327,7 @@ The Python sig depends on `ast.unparse`, so golden files are pinned to the
 CI Python (3.12). The tests check that output is byte-identical across two
 runs and on a reordered input, not across Python versions.
 
-## 7. Redaction (`rco/redact.py`)
+## 7. Redaction (`rco/core/redact.py`)
 
 ```python
 VERSION: str            # "0" in the step-1 stub; feeds ModuleHash via versions()
@@ -343,7 +348,7 @@ From redact VERSION 2 (step 5), `redact_text` also runs over FUNCTION and METHOD
 
 From redact VERSION 3, `redact_text` also runs over CLASS, FLAG, COLUMN and PROCEDURE sigs and the `decorators` attr, so a secret-shaped literal in a class keyword, a decorator call, a flag choices or metavar, a CHECK clause, or a routine parameter DEFAULT never reaches a Tree.
 
-## 8. Output contract (`rco/output.py`, `rco/cli.py`)
+## 8. Output contract (`rco/core/output.py`, `rco/cli.py`)
 
 ```python
 class Exit(IntEnum):
@@ -401,7 +406,7 @@ the module hash or the SHA does not match. When the file is an
 `rco.forest/1`, `rco check` compares that Forest's edges with the Forest
 computed from the code (`rco forest`) and reports `edge` findings. Findings are sorted by
 `(path, key, status)`. The self-test builds the map from
-`fixture.DRIFT_FILES` (a wheel-safe in-memory fixture in `src/rco/fixture.py`) and plants these errors: remove a flag, rename a
+`fixture.DRIFT_FILES` (a wheel-safe in-memory fixture in `src/rco/core/fixture.py`) and plants these errors: remove a flag, rename a
 column, change a sig, add a function, drop a module, and alter a
 module_hash. Every plant lands on a real node from the python, cli and
 sql extractors; there are no stand-in nodes (`rco.selftest/2` dropped the
@@ -504,7 +509,7 @@ Applied in 0.1.2 (bundled parsers for other languages):
 Applied in 0.2.0 (card 1362):
 
 - Applied: a `java` extractor (`rco/lang/java/extract.py`) on the same scanner
-  (`scan.py`, lang `java`: it also masks `"""` text blocks and char
+  (`engine.py`, lang `java`: it also masks `"""` text blocks and char
   literals). Declarations are read in order, so annotations, modifiers and
   one-line declarations work. Children: CLASS (`kind` is `class`,
   `interface`, `enum`, `record` or `annotation`; a record's components are
@@ -520,7 +525,7 @@ Applied in 0.2.0 (card 1362):
 Applied in 0.2.0 (card 1363):
 
 - Applied: a `csharp` extractor (`rco/lang/csharp/extract.py`) on the same scanner
-  (`scan.py`, lang `csharp`: it also masks verbatim `@"..."` strings, `"""`
+  (`engine.py`, lang `csharp`: it also masks verbatim `@"..."` strings, `"""`
   raw strings and preprocessor lines such as `#if`). Namespaces are
   flattened, both the block form and `namespace X;`; the first one is the
   SRCMODULE `namespace` attr. Children: CLASS (`kind` is `class`, `struct`,
@@ -538,7 +543,7 @@ Applied in 0.2.0 (card 1363):
 Applied in 0.2.0 (card 1364):
 
 - Applied: a `kotlin` extractor (`rco/lang/kotlin/extract.py`) on the same scanner
-  (`scan.py`, lang `kotlin`: nested block comments, strings with `${...}`
+  (`engine.py`, lang `kotlin`: nested block comments, strings with `${...}`
   templates, `"""` raw strings, and backtick names). Top-level functions and
   properties are children of the SRCMODULE (as in Go), whose `package` attr
   is the file's package line. Children: CLASS (`kind` is `class`,
@@ -558,7 +563,7 @@ Applied in 0.2.0 (card 1364):
 Applied in 0.2.0 (card 1365):
 
 - Applied: a `php` extractor (`rco/lang/php/extract.py`) on the same scanner
-  (`scan.py`, lang `php`: only the code between `<?php` and `?>` is read;
+  (`engine.py`, lang `php`: only the code between `<?php` and `?>` is read;
   `#` and `//` comments, heredocs and nowdocs, and `"` strings with
   `{$...}` are masked, while `#[...]` is an attribute). Top-level functions
   and constants are children of the SRCMODULE (as in Go), whose `namespace`

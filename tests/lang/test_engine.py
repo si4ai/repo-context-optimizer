@@ -7,7 +7,7 @@ from rco.lang.go.extract import GoExtractor
 from rco.lang.js.extract import JsExtractor
 from rco.lang.rust.extract import RustExtractor
 from rco.lang.sh.extract import ShellExtractor
-from rco.model import SourceFile
+from rco.core.model import SourceFile
 
 
 @pytest.mark.parametrize("ex,path", [(JsExtractor(), "x.ts"), (JsExtractor(), "x.js"),

@@ -1,5 +1,5 @@
 """Java spec: registration, test files and build files (rco.lang.java), card 1362."""
-from rco.affected import is_test
+from rco.ci.affected import is_test
 from rco.extract import EXTRACTORS
 from rco.lang.java.extract import JavaExtractor
 from rco.registry import lang_of

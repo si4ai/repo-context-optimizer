@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from rco.model import Kind, Tree, walk
+from rco.core.model import Kind, Tree, walk
 
 _BACKTICK = re.compile(r"`([^`\s]+)`")
 _CALL = re.compile(r"\b([A-Za-z_][\w.]*)\(\)")

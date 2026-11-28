@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from rco import canon, gitread
-from rco.forest_model import DEFAULT_POINTER, Prose, ProseSource
-from rco.model import Module, Tree
+from rco.core import canon, gitread
+from rco.core.forest_model import DEFAULT_POINTER, Prose, ProseSource
+from rco.core.model import Module, Tree
 from rco.prose.check import unknown_names
 from rco.prose.derive import DERIVED_PROMPT_VERSION, module_prose
 from rco.prose.mine import mine
@@ -62,7 +62,7 @@ def drain_queue(repo: Path, store: Store, name: str = DEFAULT_POINTER) -> int:
 
 def derived_prose(tree: Tree, tree_hash: str) -> Prose:
     """Prose derived from the Tree alone: what it defines and owns."""
-    from rco.forest import owns_of
+    from rco.core.forest import owns_of
     o = owns_of(tree)
     return Prose(module_prose(tree, o.commands, o.tables, o.routes), ProseSource.DERIVED,
                  tree_hash, prompt_version=DERIVED_PROMPT_VERSION)

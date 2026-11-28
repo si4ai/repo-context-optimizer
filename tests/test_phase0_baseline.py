@@ -95,7 +95,7 @@ def test_histogram_counts_each_value_once():
 def test_imports_and_extracts_without_resource(tmp_path, monkeypatch):
     import importlib.util
 
-    from rco import fixture
+    from rco.core import fixture
 
     monkeypatch.setitem(sys.modules, "resource", None)  # import resource raises ImportError
     path = Path(__file__).resolve().parent.parent / "tools" / "phase0_baseline.py"

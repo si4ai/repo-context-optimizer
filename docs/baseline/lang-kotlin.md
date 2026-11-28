@@ -1,8 +1,8 @@
 # Kotlin replay (card 1364)
 
-Method: `rco replay`'s per-commit measure (`rco.replay._one`), tiktoken
+Method: `rco replay`'s per-commit measure (`rco.measure.replay._one`), tiktoken
 `o200k_base`, budget 12000, non-merge code commits since 2026-11-01, at
-most 200 code files per commit. The files counted are `rco.meter.read_set`
+most 200 code files per commit. The files counted are `rco.measure.meter.read_set`
 (card 1359): without rco is the changed files, plus one import hop, plus the
 importers of a changed public signature; with rco is the pack plus the
 changed files. A skipped pack is a tie.

@@ -28,4 +28,4 @@ To pin: review `rco pin --for FILE`, then commit `rco pin --for FILE --format js
 
 ## CI
 
-The `drift_report` job runs `rco drift pins` on every PR and push (not in the merge queue, which re-checks the same head). The report goes to the job summary; drift adds a warning annotation and the job still passes. Only exit 2 or 3 fails the job. The repo pins its own frozen data model (`src/rco/model.py`) and output contract (`src/rco/output.py`).
+The `drift_report` job runs `rco drift pins` on every PR and push (not in the merge queue, which re-checks the same head). The report goes to the job summary; drift adds a warning annotation and the job still passes. Only exit 2 or 3 fails the job. The repo pins its own frozen data model (`src/rco/core/model.py`) and output contract (`src/rco/core/output.py`).

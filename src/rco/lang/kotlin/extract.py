@@ -21,7 +21,7 @@ from typing import ClassVar
 from rco.lang.brace import IDENT, block_end, find_term, skip_angles, skip_ws
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 KT_EXT = (".kt",)
 MODS = ("public", "private", "protected", "internal", "open", "abstract", "final", "sealed",

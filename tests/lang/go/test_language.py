@@ -1,6 +1,6 @@
 """Go spec: test files, build files and package scope (rco.lang.go)."""
-from rco.affected import is_infra, is_test
-from rco.edges import is_manifest
+from rco.ci.affected import is_infra, is_test
+from rco.core.edges import is_manifest
 from rco.registry import pick
 
 

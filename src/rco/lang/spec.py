@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar, Mapping, Protocol
 
 from rco.lang.facts import RepoFacts
-from rco.model import Node, SourceFile
+from rco.core.model import Node, SourceFile
 
 
 class Extractor(Protocol):

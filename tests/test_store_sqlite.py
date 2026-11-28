@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from rco.store import conformance as conf
-from rco import fixture
-from rco.forest_model import Prose, ProseSource
+from rco.core import fixture
+from rco.core.forest_model import Prose, ProseSource
 from rco.store import IndexRow, MemoryStore, NodeKind
 from rco.store.sqlite import DB_RELPATH, EXCLUDE_LINE, SqliteStore, open_repo_store
 

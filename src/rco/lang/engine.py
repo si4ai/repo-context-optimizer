@@ -59,8 +59,8 @@ def _line_comment_end(text: str, i: int, n: int, lang: str) -> int:
     return j
 
 def scan(text: str, lang: str) -> Scan:
-    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php" or "sh". A replay run caches it by text (rco.memo)."""
-    from rco import memo
+    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php" or "sh". A replay run caches it by text (rco.core.memo)."""
+    from rco.core import memo
     return memo.cached("scan", (text, lang), lambda: _scan(text, lang))
 
 

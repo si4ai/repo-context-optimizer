@@ -1,5 +1,5 @@
 """Kotlin spec: registration, test files and build files (rco.lang.kotlin), card 1364."""
-from rco.affected import is_test
+from rco.ci.affected import is_test
 from rco.extract import EXTRACTORS
 from rco.lang.kotlin.extract import KotlinExtractor
 from rco.registry import lang_of

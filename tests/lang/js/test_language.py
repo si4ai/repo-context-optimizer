@@ -1,6 +1,6 @@
 """JS/TS spec: test files, build files and manifests (rco.lang.js)."""
-from rco.affected import is_infra, is_test
-from rco.edges import is_manifest
+from rco.ci.affected import is_infra, is_test
+from rco.core.edges import is_manifest
 from rco.registry import lang_of, pick
 
 
