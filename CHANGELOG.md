@@ -53,7 +53,7 @@
   tests mirror the layout under `tests/lang/`, and
   `tests/test_layout_mirror.py` checks every module there has its test file.
   Output is byte-identical: the replay on three repos and every file's edges
-  and Tree on nine repos match the previous main
+  and Tree on nine repos match the previous main (#119, card 1372)
 
 ## 0.1.8 - 2026-11-27
 
