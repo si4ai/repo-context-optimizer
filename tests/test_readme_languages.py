@@ -1,15 +1,17 @@
-"""The README names every supported language in its Code contracts list."""
+"""The docs name every supported language: the Code contracts list and the support matrix."""
 from pathlib import Path
 
 from rco.registry import LANG_OF
 
-README = Path(__file__).resolve().parents[1] / "README.md"
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+CONCEPTS = DOCS / "design" / "concepts.md"
+MATRIX = DOCS / "support-matrix.md"
 NAME = {"js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
         "csharp": "C#", "php": "PHP", "sh": "shell"}
 
 
 def _code_contracts() -> str:
-    return next(ln for ln in README.read_text().splitlines() if ln.startswith("- **Code contracts:**"))
+    return next(ln for ln in CONCEPTS.read_text().splitlines() if ln.startswith("- **Code contracts:**"))
 
 
 def test_every_language_has_a_readme_name():
@@ -19,10 +21,18 @@ def test_every_language_has_a_readme_name():
 def test_every_supported_language_is_in_the_code_contracts_list():
     line = _code_contracts()
     for lang in sorted(set(LANG_OF.values())):
-        assert NAME[lang] in line, f"{NAME[lang]} is missing from the README Code contracts list"
+        assert NAME[lang] in line, f"{NAME[lang]} is missing from the Code contracts list in docs/design/concepts.md"
 
 
 def test_each_class_language_says_what_public_means():
     line = _code_contracts().split("(or the language's equivalent:", 1)[1]
     for lang in ("java", "csharp", "kotlin", "php", "rust", "go"):
         assert NAME[lang] in line, f"{NAME[lang]} has no public rule in the Code contracts list"
+
+
+def test_every_supported_language_is_in_the_support_matrix():
+    rows = [ln for ln in MATRIX.read_text().split("## Languages", 1)[1].split("\n## ", 1)[0].splitlines()
+            if ln.startswith("| ")]
+    first = " ".join(r.split("|")[1] for r in rows)
+    for lang in sorted(set(LANG_OF.values())):
+        assert NAME[lang] in first, f"{NAME[lang]} has no row in docs/support-matrix.md"

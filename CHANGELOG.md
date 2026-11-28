@@ -42,6 +42,16 @@
 
 ### changed
 
+- README rewritten as a product page: what rco saves and where it loses,
+  a 30-second start, a command table, a languages and repo-type summary and
+  how rco is built. The spec sections moved, text unchanged apart from heading levels and links, to
+  `docs/design/`; the per-command sections to `docs/commands.md`. New
+  `docs/support-matrix.md` and `docs/architecture.md` (with a layer
+  diagram). `tests/test_readme.py` caps the README at 150 lines, checks that
+  every `rco` command it names exists, and checks the links in these docs;
+  `tests/test_architecture.py` checks the architecture page against the
+  CLI and the source tree. The README ledger (`verify/validator`) now finds
+  its quotes in the moved docs too
 - Source layout, step 1 of 3 (card 1372): each language besides Python is a
   package under `rco/lang/<language>/` (its extractor, its import edge rule
   and a `LANGUAGE` spec with its test-file, build-file, call and reference

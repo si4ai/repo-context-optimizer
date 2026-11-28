@@ -1,0 +1,10 @@
+# Documentation
+
+- [Commands](commands.md): every command, its options and examples.
+- [Support matrix](support-matrix.md): languages and repo types, with measured token savings.
+- [Architecture](architecture.md): the layers and the modules behind each command.
+- [Guides](guide/adopting-rco.md): adopting rco, and running it with cloud agents.
+- [Design](design/): the spec. Concepts, fingerprints, the incremental update, the output contract and events log, secrets, storage backends, metrics, verification, the roadmap, open questions, merge planning, prior art and process.
+- [Baselines](baseline/): measurements and per-language replays.
+
+Older documents, code comments and cards say "the README" for sections that now live in `design/`. Concepts, Fingerprints, Incremental update, Output contract, Events log, Secrets, Storage backends, Metrics, Roadmap, Verification, Open questions, Merge planning, Prior art and Process are files in [design/](design/) with those names. "Just works" is [design/zero-config.md](design/zero-config.md). "Commands" is [commands.md](commands.md).
