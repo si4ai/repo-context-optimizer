@@ -51,7 +51,15 @@
   every `rco` command it names exists, and checks the links in these docs;
   `tests/test_architecture.py` checks the architecture page against the
   CLI and the source tree. The README ledger (`verify/validator`) now finds
-  its quotes in the moved docs too
+  its quotes in the moved docs too.
+  Follow-up from the wording review: the 0.1.8 figures say "within a
+  point"; SQL and PowerShell are marked not measured; the fallback
+  savings cell is "not measured"; sources A and B link to
+  `docs/baseline/v0.1.8-compare.md`; shipped versus partial is defined
+  by minority edge coverage plus thin savings; language replays in
+  `docs/baseline/` are "since 0.2.0"; a short glossary; the
+  architecture draft-history paragraph is gone; and the "no network"
+  claim names tiktoken's one-time encoding download.
 - Source layout, step 1 of 3 (card 1372): each language besides Python is a
   package under `rco/lang/<language>/` (its extractor, its import edge rule
   and a `LANGUAGE` spec with its test-file, build-file, call and reference

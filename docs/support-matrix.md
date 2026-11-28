@@ -12,6 +12,8 @@ What rco supports today, and what it saves an agent where that has been measured
 | planned | A card exists, no code yet. Target release 0.2.0. |
 | fallback | Not a supported language. The file shows by path only. |
 
+A language that ships in the released package is **shipped**, unless on the repo measured only a minority of its files have an import edge and savings stay thin, in which case it is **partial**. Rust is partial: 37 of 105 files on ripgrep (35%) have an edge, replay saved 10.4%, and half the commits are a skip or tie. JavaScript and TypeScript is shipped: 300 of 614 `.ts` files on vite (49%) have an edge, and replay saved 77.8% with 0 losses.
+
 **Token savings** are what `rco replay` reports: tokens an agent would read with rco versus without it, per commit, summed over the commits replayed (tiktoken `o200k_base`, budget 12000). "Without" is the changed files, the in-repo files they import (one hop), and the importers of any file whose public signature changed. It is an estimate, not a measurement of an agent. A commit where rco sends nothing counts as a tie, never a win. Anywhere the table says **not measured**, nobody has run a comparable replay, and no number is implied.
 
 ## Languages
@@ -34,7 +36,7 @@ What rco supports today, and what it saves an agent where that has been measured
 | C and C++ (card 1368) | planned | Header public declarations, best effort | not measured | none |
 | CSS (card 1369) | planned | Low value; an A/B comes first | not measured | none |
 | COBOL (card 1371) | planned | Fixed and free format, `COPY` and `CALL` edges | not measured | none |
-| Any other language | fallback | Path only | C: `rco replay` on redis exits 2, "no code commit to replay" | B |
+| Any other language | fallback | Path only. On redis (C), `rco replay` exits 2: no code commit to replay. | not measured | none |
 
 The four `on main` languages each have a replay recorded with their language PR. Those runs use their own commit sets, so they are linked, not copied here.
 
@@ -78,14 +80,16 @@ Savings are total tokens saved over the commits replayed. W/T/L is commits where
 | Wide modules, many imported files | Loses to aider's map at the same size on imported-file coverage: the-mill 2637 vs 3260 of 5353, transformers 29 vs 106 of 234, vite 62 vs 85 of 154 | A, B |
 | Commits that change a public signature | Call sites in the pack: this repo 100 of 157, the-mill 16 of 242. A grep for the changed names found 97 of 242 on the-mill | A |
 | Big repos | Slower per pack than aider's map: the-mill 6.35 s vs 2.5 s, django 16.6 s vs 5.1 s, transformers 73.1 s vs 36.4 s | A, B |
-| Savings against other tools at the same size | A tie. On commits where rco sends a pack, rco, aider's map at the same size and a ctags outline built on rco's graph save within 1 to 3 points of each other (the-mill 71.2%, 71.3%, 71.6%; transformers 86.8%, 86.9%, 86.3%) | A, B |
+| Savings against other tools at the same size | A tie. On commits where rco sends a pack, rco, aider's map at the same size and a ctags outline built on rco's graph save within a point of each other (the-mill 71.2%, 71.3%, 71.6%; transformers 86.8%, 86.9%, 86.3%) | A, B |
 | Cold-agent task success | not measured. No same-task comparison of an agent with and without rco has been run | none |
 
 ## Where the numbers come from
 
-- **A**: `rco replay --since 2026-11-01` on our own repos, rco 0.1.8 from PyPI, 2026-11-27. Every non-merge commit that touches code, at most 50 changed code files per commit, root and deletion-only commits skipped.
-- **B**: `rco replay --last 10` on shallow clones of public repos, heads as cloned on 2026-11-27, rco 0.1.8 from PyPI. Ten commits per repo is a small sample.
-- Comparison with aider's map, a ctags outline and grep: the same commits, the same 12000-token budget, tokens counted the same way for every tool. The ctags and grep baselines borrow rco's import graph and changed-name list, so they show what a cheap format can match once that work exists, not what those tools do alone.
+The raw per-repo figures are in [the 0.1.8 comparison](baseline/v0.1.8-compare.md).
+
+- **A**: `rco replay --since 2026-11-01` on our own repos, rco 0.1.8 from PyPI, 2026-11-27 (UTC-8). Every non-merge commit that touches code, at most 50 changed code files per commit, root and deletion-only commits skipped. See [source A](baseline/v0.1.8-compare.md#a-our-repos).
+- **B**: `rco replay --last 10` on shallow clones of public repos, heads as cloned on 2026-11-27 (UTC-8), rco 0.1.8 from PyPI. Ten commits per repo is a small sample. See [source B](baseline/v0.1.8-compare.md#b-outside-repos).
+- Comparison with aider's map, a ctags outline and grep: the same commits, the same 12000-token budget, tokens counted the same way for every tool. The ctags and grep baselines borrow rco's import graph and changed-name list, so they show what a cheap format can match once that work exists, not what those tools do alone. See [the comparison](baseline/v0.1.8-compare.md#comparison-with-aider-ctags-and-grep).
 - `none`: no measurement exists for that row.
 
 To measure your own repo, run `rco replay`. It prints the same figures for your history, and says so plainly when rco does not win.

@@ -81,13 +81,6 @@ The shared base is four small modules every layer may use:
 | `metrics` `summary`, `measure`, `check` | Token-efficiency metrics per PR | `metrics` (which uses `imports`, `diff`, `registry`) |
 | `metrics` `bypass` | Lists code commits with no pack run before them | `bypass` (which uses `affected`, `update`; it reads the events file that `events` writes) |
 
-The check against the code at the commit this page was written for found four differences from the first draft of this table:
-
-- The count is 16 top-level commands, not 18. With `metrics` counted as its four subcommands it would be 19.
-- `update` does not call `prose` itself. `cli.py` drains the prose queue after `update` returns.
-- `bypass` does not import `events`. It reads the events file that `events` writes.
-- `tree` has no module of its own. `cli.py` calls `build` and prints the result through `render`.
-
 `tests/test_architecture.py` fails if a command is missing from this table, or if a module named in the last column no longer exists, so the page cannot quietly go stale.
 
 ## What changes next
