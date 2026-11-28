@@ -53,6 +53,9 @@ tests/golden/<name>.json       expected canonical Map JSON per fixture
 docs/design/tree-contract.md   this file
 ```
 
+This list is where step 1 put each file. Card 1372 moved them later: the note
+under Ownership gives the new homes.
+
 Step 1 also adds `pyproject.toml`, `tests/fixtures/**` and `tests/golden/**`
 to the pytest rule in `ci/test-select.toml`, so changing a fixture runs the
 tests. CI stays as it is: `pip install pytest`, then `pytest`. The
@@ -236,7 +239,7 @@ def default_branch(repo: Path) -> str                 # refs/remotes/origin/HEAD
 - Every git call sets `LC_ALL=C` and `GIT_CONFIG_NOSYSTEM=1`, and uses
   `-c core.quotepath=off`.
 
-## 6. Extractor plugin interface (`rco/extract/`)
+## 6. Extractor plugin interface (`rco/extract.py`)
 
 ```python
 from typing import ClassVar, Protocol
@@ -259,13 +262,13 @@ steps 2 to 4 only replace their own module. A stub has `version = "0"`
 and returns `[]`.
 
 - Applied (card 1372): `EXTRACTORS` is still one fixed tuple sorted by name.
-  It holds the four extractors above plus one extractor per language in
-  `rco.registry.LANGUAGES` (`rco/lang/<language>/extract.py`). The
-  `Extractor` protocol now lives in `rco/lang/spec.py`. Since step 3 the
-  list is `rco/extract.py`: Python is a registry language like the others,
-  so `rco/lang/python/` holds the Python, routes and CLI extractors
-  (`extract.py`, `routes.py`, `cli.py`), and the SQL extractor is
-  `rco/lang/sql/extract.py`. Names, versions and order are unchanged.
+  It holds the SQL extractor plus every registry language's extractors
+  (Python brings python, routes and cli), each in
+  `rco/lang/<language>/extract.py`. The `Extractor` protocol now lives in
+  `rco/lang/spec.py`. Since step 3 the list is `rco/extract.py`; the Python,
+  routes and CLI extractors are `rco/lang/python/{extract,routes,cli}.py`
+  and the SQL extractor is `rco/lang/sql/extract.py`. Names, versions and
+  order are unchanged.
 
 Rules every extractor follows. Tests enforce them:
 
@@ -456,7 +459,8 @@ The paths above are where each step put its files. Card 1372 later moved
 them: the extractors into `src/rco/lang/python/` and `src/rco/lang/sql/`
 (tests in `tests/lang/python/` and `tests/lang/sql/`), the other modules
 into `src/rco/core/`, `src/rco/ci/` and `src/rco/measure/`, and each
-command's run into `src/rco/commands/`.
+command (its arguments and its run) into `src/rco/commands/`, with `src/rco/cli.py`
+only routing.
 
 Changing a frozen type in `model.py` or `canon.py` is a step-1 follow-up
 PR, and the change must go to every open step first. Golden files under

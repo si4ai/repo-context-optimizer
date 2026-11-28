@@ -77,13 +77,33 @@ def _load(path: Path, name: str):
     return mod
 
 
+def _own_nodes() -> list[Node]:
+    """rco's CLI as the extractor reads it: the root in cli.py, each command's own parser in its file."""
+    out: list[Node] = []
+    for path in [ROOT / "src" / "rco" / "cli.py", *sorted((ROOT / "src" / "rco" / "commands").glob("*.py"))]:
+        rel = path.relative_to(ROOT).as_posix()
+        out += EX.extract(SourceFile(rel, "0" * 40, path.read_bytes()))
+    return out
+
+
+def _merged(nodes: list[Node]) -> list[Node]:
+    """One node per command: cli.py names every command it adds with parents (a computed name, or
+    a command whose arguments are in its file), so a node with a non-literal path is dropped and
+    the flags of a command found in two files are joined."""
+    by: dict[str, list[Node]] = {}
+    for n in nodes:
+        if "{" not in n.name:
+            by.setdefault(n.name, []).append(n)
+    return [Node(Kind.COMMAND, name, ns[0].path, children=tuple(c for n in ns for c in n.children))
+            for name, ns in sorted(by.items())]
+
+
 def test_rco_own_cli_matches_its_live_parser():
     from rco import cli
-    path = ROOT / "src" / "rco" / "cli.py"
-    nodes = EX.extract(SourceFile("src/rco/cli.py", "0" * 40, path.read_bytes()))
+    nodes = _merged(_own_nodes())
     _assert_parity(cli.make_parser(), nodes)
     tree = _by_name(nodes)
-    assert {"rco", "rco tree", "rco check", "rco diff"} <= set(tree)
+    assert {"rco", "rco tree", "rco check", "rco diff", "rco metrics measure"} <= set(tree)
     out = _by_name(tree["rco diff"].children)["--out"]
     assert out.sig == "type=Path" and dict(out.attrs) == {"default": "None"}
 

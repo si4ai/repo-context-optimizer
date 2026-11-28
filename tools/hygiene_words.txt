@@ -945,3 +945,7 @@ sorted
 starred
 subscript
 tuple
+# card 1372 step 3 follow-up
+absolute
+ownership
+specs
