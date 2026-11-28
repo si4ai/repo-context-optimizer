@@ -48,7 +48,7 @@ def test_redacts_readme_list(raw, want):
     "commit 0123456789abcdef0123456789abcdef01234567",
     "HttpServerV2HandlerFactory",
     "test_skeleton_registry_2026",
-    "src/rco/extract/__init__.py",
+    "src/rco/lang/python/__init__.py",
     "repo-context-optimizer-phase-one",
     "/home/<user>/x and /home/$USER/y",
     "bot@example.com and x@users.noreply.github.com",

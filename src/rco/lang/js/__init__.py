@@ -20,7 +20,7 @@ def is_test(parts: list[str]) -> bool:
 
 LANGUAGE = Language(
     name="js", exts=JS_EXT, extractor=JsExtractor(), index=index, edges=_js,
-    manifests=("package.json",), is_test=is_test,
+    manifests=("package.json",), root_manifests=("package.json",), is_test=is_test,
     build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
     decls=(r"function\s*\*?\s*{n}\s*[(<]",
            r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",

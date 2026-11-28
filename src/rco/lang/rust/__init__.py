@@ -18,6 +18,6 @@ def is_test(parts: list[str]) -> bool:  # cargo integration tests: <crate>/tests
 
 LANGUAGE = Language(
     name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=index, edges=_rs,
-    manifests=("Cargo.toml",), is_test=is_test, build_files=("Cargo.toml", "Cargo.lock"),
+    manifests=("Cargo.toml",), root_manifests=("Cargo.toml",), is_test=is_test, build_files=("Cargo.toml", "Cargo.lock"),
     decls=(r"\bfn\s+{n}\b",), fn_words={"rust": "fn "}, member_sep=r"(?:\.|::)",
 )

@@ -66,7 +66,7 @@ def public_contract(path: str, data: bytes | None) -> frozenset[tuple]:
     if not data:
         return frozenset()
     from rco.core import build
-    from rco.extract.python import is_public
+    from rco.lang.common import is_public
     from rco.core.model import Kind, SourceFile
 
     containers = {Kind.FILE, Kind.PYMODULE, Kind.SRCMODULE}
@@ -165,9 +165,10 @@ def call_site_in_pack(pack_text: str, importer_path: str, name: str) -> bool:
     """
     if not pack_text or name not in pack_text:
         return False
+    from rco.registry import drop_dotted_ext
     hints = [
         importer_path,
         importer_path.rsplit("/", 1)[-1],
-        importer_path.replace("/", ".").removesuffix(".py"),
+        drop_dotted_ext(importer_path.replace("/", ".")),
     ]
     return any(h and h in pack_text for h in hints)

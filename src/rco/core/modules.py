@@ -22,6 +22,7 @@ skipped with a note, never an error.
 from __future__ import annotations
 
 import json
+import functools
 import re
 import tomllib
 from dataclasses import dataclass
@@ -31,8 +32,13 @@ from typing import Iterable, Mapping
 from rco.core.model import Module
 
 OVERRIDE_FILE = "rco.toml"
-JS_EXT = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")
-MANIFESTS: dict[str, tuple[str, ...]] = {"package.json": JS_EXT, "Cargo.toml": (".rs",)}
+
+
+@functools.cache
+def _manifests() -> dict[str, tuple[str, ...]]:
+    """Manifest name -> the suffixes of the files its directory owns (each language's root_manifests)."""
+    from rco.registry import LANGUAGES  # here: the languages import this module
+    return {m: lang.exts for lang in LANGUAGES for m in lang.root_manifests}
 
 
 def dir_of(path: str) -> str:
@@ -155,7 +161,7 @@ def _is_root(name: str, raw: bytes) -> bool:
 def manifest_paths(paths: Iterable[str]) -> list[str]:
     """Paths whose bytes layout_from needs: the override file and every manifest."""
     return sorted(p for p in paths
-                  if p == OVERRIDE_FILE or PurePosixPath(p).name in MANIFESTS)
+                  if p == OVERRIDE_FILE or PurePosixPath(p).name in _manifests())
 
 
 def layout_from(files: Mapping[str, bytes]) -> Layout:
@@ -165,10 +171,11 @@ def layout_from(files: Mapping[str, bytes]) -> Layout:
     if OVERRIDE_FILE in files:
         rules, notes = _rules(files[OVERRIDE_FILE])
     roots = []
+    manifests = _manifests()
     for p in sorted(files):
         name = PurePosixPath(p).name
-        if name in MANIFESTS and _is_root(name, files[p]):
-            roots.append((dir_of(p), MANIFESTS[name], name))
+        if name in manifests and _is_root(name, files[p]):
+            roots.append((dir_of(p), manifests[name], name))
     return Layout(rules, tuple(roots), tuple(sorted(notes)))
 
 

@@ -33,7 +33,7 @@ from typing import Iterable, Mapping
 
 from rco.lang.engine import scan
 from rco.core.model import CONTAINERS, Kind, Map, qualname
-from rco.registry import lang_of, pick
+from rco.registry import dotted_index, is_dotted, lang_of, nocase, pick
 
 SYMBOL_KINDS = frozenset({Kind.CLASS, Kind.FUNCTION, Kind.METHOD, Kind.FIELD, Kind.CONSTANT})
 
@@ -99,7 +99,7 @@ class _PyFile:
         self.index = index
 
     def _bind(self, imports: list[ast.AST]) -> None:
-        from rco.core.imports import _package_of
+        from rco.registry import package_of
         index = self.index
         for st in imports:  # imports anywhere in the file bind file-wide
             if isinstance(st, ast.Import):
@@ -109,7 +109,7 @@ class _PyFile:
                         self.mods[a.asname or a.name] = hit
             elif isinstance(st, ast.ImportFrom):
                 if st.level:
-                    pkg = _package_of(self.path)
+                    pkg = package_of(self.path)
                     up = st.level - 1
                     if up > len(pkg):
                         continue
@@ -291,7 +291,7 @@ def _src_refs(path: str, data: bytes, targets: Iterable[Target]) -> dict[Target,
     text = data.decode("utf-8", errors="replace")
     code = scan(text, lang).code
     starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
-    flags = re.I if path.lower().endswith((".ps1", ".psm1")) else 0
+    flags = re.I if nocase(path) else 0
     out: dict[Target, set[int]] = defaultdict(set)
     for t in targets:
         if "." in t.qn:
@@ -325,7 +325,7 @@ def references(targets: Iterable[Target], m: Map, sources: Mapping[str, bytes],
     (a removed symbol) still resolve through `from M import name`.
     in_files limits which files are searched (default: all of sources).
     """
-    from rco.core.imports import _dotted_index, file_graph
+    from rco.core.imports import file_graph
     want = set(targets)
     if not want:
         return {}
@@ -335,24 +335,24 @@ def references(targets: Iterable[Target], m: Map, sources: Mapping[str, bytes],
         defs.setdefault(t.path, {}).setdefault(t.qn, (Kind.FUNCTION, ""))
     files = sorted(set(in_files) if in_files is not None else set(sources))
     hits: dict[Target, set[tuple[str, int]]] = defaultdict(set)
-    py_t = {t for t in want if t.path.endswith(".py")}
-    src_t = {t for t in want if lang_of(t.path)}
+    py_t = {t for t in want if is_dotted(t.path)}
+    src_t = {t for t in want if lang_of(t.path) and not is_dotted(t.path)}
     if py_t:
-        index = _dotted_index([p for p in sources if p.endswith(".py")])
+        index = dotted_index(list(sources))
         needles = {t.qn.rsplit(".", 1)[-1].encode() for t in py_t}
         for p in files:  # a file that never spells a target's name cannot reference it
-            if p.endswith(".py") and p in sources and any(n in sources[p] for n in needles):
+            if is_dotted(p) and p in sources and any(n in sources[p] for n in needles):
                 for t, lines in _py_refs(p, sources[p], defs, index, types, py_t).items():
                     hits[t].update((p, ln) for ln in lines)
     if src_t:
-        lang_src = {p: d for p, d in sources.items() if not p.endswith(".py")}
+        lang_src = {p: d for p, d in sources.items() if not is_dotted(p)}
         g = graph if graph is not None else file_graph(sorted(sources), lang_src)
         importers: dict[str, set[str]] = defaultdict(set)
         for src, tgts in g.items():
             for d in tgts:
                 importers[d].add(src)
         for p in files:
-            if not lang_of(p) or p not in sources:
+            if not lang_of(p) or is_dotted(p) or p not in sources:
                 continue
             mine = [t for t in src_t if lang_of(t.path) == lang_of(p) and (
                     p == t.path or p in importers.get(t.path, ())

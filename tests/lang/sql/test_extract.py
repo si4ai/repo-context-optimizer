@@ -3,15 +3,13 @@ import os
 import random
 from pathlib import Path
 
-import pytest
-
 from rco.ci import check
 from rco.core import build, canon, fixture
-from rco.extract.sql import SqlExtractor
+from rco.lang.sql.extract import SqlExtractor
 from rco.core.model import Kind, Node, SourceFile, walk
 
 EX = SqlExtractor()
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parents[2]
 CASE = "sql_basic"
 
 

@@ -30,6 +30,7 @@ class RepoFacts:
     php_psr4: tuple[tuple[str, str], ...] = ()  # (namespace prefix with \\, directory), longest first
     php_decls: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # fq class or function -> files
     php_shorts: frozenset[str] = frozenset()  # the last segment of every php_decls key
+    py_index: Mapping[str, str] = field(default_factory=dict)  # dotted Python module -> path
 
 
 def _norm(path: str) -> str | None:

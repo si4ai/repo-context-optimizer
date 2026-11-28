@@ -18,6 +18,14 @@ def test_a_spec_is_frozen_and_every_language_fills_the_required_algorithms():
         lang.name = "x"  # type: ignore[misc]
     for lang in LANGUAGES:
         assert isinstance(lang, Language) and lang.exts and all(e.startswith(".") for e in lang.exts)
-        assert callable(lang.index) and callable(lang.edges) and callable(lang.is_test)
+        assert callable(lang.index) and callable(lang.is_test)
+        assert (lang.edges is None) != (lang.byte_edges is None), lang.name
+        if lang.dotted:  # names resolve by module path, not by declaration words
+            assert lang.module_name and lang.module_index and lang.package_of, lang.name
+            continue
         assert lang.decls and all("{n}" in d for d in lang.decls)
         assert lang.fn_words, lang.name
+
+
+def test_exactly_one_language_is_dotted():
+    assert [lang.name for lang in LANGUAGES if lang.dotted] == ["python"]

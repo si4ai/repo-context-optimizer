@@ -19,6 +19,11 @@ from rco.core.model import Kind, Node, SourceFile
 VALUE_MAX = 80
 
 
+def is_public(name: str) -> bool:
+    """A name with no leading underscore, or a dunder: part of the public contract."""
+    return not name.startswith("_") or (name.startswith("__") and name.endswith("__"))
+
+
 def _text(src: SourceFile) -> str:
     return src.data.decode("utf-8-sig", errors="replace")
 

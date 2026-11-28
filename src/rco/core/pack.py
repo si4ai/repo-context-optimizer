@@ -292,10 +292,10 @@ def _measure(p: Pack, label: str) -> int:
 
 
 def _code_sources(repo: Path, sha: str) -> dict[str, bytes]:
-    """Bytes of every Python or bundled-language file at sha, for the call index."""
+    """Bytes of every registry-language file at sha, for the call index."""
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (e.path.endswith(".py") or lang_of(e.path))]
+            and lang_of(e.path)]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return {e.path: data[e.blob] for e in ents}
 

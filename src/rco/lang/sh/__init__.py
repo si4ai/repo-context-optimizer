@@ -27,4 +27,5 @@ LANGUAGE = Language(
     name="sh", exts=SH_EXT, extractor=ShellExtractor(), index=index, edges=_sh_edges,
     decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=calls,
     fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
+    nocase_exts=(".ps1", ".psm1"),
 )

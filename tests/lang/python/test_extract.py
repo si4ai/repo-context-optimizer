@@ -1,5 +1,5 @@
 """Python extractor: shapes per the contract table, purity, parse errors."""
-from rco.extract.python import PythonExtractor, module_name
+from rco.lang.python.extract import PythonExtractor, module_name
 from rco.core.model import Kind, Node, SourceFile
 
 EX = PythonExtractor()
@@ -16,7 +16,7 @@ def _child(n: Node, name: str) -> Node:
 
 
 def test_module_name():
-    assert module_name("src/rco/extract/__init__.py") == "rco.extract"
+    assert module_name("src/rco/lang/python/__init__.py") == "rco.lang.python"
     assert module_name("tools/x.py") == "tools.x"
     assert module_name("setup.py") == "setup"
 

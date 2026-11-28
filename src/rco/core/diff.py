@@ -184,12 +184,11 @@ def compare(base: Map, head: Map) -> tuple[tuple[str, Op, _Entry, _Entry | None]
 # ------------------------------------------------------------ callers
 
 def code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> dict[str, bytes]:
-    """path -> bytes of every code file (Python and the bundled languages) plus manifests."""
+    """path -> bytes of every code file (every registry language) plus manifests."""
     from rco.core.edges import is_manifest
     from rco.registry import lang_of
     ents = [e for e in entries if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (e.path.endswith(".py") or lang_of(e.path)
-                 or is_manifest(e.path))]
+            and (lang_of(e.path) or is_manifest(e.path))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return {e.path: data[e.blob] for e in ents}
 

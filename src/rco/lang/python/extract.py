@@ -15,13 +15,10 @@ from pathlib import PurePosixPath
 from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
+from rco.lang.common import is_public
 
 DEFAULT_MAX = 40   # a default longer than this, or not a literal, becomes ...
 VALUE_MAX = 80     # same for constant and field values
-
-
-def is_public(name: str) -> bool:
-    return not name.startswith("_") or (name.startswith("__") and name.endswith("__"))
 
 
 def module_name(path: str) -> str:

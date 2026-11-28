@@ -36,7 +36,7 @@ import re
 from pathlib import PurePosixPath
 from typing import ClassVar, Iterator
 
-from rco.extract.python import first_doc_line
+from rco.lang.python.extract import first_doc_line
 from rco.core.model import Kind, Node, SourceFile
 
 VERBS = ("get", "post", "put", "patch", "delete", "head", "options", "trace")

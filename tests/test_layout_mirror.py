@@ -1,14 +1,15 @@
 """tests/ mirrors src/rco: every module of a moved package has its tests (card 1372).
 
-The rule: src/rco/<dir>/<name>.py is tested in tests/<dir>/test_<name>.py or
-in tests/<dir>/test_<name>_<topic>.py. A topic file does not count for a
-shorter stem when that full name is itself a module in the same package
+The rule: src/rco/<dir>/<name>.py is tested in tests/<dir>/test_<name>.py.
+More tests may sit in tests/<dir>/test_<name>_<topic>.py, but a topic file
+never stands in for test_<name>.py, and it does not count for a shorter
+stem when that full name is itself a module in the same package
 (test_forest_model.py covers forest_model.py, not forest.py). A language
 package's __init__.py (its LANGUAGE spec) is tested in
 tests/<dir>/test_language.py; an __init__.py that holds only a docstring
-needs no test. MIRRORED lists the packages moved so far; each step of
-card 1372 adds its own. EXEMPT names a module with no tests of its own,
-and why.
+needs no test. Every package and module directly under src/rco is in
+MIRRORED or TOP_LEVEL, or in UNMIRRORED with the reason. EXEMPT names a
+module with no tests of its own, and why.
 """
 import ast
 import sys
@@ -20,8 +21,15 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "rco"
 TESTS = ROOT / "tests"
 
-MIRRORED = ("lang", "core", "measure", "ci")  # packages under src/rco whose modules must have tests
-TOP_LEVEL = ("registry.py",)  # modules directly under src/rco moved by card 1372
+MIRRORED = ("ci", "commands", "core", "lang", "measure")  # packages under src/rco whose modules must have tests
+TOP_LEVEL = ("cli.py", "extract.py", "init.py", "notice_heads.py", "notice_report.py",
+             "registry.py")  # modules directly under src/rco, tested in tests/test_<name>.py
+UNMIRRORED: dict[str, str] = {  # directly under src/rco and not mirrored, and why
+    "__init__.py": "the version string only",
+    "__main__.py": "two lines that call cli.main; tests/test_wheel_smoke.py runs it",
+    "prose": "not moved by card 1372; tested in tests/test_prose_*.py",
+    "store": "not moved by card 1372; tested in tests/test_store_sqlite.py",
+}
 EXEMPT: dict[str, str] = {}  # "pkg/module.py": "why it has no test file of its own"
 
 
@@ -53,6 +61,10 @@ def _sibling_stems(rel: str) -> set[str]:
     return out
 
 
+def _required(rel: str) -> Path:
+    return TESTS / Path(rel).parent / f"test_{_stem(rel)}.py"
+
+
 def _tests_for(rel: str) -> list[Path]:
     d = TESTS / Path(rel).parent
     stem = _stem(rel)
@@ -68,9 +80,20 @@ def _tests_for(rel: str) -> list[Path]:
 
 
 def test_every_mirrored_module_has_its_tests_or_a_documented_exemption():
-    missing = [f"{m} -> tests/{Path(m).parent.as_posix()}/test_{_stem(m)}.py" for m in _modules()
-               if m not in EXEMPT and not _tests_for(m)]
+    missing = [f"{m} -> {_required(m).relative_to(TESTS.parent).as_posix()}" for m in _modules()
+               if m not in EXEMPT and not _required(m).is_file()]
     assert not missing, "add the test file or an EXEMPT entry with the reason:\n" + "\n".join(missing)
+
+
+def test_the_mirrored_set_is_pinned_and_covers_all_of_src_rco():
+    assert MIRRORED == ("ci", "commands", "core", "lang", "measure")
+    assert TOP_LEVEL == ("cli.py", "extract.py", "init.py", "notice_heads.py", "notice_report.py",
+                         "registry.py")
+    here = {p.name for p in SRC.iterdir()
+            if p.suffix == ".py" or (p.is_dir() and (p / "__init__.py").is_file())}
+    listed = set(MIRRORED) | set(TOP_LEVEL) | set(UNMIRRORED)
+    assert here == listed, f"new: {sorted(here - listed)}; gone: {sorted(listed - here)}"
+    assert all(why.strip() for why in UNMIRRORED.values())
 
 
 def test_exemptions_name_real_modules_with_a_reason():
@@ -125,6 +148,28 @@ def test_a_longer_module_stem_does_not_cover_the_shorter_one(tmp_path, monkeypat
     assert [t.name for t in _tests_for("core/forest_model.py")] == ["test_forest_model.py"]
     with pytest.raises(AssertionError):
         test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
+
+
+def test_a_topic_file_does_not_stand_in_for_the_module_test(tmp_path, monkeypatch):
+    # deleting tests/measure/test_replay.py while test_replay_accounting.py stays must fail (M7)
+    src = tmp_path / "src" / "rco" / "measure"
+    tests = tmp_path / "tests" / "measure"
+    src.mkdir(parents=True)
+    tests.mkdir(parents=True)
+    (src / "__init__.py").write_text('"""Doc only."""\n')
+    (src / "replay.py").write_text("X = 1\n")
+    (tests / "__init__.py").write_text("")
+    (tests / "test_replay_accounting.py").write_text("def test_ok():\n    assert True\n")
+    me = sys.modules[__name__]
+    monkeypatch.setattr(me, "SRC", tmp_path / "src" / "rco")
+    monkeypatch.setattr(me, "TESTS", tmp_path / "tests")
+    monkeypatch.setattr(me, "MIRRORED", ("measure",))
+    monkeypatch.setattr(me, "TOP_LEVEL", ())
+    assert [t.name for t in _tests_for("measure/replay.py")] == ["test_replay_accounting.py"]
+    with pytest.raises(AssertionError):
+        test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
+    (tests / "test_replay.py").write_text("def test_ok():\n    assert True\n")
+    test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
 
 
 def test_src_path_strings_in_tests_name_files_that_exist():

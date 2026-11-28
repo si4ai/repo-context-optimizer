@@ -24,7 +24,7 @@ from rco.core.forest_model import PROSE_CAP
 from rco.lang.engine import find_open, match_brace, scan
 from rco.core.model import CONTAINERS, Kind, Node, Tree
 from rco.prose.mine import cap
-from rco.registry import lang_of, pick
+from rco.registry import DOTTED, dotted_index, is_dotted, lang_of, nocase, package_of, pick
 
 DERIVED_PROMPT_VERSION = "derived/1"
 LIST_MAX = 4  # names per list before "+N more"
@@ -164,7 +164,7 @@ def module_prose(tree: Tree, commands: Iterable[str] = (), tables: Iterable[str]
 
     def visit(n: Node) -> None:
         if n.kind in CONTAINERS:
-            langs.add(dict(n.attrs).get("lang", "python") if n.kind is Kind.SRCMODULE else "python")
+            langs.add(dict(n.attrs).get("lang", DOTTED.name) if n.kind is Kind.SRCMODULE else DOTTED.name)
             for c in n.children:
                 visit(c)
         elif n.kind is Kind.CLASS:
@@ -277,7 +277,6 @@ def _py_calls(path: str, data: bytes, defs: Mapping[str, set[str]],
     module; `self.m()` and `cls.m()` within the same class. A method call
     on any other receiver is not resolved, so it is not counted.
     """
-    from rco.core.imports import _package_of
     got_facts = _py_call_facts(path, data)
     if got_facts is None:
         return {}
@@ -294,7 +293,7 @@ def _py_calls(path: str, data: bytes, defs: Mapping[str, set[str]],
             return
         _, level, module, aliases = st
         if level:
-            pkg = _package_of(path)
+            pkg = package_of(path)
             up = level - 1
             if up > len(pkg):
                 return
@@ -345,7 +344,7 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
     if not lang:
         return {}
     s = scan(data.decode("utf-8-sig", errors="replace"), lang)
-    flags = re.M | (re.I if path.endswith(".ps1") else 0)
+    flags = re.M | (re.I if nocase(path) else 0)
     wanted = sorted({qn.rsplit(".", 1)[-1] for qn in fn_names}, key=lambda x: (-len(x), x))
     if not wanted:
         return {}
@@ -394,7 +393,6 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
     complete; files that cannot mention a focus name are skipped (same result for
     those symbols, less work).
     """
-    from rco.core.imports import _dotted_index
     defs: dict[str, set[str]] = {}
     for t in trees:
         for path, qns in _defs(t).items():
@@ -409,11 +407,11 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         rx = re.compile(b"|".join(re.escape(n.encode()) for n in names)) if names else None
         keep = {p for p in sources
                 if p in fdefs or (rx is not None and rx.search(sources[p]) is not None)}
-    index = _dotted_index([p for p in sources if p.endswith(".py")])
+    index = dotted_index(list(sources))
     # non-Python bare names resolve to the same file first, else to a unique definer
     by_name: dict[str, set[Sym]] = {}
     for path, qns in defs.items():
-        if path.endswith(".py"):
+        if is_dotted(path):
             continue
         for qn in qns:
             if "." not in qn:
@@ -423,7 +421,7 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         if path not in defs or (keep is not None and path not in keep):
             continue
         data = sources[path]
-        if path.endswith(".py"):
+        if is_dotted(path):
             per = _py_calls(path, data, defs, index)
         else:
             raw = _src_calls(path, data, [q for q in defs[path]])

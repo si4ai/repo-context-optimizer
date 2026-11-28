@@ -91,7 +91,7 @@ def counter() -> tuple[str, Callable[[str], int]]:
 
 def _is_code(path: str) -> bool:
     from rco.registry import lang_of
-    return path.endswith(".py") or bool(lang_of(path))
+    return bool(lang_of(path))
 
 
 def _interface_paths(changed: Sequence[str], base_blobs: Mapping[str, bytes],
@@ -166,7 +166,7 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
     changed = changed_paths(gitread.ls_tree(repo, base_sha),
                             gitread.ls_tree(repo, head_sha))
     def _code_and_graph(entries: dict[str, str]) -> tuple[dict[str, bytes], dict]:
-        code_paths = [p for p in entries if p.endswith(".py") or lang_of(p)]
+        code_paths = [p for p in entries if lang_of(p)]
         raw_code = gitread.read_blobs(repo, (entries[p] for p in code_paths))
         code = {p: raw_code[entries[p]] for p in code_paths}
         return code, file_graph(sorted(entries), code)

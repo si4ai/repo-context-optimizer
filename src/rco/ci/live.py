@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 from rco.ci.check import Finding
-from rco.extract.sql import SqlExtractor
+from rco.lang.sql.extract import SqlExtractor
 from rco.core.model import Kind, Map, Node, SourceFile
 from rco.core.output import Exit, UsageError
 
