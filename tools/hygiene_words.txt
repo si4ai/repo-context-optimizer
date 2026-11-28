@@ -928,3 +928,7 @@ strongly
 turn
 uses
 verification
+# card 1372 step 3
+emit
+lambda
+namespace

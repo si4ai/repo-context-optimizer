@@ -575,3 +575,15 @@ class PackReport:
 
     def exit_code(self) -> Exit:
         return Exit.FINDINGS if self.pack.stale else Exit.OK
+
+
+def event_fields(p: Pack) -> dict:
+    """Pack token fields for the events line (card 1351)."""
+    used = int(p.used)
+    budget = int(p.budget)
+    return {
+        "pack_tokens": used,
+        "pack_budget": budget,
+        "pack_skipped": any(n in p.notes for n in NOOP_NOTES),
+        "pack_overrun": max(0, used - budget),
+    }

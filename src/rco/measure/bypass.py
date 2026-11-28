@@ -186,3 +186,13 @@ def bypass(repo: Path, events: list[Event], commits: list[Commit], window_s: int
                     break
         checked.append(Checked(c.sha, len(c.files), run is not None, run))
     return BypassReport(window_s, sum(1 for e in events if e.cmd == "pack"), bad_lines, tuple(checked), strict)
+
+
+def check_window(base: str | None, days: int | None, window_min: int) -> None:
+    """The bypass flags that cannot go together, as usage errors."""
+    if days is not None and base:
+        raise UsageError("bypass takes --base or --days, not both")
+    if days is not None and days < 1:
+        raise UsageError("--days must be at least 1")
+    if window_min < 0:
+        raise UsageError("--window-min must not be negative")

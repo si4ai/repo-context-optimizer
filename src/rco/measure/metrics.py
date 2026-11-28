@@ -428,3 +428,13 @@ def check_file(path: Path) -> Exit:
     for b in bad:
         note(f"{path}: {b}")
     return Exit.FINDINGS if bad else Exit.OK
+
+
+def read_pack(path: str | None) -> str:
+    """The rco pack markdown given to metrics measure --pack; "" without one."""
+    if not path:
+        return ""
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except OSError as e:
+        raise UsageError(f"unreadable pack {path}: {e}") from None

@@ -181,3 +181,16 @@ def layout_at(repo, sha: str, entries=None) -> Layout:
     paths = manifest_paths(want)
     data = gitread.read_blobs(repo, [want[p].blob for p in paths])
     return layout_from({p: data[want[p].blob] for p in paths})
+
+
+def unmatched_for(repo, sha: str | None, for_paths) -> list[str]:
+    """The --for paths no module at sha owns (all of them when the repo has no commit)."""
+    if not for_paths:
+        return []
+    if sha is None:
+        return list(for_paths)
+    from rco.core import gitread
+    layout = layout_at(repo, sha)
+    known = {layout.module_of(e.path) for e in gitread.ls_tree(repo, sha)
+             if e.mode != gitread.MODE_SUBMODULE}
+    return [p for p in for_paths if layout.module_of(for_path(p)) not in known]

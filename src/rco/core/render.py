@@ -1,6 +1,8 @@
 """Markdown rendering of a Map (deterministic; ends with a newline)."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from rco.core import canon
 from rco.core.model import Kind, Map, Node
 from rco.registry import LANGUAGES
@@ -62,3 +64,20 @@ def map_markdown(m: Map) -> str:
             _lines(n, 0, out)
         out.append("")
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+@dataclass(frozen=True)
+class MapReport:
+    """rco tree's report: the Map as canonical JSON or Markdown."""
+
+    map: Map
+
+    def to_obj(self) -> dict:
+        return canon.map_to_obj(self.map)
+
+    def to_markdown(self) -> str:
+        return map_markdown(self.map)
+
+    def exit_code(self):
+        from rco.core.output import Exit
+        return Exit.OK
