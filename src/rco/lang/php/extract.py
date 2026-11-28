@@ -22,7 +22,7 @@ from typing import ClassVar
 from rco.lang.brace import block_end, find_term, skip_ws
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 PHP_EXT = (".php",)
 _ID = r"[A-Za-z_\x80-\uffff][\w\x80-\uffff]*"

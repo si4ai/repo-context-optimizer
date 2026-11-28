@@ -1,6 +1,6 @@
 """C# import edges (rco.lang.csharp.edges), card 1363."""
-from rco import imports
-from rco.edges import file_edges, repo_facts
+from rco.core import imports
+from rco.core.edges import file_edges, repo_facts
 
 
 def _edges(files: dict[str, str]):

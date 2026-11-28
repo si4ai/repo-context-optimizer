@@ -1,6 +1,6 @@
 """Rust spec: integration tests, build files and the :: separator (rco.lang.rust)."""
-from rco.affected import is_infra, is_test
-from rco.edges import is_manifest
+from rco.ci.affected import is_infra, is_test
+from rco.core.edges import is_manifest
 from rco.registry import pick
 
 

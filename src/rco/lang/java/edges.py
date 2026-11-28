@@ -8,7 +8,7 @@ from typing import Mapping
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs
 from rco.lang.jvm import _java_class, _java_pick, _java_pkg_files, _kt_lookup, _kt_pick
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _JAVA_ID = r"[A-Za-z_$][\w$]*"
 _JAVA_IMPORT = re.compile(rf"\bimport\s+(?:static\s+)?(?P<name>{_JAVA_ID}(?:\s*\.\s*{_JAVA_ID})*)"

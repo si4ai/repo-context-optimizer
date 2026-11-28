@@ -6,9 +6,10 @@ import subprocess
 
 import pytest
 
-from rco import cli, config, fixture, modules
+from rco import cli
+from rco.core import config, fixture, modules
 from rco.init import HOOK_MARK, WORKFLOW, init, workflow_text
-from rco.output import Exit
+from rco.core.output import Exit
 
 
 def _repo(tmp_path):
@@ -197,7 +198,7 @@ def _strip_block(data: bytes, nl: bytes) -> bytes:
 
 
 def test_agents_report_includes_block_tokens(tmp_path, capsys):
-    from rco.forest_model import estimate_tokens, token_method
+    from rco.core.forest_model import estimate_tokens, token_method
     repo, _ = _repo(tmp_path)
     want = estimate_tokens(agent_block(AGENT_BLOCK))
     method = token_method()

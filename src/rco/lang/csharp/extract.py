@@ -25,7 +25,7 @@ from rco.lang.brace import (IDENT, block_end, find_term, find_term_generic, read
                                strip_bracket_attrs)
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 CS_EXT = (".cs",)
 MODS = ("public", "protected", "internal", "private", "static", "abstract", "sealed", "virtual",

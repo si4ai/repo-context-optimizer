@@ -14,7 +14,7 @@ import json
 from pathlib import PurePosixPath
 from typing import ClassVar
 
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 DEFAULT_MAX = 40   # a default longer than this, or not a literal, becomes ...
 VALUE_MAX = 80     # same for constant and field values

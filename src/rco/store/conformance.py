@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 from typing import Callable
 
-from rco.forest_model import Prose, ProseSource
+from rco.core.forest_model import Prose, ProseSource
 from rco.store import IndexRow, NodeKind, Store, StoreConflict
 
 H1 = "sha256:" + "1" * 64

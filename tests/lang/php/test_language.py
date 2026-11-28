@@ -1,5 +1,5 @@
 """PHP spec: registration, test files and build files (rco.lang.php), card 1365."""
-from rco.affected import is_test
+from rco.ci.affected import is_test
 from rco.extract import EXTRACTORS
 from rco.lang.php.extract import PhpExtractor
 from rco.registry import lang_of
@@ -18,7 +18,7 @@ def test_php_test_files_are_tests_for_affected():
 
 
 def test_composer_lock_and_phpunit_dist_are_build_files():
-    from rco.affected import BUILD_FILES, is_infra
+    from rco.ci.affected import BUILD_FILES, is_infra
     names = BUILD_FILES["php"]
     for n in ("composer.lock", "phpunit.xml.dist"):
         assert n in names, n

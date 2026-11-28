@@ -226,7 +226,7 @@ step-0 follow-up PR, sent to every open step first.
 ## Amendments in 0.1.2
 
 - Applied: `depends_on` covers JS/TS, Go, Rust, Java, shell and PowerShell as
-  well as Python (`rco/edges.py`, with one rule per language in
+  well as Python (`rco/core/edges.py`, with one rule per language in
   `rco/lang/<language>/edges.py` since card 1372). Only specifiers that
   resolve to a tracked file count; registry packages, the standard library and
   computed paths add no edge. Comments and strings are masked first, so a
@@ -276,7 +276,7 @@ step-0 follow-up PR, sent to every open step first.
   `rco pack`, `rco update` and `rco check` all use the layout read at the
   SHA they work on.
 - Applied: the store comes from `rco.toml` (`backend`, `[store]`), read
-  from the working tree (`rco/config.py`): `sqlite` at `[store] path`
+  from the working tree (`rco/core/config.py`): `sqlite` at `[store] path`
   (default `.rco/rco.db`) or an `rco.backends` entry point
   `factory(repo, options) -> Store`. `mill` and `mcp` are usage errors
   until they ship. The conformance suite moved to `rco.store.conformance`

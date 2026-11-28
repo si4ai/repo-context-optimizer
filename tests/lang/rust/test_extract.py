@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from rco.lang.rust.extract import RustExtractor
-from rco.model import Kind, SourceFile, Tree, walk
+from rco.core.model import Kind, SourceFile, Tree, walk
 
 HERE = Path(__file__).resolve().parents[2]
 

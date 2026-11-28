@@ -10,10 +10,10 @@ from __future__ import annotations
 import shlex
 import subprocess
 
-from rco.canon import canonical_json, tree_to_obj
-from rco.model import Tree
+from rco.core.canon import canonical_json, tree_to_obj
+from rco.core.model import Tree
 from rco.prose.mine import cap
-from rco.redact import redact_text
+from rco.core.redact import redact_text
 
 TIMEOUT_S = 120
 

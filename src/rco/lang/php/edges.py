@@ -9,7 +9,7 @@ from typing import Mapping
 
 from rco.lang.engine import match_brace, scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _PHP_ID = r"[A-Za-z_\x80-\uffff][\w\x80-\uffff]*"
 _PHP_NS = re.compile(rf"\bnamespace\s+(?P<name>{_PHP_ID}(?:\\{_PHP_ID})*)\s*[;{{]")
@@ -106,7 +106,7 @@ def _php_file_facts(text: str):
         reqs = tuple((bool(m.group("dir")), m.group("path")) for m in _PHP_REQ.finditer(scan(text, "php").nc))
         first = nss[0][1] if nss else ""
         return first, tuple(dict.fromkeys(decls)), tuple(uses), reqs
-    from rco import memo
+    from rco.core import memo
     return memo.cached("php_facts", text, compute)
 
 

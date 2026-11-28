@@ -1,5 +1,5 @@
 """The JVM class lookup Java and Kotlin share (rco.lang.jvm)."""
-from rco.edges import repo_facts
+from rco.core.edges import repo_facts
 from rco.lang.jvm import _java_class, _java_pick, _kt_lookup
 
 

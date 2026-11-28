@@ -1,8 +1,8 @@
 """PHP import edges (rco.lang.php.edges), card 1365."""
 import json
 
-from rco import imports
-from rco.edges import file_edges, repo_facts
+from rco.core import imports
+from rco.core.edges import file_edges, repo_facts
 
 COMPOSER = json.dumps({"autoload": {"psr-4": {"App\\": "app/", "Lib\\Sub\\": ["a/", "b/"]}},
                        "autoload-dev": {"psr-4": {"Tests\\": "tests/"}}})

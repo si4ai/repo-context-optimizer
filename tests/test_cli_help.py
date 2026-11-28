@@ -1,6 +1,7 @@
 """--help text and stderr progress labels for 0.1.3 wording fixes."""
-from rco import cli, fixture
-from rco.output import Exit
+from rco import cli
+from rco.core import fixture
+from rco.core.output import Exit
 
 
 def test_help_names_positionals_and_requires_branches(capsys):

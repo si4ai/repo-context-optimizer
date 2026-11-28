@@ -17,9 +17,9 @@ from pathlib import Path
 from typing import Iterator
 from urllib.parse import quote
 
-from rco.canon import canonical_json
-from rco.forest_model import Prose, prose_from_obj, prose_to_obj
-from rco.output import UsageError
+from rco.core.canon import canonical_json
+from rco.core.forest_model import Prose, prose_from_obj, prose_to_obj
+from rco.core.output import UsageError
 from rco.store import IndexRow, NodeKind, StoreConflict
 
 SCHEMA_SQL = """

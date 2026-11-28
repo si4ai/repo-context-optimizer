@@ -6,7 +6,7 @@ from typing import ClassVar
 
 from rco.lang.common import _container, _text, _value
 from rco.lang.engine import Scan, doc_before, line_starts, match_paren, norm, scan
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 SH_EXT = (".sh", ".bash", ".ps1")
 

@@ -1,12 +1,14 @@
 """Java code contract (rco.lang.java.extract), card 1362."""
-from rco import cli, fixture, imports, metrics
-from rco import replay as replay_mod
+from rco import cli
+from rco.core import fixture, imports
+from rco.measure import metrics
+from rco.measure import replay as replay_mod
 from rco.lang.engine import scan
 from rco.lang.java.extract import JavaExtractor
-from rco.meter import changed_names, interface_changed, public_contract, read_set
-from rco.model import Kind, SourceFile, Tree, walk
-from rco.output import Exit
-from rco.render import _lines
+from rco.measure.meter import changed_names, interface_changed, public_contract, read_set
+from rco.core.model import Kind, SourceFile, Tree, walk
+from rco.core.output import Exit
+from rco.core.render import _lines
 
 SAMPLE = '''\
 package a.b;
@@ -112,7 +114,7 @@ def test_extracting_is_deterministic_and_never_raises_on_odd_input():
 
 
 def test_affected_selects_the_test_of_a_default_package_class_in_another_root(tmp_path):
-    from rco.affected import affected
+    from rco.ci.affected import affected
     repo, s1 = fixture.make_repo(tmp_path / "r", {
         "m/src/main/java/CalcOne.java": "public class CalcOne { public int add(int a) { return a; } }\n",
         "m/src/test/java/CalcOneTest.java": "class CalcOneTest { void t() { new CalcOne().add(1); } }\n",

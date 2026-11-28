@@ -1,9 +1,10 @@
 """Phase 2 fold: update, prose and pack work together on one SQLite store."""
 import json
 
-from rco import cli, fixture
-from rco.output import Exit
-from rco.pack import SMALL_NOTE
+from rco import cli
+from rco.core import fixture
+from rco.core.output import Exit
+from rco.core.pack import SMALL_NOTE
 from rco.prose import drain_queue
 from rco.store.sqlite import open_repo_store
 

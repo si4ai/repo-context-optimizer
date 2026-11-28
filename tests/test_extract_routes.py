@@ -2,9 +2,9 @@
 import os
 from pathlib import Path
 
-from rco import build, canon, fixture
+from rco.core import build, canon, fixture
 from rco.extract.routes import RoutesExtractor
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 EX = RoutesExtractor()
 HERE = Path(__file__).parent

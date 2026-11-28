@@ -20,9 +20,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping
 
-from rco.forest_model import PROSE_CAP
+from rco.core.forest_model import PROSE_CAP
 from rco.lang.engine import find_open, match_brace, scan
-from rco.model import CONTAINERS, Kind, Node, Tree
+from rco.core.model import CONTAINERS, Kind, Node, Tree
 from rco.prose.mine import cap
 from rco.registry import lang_of, pick
 
@@ -225,7 +225,7 @@ def _py_call_facts(path: str, data: bytes) -> tuple | None:
 
     (top-level imports, ((qualname, class, imports in it, call shapes), ...)).
     A call shape is ("name", id) or ("attr", receiver, attr). It depends only
-    on the file's bytes, so a replay run caches it (rco.memo).
+    on the file's bytes, so a replay run caches it (rco.core.memo).
     """
     def compute() -> tuple | None:
         try:
@@ -264,7 +264,7 @@ def _py_call_facts(path: str, data: bytes) -> tuple | None:
                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         fns.append(facts(m, f"{st.name}.{m.name}", st.name))
         return (tuple(top), tuple(fns))
-    from rco import memo
+    from rco.core import memo
     return memo.cached("py_call_facts", (path, data), compute)
 
 
@@ -277,7 +277,7 @@ def _py_calls(path: str, data: bytes, defs: Mapping[str, set[str]],
     module; `self.m()` and `cls.m()` within the same class. A method call
     on any other receiver is not resolved, so it is not counted.
     """
-    from rco.imports import _package_of
+    from rco.core.imports import _package_of
     got_facts = _py_call_facts(path, data)
     if got_facts is None:
         return {}
@@ -394,7 +394,7 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
     complete; files that cannot mention a focus name are skipped (same result for
     those symbols, less work).
     """
-    from rco.imports import _dotted_index
+    from rco.core.imports import _dotted_index
     defs: dict[str, set[str]] = {}
     for t in trees:
         for path, qns in _defs(t).items():

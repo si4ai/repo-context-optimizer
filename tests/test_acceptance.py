@@ -3,16 +3,17 @@ from __future__ import annotations
 
 import json
 
-from rco import build, canon, cli, fixture, gitread
-from rco.output import Exit
-from rco.pack import MIN_BUDGET, pack
+from rco import cli
+from rco.core import build, canon, fixture, gitread
+from rco.core.output import Exit
+from rco.core.pack import MIN_BUDGET, pack
 from rco.store import MemoryStore
-from rco.update import update
+from rco.core.update import update
 from rco.prose import flags as prose_flags
-from rco.forest_model import Prose, ProseSource
-from rco.check import prose_name_findings
-from rco.pack import pack_markdown
-from rco.model import Kind, walk
+from rco.core.forest_model import Prose, ProseSource
+from rco.ci.check import prose_name_findings
+from rco.core.pack import pack_markdown
+from rco.core.model import Kind, walk
 
 
 SMALL = {

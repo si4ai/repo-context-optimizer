@@ -1,6 +1,6 @@
 """Java import edges (rco.lang.java.edges), card 1362."""
-from rco import imports
-from rco.edges import file_edges, repo_facts
+from rco.core import imports
+from rco.core.edges import file_edges, repo_facts
 
 
 def _edges(files: dict[str, str]):
