@@ -74,6 +74,8 @@
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
+- Python `importlib.import_module` calls that pass the module as
+  `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
 
@@ -136,6 +138,16 @@
   `src/rco`. The sdist ships every test package. Output is byte-identical
   on the same replay and per-file checks, with Python's import edges
   compared too (card 1372)
+- Sharing pass after the 1372 layout (cards 1378, 1379, 1380, 1381):
+  language specs fold into one table in `rco/registry.py` as a base
+  spec with per-language overrides, and `is_test` is patterns;
+  `extract.py` and `edges.py` stay in each language folder. Shared
+  path and package import resolvers take separators and roots as
+  data. Commands share a `Command` base and a `ReportCommand` middle
+  class for `--repo`, `--format` and `--out`. Specs are read-only,
+  with no module-level mutable state. Help text stays byte-identical.
+  Output is byte-identical on the same replay and per-file checks as
+  the 1372 layout steps (cards 1378-1381)
 
 ## 0.1.8 - 2026-11-27
 

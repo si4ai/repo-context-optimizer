@@ -9,7 +9,11 @@ Every command, the root and each subcommand, is one top-level COMMAND node
 named by its full path (`rco diff`); its options and positionals are FLAG
 children. A command or flag name that is not a literal (an unknown registry,
 a computed name) appears as `{expr}` and sets `dynamic=1` on its COMMAND.
-A file that never names `ArgumentParser` yields no nodes.
+A file that never names `ArgumentParser` yields no nodes. A subclass of
+Command or ReportCommand imported from rco.commands.common is a command named
+`rco {name}`: add_arguments fills its flags, and add_shared supplies --repo,
+--format and --out unless shared is False. A class whose base is only named
+Command is not one.
 """
 from __future__ import annotations
 
@@ -204,6 +208,13 @@ class _Interp:
                 if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     self.call_fn(_Fn(st, self.module), [], {}, entry=True)
                 elif isinstance(st, ast.ClassDef):
+                    if self._command_kind(st):
+                        self.bind_command_class(st)
+                        continue
+                    if st.name == "Command" and self._is_rco_common():
+                        # The rco.commands.common base. Its parser() would
+                        # emit a dynamic command named {f'rco {self.name}'}.
+                        continue
                     for m in st.body:
                         if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                             self.call_fn(_Fn(m, self.module), [], {}, entry=True)
@@ -211,6 +222,106 @@ class _Interp:
             for c in self.cmds.values():
                 c.dynamic = True
         return self.nodes()
+
+    def _command_kind(self, st: ast.ClassDef) -> str:
+        """'Command' or 'ReportCommand' if this class subclasses one imported
+        from rco.commands.common, else ''."""
+        aliases = self._rco_command_aliases()
+        for b in st.bases:
+            d = _dotted(b)
+            if d in aliases:
+                return d.rsplit(".", 1)[-1]
+        return ""
+
+    def _is_rco_common(self) -> bool:
+        """True only for rco's own rco/commands/common.py."""
+        return PurePosixPath(self.path).parts[-3:] == ("rco", "commands", "common.py")
+
+    def _rco_command_aliases(self) -> set[str]:
+        """Local names that mean rco.commands.common.Command or ReportCommand."""
+        common = "rco.commands.common"
+        cmd = {f"{common}.Command", f"{common}.ReportCommand"}
+        mod_of: dict[str, str] = {}
+        pkg = None
+        parts = PurePosixPath(self.path).parts
+        if len(parts) >= 2 and parts[-2] == "commands":
+            pkg = ".".join(parts[:-1]).replace("/", ".")
+            if pkg.endswith("rco.commands") or pkg == "rco.commands" or pkg.endswith(".rco.commands"):
+                pkg = "rco.commands"
+            else:
+                pkg = None
+        for st in self.tree.body:
+            if isinstance(st, ast.Import):
+                for a in st.names:
+                    mod_of[a.asname or a.name] = a.name
+            elif isinstance(st, ast.ImportFrom) and st.module is not None:
+                if st.level == 0:
+                    base = st.module
+                elif st.level == 1 and pkg:
+                    base = f"{pkg}.{st.module}" if st.module else pkg
+                else:
+                    continue
+                for a in st.names:
+                    if a.name == "*":
+                        continue
+                    mod_of[a.asname or a.name] = f"{base}.{a.name}"
+        out: set[str] = set()
+        for local, full in mod_of.items():
+            if full in cmd:
+                out.add(local)
+            if full == common:
+                out.add(f"{local}.Command")
+                out.add(f"{local}.ReportCommand")
+            if full == "rco.commands":
+                out.add(f"{local}.common.Command")
+                out.add(f"{local}.common.ReportCommand")
+            if full == "rco":
+                out.add(f"{local}.commands.common.Command")
+                out.add(f"{local}.commands.common.ReportCommand")
+        return out
+
+    def bind_command_class(self, st: ast.ClassDef) -> None:
+        """A Command subclass: one parser named rco {name}, its flags, then the shared ones."""
+        if st.name in ("Command", "ReportCommand"):
+            return
+        fields: dict[str, object] = {}
+        methods: dict[str, ast.FunctionDef] = {}
+        for m in st.body:
+            if isinstance(m, ast.Assign) and len(m.targets) == 1 and isinstance(m.targets[0], ast.Name):
+                fields[m.targets[0].id] = self.ev(m.value, self.module)
+            elif isinstance(m, ast.AnnAssign) and isinstance(m.target, ast.Name) and m.value is not None:
+                fields[m.target.id] = self.ev(m.value, self.module)
+            elif isinstance(m, ast.FunctionDef):
+                methods[m.name] = m
+        cmd_name = fields.get("name")
+        if not isinstance(cmd_name, str) or not cmd_name:
+            return
+        prog = f"rco {cmd_name}"
+        c = self.cmd(prog)
+        help_ = fields.get("help")
+        if isinstance(help_, str):
+            c.doc = c.doc or help_.split("\n", 1)[0]
+        if prog not in self.roots:
+            self.roots.append(prog)
+        parser = _P(prog)
+        if "add_arguments" in methods:
+            self.call_fn(_Fn(methods["add_arguments"], self.module), [U, parser], {})
+        shared = fields.get("shared", True)
+        if "add_shared" in methods:
+            self.call_fn(_Fn(methods["add_shared"], self.module), [U, parser], {})
+        elif shared is True:
+            self._default_shared(parser)
+
+    def _default_shared(self, p: _P) -> None:
+        """The flags Command.add_shared adds; kept in lockstep by tests/lang/python/test_cli.py."""
+        c = self.cmd(p.path)
+        c.flags.append(Node(Kind.FLAG, "--repo", sig="",
+                            doc="git repository (default: .)", attrs=(("default", "'.'"),)))
+        c.flags.append(Node(Kind.FLAG, "--format", sig='choices=["markdown","json"]',
+                            doc="output format (default: markdown)",
+                            attrs=(("default", "'markdown'"),)))
+        c.flags.append(Node(Kind.FLAG, "--out", sig="type=Path",
+                            doc="write the report to FILE", attrs=(("default", "None"),)))
 
     def nodes(self) -> list[Node]:
         out: list[Node] = []
@@ -873,7 +984,7 @@ class _Interp:
 
 class CliExtractor:
     name: ClassVar[str] = "cli"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")

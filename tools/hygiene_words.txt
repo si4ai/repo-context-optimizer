@@ -954,3 +954,5 @@ specs
 leaner
 spec
 replay
+# card 1378
+minor
