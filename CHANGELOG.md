@@ -48,6 +48,12 @@
 
 ### fixed
 
+- `rco pack --for` no longer skips or over-trims the outline at a small
+  budget: when half the imported tokens is under 128, it packs at the
+  minimum budget of 128 instead of a one-line no-op, owner Forest lines
+  are cut before imported signatures, and a tight budget cuts the last
+  descendant of a tree node rather than the whole node, so the closest
+  signatures still fit (card 1384)
 - `rco pack --for` follows same-folder imports: an absolute import of a
   sibling file (a script-style `import helper` beside the importer, or
   `import sibling` inside a package) is outlined the same way a dotted
@@ -65,6 +71,16 @@
   `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
+
+- per-file extract facts are cached in a SQLite file in the user cache
+  directory, keyed on blob sha, path and extractor versions (card 1373
+  step 2). `build_map` (and so pack, tree, check, update and the other
+  build users) reads a hit and writes back what it computed. The
+  per-checkout pointer, sha index and events log stay in `.rco/`. New
+  cache directories are created 0700. When the facts file cannot be
+  created, opened or written (read-only home, a cache path that is a
+  file, a corrupt file), the command notes it on stderr and runs without
+  it, with the same output and exit code.
 
 - `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
   per run inside `memo.scope()`, so a pack reads each tree and blob once;

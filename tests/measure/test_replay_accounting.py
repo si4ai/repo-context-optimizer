@@ -114,9 +114,8 @@ def test_since_bare_date_means_midnight_not_now(tmp_path, monkeypatch):
     assert early in _rows(repo, last=None, since="2026-03-15")
 
 
-def test_tiny_import_skip_is_a_tie(tmp_path):
-    # card 1344 (validator 7176 D1, probe E2b): imported file too small to
-    # outline is a skip, and with rco equals without rco (a tie)
+def test_tiny_import_still_packs(tmp_path):
+    # a small imported file is outlined at the minimum budget, not skipped
     tiny = "def g() -> int:\n    return 1\n"
     a1 = "from pkg.b import g\n\n\ndef a() -> int:\n    return g()\n"
     a2 = "from pkg.b import g\n\n\ndef a() -> int:\n    return g() + 1\n"
@@ -124,10 +123,11 @@ def test_tiny_import_skip_is_a_tie(tmp_path):
         "pkg/__init__.py": "", "pkg/a.py": a1, "pkg/b.py": tiny})
     sha = fixture.commit(repo, {"pkg/a.py": a2}, "edit a")
     r = _rows(repo)[sha]
-    assert r["with"]["pack_skipped"] is True and r["with"]["pack_tokens"] == 0
+    assert r["with"]["pack_skipped"] is False and r["with"]["pack_tokens"] > 0
     assert r["without"]["imported_files"] == 1 and r["without"]["imported_tokens"] > 0
-    assert r["with"]["tokens"] == r["without"]["tokens"]
-    assert r["with"]["files"] == r["without"]["files"] == 2
+    assert r["with"]["tokens"] == r["with"]["pack_tokens"] + r["with"]["changed_tokens"]
+    assert r["with"]["files"] == 2
+    assert r["coverage"]["imported_in_pack"] == 1
 
 
 def test_import_cache_keys_on_path_and_bytes(tmp_path):
@@ -148,4 +148,5 @@ def test_import_cache_keys_on_path_and_bytes(tmp_path):
     assert rows[sha_big]["with"]["pack_skipped"] is False
     assert rows[sha_tiny]["without"]["imported_files"] == 1
     assert rows[sha_tiny]["without"]["imported_tokens"] == est(tiny)
-    assert rows[sha_tiny]["with"]["pack_skipped"] is True
+    assert rows[sha_tiny]["with"]["pack_skipped"] is False
+    assert rows[sha_tiny]["with"]["pack_tokens"] > 0
