@@ -63,3 +63,70 @@ def test_whole_repo_pack_unchanged_without_for(tmp_path):
     repo, sha = _repo(tmp_path)
     p = pack(repo, sha)
     assert p.trees == () and p.hop == ()
+
+
+def _sibling_repo(tmp_path):
+    """A script-style folder and an in-package sibling, both imported by name not dotted path."""
+    files = {
+        "tools/run.py": (
+            "import helper\n\n"
+            "def main() -> int:\n"
+            "    return helper.f(1)\n"
+        ),
+        "tools/helper.py": (
+            "def f(x: int) -> int:\n"
+            "    return x + 1\n"
+        ),
+        "pkg/__init__.py": "",
+        "pkg/mod.py": (
+            "import sibling\n\n"
+            "def use() -> int:\n"
+            "    return sibling.g(1)\n"
+        ),
+        "pkg/sibling.py": (
+            "def g(x: int) -> int:\n"
+            "    return x * 2\n"
+        ),
+        "pkg/rel.py": (
+            "from .sibling import g\n\n"
+            "def use() -> int:\n"
+            "    return g(1)\n"
+        ),
+    }
+    return fixture.make_repo(tmp_path / "siblings", files)
+
+
+def test_for_follows_same_folder_script_import(tmp_path):
+    repo, sha = _sibling_repo(tmp_path)
+    p = pack(repo, sha, ["tools/run.py"], 10 ** 6, fit_to_imports=False)
+    assert "tools/helper.py" in _paths(p)
+    assert "tools/run.py" not in _paths(p)
+    text = pack_markdown(p, "tools/run.py")
+    assert "def f" in text and "def main" not in text
+
+
+def test_for_follows_same_folder_import_inside_a_package(tmp_path):
+    repo, sha = _sibling_repo(tmp_path)
+    p = pack(repo, sha, ["pkg/mod.py"], 10 ** 6, fit_to_imports=False)
+    assert "pkg/sibling.py" in _paths(p)
+    assert "pkg/mod.py" not in _paths(p)
+    text = pack_markdown(p, "pkg/mod.py")
+    assert "def g" in text and "def use" not in text
+
+
+def test_for_follows_same_folder_relative_import(tmp_path):
+    repo, sha = _sibling_repo(tmp_path)
+    p = pack(repo, sha, ["pkg/rel.py"], 10 ** 6, fit_to_imports=False)
+    assert "pkg/sibling.py" in _paths(p)
+    assert "pkg/rel.py" not in _paths(p)
+    text = pack_markdown(p, "pkg/rel.py")
+    assert "def g" in text and "def use" not in text
+    p2 = pack(repo, sha, ["pkg/rel.py"], 10 ** 6, fit_to_imports=False)
+    assert pack_markdown(p2, "pkg/rel.py") == text
+
+
+def test_same_folder_import_packs_are_byte_identical(tmp_path):
+    repo, sha = _sibling_repo(tmp_path)
+    a = pack_markdown(pack(repo, sha, ["tools/run.py"], 10 ** 6, fit_to_imports=False), "tools/run.py")
+    b = pack_markdown(pack(repo, sha, ["tools/run.py"], 10 ** 6, fit_to_imports=False), "tools/run.py")
+    assert a == b and "def f" in a
