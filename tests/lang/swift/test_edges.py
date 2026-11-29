@@ -111,3 +111,41 @@ def test_no_package_swift_top_level_folders_are_modules():
     })
     assert g["App/AppDelegate.swift"] == ("App/ViewModel.swift",)
     assert g["App/Uses.swift"] == ("Kit/Net.swift",)
+
+
+KIND_IMPORTS = {
+    "Package.swift": ('// swift-tools-version: 5.9\nimport PackageDescription\n'
+                      'let package = Package(name: "P", targets: [\n'
+                      '    .target(name: "App", dependencies: ["Shared"]), .target(name: "Shared")])\n'),
+    "Sources/App/Base64.swift": ("import struct Foundation.Data\nimport class Foundation.NSObject\n"
+                                 "@_implementationOnly import func Foundation.exit\n\n"
+                                 "public enum Base64 { public static func encode(_ d: Data) -> String { \"\" } }\n"),
+    "Sources/App/Other.swift": "import Foundation\n\npublic struct Other { public let url: URL }\n",
+    "Sources/App/Uses.swift": "func h() -> String { Base64.encode(Data()) }\n",
+    "Sources/App/Access.swift": ("internal import Foundation\npublic import Shared\n\n"
+                                   "func f() -> Thing { Thing() }\n"),
+    "Sources/App/Pkg.swift": "package import Shared\nfunc p() -> Thing { Thing() }\n",
+    "Sources/App/Private.swift": "private import Shared\nfunc q() -> Thing { Thing() }\n",
+    "Sources/App/Hidden.swift": "public import Shared\nfunc r() -> Secret { Secret() }\n",
+    "Sources/App/Plain.swift": "import Shared\n\nfunc g() -> Thing { Thing() }\n",
+    "Sources/Shared/Thing.swift": "public struct Thing { public init() {} }\nstruct Secret {}\n",
+}
+
+
+def test_kind_import_declares_nothing():
+    facts, g = _edges(KIND_IMPORTS)
+    app = facts.swift_names["Sources/App"]
+    assert app["Base64"] == ("Sources/App/Base64.swift",)
+    assert not {"Foundation", "Data", "NSObject", "exit"} & app.keys()
+    # Foundation is not in the repo: `import Foundation` and the name Foundation add no edge
+    assert g["Sources/App/Other.swift"] == ()
+    assert g["Sources/App/Base64.swift"] == ()
+    assert g["Sources/App/Uses.swift"] == ("Sources/App/Base64.swift",)
+
+
+def test_access_level_import_sees_public_names_only():
+    _f, g = _edges(KIND_IMPORTS)
+    for p in ("Access", "Pkg", "Private", "Plain"):
+        assert g[f"Sources/App/{p}.swift"] == ("Sources/Shared/Thing.swift",), p
+    # the access word on an import does not make internal names visible
+    assert g["Sources/App/Hidden.swift"] == ()

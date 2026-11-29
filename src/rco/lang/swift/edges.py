@@ -14,6 +14,7 @@ _TARGET = re.compile(r"\.(?P<kw>target|testTarget|executableTarget|macro|plugin|
 _ARG = r"\b{}\s*:\s*\"(?P<v>[^\"]*)\""
 _DEFAULT_ROOT = {"testTarget": "Tests", "plugin": "Plugins"}  # every other kind: Sources
 _IMPORT = re.compile(r"^[ \t]*(?P<testable>@testable[ \t]+)?(?:@[A-Za-z_]\w*(?:\([^)\n]*\))?[ \t]+)*"
+                     r"(?:(?:public|package|internal|fileprivate|private)[ \t]+)?"  # SE-0409 access
                      r"import[ \t]+(?:(?:typealias|struct|class|enum|protocol|let|var|func|actor)"
                      r"[ \t]+)?(?P<name>[A-Za-z_]\w*)", re.M)
 _DECL = re.compile(r"(?P<mods>(?:(?:@[A-Za-z_][\w.]*(?:\([^()\n]*\))?|[a-z]+(?:\(set\))?)[ \t]+)*)"
@@ -22,6 +23,7 @@ _DECL = re.compile(r"(?P<mods>(?:(?:@[A-Za-z_][\w.]*(?:\([^()\n]*\))?|[a-z]+(?:\
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 _PUBLIC = re.compile(r"(?<![\w(])(?:open|public|package)(?![\w(])")
 _HIDDEN = re.compile(r"(?<![\w(])(?:private|fileprivate)(?![\w(])")
+_KIND_IMPORT = re.compile(r"(?<![\w(])import(?![\w(])")  # `import struct M.Name` declares nothing
 
 
 def _manifest(path: str) -> bool:
@@ -90,7 +92,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             if s.depth_at(m.start()) != 0 or s.code[ls:m.start()].strip():
                 continue
             mods = m.group("mods")
-            if _HIDDEN.search(mods):
+            if _HIDDEN.search(mods) or _KIND_IMPORT.search(mods):
                 continue
             names.setdefault(module[p], {}).setdefault(m.group("name"), []).append(p)
             if _PUBLIC.search(mods):
