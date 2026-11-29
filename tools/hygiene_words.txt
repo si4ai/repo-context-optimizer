@@ -953,3 +953,18 @@ specs
 # card 1372 step 4
 leaner
 spec
+# card 1366 (ruby)
+bar
+blank
+cop
+dir
+gem
+gemfile
+keyword
+magic
+rainbow
+rakefile
+ruby
+sorts
+specification
+style
