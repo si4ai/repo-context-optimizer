@@ -381,3 +381,89 @@ def test_non_utf8_path_blob_is_read_by_oid(tmp_path: Path, capsys) -> None:
     assert staged_code == 1, staged_captured.err
     staged_payload = json.loads(staged_captured.out)
     assert any(item["kind"] == "byte-order mark" for item in staged_payload["findings"])
+
+
+def test_ordinary_words_in_table_header_are_not_names() -> None:
+    vocab = {
+        "repo",
+        "head",
+        "commits",
+        "total",
+        "saved",
+        "imported",
+        "files",
+        "covered",
+        "grep",
+        "hits",
+        "median",
+    }
+    text = (
+        "| Repo | Head | Commits | Total saved | Imported files covered | Grep hits |\n"
+        "|---|---|---|---|---|---|\n"
+        "| example | a | 1 | 0 | 0 | 0 |\n"
+    )
+    assert ch.text_has_personal_name_token(text, set(), vocab) is False
+    aligned = "| Repo | Head |\n| :--- | ---: |\n| a | b |\n"
+    assert ch.text_has_personal_name_token(aligned, set(), vocab) is False
+    # Merge-commit added lines keep a leading + after the diff prefix is stripped.
+    merged = (
+        "+| Repo | Head | Commits | Total saved | Imported files covered | Grep hits |\n"
+        "+|---|---|---|---|---|---|\n"
+        "+| example | a | 1 | 0 | 0 | 0 |\n"
+    )
+    assert ch.text_has_personal_name_token(merged, set(), vocab) is False
+
+
+def test_planted_name_in_table_header_is_still_a_name() -> None:
+    text = f"| Repo | Head | {_PLANTED_NAME} |\n|---|---|---|\n"
+    assert ch.text_has_personal_name_token(text, set(), {"repo", "head"}) is True
+
+
+def test_header_word_not_in_vocab_still_flags() -> None:
+    text = "| Repo | Head |\n|---|---|\n"
+    assert ch.text_has_personal_name_token(text, set(), {"repo"}) is True
+
+
+def test_table_data_cell_mid_line_and_colon_still_flag() -> None:
+    vocab = {"losses", "isolated", "within", "caught", "reason", "trees", "segment", "result"}
+    data = (
+        "| Segment | Result |\n"
+        "|---|---|\n"
+        "| Losses | Isolated runs. Within a few. Caught 1. |\n"
+    )
+    assert ch.text_has_personal_name_token(data, set(), vocab) is True
+    assert ch.text_has_personal_name_token("see the Reason listed here.\n", set(), vocab) is True
+    assert ch.text_has_personal_name_token(
+        "Code computes everything: Trees (the signatures).\n", set(), vocab
+    ) is True
+    assert ch.text_has_personal_name_token("## Losses at the tip\n", set(), vocab) is True
+
+
+def test_table_header_in_commit_diff_is_clean_under_strict(tmp_path: Path) -> None:
+    repo, base = _base_repo(tmp_path)
+    _write(
+        repo,
+        "docs/guide.md",
+        "hello example user repo head total imported grep commits saved files covered hits\n",
+    )
+    _write(
+        repo,
+        "docs/table.md",
+        "| Repo | Head | Total saved | Imported files | Grep hits |\n"
+        "|---|---|---|---|---|\n"
+        "| example | a | 1 | 2 | 3 |\n",
+    )
+    _commit(repo, "add table\n\nRole: builder\n")
+    assert ch.main(["--root", str(repo), "--base", base, "--head", "HEAD", "--strict"]) == 0
+
+
+def test_planted_name_in_table_header_fails_strict(tmp_path: Path) -> None:
+    repo, base = _base_repo(tmp_path)
+    _write(repo, "docs/guide.md", "hello example user head repo\n")
+    _write(
+        repo,
+        "docs/table.md",
+        f"| Repo | Head | {_PLANTED_NAME} |\n|---|---|---|\n",
+    )
+    _commit(repo, "add table\n\nRole: builder\n")
+    assert ch.main(["--root", str(repo), "--base", base, "--head", "HEAD", "--strict"]) == 1
