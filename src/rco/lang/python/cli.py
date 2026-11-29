@@ -211,7 +211,7 @@ class _Interp:
                     if self._command_kind(st):
                         self.bind_command_class(st)
                         continue
-                    if st.name == "Command":
+                    if st.name == "Command" and self._is_rco_common():
                         # The rco.commands.common base. Its parser() would
                         # emit a dynamic command named {f'rco {self.name}'}.
                         continue
@@ -232,6 +232,10 @@ class _Interp:
             if d in aliases:
                 return d.rsplit(".", 1)[-1]
         return ""
+
+    def _is_rco_common(self) -> bool:
+        """True only for rco's own rco/commands/common.py."""
+        return PurePosixPath(self.path).parts[-3:] == ("rco", "commands", "common.py")
 
     def _rco_command_aliases(self) -> set[str]:
         """Local names that mean rco.commands.common.Command or ReportCommand."""

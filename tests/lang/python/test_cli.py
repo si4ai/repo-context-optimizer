@@ -318,3 +318,17 @@ def test_command_base_parser_is_not_a_dynamic_rco_command():
     nodes = EX.extract(SourceFile("src/rco/commands/common.py", "0" * 40, src))
     names = [n.name for n in nodes if n.kind is Kind.COMMAND]
     assert not any("self.name" in n for n in names)
+
+
+def test_a_class_named_command_outside_rco_keeps_its_cli():
+    src = (
+        "import argparse\n"
+        "class Command:\n"
+        "    def main(self):\n"
+        "        p = argparse.ArgumentParser(prog=\"tool\")\n"
+        "        p.add_argument(\"--verbose\")\n"
+    )
+    for path in ("pkg/cli.py", "commands/common.py", "other/commands/common.py"):
+        names = set(_by_name(_extract(src, path)))
+        assert any("tool" in n for n in names), (path, names)
+    assert not any("tool" in n for n in _by_name(_extract(src, "src/rco/commands/common.py")))
