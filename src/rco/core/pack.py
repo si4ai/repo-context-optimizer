@@ -349,6 +349,10 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     if facts_active() is None:
         with facts_scope():
             return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
+    facts = facts_active()
+    if facts is not None and not facts.in_batch():
+        with facts.batch():
+            return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
     m = _map_from_store(store, sha) if store is not None else None
     notes: list[str] = []
     source = "store"

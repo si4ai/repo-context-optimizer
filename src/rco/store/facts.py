@@ -94,6 +94,9 @@ class FactsStore:
     def close(self) -> None:
         self._db.close()
 
+    def in_batch(self) -> bool:
+        return self._batch > 0
+
     @contextmanager
     def batch(self) -> Iterator[None]:
         """Hold one write transaction until the with-block exits."""
