@@ -325,10 +325,41 @@ def references(targets: Iterable[Target], m: Map, sources: Mapping[str, bytes],
     (a removed symbol) still resolve through `from M import name`.
     in_files limits which files are searched (default: all of sources).
     """
-    from rco.core.imports import file_graph
     want = set(targets)
     if not want:
         return {}
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return references(targets, m, sources, in_files, graph)
+    import hashlib
+    from rco import extract
+    from rco.core.edges import edges_versions
+    from rco.store.facts import cached_layer, layer_key
+    files = sorted(set(in_files) if in_files is not None else set(sources))
+
+    def compute() -> list:
+        got = _references(want, m, sources, in_files, graph)
+        return [[[t.path, t.qn], list(locs)] for t, locs in sorted(got.items())]
+
+    key = layer_key(
+        "refs",
+        sorted((t.path, t.qn) for t in want),
+        m.sha,
+        [(p, hashlib.sha256(sources[p]).hexdigest()) for p in sorted(sources)],
+        files,
+        None if graph is None else [(k, list(v)) for k, v in sorted(graph.items())],
+        [list(pair) for pair in extract.versions()],
+        [list(pair) for pair in edges_versions()],
+    )
+    raw = cached_layer("refs", key, compute)
+    return {Target(t[0], t[1]): tuple(locs) for t, locs in raw}
+
+
+def _references(want: set[Target], m: Map, sources: Mapping[str, bytes],
+                in_files: Iterable[str] | None,
+                graph: Mapping[str, tuple[str, ...]] | None) -> dict[Target, tuple[str, ...]]:
+    from rco.core.imports import file_graph
     defs = defs_of(m)
     types = _types(defs)
     for t in want:  # a removed symbol still resolves through its old imports

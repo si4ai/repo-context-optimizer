@@ -19,13 +19,23 @@ def file_graph(paths: Sequence[str], sources: Mapping[str, bytes],
 
     only limits the keys to those files (their imports still resolve repo-wide).
     """
+    from contextlib import nullcontext
     from rco.core.edges import file_edges, repo_facts
     from rco.registry import lang_of
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return file_graph(paths, sources, local, only)
     facts = repo_facts(frozenset(paths), sources)
+    from rco.core.edges import facts_digest
+    digest = facts_digest(facts)
+    store = facts_active()
+    writer = store.batch() if store is not None else nullcontext()
     out: dict[str, tuple[str, ...]] = {}
-    for p in sorted(sources if only is None else set(only) & set(sources)):
-        if lang_of(p):
-            out[p] = file_edges(p, sources[p], facts, local)
+    with writer:
+        for p in sorted(sources if only is None else set(only) & set(sources)):
+            if lang_of(p):
+                out[p] = file_edges(p, sources[p], facts, local, digest=digest)
     return out
 
 
@@ -36,17 +46,27 @@ def module_edges(modules: Sequence[Module], sources: Mapping[str, bytes]
     sources maps repo-relative path to file bytes at one SHA. Every module
     in modules gets a key, with () when it imports nothing in the repo.
     """
+    from contextlib import nullcontext
     from rco.core.edges import file_edges, repo_facts
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return module_edges(modules, sources)
     owner = {p: m.id for m in modules for p in m.files}
     facts = repo_facts(frozenset(owner), sources)
+    from rco.core.edges import facts_digest
+    digest = facts_digest(facts)
+    store = facts_active()
+    writer = store.batch() if store is not None else nullcontext()
     out: dict[str, set[str]] = {m.id: set() for m in modules}
-    for m in modules:
-        for p in m.files:
-            if p not in sources:
-                continue
-            found = file_edges(p, sources[p], facts)
-            for t in found:
-                tid = owner.get(t, module_of(t))
-                if tid != m.id and tid in out:
-                    out[m.id].add(tid)
+    with writer:
+        for m in modules:
+            for p in m.files:
+                if p not in sources:
+                    continue
+                found = file_edges(p, sources[p], facts, digest=digest)
+                for t in found:
+                    tid = owner.get(t, module_of(t))
+                    if tid != m.id and tid in out:
+                        out[m.id].add(tid)
     return {k: tuple(sorted(v)) for k, v in sorted(out.items())}

@@ -49,6 +49,14 @@ def nodes_for(src: SourceFile, link: bool = False) -> list[Node]:
     return uniq
 
 
+def _extract_job(arg: tuple[str, str, bytes, bool]) -> tuple[str, str, bool, tuple[Node, ...]]:
+    """
+    Pure worker: path, blob, bytes, link -> nodes. No store and no memo.
+    """
+    path, blob, data, link = arg
+    return path, blob, link, _compute_file_nodes(SourceFile(path, blob, data), link)
+
+
 def _compute_file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
     return tuple(_sorted(redact.redact_node(n)) for n in nodes_for(src, link))
 
@@ -128,5 +136,44 @@ def build_map(repo: Path, sha: str, only: Sequence[str] | None = None) -> Map:
     data = gitread.read_blobs(repo, [e.blob for e in entries if e.path not in links])
     srcs = {e.path: SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob])
             for e in entries}
+    _fill_file_nodes(srcs, links)
     trees = tuple(build_tree(m, [srcs[p] for p in m.files], links) for m in mods)
     return Map(sha=sha, trees=trees, notes=tuple(sorted(notes)))
+
+
+def _fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None:
+    """Load or compute every file's nodes; leftover misses run in the pool."""
+    from rco import extract
+    from rco.core import coord, memo
+    from rco.store import StoreConflict
+    from rco.store.facts import active as facts_active
+
+    store = facts_active()
+    vers = extract.versions()
+    jobs: list[tuple[str, str, bytes, bool]] = []
+    for path in sorted(srcs):
+        src = srcs[path]
+        link = path in links
+        if memo.has("file_nodes", (src.path, src.data, link)):
+            continue
+        if store is not None and src.blob:
+            hit = store.get(src.blob, src.path, vers, link)
+            if hit is not None:
+                memo.store("file_nodes", (src.path, src.data, link), hit)
+                continue
+        jobs.append((src.path, src.blob, src.data, link))
+    workers = coord.worker_count(len(jobs))
+    results = coord.run_jobs(_extract_job, jobs, workers)
+    from contextlib import nullcontext
+    writer = store.batch() if store is not None else nullcontext()
+    with writer:
+        for path, blob, link, nodes in results:
+            src = srcs[path]
+            memo.store("file_nodes", (src.path, src.data, link), nodes)
+            if store is not None and blob:
+                try:
+                    store.put(blob, path, vers, link, nodes)
+                except StoreConflict:
+                    hit = store.get(blob, path, vers, link)
+                    if hit is not None:
+                        memo.store("file_nodes", (src.path, src.data, link), hit)
