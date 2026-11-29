@@ -4,7 +4,6 @@ import json
 from rco import cli
 from rco.core import fixture
 from rco.core.output import Exit
-from rco.core.pack import SMALL_NOTE
 from rco.prose import drain_queue
 from rco.store.sqlite import open_repo_store
 
@@ -28,9 +27,14 @@ def test_update_drain_pack(tmp_path, capsys):
     store = open_repo_store(repo)
     assert drain_queue(repo, store) == 0  # CLI already mined the queued rows
     code, p = _pack(repo, capsys, "--for", "pkg/core.py")
-    # util/helpers.py is too small to outline: card 1341 no-op, read from the store
-    assert code == Exit.OK and p["stale"] == [] and p["trees"] == [] and p["hop"] == []
-    assert [n for n in p["notes"] if n.startswith("nothing to add")] == [SMALL_NOTE]
+    # util/helpers.py is small, but pack still outlines it at the minimum budget
+    assert code == Exit.OK and p["stale"] == []
+    assert [n for n in p["notes"] if n.startswith("nothing to add")] == []
+    named = ({e["id"] for e in p["forest"]}
+             | {h["id"] for h in p["hop"]}
+             | {n["path"] for t in p["trees"] for n in t["nodes"]}
+             | {t.split(":", 1)[1] for t in p["trimmed"] if t.startswith(("hop:", "forest:", "node:"))})
+    assert "util" in named or any("helpers.py" in x for x in named)
     code, p = _pack(repo, capsys)
     assert code == Exit.OK and p["stale"] == [] and p["notes"] == []
     forest = {e["id"]: e for e in p["forest"]}
@@ -47,8 +51,10 @@ def test_update_drain_pack(tmp_path, capsys):
     capsys.readouterr()
     code, p = _pack(repo, capsys, "--for", "pkg/core.py")
     assert code == Exit.OK and p["stale"] == []  # a real pack: no "nothing to add" note
-    assert [n for n in p["notes"] if not n.startswith("budget scaled to ")] == []
-    assert {e["id"]: e for e in p["forest"]}["pkg"]["prose"]["text"] == "Pkg does the work."
+    assert [n for n in p["notes"]
+            if not n.startswith(("budget scaled to ", "budget set to "))] == []
+    paths = {n["path"] for t in p["trees"] for n in t["nodes"]}
+    assert "util/helpers.py" in paths
     # card 1347: util is named once, as a Forest line or a hop line (or a cut)
     named = ({e["id"] for e in p["forest"]}
              | {h["id"] for h in p["hop"]}

@@ -17,8 +17,8 @@ from rco.measure.replay import HEADING_METHOD, INSTALL_HINT, pack_text_at, repla
 
 CORE_A = "def run(x: int) -> int:\n    return x\n"
 CORE_B = "from pkg.util import helper\n\n\ndef run(x: int) -> int:\n    return helper(x)\n"
-# big enough that the 1341 budget (half its tokens) can outline it: B gets a
-# real pack; D's import (pkg/core.py) is too small, so D's pack is skipped
+# B's import (util) is large; D's import (pkg/core.py) is small, but pack
+# still outlines it at the minimum budget instead of skipping
 UTIL = "def helper(x: int) -> int:\n    return x * 2\n\n\n" + "".join(
     f"def h{i}(x: int) -> int:\n    y = x * {i} + 1\n    z = y - x // 3\n"
     f"    total = sum(range(z % 7))\n    extra = [k * total for k in range(y % 5)]\n"
@@ -49,14 +49,15 @@ def test_numbers_are_exact(tmp_path):
     assert [x["sha"] for x in rep["commits"]] == [d, b]  # C is docs only; A is the root
     assert rep["skipped"] == 1 and rep["head"] == d
     pack_b = metrics.estimate(pack_text_at(repo, b, ["pkg/core.py"], 12000))
-    assert "nothing to add" in pack_text_at(repo, d, ["app.py"], 12000)  # D: skipped
+    pack_d = metrics.estimate(pack_text_at(repo, d, ["app.py"], 12000))
+    assert "nothing to add" not in pack_text_at(repo, d, ["app.py"], 12000)
     want_d = {"sha": d, "changed": 1,
               "without": {"files": 2, "tokens": _est(APP_D) + _est(CORE_B),  # app.py + pkg/core.py
                           "imported_files": 1, "imported_tokens": _est(CORE_B),
                           "importer_files": 0, "importer_tokens": 0},
-              "with": {"files": 2, "tokens": _est(APP_D) + _est(CORE_B), "pack_tokens": 0,
-                       "pack_skipped": True, "changed_tokens": _est(APP_D)},
-              "coverage": {"changed_in_pack": 0, "imported_in_pack": 0, "imported": 1,
+              "with": {"files": 2, "tokens": pack_d + _est(APP_D), "pack_tokens": pack_d,
+                       "pack_skipped": False, "changed_tokens": _est(APP_D)},
+              "coverage": {"changed_in_pack": 0, "imported_in_pack": 1, "imported": 1,
                           "importers": 0, "call_sites": 0, "call_sites_in_pack": 0}}
     want_b = {"sha": b, "changed": 1,
               "without": {"files": 2, "tokens": _est(CORE_B) + _est(UTIL),  # core.py + util.py
@@ -74,7 +75,7 @@ def test_numbers_are_exact(tmp_path):
     assert s["median_with_tokens"] * 2 == wi[0] + wi[1]
     assert s["median_without_tokens"] * 2 == wo[0] + wo[1]
     assert s["median_without_files"] == 2 and s["median_with_files"] == 2
-    assert s["pack_skipped"] == 1
+    assert s["pack_skipped"] == 0
     med_wo, med_wi = s["median_without_tokens"], s["median_with_tokens"]
     assert s["saved_pct"] == round(100 * (med_wo - med_wi) / med_wo, 1)
     assert s["worse_commits"] == sum(1 for c in rep["commits"]

@@ -48,6 +48,12 @@
 
 ### fixed
 
+- `rco pack --for` no longer skips or over-trims the outline at a small
+  budget: when half the imported tokens is under 128, it packs at the
+  minimum budget of 128 instead of a one-line no-op, owner Forest lines
+  are cut before imported signatures, and a tight budget cuts the last
+  descendant of a tree node rather than the whole node, so the closest
+  signatures still fit (card 1384)
 - `rco pack --for` follows same-folder imports: an absolute import of a
   sibling file (a script-style `import helper` beside the importer, or
   `import sibling` inside a package) is outlined the same way a dotted

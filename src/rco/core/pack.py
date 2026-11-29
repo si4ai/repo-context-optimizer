@@ -11,11 +11,12 @@ o200k_base when tiktoken is installed, otherwise characters / 3.5 (card 1343). A
 hop lines from the end, then empty Forest lines (layer 0, no edges, nothing
 owned, no prose) from the deepest level up, then Tree nodes of the farthest
 imported file first, then the remaining Forest entries. With --for, the
-budget is min(--budget, half the estimated tokens of the imported files);
-when that is below MIN_BUDGET, or the --for files import nothing in the
-repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
+budget is min(--budget, half the estimated tokens of the imported files),
+and at least MIN_BUDGET when anything is imported; when the --for files
+import nothing in the repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
 owning modules and their one-hop modules; those neighbor lines are cut
-before any Tree node, and the owners' lines go last (card 1342). A one-hop
+before any Tree node, then the owners' lines, then Tree nodes, so imported
+signatures outlast Forest lines at a small budget (card 1342). A one-hop
 module is a Forest line or a hop line, not both: a hop line is put back
 only after its Forest line was cut, last cut first, if it still fits
 (card 1347). Hop lists put test modules after
@@ -31,7 +32,7 @@ from typing import Sequence
 from rco.core import build, canon, forest, gitread, imports, memo, modules
 from rco.core.forest_model import (DEFAULT_BUDGET, BuiltFrom, ForestEntry, HopLine, Pack,
                                    ProseSource, estimate_tokens, is_stale, pack_to_obj)
-from rco.core.model import Kind, Map, Node, Tree, node_key
+from rco.core.model import CONTAINERS, Kind, Map, Node, Tree, node_key, qualname
 from rco.core.output import Exit, UsageError
 from rco.prose import derived_prose
 from rco.prose.derive import call_index, with_derived_docs
@@ -300,6 +301,20 @@ def _measure(p: Pack, label: str) -> int:
     return used
 
 
+
+def _cut_last_descendant(
+    n: Node, path: str, parent_qn: str
+) -> tuple[Node | None, str]:
+    """Drop the last descendant; return (kept node or None, its walk key)."""
+    qn = qualname(parent_qn, n)
+    if n.children:
+        child_parent = "" if n.kind in CONTAINERS else qn
+        kept, key = _cut_last_descendant(n.children[-1], path, child_parent)
+        children = n.children[:-1] if kept is None else n.children[:-1] + (kept,)
+        return replace(n, children=children), key
+    return None, node_key(path, qn, n.kind)
+
+
 def _code_sources(repo: Path, sha: str) -> dict[str, bytes]:
     """Bytes of every registry-language file at sha, for the call index."""
     ents = [e for e in gitread.ls_tree(repo, sha)
@@ -445,14 +460,19 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             # than reading the --for files alone
             return _noop_pack(sha, budget, (*notes, NOOP_NOTE), built, " ".join(for_paths))
         if fit_to_imports and ranked:
-            # card 1341: the budget is a cap, not a fill target
+            # card 1341: the budget is a cap, not a fill target. When half the
+            # imported tokens is under MIN_BUDGET, pack at MIN_BUDGET anyway;
+            # a no-op would hide an outline that still fits.
             half = sum(estimate_tokens(code[p].decode("utf-8", "replace")) for p in ranked) // 2
-            if min(budget, half) < MIN_BUDGET:
-                # card 1341 (auditor 7164): too little to outline in the smallest pack
-                return _noop_pack(sha, budget, (*notes, SMALL_NOTE), built, " ".join(for_paths))
             if half < budget:
-                budget = half
-                notes.append(f"budget scaled to {budget}: half the estimated tokens of the imported files")
+                budget = max(MIN_BUDGET, half)
+                if half < MIN_BUDGET:
+                    notes.append(
+                        f"budget set to {budget}: half the estimated tokens of the imported "
+                        "files is under the minimum")
+                else:
+                    notes.append(
+                        f"budget scaled to {budget}: half the estimated tokens of the imported files")
         rank = {p: i for i, p in enumerate(ranked)}
         per_file: dict[str, list[tuple[Tree, Node]]] = {}
         for t in m.trees:
@@ -499,8 +519,12 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             if idx is not None:
                 trimmed.append(f"forest:{entries.pop(idx).id}")
                 return True
-        # with --for only the owners' lines are left here, and they go last
-        idx = None if owners else _next_forest_cut(entries, all_ids, empty_only=True)
+        # with --for, cut owner Forest lines before Tree nodes so a small
+        # budget keeps imported signatures instead of only the owner heading
+        if owners:
+            idx = _next_forest_cut(entries, all_ids, empty_only=False)
+        else:
+            idx = _next_forest_cut(entries, all_ids, empty_only=True)
         if idx is not None:
             trimmed.append(f"forest:{entries.pop(idx).id}")
             return True
@@ -511,10 +535,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
                 del trees[cut]
                 return True
             last = t.nodes[-1]
-            trimmed.append(f"node:{t.module}|{node_key(last.path, last.name, last.kind)}")
-            t = Tree(t.module, t.module_hash, t.extractors, t.nodes[:-1])
-            if t.nodes:
-                trees[cut] = t
+            kept, key = _cut_last_descendant(last, last.path, "")
+            trimmed.append(f"node:{t.module}|{key}")
+            nodes = t.nodes[:-1] if kept is None else t.nodes[:-1] + (kept,)
+            if nodes:
+                trees[cut] = Tree(t.module, t.module_hash, t.extractors, nodes)
             else:
                 del trees[cut]  # every node is named in trimmed; drop the empty heading
             return True
