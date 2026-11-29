@@ -152,3 +152,80 @@ def test_estimate_tokens_hits_the_store():
         assert rows[0] >= 1
         b = estimate_tokens(text)
     assert a == b
+
+
+def test_get_keys_on_path_and_versions(tmp_path):
+    s = FactsStore(tmp_path / "facts.db")
+    vers, blob = _vers(), "abc" * 10 + "123"
+    at_a = (Node(Kind.FILE, "a.py", "a.py"),)
+    at_b = (Node(Kind.FILE, "b.py", "b.py"),)
+    s.put(blob, "a.py", vers, False, at_a)
+    s.put(blob, "b.py", vers, False, at_b)
+    # the same blob at two paths: each path gets its own nodes back
+    assert s.get(blob, "a.py", vers, False) == at_a
+    assert s.get(blob, "b.py", vers, False) == at_b
+    # another extractor versions tuple is a miss, not the old nodes
+    other_vers = tuple((name, ver + "+next") for name, ver in vers)
+    assert other_vers != vers
+    assert s.get(blob, "a.py", other_vers, False) is None
+    assert s.get(blob, "a.py", vers + (("extra", "1"),), False) is None
+    s.close()
+
+
+def test_new_cache_dirs_are_private(tmp_path):
+    db = tmp_path / "xdg" / "rco" / "facts.db"
+    s = FactsStore(db)
+    assert s.usable
+    assert (db.parent.stat().st_mode & 0o777) == 0o700
+    assert (db.parent.parent.stat().st_mode & 0o777) == 0o700
+    s.close()
+
+
+def _pack_out(capsys, repo, sha):
+    from rco import cli
+    assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+    return capsys.readouterr()
+
+
+def _ro_dir(tmp_path):
+    d = tmp_path / "ro"
+    d.mkdir()
+    d.chmod(0o500)
+    return d
+
+
+@pytest.mark.parametrize("case", ["read_only_dir", "cache_home_is_a_file", "random_bytes",
+                                  "sqlite_header_plus_garbage"])
+def test_an_unusable_cache_runs_without_it(tmp_path, monkeypatch, capsys, case):
+    if case == "read_only_dir" and hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("root ignores directory modes")
+    repo, sha = fixture.make_repo(tmp_path / "r", {
+        "pkg/__init__.py": "",
+        "pkg/a.py": "def run() -> int:\n    return 1\n",
+        "pkg/b.py": "from pkg.a import run\n\n\ndef main() -> int:\n    return run()\n",
+    })
+    want = build.build_map(repo, sha)
+    want_pack = _pack_out(capsys, repo, sha).out
+
+    if case == "read_only_dir":
+        monkeypatch.delenv("RCO_FACTS_DB")
+        monkeypatch.setenv("XDG_CACHE_HOME", str(_ro_dir(tmp_path)))
+    elif case == "cache_home_is_a_file":
+        f = tmp_path / "cache-file"
+        f.write_text("not a dir\n")
+        monkeypatch.delenv("RCO_FACTS_DB")
+        monkeypatch.setenv("XDG_CACHE_HOME", str(f))
+    else:
+        bad = tmp_path / f"{case}.db"
+        head = b"SQLite format 3\x00" if case == "sqlite_header_plus_garbage" else b""
+        bad.write_bytes(head + bytes((i * 131 + 7) % 256 for i in range(8192)))
+        monkeypatch.setenv("RCO_FACTS_DB", str(bad))
+
+    assert build.build_map(repo, sha) == want
+    got = _pack_out(capsys, repo, sha)
+    assert got.out == want_pack
+    assert "facts cache" in got.err and "internal error" not in got.err
+    for cmd in (["tree", sha], ["replay", "--last", "1"]):
+        from rco import cli
+        assert cli.main([*cmd, "--repo", str(repo)]) in (0, 2)
+        assert "internal error" not in capsys.readouterr().err
