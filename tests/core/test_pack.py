@@ -10,7 +10,7 @@ import pytest
 from rco import cli
 from rco.core import build, canon, fixture
 from rco.core.forest_model import Prose, ProseSource, estimate_tokens, pack_from_obj, pack_to_obj
-from rco.core.model import node_key
+from rco.core.model import node_key, walk
 from rco.core.output import Exit, UsageError
 from rco.core.pack import MIN_BUDGET, pack, pack_markdown
 from rco.store import IndexRow, MemoryStore, NodeKind
@@ -107,11 +107,9 @@ def test_never_over_budget_and_every_cut_named(tmp_path, case):
         assert p.used == estimate_tokens(text)
         full_p = pack(repo, sha, full[:2], 10**6, fit_to_imports=False)
         kept = ({f"hop:{h.id}" for h in p.hop} | {f"forest:{e.id}" for e in p.forest}
-                | {f"node:{t.module}|{node_key(n.path, n.name, n.kind)}" for t in p.trees
-                   for n in t.nodes})
+                | {f"node:{t.module}|{k}" for t in p.trees for k, _ in walk(t)})
         everything = ({f"forest:{e.id}" for e in full_p.forest}
-                      | {f"node:{t.module}|{node_key(n.path, n.name, n.kind)}"
-                         for t in full_p.trees for n in t.nodes})
+                      | {f"node:{t.module}|{k}" for t in full_p.trees for k, _ in walk(t)})
         # card 1347: a hop line stands in for a trimmed Forest line, so hop:id
         # in kept is covered by forest:id in everything / trimmed
         adjusted = set(p.trimmed)
@@ -371,7 +369,10 @@ def test_backslash_for_paths_match_forward_slash(tmp_path, capsys):
         want = capsys.readouterr()
         assert cli.main([cmd, "--repo", str(repo), "--format", "json", "--for", back]) == Exit.OK
         got = capsys.readouterr()
-        assert "no module owns" not in got.err and want.err == got.err
+        # the --for label can change used by a token, which is also in stderr
+        def _err(s: str) -> str:
+            return re.sub(r"tokens=\d+", "tokens=N", s)
+        assert "no module owns" not in got.err and _err(want.err) == _err(got.err)
         if cmd == "tree":
             assert got.out == want.out
         else:

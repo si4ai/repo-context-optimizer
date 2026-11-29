@@ -51,7 +51,8 @@ def test_update_drain_pack(tmp_path, capsys):
     capsys.readouterr()
     code, p = _pack(repo, capsys, "--for", "pkg/core.py")
     assert code == Exit.OK and p["stale"] == []  # a real pack: no "nothing to add" note
-    assert [n for n in p["notes"] if not n.startswith("budget scaled to ")] == []
+    assert [n for n in p["notes"]
+            if not n.startswith(("budget scaled to ", "budget set to "))] == []
     paths = {n["path"] for t in p["trees"] for n in t["nodes"]}
     assert "util/helpers.py" in paths
     # card 1347: util is named once, as a Forest line or a hop line (or a cut)

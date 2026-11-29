@@ -32,7 +32,7 @@ from typing import Sequence
 from rco.core import build, canon, forest, gitread, imports, memo, modules
 from rco.core.forest_model import (DEFAULT_BUDGET, BuiltFrom, ForestEntry, HopLine, Pack,
                                    ProseSource, estimate_tokens, is_stale, pack_to_obj)
-from rco.core.model import Kind, Map, Node, Tree, node_key
+from rco.core.model import CONTAINERS, Kind, Map, Node, Tree, node_key, qualname
 from rco.core.output import Exit, UsageError
 from rco.prose import derived_prose
 from rco.prose.derive import call_index, with_derived_docs
@@ -292,6 +292,20 @@ def _measure(p: Pack, label: str) -> int:
     return used
 
 
+
+def _cut_last_descendant(
+    n: Node, path: str, parent_qn: str
+) -> tuple[Node | None, str]:
+    """Drop the last descendant; return (kept node or None, its walk key)."""
+    qn = qualname(parent_qn, n)
+    if n.children:
+        child_parent = "" if n.kind in CONTAINERS else qn
+        kept, key = _cut_last_descendant(n.children[-1], path, child_parent)
+        children = n.children[:-1] if kept is None else n.children[:-1] + (kept,)
+        return replace(n, children=children), key
+    return None, node_key(path, qn, n.kind)
+
+
 def _code_sources(repo: Path, sha: str) -> dict[str, bytes]:
     """Bytes of every registry-language file at sha, for the call index."""
     ents = [e for e in gitread.ls_tree(repo, sha)
@@ -475,10 +489,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
                 del trees[cut]
                 return True
             last = t.nodes[-1]
-            trimmed.append(f"node:{t.module}|{node_key(last.path, last.name, last.kind)}")
-            t = Tree(t.module, t.module_hash, t.extractors, t.nodes[:-1])
-            if t.nodes:
-                trees[cut] = t
+            kept, key = _cut_last_descendant(last, last.path, "")
+            trimmed.append(f"node:{t.module}|{key}")
+            nodes = t.nodes[:-1] if kept is None else t.nodes[:-1] + (kept,)
+            if nodes:
+                trees[cut] = Tree(t.module, t.module_hash, t.extractors, nodes)
             else:
                 del trees[cut]  # every node is named in trimmed; drop the empty heading
             return True
