@@ -28,7 +28,8 @@ _ENTRY_KEYS = frozenset({"id", "layer", "depends_on", "used_by", "entry_points",
 _OWNS_KEYS = frozenset({"commands", "tables", "routes"})
 _PROSE_KEYS = frozenset({"text", "source", "tree_hash", "prompt_version", "model_id"})
 _PACK_KEYS = frozenset({"schema", "sha", "budget", "used", "forest", "trees", "hop",
-                        "trimmed", "stale", "notes", "built"})
+                        "trimmed", "stale", "notes", "built", "calls"})
+_CALL_KEYS = frozenset({"path", "line", "name", "text"})
 _BUILT_KEYS = frozenset({"source", "head", "behind", "differs"})
 
 
@@ -88,6 +89,16 @@ class HopLine:
 
 
 @dataclass(frozen=True, slots=True)
+class CallSite:
+    """The first use of a changed public name of a --for file in a file that imports it (card 1360)."""
+
+    path: str  # the importer
+    line: int  # 1-based
+    name: str  # the changed public name, as rco.core.contract.changed_names gives it
+    text: str  # that source line, stripped
+
+
+@dataclass(frozen=True, slots=True)
 class BuiltFrom:
     """Where a pack came from, computed when it was built (card 1315).
 
@@ -117,6 +128,7 @@ class Pack:
     stale: tuple[str, ...]  # module ids whose prose TreeHash != current TreeHash
     notes: tuple[str, ...] = ()
     built: BuiltFrom | None = None
+    calls: tuple[CallSite, ...] = ()  # with --for and a base: call sites in importers (card 1360)
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,6 +299,8 @@ def pack_to_obj(p: Pack) -> dict:
         "built": None if p.built is None else {
             "source": p.built.source, "head": p.built.head,
             "behind": p.built.behind, "differs": list(p.built.differs)},
+        "calls": [{"path": c.path, "line": c.line, "name": c.name, "text": c.text}
+                  for c in p.calls],
     }
 
 
@@ -303,7 +317,14 @@ def pack_from_obj(o: object) -> Pack:
         stale=tuple(str(x) for x in o["stale"]),
         notes=tuple(str(x) for x in o.get("notes", [])),
         built=_built_from_obj(o.get("built")),
+        calls=tuple(_call_from_obj(c) for c in o.get("calls", [])),
     )
+
+
+def _call_from_obj(o: object) -> CallSite:
+    o = _strict(o, _CALL_KEYS, "pack call")
+    return CallSite(path=str(o["path"]), line=int(o["line"]), name=str(o["name"]),
+                    text=str(o["text"]))
 
 
 def _built_from_obj(o: object) -> BuiltFrom | None:

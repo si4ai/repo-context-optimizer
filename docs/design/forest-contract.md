@@ -86,7 +86,10 @@ characters / 3.5 rounded up (`forest_model.estimate_tokens`), default 12000,
 measured on the rendered markdown.
 
 JSON keys: `schema, sha, budget, used, forest[], trees[], hop[{id,line}],
-trimmed[], stale[], notes[]`. `trimmed` names every module or node that was
+trimmed[], stale[], notes[], built, calls[{path,line,name,text}]`. `calls`
+(card 1360) is the first use, in each file that imports a --for file, of a
+public name of that file whose contract changed since a base (HEAD for a
+working-tree pack, the parent in `rco replay`); empty otherwise. `trimmed` names every module or node that was
 cut for budget, in the order cut. `stale` lists module ids shown with stale
 prose.
 
@@ -101,6 +104,9 @@ Markdown follows the README example, plus a trimmed line:
 ## Trees (files imported by --for <files>; the --for files are not outlined)
 ### <id>
 <one line per node of each imported file, the rco tree markdown>
+
+## Call sites (changed public names of the --for files, first use in each file that imports them)
+- <importer path>:<line>: <that line>
 
 ## One hop (name and one line)
 - <id>: <one line>

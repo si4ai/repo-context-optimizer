@@ -8,12 +8,17 @@ equals without.
 
 The files counted are defined by `read_set`. `metrics.measure` and
 `rco replay` both use it, including the no-loss / call-site coverage
-check. The pack itself does not yet add importer call sites (0.1.9).
+check. public_contract, changed_names and call_sites live in rco.core.contract
+so the pack's call-site lines (card 1360) use the same definition.
 """
 from __future__ import annotations
 
-import re
 from typing import Iterable, Mapping, Sequence
+
+from rco.core.contract import call_sites, changed_names, public_contract
+
+__all__ = ["arms", "call_site_in_pack", "call_sites", "changed_names", "interface_changed",
+           "merge_graphs", "pack_is_skipped", "public_contract", "read_set", "reverse_graph"]
 
 
 def arms(*, changed_tokens: int, imported_tokens: int, pack_tokens: int,
@@ -61,58 +66,9 @@ def reverse_graph(graph: Mapping[str, Sequence[str]]) -> dict[str, tuple[str, ..
     return {k: tuple(sorted(v)) for k, v in out.items()}
 
 
-def public_contract(path: str, data: bytes | None) -> frozenset[tuple]:
-    """Public names and their contract shapes in one file. Empty when there is no file."""
-    if not data:
-        return frozenset()
-    from rco.core import build
-    from rco.lang.common import is_public
-    from rco.core.model import Kind, SourceFile
-
-    containers = {Kind.FILE, Kind.PYMODULE, Kind.SRCMODULE}
-    public_kinds = {
-        Kind.CLASS, Kind.FUNCTION, Kind.METHOD, Kind.FIELD, Kind.CONSTANT,
-        Kind.EXPORT, Kind.COMMAND, Kind.FLAG, Kind.TABLE, Kind.VIEW,
-        Kind.COLUMN, Kind.INDEX, Kind.PROCEDURE, Kind.ROUTE,
-    }
-    out: set[tuple] = set()
-
-    def rec(n, parent: str) -> None:
-        qn = f"{parent}.{n.name}" if parent and n.kind not in containers else n.name
-        if n.kind in public_kinds and is_public(n.name):
-            sig, attrs = n.shape()
-            out.add((n.kind.value, qn, sig, attrs))
-        child_parent = "" if n.kind in containers else qn
-        for c in n.children:
-            rec(c, child_parent)
-
-    src = SourceFile(path, "", data)
-    for n in build.nodes_for(src):
-        rec(n, "")
-    return frozenset(out)
-
-
 def interface_changed(path: str, base_data: bytes | None, head_data: bytes | None) -> bool:
     """True when a file's public signatures differ between base and head."""
     return public_contract(path, base_data) != public_contract(path, head_data)
-
-
-def changed_names(path: str, base_data: bytes | None, head_data: bytes | None) -> frozenset[str]:
-    """Public qualnames (and their last component) whose contract changed."""
-    before: dict[tuple[str, str], set[tuple]] = {}
-    after: dict[tuple[str, str], set[tuple]] = {}
-    for table, data in ((before, base_data), (after, head_data)):
-        for k, q, s, a in public_contract(path, data):  # overloads share a name: keep every shape
-            table.setdefault((k, q), set()).add((s, a))
-    names: set[str] = set()
-    for key in set(before) | set(after):
-        if before.get(key) != after.get(key):
-            qn = key[1]
-            names.add(qn)
-            tail = qn.replace(" ", ".").rsplit(".", 1)[-1]
-            if tail:
-                names.add(tail)
-    return frozenset(names)
 
 
 def read_set(changed: Iterable[str], graph: Mapping[str, Sequence[str]],
@@ -145,22 +101,11 @@ def read_set(changed: Iterable[str], graph: Mapping[str, Sequence[str]],
     return changed_list, imported, importers
 
 
-def call_sites(importer_text: str, names: Iterable[str]) -> tuple[str, ...]:
-    """Changed public names that appear as identifiers in an importer."""
-    found: list[str] = []
-    for n in sorted(set(names)):
-        if len(n) < 2:
-            continue
-        if re.search(rf"\b{re.escape(n)}\b", importer_text):
-            found.append(n)
-    return tuple(found)
-
-
 def call_site_in_pack(pack_text: str, importer_path: str, name: str) -> bool:
     """True when the pack mentions both the importer and the changed name.
 
-    This is the 0.1.8 coverage check. The pack does not yet include call-site
-    lines (that is 0.1.9 work), so a hop one-liner alone is not enough unless
+    This is the 0.1.8 coverage check, unchanged. Since card 1360 the pack has
+    call-site lines for this; a hop one-liner alone is still not enough unless
     it also carries the name.
     """
     if not pack_text or name not in pack_text:
