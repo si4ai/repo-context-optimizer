@@ -1,12 +1,12 @@
-# Concept labels and the no-ML baseline (cards 1338 and 1352)
+# Concept labels, the no-ML baseline, and a first trained model (cards 1338, 1352, 1376)
 
 Card 1338 (`the-mill/rco-concept-model`), steps 1 and 2, and card 1352
 (`the-mill/rco-concept-taxonomy-v2`). The goal is a concept classifier
 that suggests module boundaries (the forest) and links them to files
 (the trees), including in repos that keep every file in one place. This
-page is the concept set, the labelled subset, and the number any model
-has to beat. steps 3 (a trained model) and 4 (optional embeddings) are
-later cards.
+page is the concept set, the labelled subset, the no-ML number any model
+has to beat, and the first trained model (card 1376). step 4 (optional
+embeddings) is a later card.
 
 Everything here is deterministic and offline once the corpus is fetched.
 Nothing in it is part of the rco package or its runtime; it adds no
@@ -20,8 +20,13 @@ dependency.
 | [`concepts/corpus.json`](concepts/corpus.json) | 26 public repos: URL, pinned commit, licence, language, layout, split |
 | [`concepts/labels/`](concepts/labels/) | One file per repo: labelled module directories and files |
 | [`concepts/baseline-run.json`](concepts/baseline-run.json) | Full output of the baseline run below, per concept |
+| [`concepts/tfidf-features.json`](concepts/tfidf-features.json) | lowercase token bags for the 532 labelled items (no repo source is copied) |
+| [`concepts/model-tfidf-lr.json`](concepts/model-tfidf-lr.json) | pinned TF-IDF plus logistic regression model (plain numbers, seed 0) |
+| [`concepts/model-tfidf-lr-run.json`](concepts/model-tfidf-lr-run.json) | full scoring of that model against the `names` baseline, per concept |
 | [`../../tools/concept_baseline.py`](../../tools/concept_baseline.py) | `check`, `fetch`, `items`, `auto`, `score` (standard library only) |
+| [`../../tools/concept_train.py`](../../tools/concept_train.py) | `extract`, `train`, `check` (standard library only; not part of the rco package) |
 | [`../../tests/test_concept_baseline.py`](../../tests/test_concept_baseline.py) | Checks the committed data and the scorer |
+| [`../../tests/test_concept_train.py`](../../tests/test_concept_train.py) | checks the trainer, the pinned model, and a retrain of the same bytes |
 
 Only URLs, commits, licences, paths and labels are stored. No code from
 the corpus repos is copied into rco.
@@ -270,6 +275,104 @@ graph did not help: the import lexicon raised precision on structured
 repos (0.698 to 0.756) but cost more recall than it gained, and neither
 graph signal beat names alone on train, so neither is the baseline.
 
+### TF-IDF plus logistic regression (card 1376)
+
+A deterministic model, standard library only: TF-IDF over paths,
+identifiers, imports and docstring first lines, then one-versus-rest
+L2 logistic regression (full-batch gradient descent, no shuffle, seed
+0). The threshold is picked on train micro F1. Nothing here is imported
+by the rco package; scikit-learn is not a dependency. To rebuild the
+token file, fetch the pinned corpus and run:
+
+```
+python3 tools/concept_baseline.py fetch --clones CLONES
+python3 tools/concept_train.py extract --clones CLONES
+python3 tools/concept_train.py train
+python3 tools/concept_train.py check
+```
+
+`check` retrains from the committed feature file and requires the model
+bytes to match. two trains from the same features produced
+byte-identical output (sha256 `3b70fcde45d8...`).
+
+| Configuration | Threshold | Set | Items | Micro P | Micro R | Micro F1 | Macro P | Macro R | Macro F1 |
+|---|---|---|---|---|---|---|---|---|---|
+| `tfidf-ovr-lr` | 0.5 | train | 307 | 0.699 | 0.950 | 0.805 | 0.706 | 0.968 | 0.804 |
+| `tfidf-ovr-lr` | 0.5 | heldout_structured | 116 | 0.607 | 0.326 | 0.424 | 0.287 | 0.187 | 0.214 |
+| `tfidf-ovr-lr` | 0.5 | heldout_flat | 109 | 0.606 | 0.239 | 0.343 | 0.179 | 0.152 | 0.142 |
+
+The model does not beat `names`. Held-out structured micro F1 is 0.424
+against 0.602, and flat is 0.343 against 0.489. It fits the train set
+well (micro F1 0.805, recall 0.950) and then loses recall on held-out
+items, which is overfitting. Because it loses overall, no concept is
+marked dropped: a first weak model should not drop labels that the
+names baseline already uses well. Untrained concepts stay untrained.
+Three v1 concepts have no labels at all (`arch.di`, `arch.messaging`,
+`pattern.iterator`) and three more have no train positives
+(`arch.client_server`, `arch.repository`, `cs.ml`), so they have no
+weights and are always predicted negative.
+
+On held-out structured data, five labelled concepts beat `names` on F1:
+`layer.build`, `layer.config`, `layer.tests`, `net.server` and
+`ood.value_object`. The rest do not, including several where names is
+already strong (`layer.io`, `parse.parser`, `scm.packaging`,
+`xcut.compat`).
+
+### Per concept, `tfidf-ovr-lr` against `names`, held out
+
+Support is the number of held-out items whose gold labels include the
+concept. "beat?" is yes when the model's F1 is strictly higher.
+
+| Concept | struct support | model F1 | names F1 | beat? | flat support | model F1 | names F1 | beat? |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| `arch.client_server` | 1 | 0.000 | 0.667 | no | - | - | - | - |
+| `arch.mvc` | 2 | 0.000 | 0.000 | no | 0 | 0.000 | 0.000 | no |
+| `arch.plugin` | 2 | 0.400 | 0.667 | no | 14 | 0.000 | 0.600 | no |
+| `arch.repository` | 3 | 0.000 | 0.667 | no | - | - | - | - |
+| `cs.data_structures` | 5 | 0.000 | 0.250 | no | 0 | 0.000 | 0.000 | no |
+| `cs.ml` | 0 | 0.000 | 0.000 | no | 43 | 0.000 | 0.543 | no |
+| `layer.api` | 10 | 0.316 | 0.429 | no | 5 | 0.308 | 0.000 | yes |
+| `layer.build` | 6 | 0.727 | 0.615 | yes | 6 | 0.714 | 0.615 | yes |
+| `layer.cli` | 13 | 0.545 | 0.632 | no | 23 | 0.387 | 0.387 | no |
+| `layer.config` | 5 | 0.750 | 0.615 | yes | 15 | 0.750 | 0.621 | yes |
+| `layer.domain` | 5 | 0.571 | 0.667 | no | 3 | 0.000 | 0.571 | no |
+| `layer.io` | 4 | 0.000 | 0.857 | no | 5 | 0.000 | 0.333 | no |
+| `layer.os` | 4 | 0.667 | 0.800 | no | 7 | 0.000 | 0.444 | no |
+| `layer.persistence` | 0 | 0.000 | 0.000 | no | 22 | 0.000 | 0.412 | no |
+| `layer.tests` | 32 | 1.000 | 0.984 | yes | 31 | 0.984 | 1.000 | no |
+| `layer.ui` | 0 | 0.000 | 0.000 | no | 5 | 0.364 | 0.000 | yes |
+| `layer.util` | 11 | 0.500 | 0.524 | no | 5 | 0.286 | 0.476 | no |
+| `net.client` | 7 | 0.000 | 0.364 | no | 7 | 0.000 | 0.154 | no |
+| `net.http` | 32 | 0.400 | 0.583 | no | 4 | 0.000 | 0.000 | no |
+| `net.server` | 3 | 0.500 | 0.000 | yes | 0 | 0.000 | 0.000 | no |
+| `net.transport` | 1 | 0.000 | 0.000 | no | - | - | - | - |
+| `ood.inheritance` | 1 | 0.000 | 0.000 | no | 7 | 0.000 | 0.250 | no |
+| `ood.interface` | 4 | 0.154 | 0.333 | no | 4 | 0.182 | 0.000 | yes |
+| `ood.value_object` | 8 | 0.364 | 0.200 | yes | 1 | 0.500 | 0.000 | yes |
+| `parse.ast` | 4 | 0.000 | 0.571 | no | - | - | - | - |
+| `parse.codegen` | 3 | 0.000 | 0.000 | no | 1 | 0.000 | 0.000 | no |
+| `parse.lexer` | 1 | 0.000 | 0.000 | no | 1 | 0.000 | 0.000 | no |
+| `parse.parser` | 11 | 0.250 | 0.778 | no | 1 | 0.000 | 1.000 | no |
+| `pattern.adapter` | 2 | 0.000 | 1.000 | no | - | - | - | - |
+| `pattern.chain` | 7 | 0.600 | 0.923 | no | 2 | 0.000 | 0.571 | no |
+| `pattern.command` | 8 | 0.769 | 0.857 | no | 3 | 0.000 | 0.200 | no |
+| `pattern.decorator` | 1 | 0.000 | 0.000 | no | - | - | - | - |
+| `pattern.factory` | 3 | 0.000 | 0.000 | no | 2 | 0.000 | 0.000 | no |
+| `pattern.observer` | 1 | 0.000 | 1.000 | no | 2 | 0.000 | 1.000 | no |
+| `pattern.strategy` | 2 | 0.000 | 0.000 | no | 9 | 0.200 | 0.000 | yes |
+| `pattern.visitor` | 2 | 0.000 | 0.000 | no | - | - | - | - |
+| `scm.packaging` | 16 | 0.000 | 0.615 | no | 1 | 0.000 | 0.667 | no |
+| `scm.vcs` | 1 | 0.000 | 0.000 | no | 1 | 0.000 | 0.000 | no |
+| `ser.serialization` | 15 | 0.000 | 0.235 | no | 9 | 0.143 | 0.182 | no |
+| `xcut.auth` | 4 | 0.000 | 0.571 | no | 0 | 0.000 | 0.000 | no |
+| `xcut.caching` | 5 | 0.000 | 0.000 | no | 2 | 0.000 | 0.667 | no |
+| `xcut.compat` | 5 | 0.000 | 0.889 | no | - | - | - | - |
+| `xcut.concurrency` | 4 | 0.000 | 0.571 | no | 3 | 0.000 | 0.000 | no |
+| `xcut.errors` | 9 | 0.667 | 0.941 | no | 2 | 0.000 | 0.667 | no |
+| `xcut.i18n` | 1 | 0.000 | 0.000 | no | 0 | 0.000 | 0.000 | no |
+| `xcut.logging` | 1 | 0.000 | 0.000 | no | 3 | 0.000 | 0.800 | no |
+| `xcut.validation` | 5 | 0.222 | 0.250 | no | 2 | 0.000 | 1.000 | no |
+
 ### Per concept, `names`, held out
 
 Support is the number of held-out items whose gold labels include the
@@ -384,11 +487,22 @@ tests import across folders by design.
   real projects that put most modules in one directory.
 - **Plain label propagation is a weak clusterer here.** Better module
   boundaries (weighted edges, directionality, community detection) are
-  step 3 or later work, measured against the purity table above.
+  later work, measured against the purity table above.
+- **The first trained model overfits.** train micro F1 is 0.805 with
+  recall 0.950; held-out structured recall is 0.326; the hyperparameters were fixed in advance (L2 1.0, 120 epochs,
+  step 0.8, min df 2) and were not searched on held-out scores. a later
+  card can try stronger regularisation or a nested train split before
+  any concept is dropped.
 
 ## Next
 
-Step 3 (its own card): TF-IDF over identifiers, imports, docstrings and
-paths into logistic regression, trained on the train split on the dev
-host's CPU, with the model file pinned; scored with this same `score` on
-the same held-out repos against `names` above.
+The first trained model (card 1376) does not beat `names`. Follow-ups:
+
+- A regularisation or solver pass, with hyperparameters chosen on a
+  nested cut of the train split, not on held-out scores. A pinned
+  scikit-learn solver can be proposed as a training-only extra if a
+  stronger optimiser is wanted; it is not a runtime dependency.
+- Drop a labelled concept only after a model beats `names` overall, or
+  after an A/B test that shows token value despite a lower F1.
+- Step 4 (its own card): optional embeddings, if the linear model still
+  cannot beat `names`.

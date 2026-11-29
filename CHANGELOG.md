@@ -4,6 +4,12 @@
 
 ### added
 
+- a deterministic TF-IDF plus logistic regression concept model, scored
+  against the no-ML `names` baseline on the same held-out splits:
+  structured micro F1 is 0.424 against 0.602, and flat is 0.343 against
+  0.489, so no concept is marked dropped. the trainer and the model file
+  stay out of the rco package; no new dependency (card 1376)
+
 - Java: signatures in the Tree (classes, interfaces, enums, records,
   annotations, methods, constructors, fields and constants, public and
   protected only) and import edges through packages and any source root,
