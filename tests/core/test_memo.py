@@ -18,3 +18,14 @@ def test_cached_computes_every_time_outside_a_scope_and_once_inside():
         assert memo.cached("t", "k", compute) == 3
         assert memo.cached("t", "other", compute) == 4
     assert not memo.active() and memo.cached("t", "k", compute) == 5
+
+
+def test_has_and_store_are_noops_outside_a_scope_and_stick_inside():
+    assert not memo.has("t", "k")
+    memo.store("t", "k", 9)
+    assert not memo.has("t", "k")
+    with memo.scope():
+        assert not memo.has("t", "k")
+        memo.store("t", "k", 9)
+        assert memo.has("t", "k") and memo.cached("t", "k", lambda: 0) == 9
+    assert not memo.has("t", "k")
