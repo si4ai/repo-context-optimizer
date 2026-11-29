@@ -10,10 +10,13 @@ fetched on demand. The budget is tokens of the rendered markdown, footer include
 o200k_base when tiktoken is installed, otherwise characters / 3.5 (card 1343). A binary search on the cut count keeps the same nodes as remasuring after every cut (card 1373). Over budget, cuts go in this order:
 hop lines from the end, then empty Forest lines (layer 0, no edges, nothing
 owned, no prose) from the deepest level up, then Tree nodes of the farthest
-imported file first, then the remaining Forest entries. With --for, the
+imported file first, then call-site lines from the end (card 1360), then the remaining Forest entries. With --for, the
 budget is min(--budget, half the estimated tokens of the imported files),
 and at least MIN_BUDGET when anything is imported; when the --for files
-import nothing in the repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
+import nothing in the repo, they get a one-line no-op pack instead (card 1341), unless
+they have call sites. With a base (replay passes the commit's parent; a working-tree pack
+uses HEAD), a Call sites section gives the first use of each changed public name of a
+--for file in each file that imports it, and those importers count toward the half (card 1360). With --for, the Forest holds only the
 owning modules and their one-hop modules; those neighbor lines are cut
 before any Tree node, then the owners' lines, then Tree nodes, so imported
 signatures outlast Forest lines at a small budget (card 1342). A one-hop
@@ -30,8 +33,9 @@ from pathlib import Path
 from typing import Sequence
 
 from rco.core import build, canon, forest, gitread, imports, memo, modules
-from rco.core.forest_model import (DEFAULT_BUDGET, BuiltFrom, ForestEntry, HopLine, Pack,
-                                   ProseSource, estimate_tokens, is_stale, pack_to_obj)
+from rco.core.contract import call_sites, changed_names, first_use
+from rco.core.forest_model import (DEFAULT_BUDGET, BuiltFrom, CallSite, ForestEntry, HopLine,
+                                   Pack, ProseSource, estimate_tokens, is_stale, pack_to_obj)
 from rco.core.model import CONTAINERS, Kind, Map, Node, Tree, node_key, qualname
 from rco.core.output import Exit, UsageError
 from rco.prose import derived_prose
@@ -203,16 +207,22 @@ def _trimmed_summary(trimmed: Sequence[str], counts_only: bool = False) -> str:
     hop = [t[4:] for t in trimmed if t.startswith("hop:")]
     fst = [t[7:] for t in trimmed if t.startswith("forest:")]
     nodes: dict[str, int] = {}
+    calls: dict[str, int] = {}
     for t in trimmed:
         if t.startswith("node:"):
             mod = t[5:].split("|", 1)[0]
             nodes[mod] = nodes.get(mod, 0) + 1
+        elif t.startswith("call:"):
+            path = t[5:].split("|", 1)[0]
+            calls[path] = calls.get(path, 0) + 1
     parts = []
     if counts_only:
         if hop:
             parts.append(f"hop {len(hop)}")
         if nodes:
             parts.append(f"nodes {sum(nodes.values())}")
+        if calls:
+            parts.append(f"calls {sum(calls.values())}")
         if fst:
             parts.append(f"forest {len(fst)}")
         return f"# trimmed: {len(trimmed)} ({'; '.join(parts)})"
@@ -220,6 +230,8 @@ def _trimmed_summary(trimmed: Sequence[str], counts_only: bool = False) -> str:
         parts.append("hop: " + ", ".join(hop))
     if nodes:
         parts.append("nodes: " + ", ".join(f"{m} {n}" for m, n in nodes.items()))
+    if calls:
+        parts.append("calls: " + ", ".join(f"{m} {n}" for m, n in calls.items()))
     if fst:
         parts.append("forest: " + ", ".join(fst))
     return f"# trimmed: {len(trimmed)} ({'; '.join(parts)})"
@@ -258,6 +270,18 @@ def built_lines(p: Pack, named: bool = True) -> list[str]:
     return out
 
 
+def call_line(c: CallSite) -> str:
+    """`- path:line: source line`, cut to LINE_CAP around the name so the name stays."""
+    text = c.text
+    if len(text) > LINE_CAP:
+        i = max(text.find(c.name), 0)
+        if i + len(c.name) <= LINE_CAP - 3:
+            text = text[: LINE_CAP - 3] + "..."
+        else:
+            text = "..." + text[i: i + LINE_CAP - 6] + "..."
+    return f"- {c.path}:{c.line}: {text}"
+
+
 def pack_markdown(p: Pack, for_label: str = "") -> str:
     noop = next((n for n in NOOP_NOTES if n in p.notes), None)
     if noop:
@@ -281,6 +305,10 @@ def pack_markdown(p: Pack, for_label: str = "") -> str:
                 prev = t.module
             for n in t.nodes:
                 out += _tree_lines(n)
+    if p.calls:
+        out += ["", "## Call sites (changed public names of the --for files, "
+                "first use in each file that imports them)"]
+        out += [call_line(c) for c in p.calls]
     if p.hop:
         out += ["", "## One hop (name and one line)"]
         out += [f"- {h.id}: {h.line}" for h in p.hop]
@@ -364,9 +392,56 @@ def live_sha(repo: Path, sha: str, as_if_head: bool = False) -> str:
     return gitread.snapshot(repo, "worktree")
 
 
+def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
+                sources: dict[str, bytes]) -> tuple[list[CallSite], list[str]]:
+    """Call sites of the --for files' changed public names, and the importers that hold them.
+
+    A changed name is one whose public contract differs between base and the
+    pack's SHA (rco.core.contract.changed_names, the definition replay and
+    metrics count). An importer is a file whose imports (the same file graph
+    replay uses) name a --for file with a changed name, other than a --for
+    file or a file a --for file imports. Each (importer, name) gives one line,
+    its first use; importers nearest a --for file first, then by path.
+    """
+    base_ents = {e.path: e.blob for e in gitread.ls_tree(repo, base)
+                 if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
+    have = [p for p in fps if p in base_ents]
+    raw = gitread.read_blobs(repo, [base_ents[p] for p in have])
+    base_data = {p: raw[base_ents[p]] for p in have}
+    names = {p: changed_names(p, base_data.get(p), sources.get(p)) for p in fps if p in sources}
+    names = {p: n for p, n in names.items() if n}
+    if not names:
+        return [], []
+    graph = imports.file_graph(sorted(paths), sources)
+    skip = set(fps) | {q for p in fps for q in graph.get(p, ())}
+    by: dict[str, list[str]] = {}
+    for q, dests in graph.items():
+        if q not in skip:
+            hit = [d for d in dests if d in names]
+            if hit:
+                by[q] = hit
+    order = sorted(by, key=lambda q: (min(_dir_distance(d, q) for d in by[q]), q))
+    calls: list[CallSite] = []
+    holders: list[str] = []
+    for q in order:
+        text = sources[q].decode("utf-8", "replace")
+        wanted: set[str] = set()
+        for d in by[q]:
+            wanted |= names[d]
+        found = call_sites(text, wanted)
+        for n in found:
+            use = first_use(text, n)
+            if use is not None:
+                calls.append(CallSite(q, use[0], n, use[1]))
+        if found:
+            holders.append(q)
+    return calls, holders
+
+
 def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
          budget: int = DEFAULT_BUDGET, store: Store | None = None,
-         fit_to_imports: bool = True, as_if_head: bool = False) -> Pack:
+         fit_to_imports: bool = True, as_if_head: bool = False,
+         base: str | None = None) -> Pack:
     """Use the store when it has sha indexed; else build from git, writing nothing.
 
     fit_to_imports (card 1341; the CLI always sets it): with --for, print the
@@ -383,12 +458,21 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     were HEAD with a clean working tree, which is what an agent packing at
     that commit sees. Replay's own checkout sits at a later HEAD, and without
     this every replayed pack carried a "files differ" warning no agent gets.
+
+    base (card 1360): with --for, a Call sites section lists the first use,
+    in each file that imports a --for file, of every public name of that
+    --for file whose contract differs between base and the pack's SHA.
+    When base is None it is HEAD for a working-tree pack (the edits so far)
+    and nothing otherwise, so a pack with no changed name is unchanged.
+    Replay passes the commit's parent. With call sites the budget halves
+    the imported files plus the importers that hold a call site, and the
+    lines are cut after Tree nodes, the last importer first.
     """
     if budget < MIN_BUDGET:
         raise UsageError(f"--budget must be at least {MIN_BUDGET}")
     if not memo.active():
         with memo.scope():
-            return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
+            return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head, base)
     requested = sha
     sha = live_sha(repo, sha, as_if_head)
     live = sha != requested
@@ -444,6 +528,9 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     else:
         built = _built(repo, sha, source, owners if for_paths else None)
     trees: list[Tree] = []
+    calls: list[CallSite] = []
+    if base is None and live:
+        base = requested
     if for_paths:
         code = _code_sources(repo, sha)
         fps = sorted({modules.for_path(p) for p in for_paths})
@@ -455,15 +542,27 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         # drops non-code paths from the outline list
         ranked = [p for p in rank_imports(fps, imports.file_graph(paths, sources, local=True, only=fps))
                   if p in code]
-        if fit_to_imports and owners and not ranked:
+        holders: list[str] = []
+        if base is not None and owners:
+            calls, holders = _call_sites(repo, base, fps, paths, sources)
+            if fit_to_imports and not ranked and calls and sum(
+                    estimate_tokens(code[p].decode("utf-8", "replace")) for p in holders
+            ) // 2 < MIN_BUDGET:
+                # card 1360: call sites alone in importers this small would cost
+                # more than reading those importers; keep the no-op
+                calls, holders = [], []
+        if fit_to_imports and owners and not ranked and not calls:
             # card 1341: nothing in the repo to outline; any pack would cost more
             # than reading the --for files alone
             return _noop_pack(sha, budget, (*notes, NOOP_NOTE), built, " ".join(for_paths))
-        if fit_to_imports and ranked:
+        if fit_to_imports and (ranked or calls):
             # card 1341: the budget is a cap, not a fill target. When half the
             # imported tokens is under MIN_BUDGET, pack at MIN_BUDGET anyway;
             # a no-op would hide an outline that still fits.
-            half = sum(estimate_tokens(code[p].decode("utf-8", "replace")) for p in ranked) // 2
+            # card 1360: importers that hold a call site count with the imported
+            # files, as replay's without side counts them
+            half = sum(estimate_tokens(code[p].decode("utf-8", "replace"))
+                       for p in (*ranked, *holders)) // 2
             if half < budget:
                 budget = max(MIN_BUDGET, half)
                 if half < MIN_BUDGET:
@@ -504,7 +603,7 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
 
     def current() -> Pack:
         return Pack(sha, budget, 0, tuple(entries), tuple(trees), tuple(hop), tuple(trimmed),
-                    stale, tuple(sorted(notes)), built)
+                    stale, tuple(sorted(notes)), built, tuple(calls))
 
     all_ids = {e.id for e in entries}
 
@@ -543,6 +642,10 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             else:
                 del trees[cut]  # every node is named in trimmed; drop the empty heading
             return True
+        if calls:  # card 1360: call-site lines go after Tree nodes, the last importer first
+            c = calls.pop()
+            trimmed.append(f"call:{c.path}|{c.line}|{c.name}")
+            return True
         idx = _next_forest_cut(entries, all_ids, empty_only=False)
         if idx is not None:
             trimmed.append(f"forest:{entries.pop(idx).id}")
@@ -558,11 +661,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         """
         if _measure(current(), label) <= budget:
             return
-        start = (entries[:], trees[:], hop[:], neighbors[:], trimmed[:])
+        start = (entries[:], trees[:], hop[:], neighbors[:], trimmed[:], calls[:])
 
         def restore() -> None:
-            entries[:], trees[:], hop[:], neighbors[:], trimmed[:] = (
-                start[0][:], start[1][:], start[2][:], start[3][:], start[4][:])
+            entries[:], trees[:], hop[:], neighbors[:], trimmed[:], calls[:] = (
+                start[0][:], start[1][:], start[2][:], start[3][:], start[4][:], start[5][:])
 
         n = 0
         while cut_one():
@@ -644,7 +747,7 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         if compact.used <= p.used:
             p = compact
     if p.used > p.budget:
-        residue = (not p.forest and not p.trees and not p.hop)
+        residue = (not p.forest and not p.trees and not p.hop and not p.calls)
         note = (f"over budget: {p.used} / {p.budget} (header and footer)" if residue
                 else f"over budget: {p.used} / {p.budget}")
         if note not in p.notes:
