@@ -6,7 +6,7 @@ What rco supports today, and what it saves an agent where that has been measured
 
 | Status | Meaning |
 |---|---|
-| shipped | In the released package (0.1.8) and in the code on `main`. |
+| shipped | In the released package (0.1.9) and in the code on `main`. |
 | partial | Shipped, but resolves only part of what it should. The row says how much. |
 | on main | In the code on `main`, listed in the CHANGELOG under Unreleased, not in a release yet. |
 | open PR | Code exists on a pull request, not on `main`. |
@@ -28,13 +28,13 @@ A language that ships in the released package is **shipped**, unless on the repo
 | Rust | partial | Signatures, import edges (on ripgrep, 37 of 105 `.rs` files had an edge on the 0.1.8 run) | ripgrep `3e85c6c` last 10: 10.8% total, 2.1% median, 6/4/0. At `8730f35` | C |
 | shell | shipped | Signatures, import edges | nvm `eb0c8b9` last 10: 0%, 0/10/0, every commit a skip. At `8730f35` | C |
 | PowerShell | shipped | Same package as shell (`.ps1`) | not measured | none |
-| Java | on main | Signatures, import edges | guava last 10 (n=9): 82.6% total, 87.8% median, 9/0/0. At `7cbc034`, not rerun at `8730f35` | C, [Java replay](baseline/lang-java.md) |
-| C# | on main | Signatures, import edges | Newtonsoft.Json last 10: 78.5% total, 84.7% median, 10/0/0. serilog last 10: 60.6% total, 61.6% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [C# replay](baseline/lang-csharp.md) |
-| Kotlin | on main | Signatures, import edges | okhttp last 10 is Java and Kotlin together, not split: 70.7% total, 72.9% median, 10/0/0, call sites 8/24. At `7cbc034`, not rerun at `8730f35` | C, [Kotlin replay](baseline/lang-kotlin.md) |
-| PHP | on main | Signatures, import edges | laravel/framework last 10: 62.4% total, 74.7% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [PHP replay](baseline/lang-php.md) |
-| Ruby | on main | Signatures, import edges | rubocop/rubocop `c2d511d`, 317 commits since 1 Nov 2026: 38.7% total, 33.3% median, 313/4/0. At `11afa3c` | C, [Ruby replay](baseline/lang-ruby.md) |
-| CSS | on main | Top-level selectors, at-rules and `:root` custom properties; `@import` / `url()` edges | pdf.js `62f8448` `web/*.css` since 1 Jun 2026, CSS-only, n=39: 40.1% total, 11.5% per-commit median (26.9% excluding ties), 24/15/0. the-mill Wall `*.css` since 1 Nov 2026, CSS-only, n=43: 0%, 0/43/0. At `39d574ca` vs then-`main` `9dd03c7`. CSS is now on `main`. 30.1% is the ratio of median token counts, not the per-commit median | C, [CSS replay](baseline/lang-css.md) |
-| Swift | on main | Signatures, import edges | Alamofire `d0c82bb` last 100: 56.6% total, 70.6% median, 91/9/0. At `14467c9`. Now on `main` (`ebf039f`, PR #140); not remeasured there | C |
+| Java | shipped | Signatures, import edges | guava last 10 (n=9): 82.6% total, 87.8% median, 9/0/0. At `7cbc034`, not rerun at `8730f35` | C, [Java replay](baseline/lang-java.md) |
+| C# | shipped | Signatures, import edges | Newtonsoft.Json last 10: 78.5% total, 84.7% median, 10/0/0. serilog last 10: 60.6% total, 61.6% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [C# replay](baseline/lang-csharp.md) |
+| Kotlin | shipped | Signatures, import edges | okhttp last 10 is Java and Kotlin together, not split: 70.7% total, 72.9% median, 10/0/0, call sites 8/24. At `7cbc034`, not rerun at `8730f35` | C, [Kotlin replay](baseline/lang-kotlin.md) |
+| PHP | shipped | Signatures, import edges | laravel/framework last 10: 62.4% total, 74.7% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [PHP replay](baseline/lang-php.md) |
+| Ruby | shipped | Signatures, import edges | rubocop/rubocop `c2d511d`, 317 commits since 1 Nov 2026: 38.7% total, 33.3% median, 313/4/0. At `11afa3c` | C, [Ruby replay](baseline/lang-ruby.md) |
+| CSS | shipped | Top-level selectors, at-rules and `:root` custom properties; `@import` / `url()` edges | pdf.js `62f8448` `web/*.css` since 1 Jun 2026, CSS-only, n=39: 40.1% total, 11.5% per-commit median (26.9% excluding ties), 24/15/0. the-mill Wall `*.css` since 1 Nov 2026, CSS-only, n=43: 0%, 0/43/0. At `39d574ca` vs then-`main` `9dd03c7`. CSS is now on `main`. 30.1% is the ratio of median token counts, not the per-commit median | C, [CSS replay](baseline/lang-css.md) |
+| Swift | shipped | Signatures, import edges | Alamofire `d0c82bb` last 100: 56.6% total, 70.6% median, 91/9/0. At `14467c9`. Now on `main` (`ebf039f`, PR #140); not remeasured there | C |
 | C and C++ | planned | Header public declarations, best effort | not measured | none |
 | COBOL | planned | Fixed and free format, `COPY` and `CALL` edges | not measured | none |
 | Any other language | fallback | Path only. On redis (C), `rco replay` exits 2: no code commit to replay. | not measured | none |

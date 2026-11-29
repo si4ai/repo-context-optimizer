@@ -86,7 +86,7 @@ Options, exit codes and examples are in [docs/commands.md](docs/commands.md).
 |---|---|---|
 | ✅ shipped in 0.1.8 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
-| 🔵 on `main`, not released | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1% (the-mill CSS-only 0%); Swift Alamofire 56.6% at `14467c9`, not remeasured on current `main` |
+| ✅ shipped in 0.1.9 | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1% (the-mill CSS-only 0%); Swift Alamofire 56.6% at `14467c9`, not remeasured on current `main` |
 | 🗓️ not in this ship | C and C++, COBOL | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
 | ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |

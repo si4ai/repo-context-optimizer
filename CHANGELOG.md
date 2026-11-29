@@ -11,7 +11,8 @@ uncommitted edits, and keeps the closest signatures at a small budget.
 Pack caches its inputs in a user-cache store. The source moves into
 `rco/core/`, `rco/measure/`, `rco/ci/`, `rco/commands/` and
 `rco/lang/`; the layout moves and the cache keep pack and replay output
-byte-identical.
+byte-identical. The README is now a product page; its spec and
+per-command sections moved under `docs/`.
 
 ### added
 
@@ -123,6 +124,9 @@ byte-identical.
   `NameError` and can update taxonomy.json (#124, card 1376)
 - Python `importlib.import_module` calls that pass the module as
   `name=` or `package=` are resolved as imports (#131, card 1380)
+- a PR that changes only `.gitattributes` now selects the pytest job in
+  `ci/test-select.toml`, so `tests/test_gitattributes_lf.py` runs (#136,
+  card 1361)
 
 ### changed
 
@@ -141,7 +145,7 @@ byte-identical.
   `rco` command it names exists, and checks the links in these docs;
   `tests/test_architecture.py` checks the architecture page against the
   CLI and the source tree. The README ledger (`verify/validator`) now
-  finds its quotes in the moved docs too.
+  finds its quotes in the moved docs too (#121).
 - pack caches the import graph, call index, refs and token counts in the
   same user-cache store as per-file extract facts, keyed on the content
   of their inputs and a version (#132, card 1373 step 3). a cold fill of the
@@ -224,6 +228,10 @@ byte-identical.
   with no module-level mutable state. Help text stays byte-identical.
   Output is byte-identical on the same replay and per-file checks as
   the 1372 layout steps (#131, cards 1378-1381)
+- a test pins `rco pack` to restore hop lines last cut first; no code
+  change (#134, card 1357)
+- a test pins the agents tokenizer name in `rco init` to whether tiktoken
+  imports; no code change (#135, card 1358)
 
 ## 0.1.8 - 2026-11-27
 
