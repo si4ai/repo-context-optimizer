@@ -45,6 +45,12 @@ from rco.lang.python.edges import index as python_index
 from rco.lang.python.entries import PYPROJECT, entry_points as python_entry_points
 from rco.lang.python.extract import PythonExtractor, module_name
 from rco.lang.python.routes import RoutesExtractor
+from rco.lang.ruby.edges import MANIFEST_SUFFIXES as RUBY_MANIFEST_SUFFIXES
+from rco.lang.ruby.edges import MANIFESTS as RUBY_MANIFESTS
+from rco.lang.ruby.edges import _ruby as ruby_edges
+from rco.lang.ruby.edges import calls as ruby_calls
+from rco.lang.ruby.edges import index as ruby_index
+from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
@@ -135,6 +141,17 @@ _SPECS: tuple[Language, ...] = (
                      "constraints*.in"),
         entry_points=python_entry_points, side_files=(PYPROJECT,),
         dotted=True, module_name=module_name, module_index=_dotted_index, package_of=_package_of,
+    ),
+    Language(
+        name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
+        manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
+        # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
+        is_test=TestPatterns(("stemsuffix:_spec", "stemsuffix:_test", "stemprefix:test_", "dir:spec",
+                              "dir:test")),
+        build_files=("Gemfile", "Gemfile.lock", "*.gemspec", "Rakefile", ".rspec"),
+        decls=(r"^[ \t]*def[ \t]+(?:self\.)?{n}(?![\w?!=])",
+               r"^[ \t]*(?:class|module)[ \t]+(?:\w+::)*{n}\b"),
+        calls=ruby_calls, fn_words={"ruby": "def "}, member_sep=r"(?:\.|::)",
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,

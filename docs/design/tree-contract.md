@@ -593,6 +593,29 @@ Applied in 0.2.0 (card 1365):
   guards each function with `function_exists`. Attrs record `abstract`,
   `final`, `static` and `readonly` where present.
 
+Applied in 0.2.0 (card 1366):
+
+- Applied: a `ruby` extractor (`rco/lang/ruby/extract.py`) for `.rb` and
+  `.rake` files on its own pass of the scanner (`engine.py`, lang `ruby`:
+  `#` and `=begin`/`=end` comments, `'`, `"` and backtick strings with
+  `#{...}`, `%q`/`%w`/`%i`/`%r` and other percent literals, `/regex/`
+  where an operand is expected, heredocs, `?x` characters and the text
+  after `__END__` are masked). Ruby closes blocks with `end`, so the depth
+  counts keyword blocks: `class`, `module`, `def` (not an endless
+  `def x = ...`), `do`, `begin`, `case`, `for` and a statement-start
+  `if`/`unless`/`while`/`until` (not a trailing modifier). Each class or
+  module is a CLASS (`kind` is `class` or `module`; a superclass is the sig
+  `< Base`) named by its full constant path (`A::B::C`); a module that only
+  holds other classes or modules is a namespace and adds no node. Children:
+  METHOD (`def x`; `def self.x` and a `class << self` method are named
+  `self.x`; an `alias` or `alias_method` has an `alias` attr), FIELD
+  (`attr_reader`, `attr_writer`, `attr_accessor`; the `access` attr) and
+  CONSTANT (`NAME = value`). A top-level `def` is a FUNCTION. Public means
+  not private: a bare `private` hides the rest of the body (not
+  `def self.x`), and `private def x`, `private :x`, `private_class_method`
+  and `private_constant` hide what they name; `protected` members are
+  shown. Magic comments (`# frozen_string_literal: true`) are never a doc.
+
 Applied in 0.2.0 (card 1369):
 
 - Applied: a `css` extractor (`rco/lang/css/extract.py`) on the same scanner
