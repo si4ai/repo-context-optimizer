@@ -10,6 +10,13 @@
   0.489, so no concept is marked dropped. the trainer and the model file
   stay out of the rco package; no new dependency (card 1376)
 
+- a one-change-at-a-time A/B of the concept model (card 1377): a
+  train-only validation split, L2 grid, inverse-frequency weights, and
+  a per-concept model-or-names hybrid. the hybrid (A3) is the kept
+  pick. held-out flat micro F1 is 0.499 against `names` 0.489; structured
+  is 0.580 against 0.602. Nothing is dropped; the trainer stays out of
+  the rco package
+
 - Java: signatures in the Tree (classes, interfaces, enums, records,
   annotations, methods, constructors, fields and constants, public and
   protected only) and import edges through packages and any source root,

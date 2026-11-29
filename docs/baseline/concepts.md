@@ -1,12 +1,12 @@
-# Concept labels, the no-ML baseline, and a first trained model (cards 1338, 1352, 1376)
+# Concept labels, the no-ML baseline, and a first trained model (cards 1338, 1352, 1376, 1377)
 
 Card 1338 (`the-mill/rco-concept-model`), steps 1 and 2, and card 1352
 (`the-mill/rco-concept-taxonomy-v2`). The goal is a concept classifier
 that suggests module boundaries (the forest) and links them to files
 (the trees), including in repos that keep every file in one place. This
 page is the concept set, the labelled subset, the no-ML number any model
-has to beat, and the first trained model (card 1376). step 4 (optional
-embeddings) is a later card.
+has to beat, the first trained model (card 1376), and an A/B of one change at a
+time (card 1377). step 4 (optional embeddings) is a later card.
 
 Everything here is deterministic and offline once the corpus is fetched.
 Nothing in it is part of the rco package or its runtime; it adds no
@@ -23,10 +23,15 @@ dependency.
 | [`concepts/tfidf-features.json`](concepts/tfidf-features.json) | lowercase token bags for the 532 labelled items (no repo source is copied) |
 | [`concepts/model-tfidf-lr.json`](concepts/model-tfidf-lr.json) | pinned TF-IDF plus logistic regression model (plain numbers, seed 0) |
 | [`concepts/model-tfidf-lr-run.json`](concepts/model-tfidf-lr-run.json) | full scoring of that model against the `names` baseline, per concept |
+| [`concepts/ab-names-scores.json`](concepts/ab-names-scores.json) | names-baseline scores for the 532 labelled items, used by the A/B hybrid |
+| [`concepts/model-tfidf-lr-ab-run.json`](concepts/model-tfidf-lr-ab-run.json) | A/B run: arms A0-A3, val scores, and held-out scores for the final pick |
+| [`concepts/model-tfidf-lr-ab.json`](concepts/model-tfidf-lr-ab.json) | final-pick model (A3: the #124 fit plus a val-chosen hybrid map) |
 | [`../../tools/concept_baseline.py`](../../tools/concept_baseline.py) | `check`, `fetch`, `items`, `auto`, `score` (standard library only) |
 | [`../../tools/concept_train.py`](../../tools/concept_train.py) | `extract`, `train`, `check` (standard library only; not part of the rco package) |
+| [`../../tools/concept_ab.py`](../../tools/concept_ab.py) | `extract-names`, `run`, `check` (standard library only; not part of the rco package) |
 | [`../../tests/test_concept_baseline.py`](../../tests/test_concept_baseline.py) | Checks the committed data and the scorer |
 | [`../../tests/test_concept_train.py`](../../tests/test_concept_train.py) | checks the trainer, the pinned model, and a retrain of the same bytes |
+| [`../../tests/test_concept_ab.py`](../../tests/test_concept_ab.py) | checks the A/B split, keep rule, hybrid default, and committed val numbers |
 
 Only URLs, commits, licences, paths and labels are stored. No code from
 the corpus repos is copied into rco.
@@ -494,15 +499,78 @@ tests import across folders by design.
   card can try stronger regularisation or a nested train split before
   any concept is dropped.
 
+### A/B test, one change at a time (card 1377)
+
+A validation split is carved from the official train repos only: the
+sorted train repo ids whose index `% 5 == 4` (`gin`, `redis-py`,
+`werkzeug`; 67 items), leaving 240 inner-train items. Hyperparameters
+and keep/drop-arm decisions use this split only. Held-out is scored
+only for the final pick. A concept is rare when it has at most 5
+positives on the inner train split (15 rare, 33 common). Nothing is
+dropped.
+
+Arms, in order, each compared to the best so far on validation micro
+F1, then macro F1. A losing change is not stacked; later arms still
+try on top of the current best.
+
+```
+python3 tools/concept_ab.py extract-names --clones CLONES
+python3 tools/concept_ab.py run
+python3 tools/concept_ab.py check
+```
+
+`check` locks the accuracy numbers, choices and model bytes, not the
+wall-clock times. Times below were measured with 20 timed passes over
+the 307 official train items on a CPU host.
+
+| arm | val micro | val macro | rare F1 | common F1 | predict ms/file | model bytes | kept? |
+|---|---:|---:|---:|---:|---:|---:|---|
+| A0 (#124 as is) | 0.335 | 0.130 | 0.077 | 0.366 | 1.07 | 709778 | yes (start) |
+| A1 (+ L2 grid on val) | 0.335 | 0.130 | 0.077 | 0.366 | 1.13 | 709778 | no |
+| A2 (+ inverse-frequency weights) | 0.167 | 0.012 | 0.000 | 0.187 | 1.12 | 709671 | no |
+| A3 (+ model-or-names hybrid) | 0.604 | 0.475 | 0.571 | 0.609 | 1.14 | 711244 | yes |
+
+A1 tried L2 in `{1, 3, 10, 30, 100}`. L2 1.0 stayed best; stronger L2
+collapsed val micro F1 to 0.03-0.04, so A1 was not kept. A2's inverse
+frequency weights (positive weight `n / n_pos`, negatives at 1) also
+lost to A0, including on rare concepts. A3 keeps the A0 model and, for
+each concept, uses the model only if it beat `names` on the validation
+split (ties go to `names`). It chose the model for `net.client` and
+`net.http` (2 of 48) and `names` for the rest. a concept with no val
+decision defaults to `names`. Train time was about 3.1s for A0, 14.9s
+for the A1 grid, 2.8s for A2, and under 0.01s to add the A3 map;
+prediction stayed about 1.1 ms/file, or about 1.1s per 1,000 files.
+
+The final pick is A3, refit on all 307 official train items with the
+A0 hyperparameters and the frozen val choices. Held-out, compared
+with `names`:
+
+| set | hybrid micro F1 | names micro F1 | hybrid macro F1 | names macro F1 | beats micro? |
+|---|---:|---:|---:|---:|---|
+| heldout_structured | 0.580 | 0.602 | 0.421 | 0.433 | no |
+| heldout_flat | 0.499 | 0.489 | 0.383 | 0.387 | yes |
+
+No labelled concept strictly beat `names` on per-concept F1. The two
+concepts assigned to the model, `net.client` and `net.http`, lost on
+held-out structured F1 (0.000 vs 0.364 and 0.400 vs 0.583). Flat
+micro F1 still beats `names` overall (0.499 vs 0.489) because the
+hybrid otherwise follows `names`. Structured micro F1 (0.580) is
+closer to `names` (0.602) than the first #124 model (0.424), but it
+does not beat it. Nothing is dropped.
+
 ## Next
 
-The first trained model (card 1376) does not beat `names`. Follow-ups:
+The A/B (card 1377) keeps the #124 fit plus a val-chosen hybrid.
+Stronger L2 and inverse-frequency weights did not help on the
+validation split. Follow-ups:
 
-- A regularisation or solver pass, with hyperparameters chosen on a
-  nested cut of the train split, not on held-out scores. A pinned
-  scikit-learn solver can be proposed as a training-only extra if a
-  stronger optimiser is wanted; it is not a runtime dependency.
-- Drop a labelled concept only after a model beats `names` overall, or
-  after an A/B test that shows token value despite a lower F1.
-- Step 4 (its own card): optional embeddings, if the linear model still
-  cannot beat `names`.
+- More clean labels for rare concepts, rather than heavier weights on
+  the same few examples.
+- The two concepts the hybrid assigned to the model (`net.client`,
+  `net.http`) lost on held-out; a later A/B can try a more conservative
+  choice rule.
+- A pinned scikit-learn solver can be proposed as a training-only
+  extra if a stronger optimiser is wanted; it is not a runtime
+  dependency.
+- Step 4 (its own card): optional embeddings, if the linear model
+  still cannot beat `names` on structured held-out data.
