@@ -67,8 +67,33 @@
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
+- Python `importlib.import_module` calls that pass the module as
+  `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
+
+- pack caches the import graph, call index, refs and token counts in the
+  same user-cache store as per-file extract facts, keyed on the content
+  of their inputs and a version (card 1373 step 3). a cold fill of the
+  store uses one sqlite transaction, not one commit per file, and takes
+  the write lock only to write what the run computed, at its end, so a
+  second rco on the same store does not wait for the first; a write lock
+  not granted in time means the run goes on without the cache. leftover
+  uncached files are parsed by a coordinator; worker count follows how
+  many files are not yet stored, and drops to none when the store is
+  warm. `RCO_WORKERS` sets 1, 4 or 8 workers (0 or 1 means in-process);
+  a value that is not a whole number is a usage error (exit 2).
+  pack and replay stay byte-identical at 1, 4 and 8 workers.
+
+- per-file extract facts are cached in a SQLite file in the user cache
+  directory, keyed on blob sha, path and extractor versions (card 1373
+  step 2). `build_map` (and so pack, tree, check, update and the other
+  build users) reads a hit and writes back what it computed. The
+  per-checkout pointer, sha index and events log stay in `.rco/`. New
+  cache directories are created 0700. When the facts file cannot be
+  created, opened or written (read-only home, a cache path that is a
+  file, a corrupt file), the command notes it on stderr and runs without
+  it, with the same output and exit code.
 
 - `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
   per run inside `memo.scope()`, so a pack reads each tree and blob once;
@@ -119,6 +144,16 @@
   `src/rco`. The sdist ships every test package. Output is byte-identical
   on the same replay and per-file checks, with Python's import edges
   compared too (card 1372)
+- Sharing pass after the 1372 layout (cards 1378, 1379, 1380, 1381):
+  language specs fold into one table in `rco/registry.py` as a base
+  spec with per-language overrides, and `is_test` is patterns;
+  `extract.py` and `edges.py` stay in each language folder. Shared
+  path and package import resolvers take separators and roots as
+  data. Commands share a `Command` base and a `ReportCommand` middle
+  class for `--repo`, `--format` and `--out`. Specs are read-only,
+  with no module-level mutable state. Help text stays byte-identical.
+  Output is byte-identical on the same replay and per-file checks as
+  the 1372 layout steps (cards 1378-1381)
 
 ## 0.1.8 - 2026-11-27
 
