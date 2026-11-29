@@ -2,6 +2,17 @@
 
 ## Unreleased (0.2.0)
 
+## 0.1.9 - 2026-11-29
+
+The Tree, `rco pack --for`, `rco replay` and `rco metrics measure` now
+read Java, C#, Kotlin, PHP, Ruby, Swift and CSS. `rco pack --for` adds a
+Call sites section, follows same-folder imports, packs a working tree's
+uncommitted edits, and keeps the closest signatures at a small budget.
+Pack caches its inputs in a user-cache store. The source moves into
+`rco/core/`, `rco/measure/`, `rco/ci/`, `rco/commands/` and
+`rco/lang/`; the layout moves and the cache keep pack and replay output
+byte-identical.
+
 ### added
 
 - `rco pack --for` adds a Call sites section: the first use, in each file
@@ -10,12 +21,12 @@
   HEAD; `rco replay` measures it against the commit's parent. Importers
   that hold a call site count toward the scaled budget, and the lines are
   cut after Tree nodes. A pack with no changed public name is unchanged
-  (card 1360)
+  (#138, card 1360)
 - a deterministic TF-IDF plus logistic regression concept model, scored
   against the no-ML `names` baseline on the same held-out splits:
   structured micro F1 is 0.424 against 0.602, and flat is 0.343 against
   0.489, so no concept is marked dropped. the trainer and the model file
-  stay out of the rco package; no new dependency (card 1376)
+  stay out of the rco package; no new dependency (#124, card 1376)
 
 - Java: signatures in the Tree (classes, interfaces, enums, records,
   annotations, methods, constructors, fields and constants, public and
@@ -58,7 +69,7 @@
   `*_spec.rb`, `*_test.rb`, `spec/` or `test/` files as tests. A
   hand-written scanner, no new dependency. The replay on rubocop/rubocop
   (33% median saving, 0 losses over 317 commits) is in
-  `docs/baseline/lang-ruby.md` (card 1366)
+  `docs/baseline/lang-ruby.md` (#137, card 1366)
 - Swift: signatures in the Tree (classes, structs, enums and their cases,
   protocols, actors, extensions, typealiases, functions, initializers,
   subscripts and properties; `open`, `public` and `package` only) and
@@ -70,7 +81,7 @@
   treats `Package.swift`, `Package.resolved`, `*.podspec` and the like as
   build files and `*Tests.swift` or `Tests/` files as tests. The replay on
   Alamofire/Alamofire (66% median saving, 0 losses over 100 commits) is in
-  `docs/baseline/lang-swift.md` (card 1367)
+  `docs/baseline/lang-swift.md` (#140, card 1367)
 - CSS: top-level selectors and at-rules (`@media`, `@keyframes`, `@import`
   and the like) and `:root` custom properties in the Tree, one line each,
   and edges from `@import` and `url()` of another stylesheet relative to
@@ -81,7 +92,7 @@
   stylesheet no code file named used to select every test. The replay
   (0 losses; 36.7% median saving CSS only on mozilla/pdf.js `web/*.css`,
   0.0% on the-mill Wall stylesheets, which import nothing) is in
-  `docs/baseline/lang-css.md` (card 1369)
+  `docs/baseline/lang-css.md` (#139, card 1369)
 - `rco affected`: an infra file under `test_data/` or `__tests__/` is test
   data too (as under `fixtures/`, `testdata/` and `golden/`) (#118, card 1365)
 - `rco affected`: a changed build file selects every test for each language
@@ -96,28 +107,28 @@
   minimum budget of 128 instead of a one-line no-op, owner Forest lines
   are cut before imported signatures, and a tight budget cuts the last
   descendant of a tree node rather than the whole node, so the closest
-  signatures still fit (card 1384)
+  signatures still fit (#129, card 1384)
 - `rco pack --for` follows same-folder imports: an absolute import of a
   sibling file (a script-style `import helper` beside the importer, or
   `import sibling` inside a package) is outlined the same way a dotted
-  package import is (card 1385)
+  package import is (#127, card 1385)
 - `rco pack` on the current HEAD includes uncommitted working-tree edits
   (tracked changes plus untracked files that are not ignored) via a
   worktree snapshot, so a mid-change pack outlines the code the agent is
   editing; a pack of an older SHA is unchanged. Prose from the store is
-  still attached for unchanged modules (card 1382)
+  still attached for unchanged modules (#128, card 1382)
 
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
-  `NameError` and can update taxonomy.json (card 1376)
+  `NameError` and can update taxonomy.json (#124, card 1376)
 - Python `importlib.import_module` calls that pass the module as
-  `name=` or `package=` are resolved as imports (card 1380)
+  `name=` or `package=` are resolved as imports (#131, card 1380)
 
 ### changed
 
 - pack caches the import graph, call index, refs and token counts in the
   same user-cache store as per-file extract facts, keyed on the content
-  of their inputs and a version (card 1373 step 3). a cold fill of the
+  of their inputs and a version (#132, card 1373 step 3). a cold fill of the
   store uses one sqlite transaction, not one commit per file, and takes
   the write lock only to write what the run computed, at its end, so a
   second rco on the same store does not wait for the first; a write lock
@@ -129,7 +140,7 @@
   pack and replay stay byte-identical at 1, 4 and 8 workers.
 
 - per-file extract facts are cached in a SQLite file in the user cache
-  directory, keyed on blob sha, path and extractor versions (card 1373
+  directory, keyed on blob sha, path and extractor versions (#130, card 1373
   step 2). `build_map` (and so pack, tree, check, update and the other
   build users) reads a hit and writes back what it computed. The
   per-checkout pointer, sha index and events log stay in `.rco/`. New
@@ -138,7 +149,7 @@
   file, a corrupt file), the command notes it on stderr and runs without
   it, with the same output and exit code.
 
-- `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
+- `rco pack` (#126, card 1373 step 1): `ls-tree` and `cat-file` results are cached
   per run inside `memo.scope()`, so a pack reads each tree and blob once;
   `rco pack` opens a scope, and `rco replay` already had one. The budget cut
   still picks the same nodes as remasuring after every drop (binary search
@@ -186,7 +197,7 @@
   check now requires `test_<name>.py` itself and lists every entry under
   `src/rco`. The sdist ships every test package. Output is byte-identical
   on the same replay and per-file checks, with Python's import edges
-  compared too (card 1372)
+  compared too (#122, #123, card 1372)
 - Sharing pass after the 1372 layout (cards 1378, 1379, 1380, 1381):
   language specs fold into one table in `rco/registry.py` as a base
   spec with per-language overrides, and `is_test` is patterns;
@@ -196,7 +207,7 @@
   class for `--repo`, `--format` and `--out`. Specs are read-only,
   with no module-level mutable state. Help text stays byte-identical.
   Output is byte-identical on the same replay and per-file checks as
-  the 1372 layout steps (cards 1378-1381)
+  the 1372 layout steps (#131, cards 1378-1381)
 
 ## 0.1.8 - 2026-11-27
 
