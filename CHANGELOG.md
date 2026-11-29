@@ -46,6 +46,12 @@
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
 
+### fixed
+
+- `tools/concept_train.py train --apply-drops` reads
+  `drop_decisions` from the run, so it no longer raises
+  `NameError` and can update taxonomy.json (card 1376)
+
 ### changed
 
 - Source layout, step 1 of 3 (card 1372): each language besides Python and

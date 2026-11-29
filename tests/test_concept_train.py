@@ -1,5 +1,6 @@
 """tools/concept_train.py: deterministic TF-IDF plus logistic regression."""
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -229,3 +230,32 @@ def test_check_fails_when_a_per_concept_run_row_is_edited(tmp_path):
     out = json.loads(proc.stdout)
     assert out["ok"] is False
     assert any("run" in e for e in out["errors"])
+
+def test_train_apply_drops_on_a_tmp_copy_does_not_crash(tmp_path):
+    # the committed model does not beat names overall, so no concept is
+    # dropped; this still has to exit 0 and leave taxonomy.json unchanged
+    dest = tmp_path / "concepts"
+    shutil.copytree(DATA, dest)
+    tax_before = (dest / "taxonomy.json").read_bytes()
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "concept_train.py"),
+            "train",
+            "--apply-drops",
+            "--dir",
+            str(dest),
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["drops_applied"] is False
+    assert out["n_drop_decisions"] == 0
+    assert (dest / "taxonomy.json").read_bytes() == tax_before
+    run = json.loads((dest / "model-tfidf-lr-run.json").read_text(encoding="utf-8"))
+    assert run["drop_decisions"] == []
+    assert run["drops_applied"] is False

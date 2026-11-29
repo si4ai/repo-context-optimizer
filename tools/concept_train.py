@@ -459,6 +459,7 @@ def run_train(dirpath: Path, features_path: Path, model_path: Path, run_path: Pa
     run = build_run(model, features, corpus, baseline, apply)
     model_path.write_text(_dump(model), encoding="ascii")
     run_path.write_text(_dump(run), encoding="ascii")
+    drops = run["drop_decisions"]
     if apply and drops:
         new_tax = apply_drops(tax, drops)
         (dirpath / "taxonomy.json").write_text(
