@@ -53,7 +53,7 @@ flowchart TB
     E --> F["Shared base<br/>gitread, canon, model, output"]
 ```
 
-Code computes everything: Trees (the signatures of each file), the import graph and the Forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
+Code computes everything: trees (the signatures of each file), the import graph and the Forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
 
 **Terms.** A *contract* is the public signatures and types rco extracts from a file (a Tree). The *owning module* is the module that contains a file. *One hop* means the in-repo files a file imports, or the files that import it, and not their imports in turn. *W/T/L* is the count of commits where rco used fewer tokens than reading the files (win), the same number (tie), or more (loss). A *clean* hint from `rco triage` means no changed file and no changed contract is used; a *structural* hint names the contract that changed and the files that need an update. Triage never rebases.
 
