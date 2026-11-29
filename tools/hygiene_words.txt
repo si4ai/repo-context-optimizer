@@ -89,6 +89,7 @@ clone
 close
 cls
 code
+codes
 cold
 color
 column
