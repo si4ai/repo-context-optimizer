@@ -70,6 +70,16 @@
 
 ### changed
 
+- per-file extract facts are cached in a SQLite file in the user cache
+  directory, keyed on blob sha, path and extractor versions (card 1373
+  step 2). `build_map` (and so pack, tree, check, update and the other
+  build users) reads a hit and writes back what it computed. The
+  per-checkout pointer, sha index and events log stay in `.rco/`. New
+  cache directories are created 0700. When the facts file cannot be
+  created, opened or written (read-only home, a cache path that is a
+  file, a corrupt file), the command notes it on stderr and runs without
+  it, with the same output and exit code.
+
 - `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
   per run inside `memo.scope()`, so a pack reads each tree and blob once;
   `rco pack` opens a scope, and `rco replay` already had one. The budget cut
