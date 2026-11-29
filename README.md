@@ -100,7 +100,7 @@ Every number is from the [support matrix](docs/support-matrix.md), which says wh
 - **Deterministic.** The same commit gives the same output. Trees are canonical JSON, golden tests compare the bytes of whole Maps, and rco needs no model or network to run, except tiktoken's one-time encoding download when the tokens extra is installed.
 - A concept classifier was started. It is not part of the `rco` package and no command calls it.
 
-  Reason TBD.
+  reason TBD.
 
 - **Tests and CI checks.** CI picks jobs by the paths a pull request changes. A pytest suite runs, a build of the wheel is installed and run, the model of the update protocol is checked with SPIN, and a strict hygiene check looks for personal identifiers and secrets. The other CI jobs only report.
 - **One design for every language.** Each language is a package under `lang/` on a shared scanner, and a registry picks the algorithm by repo type and language. A test fails if any other module branches on a language name, and another fails if a module under `lang/` has no test file.
