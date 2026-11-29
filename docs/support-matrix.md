@@ -81,7 +81,7 @@ The 0.1.8 package figures, including that comparison's pack seconds against aide
 | Wide modules, many imported files | At the same size, aider's map covers more imported files on the-mill (3184 vs 2792 of 5353) and transformers (109 vs 45 of 234). this repo 1612 / 1597 / 1668 of 1684 (rco / aider / ctags); md2xarticle 175 / 168 / 175 of 175 | C |
 | Commits that change a public signature | rco's own meter is 541/541 (this repo) and 242/242 (the-mill); that meter is not grep. Line-level grep of changed public names in importers, 26 the-mill commits: 7162 hits in 581 files, pack held 239 call-site lines, a pack line in 219/581 files. 25 commits on this repo: 5402 hits, 300 files, 483 pack lines, 210/300 files. Every pack call-site line was a grep hit | C |
 | Same-token saving vs aider at rco's size, ctags, grep | Within a few points on commits where rco sends a pack. the-mill n=210: 71.1 / 71.2 / 71.5 / 73.5. this repo n=129: 63.7 / 63.7 / 67.8 / 71.0. transformers n=10: 86.3 / 86.5 / 86.3 / 88.8. Do not mix these with the all-commit totals | C |
-| Pack speed | Isolated machine, packs byte-identical at 1/4/8 workers. Warm is the cache. At rco `ebf039f`, 8 workers, cold / warm / warm after a small edit: the-mill 5.24 / 0.70 / 1.05, django 11.55 / 2.77 / 3.81, transformers 37.65 / 8.02 / 11.22 s; cold at 1 worker 7.71, 15.30 and 53.62 s. On replay commits (shared box, rco `8730f35`) median seconds rco / aider at rco's size / ctags: the-mill 2.90 / 1.98 / 0.01, transformers 18.6 / 43.6 / 0.14 | C |
+| Pack speed | Isolated runs (fresh facts DB per worker), packs byte-identical at 1/4/8 workers. Warm is the cache. At rco `ebf039f`, 8 workers, cold / warm / warm after a small edit: the-mill 5.24 / 0.70 / 1.05, django 11.55 / 2.77 / 3.81, transformers 37.65 / 8.02 / 11.22 s; cold at 1 worker 7.71, 15.30 and 53.62 s. On replay commits (shared box, rco `8730f35`) median seconds rco / aider at rco's size / ctags: the-mill 2.90 / 1.98 / 0.01, transformers 18.6 / 43.6 / 0.14 | C |
 | Losses | 13 commits, all same-folder imports after that change. Listed in the comparison | C |
 | `rco diff` / `rco tree` / `rco affected` / `rco live` | Measured; see the comparison. affected does not show that skipping the rest of the suite is safe. live was wrong on this repo's `rco pack --help` flags | C |
 | Cold-agent task success | not measured. No same-task comparison of an agent with and without rco has been run | none |
@@ -95,7 +95,7 @@ The 0.1.8 package figures, including that comparison's pack seconds against aide
 
 ## Still in process
 
-- Replay and compare have not been redone on current `main` (`76bb826`, Ruby and CSS now on `main`). Pack timing was redone at `ebf039f` (Swift on `main`).
+- Replay and compare have not been redone on current `main` (`ebf039f`: Ruby, CSS and Swift now on `main`). Pack timing was redone there.
 - Swift has not been remeasured on current `main` (`ebf039f`). The figure is still `14467c9`.
 - Java, C#, Kotlin and PHP are still the `7cbc034` last-10 runs.
 - SQL and PowerShell are not measured.

@@ -1,6 +1,6 @@
 # Comparison at rco `8730f35`
 
-Token savings and related measurements at rco git sha `8730f35`, plus language replays measured at other shas. This is the current source for the [support matrix](../support-matrix.md). The previous package comparison is [v0.1.8](v0.1.8-compare.md). These pack numbers have not been redone on current `main` (`76bb826`, which includes Ruby and CSS).
+Token savings and related measurements at rco git sha `8730f35`, plus language replays measured at other shas. This is the current source for the [support matrix](../support-matrix.md). The previous package comparison is [v0.1.8](v0.1.8-compare.md). These pack numbers have not been redone on current `main` (`ebf039f`, which includes Ruby, CSS and Swift).
 
 Method is unchanged from the 0.1.8 comparison. `rco replay`, tiktoken `o200k_base`, budget 12000. Without rco is the changed code files plus the in-repo files they import (one hop) and the importers of a changed public signature. A commit where rco sends nothing is a tie, never a win. Total saved is both-direction token totals. Median is the per-commit `summary.saved_pct`. W/T/L is win / tie / loss versus reading the files. This is an estimate of reads, not a test of an agent. `rco --version` still prints 0.1.8; every figure is labeled with the rco sha it was measured at, not a release number.
 
