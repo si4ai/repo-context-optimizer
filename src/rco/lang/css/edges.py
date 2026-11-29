@@ -1,4 +1,4 @@
-"""Import edges of one CSS file (rules in rco.lang.css): @import and url() of a stylesheet."""
+"""Import edges of one CSS file (spec in rco.registry): @import and url() of a stylesheet."""
 from __future__ import annotations
 
 import posixpath
@@ -41,3 +41,8 @@ def _css(path: str, text: str, f: RepoFacts) -> set[str]:
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """CSS reads no manifest: every edge comes from the file itself."""
     return {}
+
+
+def calls(body: str) -> set[str]:
+    """CSS declares no functions, so a body calls nothing."""
+    return set()

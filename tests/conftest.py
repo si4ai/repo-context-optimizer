@@ -8,3 +8,4 @@ import pytest
 def _isolate_facts_db(tmp_path_factory, monkeypatch):
     path = tmp_path_factory.mktemp("facts") / "facts.db"
     monkeypatch.setenv("RCO_FACTS_DB", str(path))
+    monkeypatch.setenv("RCO_WORKERS", "1")

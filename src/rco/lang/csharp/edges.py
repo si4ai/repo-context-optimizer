@@ -8,6 +8,7 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
+from rco.lang.resolve_package import pick_nearest
 from rco.core.modules import dir_of
 
 _CS_ID = r"[A-Za-z_]\w*"
@@ -104,10 +105,10 @@ def _cs(path: str, text: str, f: RepoFacts) -> set[str]:
                                                     or _cs_project_of(c, f) in sees)]
         if not keep:
             return
-        def pkey(pr: str) -> tuple:  # own project, then nearest; projects that tie all stay
+        def pkey(c: str) -> tuple:  # own project, then nearest; projects that tie all stay
+            pr = _cs_project_of(c, f) or ""
             return (pr != (me or ""), -_common_dirs(pr, dir_of(path)))
-        best = min(pkey(_cs_project_of(c, f) or "") for c in keep)
-        hits.update(c for c in keep if pkey(_cs_project_of(c, f) or "") == best)
+        hits.update(pick_nearest(keep, pkey))
 
     for ns in visible:
         bucket = f.cs_types.get(ns)

@@ -264,8 +264,18 @@ def _py_call_facts(path: str, data: bytes) -> tuple | None:
                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         fns.append(facts(m, f"{st.name}.{m.name}", st.name))
         return (tuple(top), tuple(fns))
+    def disk() -> tuple | None:
+        from rco import extract
+        from rco.store.facts import active as facts_active, cached_layer, layer_key
+        import hashlib
+        if facts_active() is None:
+            return compute()
+        key = layer_key("py_call_facts", path, hashlib.sha256(data).hexdigest(),
+                        [list(p) for p in extract.versions()])
+        return cached_layer("py_call_facts", key, compute)
+
     from rco.core import memo
-    return memo.cached("py_call_facts", (path, data), compute)
+    return memo.cached("py_call_facts", (path, data), disk)
 
 
 def _py_calls(path: str, data: bytes, defs: Mapping[str, set[str]],
@@ -343,30 +353,45 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
     lang = lang_of(path)
     if not lang or not _alts(lang):  # no declaration shapes (CSS): no call graph
         return {}
-    s = scan(data.decode("utf-8-sig", errors="replace"), lang)
-    flags = re.M | (re.I if nocase(path) else 0)
-    wanted = sorted({qn.rsplit(".", 1)[-1] for qn in fn_names}, key=lambda x: (-len(x), x))
-    if not wanted:
-        return {}
-    alt = "(?P<n>" + "|".join(re.escape(w) for w in wanted) + ")"
-    rx = re.compile("|".join(f"(?:{a.replace('{n}', alt.replace('?P<n>', f'?P<n{i}>'))})"
-                             for i, a in enumerate(_alts(lang))),
-                    flags)
-    first: dict[str, int] = {}
-    for m in rx.finditer(s.code):
-        name = next(v for k, v in m.groupdict().items() if v is not None)
-        first.setdefault(name, m.end())
-    out: dict[str, set[str]] = {}
-    for qn in sorted(set(fn_names)):
-        name = qn.rsplit(".", 1)[-1]
-        if name not in first:
-            continue
-        o = find_open(s.code, first[name], stops=";")
-        if o < 0:
-            continue
-        body = s.code[o + 1:match_brace(s.code, o)]
-        out[qn] = pick(lang).calls(body) - _KW
-    return out
+    names = tuple(sorted(set(fn_names)))
+
+    def compute() -> dict[str, list[str]]:
+        s = scan(data.decode("utf-8-sig", errors="replace"), lang)
+        flags = re.M | (re.I if nocase(path) else 0)
+        wanted = sorted({qn.rsplit(".", 1)[-1] for qn in names}, key=lambda x: (-len(x), x))
+        if not wanted:
+            return {}
+        alt = "(?P<n>" + "|".join(re.escape(w) for w in wanted) + ")"
+        rx = re.compile("|".join(f"(?:{a.replace('{n}', alt.replace('?P<n>', f'?P<n{i}>'))})"
+                                 for i, a in enumerate(_alts(lang))),
+                        flags)
+        first: dict[str, int] = {}
+        for m in rx.finditer(s.code):
+            name = next(v for k, v in m.groupdict().items() if v is not None)
+            first.setdefault(name, m.end())
+        out: dict[str, list[str]] = {}
+        for qn in sorted(set(names)):
+            name = qn.rsplit(".", 1)[-1]
+            if name not in first:
+                continue
+            o = find_open(s.code, first[name], stops=";")
+            if o < 0:
+                continue
+            body = s.code[o + 1:match_brace(s.code, o)]
+            out[qn] = sorted(pick(lang).calls(body) - _KW)
+        return out
+
+    from rco import extract
+    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    import hashlib
+    if facts_active() is None:
+        raw = compute()
+    else:
+        key = layer_key("src_calls", path, hashlib.sha256(data).hexdigest(), list(names),
+                        [list(p) for p in extract.versions()])
+        raw = cached_layer("src_calls", key, compute)
+    return {k: set(v) for k, v in raw.items()}
+
 
 
 def _defs(tree: Tree) -> dict[str, set[str]]:
@@ -407,39 +432,64 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         rx = re.compile(b"|".join(re.escape(n.encode()) for n in names)) if names else None
         keep = {p for p in sources
                 if p in fdefs or (rx is not None and rx.search(sources[p]) is not None)}
-    index = dotted_index(list(sources))
-    # non-Python bare names resolve to the same file first, else to a unique definer
-    by_name: dict[str, set[Sym]] = {}
-    for path, qns in defs.items():
-        if is_dotted(path):
-            continue
-        for qn in qns:
-            if "." not in qn:
-                by_name.setdefault(qn, set()).add((path, qn))
-    idx = CallIndex()
-    for path in sorted(sources):
-        if path not in defs or (keep is not None and path not in keep):
-            continue
-        data = sources[path]
-        if is_dotted(path):
-            per = _py_calls(path, data, defs, index)
-        else:
-            raw = _src_calls(path, data, [q for q in defs[path]])
-            per = {}
-            for qn, names in raw.items():
-                got: set[Sym] = set()
-                for nm in names:
-                    if nm in defs[path] and nm != qn.rsplit(".", 1)[-1]:
-                        got.add((path, nm))
-                    elif len(by_name.get(nm, ())) == 1:
-                        got |= by_name[nm]
-                per[qn] = got
-        for qn in sorted(per):
-            got = {c for c in per[qn] if c != (path, qn)}
-            idx.calls[(path, qn)] = {_label(*c) if c[0] != path else c[1] for c in got}
-            for c in got:
-                idx.callers.setdefault(c, set()).add(_label(path, qn))
-    return idx
+    def build() -> dict:
+        index = dotted_index(list(sources))
+        # non-Python bare names resolve to the same file first, else to a unique definer
+        by_name: dict[str, set[Sym]] = {}
+        for path, qns in defs.items():
+            if is_dotted(path):
+                continue
+            for qn in qns:
+                if "." not in qn:
+                    by_name.setdefault(qn, set()).add((path, qn))
+        idx = CallIndex()
+        for path in sorted(sources):
+            if path not in defs or (keep is not None and path not in keep):
+                continue
+            data = sources[path]
+            if is_dotted(path):
+                per = _py_calls(path, data, defs, index)
+            else:
+                raw = _src_calls(path, data, [q for q in defs[path]])
+                per = {}
+                for qn, names in raw.items():
+                    got: set[Sym] = set()
+                    for nm in names:
+                        if nm in defs[path] and nm != qn.rsplit(".", 1)[-1]:
+                            got.add((path, nm))
+                        elif len(by_name.get(nm, ())) == 1:
+                            got |= by_name[nm]
+                    per[qn] = got
+            for qn in sorted(per):
+                got = {c for c in per[qn] if c != (path, qn)}
+                idx.calls[(path, qn)] = {_label(*c) if c[0] != path else c[1] for c in got}
+                for c in got:
+                    idx.callers.setdefault(c, set()).add(_label(path, qn))
+        return {
+            "calls": [[list(k), sorted(v)] for k, v in sorted(idx.calls.items())],
+            "callers": [[list(k), sorted(v)] for k, v in sorted(idx.callers.items())],
+        }
+
+    def load(obj: dict) -> CallIndex:
+        idx = CallIndex()
+        idx.calls = {(k[0], k[1]): set(v) for k, v in obj["calls"]}
+        idx.callers = {(k[0], k[1]): set(v) for k, v in obj["callers"]}
+        return idx
+
+    from rco import extract
+    from rco.store.facts import active as facts_active, cached_layer, layer_key, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return call_index(trees, sources, focus)
+    import hashlib
+    files = sorted(keep) if keep is not None else sorted(sources)
+    key = layer_key(
+        "call_index",
+        [(p, hashlib.sha256(sources[p]).hexdigest()) for p in files if p in sources],
+        [(p, sorted(q)) for p, q in sorted(defs.items())],
+        [list(pair) for pair in extract.versions()],
+    )
+    return load(cached_layer("call_index", key, build))
 
 
 def with_derived_docs(t: Tree, idx: CallIndex) -> Tree:

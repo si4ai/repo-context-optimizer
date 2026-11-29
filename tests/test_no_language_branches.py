@@ -93,12 +93,14 @@ def _importlib_resolved(n: ast.AST) -> list[str]:
     if name != "import_module":
         return []
     mod = _const_str(n.args[0]) if n.args else None
-    if not mod or not mod.startswith("."):
-        return []
     pkg = _const_str(n.args[1]) if len(n.args) > 1 else None
     for kw in n.keywords:
-        if kw.arg == "package":
+        if kw.arg == "name":
+            mod = _const_str(kw.value)
+        elif kw.arg == "package":
             pkg = _const_str(kw.value)
+    if not mod or not mod.startswith("."):
+        return []
     if not pkg:
         return []
     level = len(mod) - len(mod.lstrip("."))
@@ -213,6 +215,9 @@ def test_the_check_sees_each_kind_of_branch():
     ('importlib.import_module(".go.edges", package="rco.lang")\n', "x.py", ["rco.lang.go.edges"]),
     ('importlib.import_module("..java.extract", "rco.lang.foo")\n', "x.py", ["rco.lang.java.extract"]),
     ('importlib.import_module(".common", "rco.lang")\n', "x.py", []),
+    # the name= keyword (card 1380)
+    ('importlib.import_module(name=".go.edges", package="rco.lang")\n', "x.py", ["rco.lang.go.edges"]),
+    ('importlib.import_module(name="rco.lang.go.edges")\n', "x.py", ["rco.lang.go.edges"]),
 ])
 def test_the_check_sees_each_way_to_name_a_language(src, rel, want):
     assert sorted(what for _, what in _knows(ast.parse(src), rel)) == sorted(want)
@@ -234,3 +239,38 @@ def test_a_relative_language_import_in_a_module_outside_lang_fails():
     texts = {"core/refs.py": "from ..lang.go import edges\n", "core/ok.py": "from ..lang.common import is_public\n"}
     got = _found(_knows, texts, {})
     assert [g.split(": ")[0] for g in got] == ["src/rco/core/refs.py:1"]
+
+
+def test_a_mutant_that_only_reads_positional_import_module_args_is_killed():
+    """A checker that ignores name= misses import_module(name=..., package=...); the real one does not."""
+    src = 'importlib.import_module(name=".go.edges", package="rco.lang")\n'
+    tree = ast.parse(src)
+    assert [what for _, what in _knows(tree, "x.py")] == ["rco.lang.go.edges"]
+
+    def positional_only(n: ast.AST) -> list[str]:
+        if not isinstance(n, ast.Call):
+            return []
+        name = getattr(n.func, "id", getattr(n.func, "attr", ""))
+        if name != "import_module":
+            return []
+        mod = _const_str(n.args[0]) if n.args else None
+        if not mod or not mod.startswith("."):
+            return []
+        pkg = _const_str(n.args[1]) if len(n.args) > 1 else None
+        for kw in n.keywords:
+            if kw.arg == "package":
+                pkg = _const_str(kw.value)
+        if not pkg:
+            return []
+        level = len(mod) - len(mod.lstrip("."))
+        rest = mod[level:]
+        parts = pkg.split(".")
+        if level > 1:
+            parts = parts[: len(parts) - (level - 1)]
+        if rest:
+            parts = [*parts, *rest.split(".")]
+        return [".".join(p for p in parts if p)]
+
+    call = next(n for n in ast.walk(tree) if isinstance(n, ast.Call))
+    assert positional_only(call) == []  # the mutant misses it
+    assert _importlib_resolved(call) == ["rco.lang.go.edges"]

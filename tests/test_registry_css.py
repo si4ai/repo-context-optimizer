@@ -1,4 +1,4 @@
-"""CSS spec: registration, no build manifest, no tests, no calls (rco.lang.css), card 1369."""
+"""CSS spec: registration, no build manifest, no tests, no calls (rco.registry), card 1369."""
 from rco.ci.affected import NO_BUILD_FILES, is_code, is_test
 from rco.extract import EXTRACTORS
 from rco.registry import lang_of, pick

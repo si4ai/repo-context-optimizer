@@ -165,9 +165,30 @@ def estimate_tokens(text: str) -> int:
             _enc = tiktoken.get_encoding("o200k_base")
         except Exception:
             _enc_failed = True
-    if _enc is not None:
-        return len(_enc.encode(text, disallowed_special=()))
-    return (len(text) * 2 + 6) // 7 if text else 0
+    method = "tiktoken o200k_base" if _enc is not None else "characters / 3.5"
+    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    store = facts_active()
+    key = None
+    if store is not None:
+        import hashlib
+        key = layer_key("tokens", method, hashlib.sha256(text.encode("utf-8")).hexdigest())
+        hit = store.get_layer("tokens", key)
+        if hit is not None:
+            import json
+            return int(json.loads(bytes(hit)))
+    n = len(_enc.encode(text, disallowed_special=())) if _enc is not None else (
+        (len(text) * 2 + 6) // 7 if text else 0)
+    if store is not None and key is not None:
+        from rco.store import StoreConflict
+        from rco.core.canon import canonical_json
+        try:
+            store.put_layer("tokens", key, canonical_json(n))
+        except StoreConflict:
+            hit = store.get_layer("tokens", key)
+            if hit is not None:
+                import json
+                return int(json.loads(bytes(hit)))
+    return n
 
 
 def token_method() -> str:

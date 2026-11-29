@@ -962,3 +962,5 @@ mozilla
 statements
 wall
 licensed
+# card 1378
+minor
