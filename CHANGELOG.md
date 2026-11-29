@@ -4,6 +4,13 @@
 
 ### added
 
+- `rco pack --for` adds a Call sites section: the first use, in each file
+  that imports a --for file, of every public name of that file whose
+  contract changed. On a working tree the change is measured against
+  HEAD; `rco replay` measures it against the commit's parent. Importers
+  that hold a call site count toward the scaled budget, and the lines are
+  cut after Tree nodes. A pack with no changed public name is unchanged
+  (card 1360)
 - a deterministic TF-IDF plus logistic regression concept model, scored
   against the no-ML `names` baseline on the same held-out splits:
   structured micro F1 is 0.424 against 0.602, and flat is 0.343 against

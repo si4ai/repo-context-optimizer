@@ -962,6 +962,7 @@ mozilla
 statements
 wall
 licensed
+replay
 # card 1378
 minor
 # restack merge commits
