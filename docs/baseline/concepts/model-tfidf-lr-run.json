@@ -1,0 +1,4493 @@
+{
+  "algorithm": "tfidf-ovr-lr",
+  "baseline_config": "names",
+  "baseline_taxonomy_version": "1.0.0",
+  "corpus_version": "1.0.0",
+  "drop_decisions": [],
+  "drops_applied": false,
+  "drops_skipped_reason": "the model did not beat the names baseline on held-out structured micro F1, so no concept is marked dropped",
+  "n_concepts_trained": 48,
+  "n_train": 307,
+  "n_vocab": 913,
+  "overall_beats_baseline": {
+    "heldout_flat": false,
+    "heldout_structured": false,
+    "train": true
+  },
+  "per_concept": {
+    "arch.client_server": {
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      }
+    },
+    "arch.messaging": {
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      }
+    },
+    "arch.mvc": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.545,
+          "fn": 3,
+          "fp": 2,
+          "precision": 0.6,
+          "recall": 0.5,
+          "tp": 3
+        },
+        "baseline_support": 6,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.75,
+          "fn": 0,
+          "fp": 4,
+          "precision": 0.6,
+          "recall": 1.0,
+          "tp": 6
+        },
+        "support": 6
+      }
+    },
+    "arch.pipeline": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 2,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.8,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "support": 2
+      }
+    },
+    "arch.plugin": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.6,
+          "fn": 8,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.429,
+          "tp": 6
+        },
+        "baseline_support": 14,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 14,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 14
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.5,
+          "tp": 1
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.4,
+          "fn": 1,
+          "fp": 2,
+          "precision": 0.333,
+          "recall": 0.5,
+          "tp": 1
+        },
+        "support": 2
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.381,
+          "fn": 9,
+          "fp": 4,
+          "precision": 0.5,
+          "recall": 0.308,
+          "tp": 4
+        },
+        "baseline_support": 13,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.813,
+          "fn": 0,
+          "fp": 6,
+          "precision": 0.684,
+          "recall": 1.0,
+          "tp": 13
+        },
+        "support": 13
+      }
+    },
+    "arch.repository": {
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 1,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 0.667,
+          "tp": 2
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      }
+    },
+    "cs.data_structures": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.25,
+          "fn": 4,
+          "fp": 2,
+          "precision": 0.333,
+          "recall": 0.2,
+          "tp": 1
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 5
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.588,
+          "fn": 5,
+          "fp": 2,
+          "precision": 0.714,
+          "recall": 0.5,
+          "tp": 5
+        },
+        "baseline_support": 10,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.857,
+          "fn": 1,
+          "fp": 2,
+          "precision": 0.818,
+          "recall": 0.9,
+          "tp": 9
+        },
+        "support": 10
+      }
+    },
+    "cs.ml": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.543,
+          "fn": 24,
+          "fp": 8,
+          "precision": 0.704,
+          "recall": 0.442,
+          "tp": 19
+        },
+        "baseline_support": 43,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 43,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 43
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      }
+    },
+    "layer.api": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 5,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 5,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.308,
+          "fn": 3,
+          "fp": 6,
+          "precision": 0.25,
+          "recall": 0.4,
+          "tp": 2
+        },
+        "support": 5
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.429,
+          "fn": 7,
+          "fp": 1,
+          "precision": 0.75,
+          "recall": 0.3,
+          "tp": 3
+        },
+        "baseline_support": 10,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.316,
+          "fn": 7,
+          "fp": 6,
+          "precision": 0.333,
+          "recall": 0.3,
+          "tp": 3
+        },
+        "support": 10
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.129,
+          "fn": 21,
+          "fp": 6,
+          "precision": 0.25,
+          "recall": 0.087,
+          "tp": 2
+        },
+        "baseline_support": 23,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.721,
+          "fn": 1,
+          "fp": 16,
+          "precision": 0.579,
+          "recall": 0.957,
+          "tp": 22
+        },
+        "support": 23
+      }
+    },
+    "layer.build": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.615,
+          "fn": 2,
+          "fp": 3,
+          "precision": 0.571,
+          "recall": 0.667,
+          "tp": 4
+        },
+        "baseline_support": 6,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.714,
+          "fn": 1,
+          "fp": 3,
+          "precision": 0.625,
+          "recall": 0.833,
+          "tp": 5
+        },
+        "support": 6
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.615,
+          "fn": 2,
+          "fp": 3,
+          "precision": 0.571,
+          "recall": 0.667,
+          "tp": 4
+        },
+        "baseline_support": 6,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.727,
+          "fn": 2,
+          "fp": 1,
+          "precision": 0.8,
+          "recall": 0.667,
+          "tp": 4
+        },
+        "support": 6
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 3,
+          "fp": 12,
+          "precision": 0.556,
+          "recall": 0.833,
+          "tp": 15
+        },
+        "baseline_support": 18,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.941,
+          "fn": 2,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.889,
+          "tp": 16
+        },
+        "support": 18
+      }
+    },
+    "layer.cli": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.387,
+          "fn": 17,
+          "fp": 2,
+          "precision": 0.75,
+          "recall": 0.261,
+          "tp": 6
+        },
+        "baseline_support": 23,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.387,
+          "fn": 17,
+          "fp": 2,
+          "precision": 0.75,
+          "recall": 0.261,
+          "tp": 6
+        },
+        "support": 23
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.632,
+          "fn": 7,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.462,
+          "tp": 6
+        },
+        "baseline_support": 13,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.545,
+          "fn": 7,
+          "fp": 3,
+          "precision": 0.667,
+          "recall": 0.462,
+          "tp": 6
+        },
+        "support": 13
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.426,
+          "fn": 14,
+          "fp": 13,
+          "precision": 0.435,
+          "recall": 0.417,
+          "tp": 10
+        },
+        "baseline_support": 24,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.73,
+          "fn": 1,
+          "fp": 16,
+          "precision": 0.59,
+          "recall": 0.958,
+          "tp": 23
+        },
+        "support": 24
+      }
+    },
+    "layer.config": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.621,
+          "fn": 6,
+          "fp": 5,
+          "precision": 0.643,
+          "recall": 0.6,
+          "tp": 9
+        },
+        "baseline_support": 15,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.75,
+          "fn": 6,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.6,
+          "tp": 9
+        },
+        "support": 15
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.615,
+          "fn": 1,
+          "fp": 4,
+          "precision": 0.5,
+          "recall": 0.8,
+          "tp": 4
+        },
+        "baseline_support": 5,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.75,
+          "fn": 2,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.6,
+          "tp": 3
+        },
+        "support": 5
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.8,
+          "fn": 5,
+          "fp": 5,
+          "precision": 0.8,
+          "recall": 0.8,
+          "tp": 20
+        },
+        "baseline_support": 25,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.809,
+          "fn": 6,
+          "fp": 3,
+          "precision": 0.864,
+          "recall": 0.76,
+          "tp": 19
+        },
+        "support": 25
+      }
+    },
+    "layer.domain": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.571,
+          "fn": 1,
+          "fp": 2,
+          "precision": 0.5,
+          "recall": 0.667,
+          "tp": 2
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 2,
+          "fp": 1,
+          "precision": 0.75,
+          "recall": 0.6,
+          "tp": 3
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.571,
+          "fn": 3,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.4,
+          "tp": 2
+        },
+        "support": 5
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.643,
+          "fn": 3,
+          "fp": 7,
+          "precision": 0.562,
+          "recall": 0.75,
+          "tp": 9
+        },
+        "baseline_support": 12,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.774,
+          "fn": 0,
+          "fp": 7,
+          "precision": 0.632,
+          "recall": 1.0,
+          "tp": 12
+        },
+        "support": 12
+      }
+    },
+    "layer.io": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.333,
+          "fn": 4,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.2,
+          "tp": 1
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 5
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.857,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "tp": 3
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 4
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.56,
+          "fn": 9,
+          "fp": 2,
+          "precision": 0.778,
+          "recall": 0.438,
+          "tp": 7
+        },
+        "baseline_support": 16,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 16,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 16
+        },
+        "support": 16
+      }
+    },
+    "layer.os": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.444,
+          "fn": 5,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.286,
+          "tp": 2
+        },
+        "baseline_support": 7,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 7,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 7
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.8,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.667,
+          "recall": 1.0,
+          "tp": 4
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.667,
+          "fn": 2,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.5,
+          "tp": 2
+        },
+        "support": 4
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.762,
+          "fn": 3,
+          "fp": 2,
+          "precision": 0.8,
+          "recall": 0.727,
+          "tp": 8
+        },
+        "baseline_support": 11,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.71,
+          "fn": 0,
+          "fp": 9,
+          "precision": 0.55,
+          "recall": 1.0,
+          "tp": 11
+        },
+        "support": 11
+      }
+    },
+    "layer.persistence": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.412,
+          "fn": 15,
+          "fp": 5,
+          "precision": 0.583,
+          "recall": 0.318,
+          "tp": 7
+        },
+        "baseline_support": 22,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 22,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 22
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 3,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.381,
+          "fn": 10,
+          "fp": 3,
+          "precision": 0.571,
+          "recall": 0.286,
+          "tp": 4
+        },
+        "baseline_support": 14,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.857,
+          "fn": 2,
+          "fp": 2,
+          "precision": 0.857,
+          "recall": 0.857,
+          "tp": 12
+        },
+        "support": 14
+      }
+    },
+    "layer.tests": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 31
+        },
+        "baseline_support": 31,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.984,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.969,
+          "recall": 1.0,
+          "tp": 31
+        },
+        "support": 31
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.984,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.969,
+          "tp": 31
+        },
+        "baseline_support": 32,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 32
+        },
+        "support": 32
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.933,
+          "fn": 12,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.874,
+          "tp": 83
+        },
+        "baseline_support": 95,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.946,
+          "fn": 8,
+          "fp": 2,
+          "precision": 0.978,
+          "recall": 0.916,
+          "tp": 87
+        },
+        "support": 95
+      }
+    },
+    "layer.ui": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 3,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 5,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.364,
+          "fn": 3,
+          "fp": 4,
+          "precision": 0.333,
+          "recall": 0.4,
+          "tp": 2
+        },
+        "support": 5
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.375,
+          "fn": 16,
+          "fp": 4,
+          "precision": 0.6,
+          "recall": 0.273,
+          "tp": 6
+        },
+        "baseline_support": 22,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.894,
+          "fn": 1,
+          "fp": 4,
+          "precision": 0.84,
+          "recall": 0.955,
+          "tp": 21
+        },
+        "support": 22
+      }
+    },
+    "layer.util": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.476,
+          "fn": 0,
+          "fp": 11,
+          "precision": 0.312,
+          "recall": 1.0,
+          "tp": 5
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.286,
+          "fn": 4,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 0.2,
+          "tp": 1
+        },
+        "support": 5
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.524,
+          "fn": 0,
+          "fp": 20,
+          "precision": 0.355,
+          "recall": 1.0,
+          "tp": 11
+        },
+        "baseline_support": 11,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.5,
+          "fn": 6,
+          "fp": 4,
+          "precision": 0.556,
+          "recall": 0.455,
+          "tp": 5
+        },
+        "support": 11
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.408,
+          "fn": 3,
+          "fp": 26,
+          "precision": 0.278,
+          "recall": 0.769,
+          "tp": 10
+        },
+        "baseline_support": 13,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.788,
+          "fn": 0,
+          "fp": 7,
+          "precision": 0.65,
+          "recall": 1.0,
+          "tp": 13
+        },
+        "support": 13
+      }
+    },
+    "net.client": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.154,
+          "fn": 5,
+          "fp": 17,
+          "precision": 0.105,
+          "recall": 0.286,
+          "tp": 2
+        },
+        "baseline_support": 7,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 7,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 7
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.364,
+          "fn": 5,
+          "fp": 2,
+          "precision": 0.5,
+          "recall": 0.286,
+          "tp": 2
+        },
+        "baseline_support": 7,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 7,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 7
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.417,
+          "fn": 11,
+          "fp": 3,
+          "precision": 0.625,
+          "recall": 0.312,
+          "tp": 5
+        },
+        "baseline_support": 16,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.737,
+          "fn": 2,
+          "fp": 8,
+          "precision": 0.636,
+          "recall": 0.875,
+          "tp": 14
+        },
+        "support": 16
+      }
+    },
+    "net.http": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 4
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.583,
+          "fn": 18,
+          "fp": 2,
+          "precision": 0.875,
+          "recall": 0.438,
+          "tp": 14
+        },
+        "baseline_support": 32,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.4,
+          "fn": 23,
+          "fp": 4,
+          "precision": 0.692,
+          "recall": 0.281,
+          "tp": 9
+        },
+        "support": 32
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.494,
+          "fn": 39,
+          "fp": 2,
+          "precision": 0.909,
+          "recall": 0.339,
+          "tp": 20
+        },
+        "baseline_support": 59,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.842,
+          "fn": 3,
+          "fp": 18,
+          "precision": 0.757,
+          "recall": 0.949,
+          "tp": 56
+        },
+        "support": 59
+      }
+    },
+    "net.server": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 3,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.5,
+          "fn": 2,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.333,
+          "tp": 1
+        },
+        "support": 3
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.556,
+          "fn": 7,
+          "fp": 1,
+          "precision": 0.833,
+          "recall": 0.417,
+          "tp": 5
+        },
+        "baseline_support": 12,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.889,
+          "fn": 0,
+          "fp": 3,
+          "precision": 0.8,
+          "recall": 1.0,
+          "tp": 12
+        },
+        "support": 12
+      }
+    },
+    "net.transport": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.526,
+          "fn": 6,
+          "fp": 3,
+          "precision": 0.625,
+          "recall": 0.455,
+          "tp": 5
+        },
+        "baseline_support": 11,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.815,
+          "fn": 0,
+          "fp": 5,
+          "precision": 0.688,
+          "recall": 1.0,
+          "tp": 11
+        },
+        "support": 11
+      }
+    },
+    "ood.inheritance": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.25,
+          "fn": 6,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.143,
+          "tp": 1
+        },
+        "baseline_support": 7,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 7,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 7
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.4,
+          "fn": 9,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "tp": 3
+        },
+        "baseline_support": 12,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.533,
+          "fn": 0,
+          "fp": 21,
+          "precision": 0.364,
+          "recall": 1.0,
+          "tp": 12
+        },
+        "support": 12
+      }
+    },
+    "ood.interface": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 4,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.182,
+          "fn": 3,
+          "fp": 6,
+          "precision": 0.143,
+          "recall": 0.25,
+          "tp": 1
+        },
+        "support": 4
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.333,
+          "fn": 3,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 0.25,
+          "tp": 1
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.154,
+          "fn": 2,
+          "fp": 20,
+          "precision": 0.091,
+          "recall": 0.5,
+          "tp": 2
+        },
+        "support": 4
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.8,
+          "fn": 4,
+          "fp": 3,
+          "precision": 0.824,
+          "recall": 0.778,
+          "tp": 14
+        },
+        "baseline_support": 18,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.766,
+          "fn": 0,
+          "fp": 11,
+          "precision": 0.621,
+          "recall": 1.0,
+          "tp": 18
+        },
+        "support": 18
+      }
+    },
+    "ood.state_machine": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 4,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.75,
+          "fn": 1,
+          "fp": 1,
+          "precision": 0.75,
+          "recall": 0.75,
+          "tp": 3
+        },
+        "support": 4
+      }
+    },
+    "ood.value_object": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.5,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.333,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.2,
+          "fn": 7,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 0.125,
+          "tp": 1
+        },
+        "baseline_support": 8,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.364,
+          "fn": 6,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 0.25,
+          "tp": 2
+        },
+        "support": 8
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.457,
+          "fn": 10,
+          "fp": 9,
+          "precision": 0.471,
+          "recall": 0.444,
+          "tp": 8
+        },
+        "baseline_support": 18,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.818,
+          "fn": 0,
+          "fp": 8,
+          "precision": 0.692,
+          "recall": 1.0,
+          "tp": 18
+        },
+        "support": 18
+      }
+    },
+    "parse.ast": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.571,
+          "fn": 2,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 0.5,
+          "tp": 2
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 4
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.25,
+          "fn": 6,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.143,
+          "tp": 1
+        },
+        "baseline_support": 7,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.737,
+          "fn": 0,
+          "fp": 5,
+          "precision": 0.583,
+          "recall": 1.0,
+          "tp": 7
+        },
+        "support": 7
+      }
+    },
+    "parse.codegen": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.154,
+          "fn": 11,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.083,
+          "tp": 1
+        },
+        "baseline_support": 12,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.75,
+          "fn": 0,
+          "fp": 8,
+          "precision": 0.6,
+          "recall": 1.0,
+          "tp": 12
+        },
+        "support": 12
+      }
+    },
+    "parse.lexer": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 2,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.8,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "support": 2
+      }
+    },
+    "parse.parser": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.778,
+          "fn": 4,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.636,
+          "tp": 7
+        },
+        "baseline_support": 11,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.25,
+          "fn": 9,
+          "fp": 3,
+          "precision": 0.4,
+          "recall": 0.182,
+          "tp": 2
+        },
+        "support": 11
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.211,
+          "fn": 15,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.118,
+          "tp": 2
+        },
+        "baseline_support": 17,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.756,
+          "fn": 0,
+          "fp": 11,
+          "precision": 0.607,
+          "recall": 1.0,
+          "tp": 17
+        },
+        "support": 17
+      }
+    },
+    "pattern.adapter": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.556,
+          "fn": 4,
+          "fp": 4,
+          "precision": 0.556,
+          "recall": 0.556,
+          "tp": 5
+        },
+        "baseline_support": 9,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.692,
+          "fn": 0,
+          "fp": 8,
+          "precision": 0.529,
+          "recall": 1.0,
+          "tp": 9
+        },
+        "support": 9
+      }
+    },
+    "pattern.chain": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.571,
+          "fn": 0,
+          "fp": 3,
+          "precision": 0.4,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.923,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.857,
+          "tp": 6
+        },
+        "baseline_support": 7,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.6,
+          "fn": 4,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.429,
+          "tp": 3
+        },
+        "support": 7
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.353,
+          "fn": 4,
+          "fp": 7,
+          "precision": 0.3,
+          "recall": 0.429,
+          "tp": 3
+        },
+        "baseline_support": 7,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.824,
+          "fn": 0,
+          "fp": 3,
+          "precision": 0.7,
+          "recall": 1.0,
+          "tp": 7
+        },
+        "support": 7
+      }
+    },
+    "pattern.command": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.2,
+          "fn": 2,
+          "fp": 6,
+          "precision": 0.143,
+          "recall": 0.333,
+          "tp": 1
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.857,
+          "fn": 2,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "tp": 6
+        },
+        "baseline_support": 8,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.769,
+          "fn": 3,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.625,
+          "tp": 5
+        },
+        "support": 8
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.69,
+          "fn": 7,
+          "fp": 2,
+          "precision": 0.833,
+          "recall": 0.588,
+          "tp": 10
+        },
+        "baseline_support": 17,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.821,
+          "fn": 1,
+          "fp": 6,
+          "precision": 0.727,
+          "recall": 0.941,
+          "tp": 16
+        },
+        "support": 17
+      }
+    },
+    "pattern.decorator": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.4,
+          "fn": 3,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "tp": 1
+        },
+        "baseline_support": 4,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.727,
+          "fn": 0,
+          "fp": 3,
+          "precision": 0.571,
+          "recall": 1.0,
+          "tp": 4
+        },
+        "support": 4
+      }
+    },
+    "pattern.factory": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 5,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 5,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 5
+        },
+        "support": 5
+      }
+    },
+    "pattern.observer": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 4,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 4
+        },
+        "support": 4
+      }
+    },
+    "pattern.proxy": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "baseline_support": 2,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "support": 2
+      }
+    },
+    "pattern.strategy": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 9,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 9,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.2,
+          "fn": 8,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.111,
+          "tp": 1
+        },
+        "support": 9
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.4,
+          "fn": 6,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "tp": 2
+        },
+        "baseline_support": 8,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.727,
+          "fn": 0,
+          "fp": 6,
+          "precision": 0.571,
+          "recall": 1.0,
+          "tp": 8
+        },
+        "support": 8
+      }
+    },
+    "pattern.visitor": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.4,
+          "fn": 3,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "tp": 1
+        },
+        "baseline_support": 4,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.8,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.667,
+          "recall": 1.0,
+          "tp": 4
+        },
+        "support": 4
+      }
+    },
+    "scm.packaging": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.615,
+          "fn": 8,
+          "fp": 2,
+          "precision": 0.8,
+          "recall": 0.5,
+          "tp": 8
+        },
+        "baseline_support": 16,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 16,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 16
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.706,
+          "fn": 7,
+          "fp": 3,
+          "precision": 0.8,
+          "recall": 0.632,
+          "tp": 12
+        },
+        "baseline_support": 19,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.766,
+          "fn": 1,
+          "fp": 10,
+          "precision": 0.643,
+          "recall": 0.947,
+          "tp": 18
+        },
+        "support": 19
+      }
+    },
+    "scm.vcs": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.5,
+          "fn": 2,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.333,
+          "tp": 1
+        },
+        "baseline_support": 3,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.75,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.6,
+          "recall": 1.0,
+          "tp": 3
+        },
+        "support": 3
+      }
+    },
+    "ser.serialization": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.182,
+          "fn": 8,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 0.111,
+          "tp": 1
+        },
+        "baseline_support": 9,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.143,
+          "fn": 8,
+          "fp": 4,
+          "precision": 0.2,
+          "recall": 0.111,
+          "tp": 1
+        },
+        "support": 9
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.235,
+          "fn": 13,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.133,
+          "tp": 2
+        },
+        "baseline_support": 15,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 15,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 15
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 11,
+          "fp": 3,
+          "precision": 0.824,
+          "recall": 0.56,
+          "tp": 14
+        },
+        "baseline_support": 25,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.727,
+          "fn": 5,
+          "fp": 10,
+          "precision": 0.667,
+          "recall": 0.8,
+          "tp": 20
+        },
+        "support": 25
+      }
+    },
+    "xcut.auth": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 5,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.571,
+          "fn": 2,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 0.5,
+          "tp": 2
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 4
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.4,
+          "fn": 3,
+          "fp": 3,
+          "precision": 0.4,
+          "recall": 0.4,
+          "tp": 2
+        },
+        "baseline_support": 5,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 5
+        },
+        "support": 5
+      }
+    },
+    "xcut.caching": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.5,
+          "tp": 1
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 5
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.444,
+          "fn": 5,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.286,
+          "tp": 2
+        },
+        "baseline_support": 7,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.636,
+          "fn": 0,
+          "fp": 8,
+          "precision": 0.467,
+          "recall": 1.0,
+          "tp": 7
+        },
+        "support": 7
+      }
+    },
+    "xcut.compat": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.889,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.8,
+          "tp": 4
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 5,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 5
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.5,
+          "fn": 6,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.333,
+          "tp": 3
+        },
+        "baseline_support": 9,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.643,
+          "fn": 0,
+          "fp": 10,
+          "precision": 0.474,
+          "recall": 1.0,
+          "tp": 9
+        },
+        "support": 9
+      }
+    },
+    "xcut.concurrency": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.571,
+          "fn": 2,
+          "fp": 1,
+          "precision": 0.667,
+          "recall": 0.5,
+          "tp": 2
+        },
+        "baseline_support": 4,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 4,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 4
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 10,
+          "fp": 1,
+          "precision": 0.917,
+          "recall": 0.524,
+          "tp": 11
+        },
+        "baseline_support": 21,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.875,
+          "fn": 0,
+          "fp": 6,
+          "precision": 0.778,
+          "recall": 1.0,
+          "tp": 21
+        },
+        "support": 21
+      }
+    },
+    "xcut.errors": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.5,
+          "tp": 1
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.941,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.889,
+          "tp": 8
+        },
+        "baseline_support": 9,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.667,
+          "fn": 4,
+          "fp": 1,
+          "precision": 0.833,
+          "recall": 0.556,
+          "tp": 5
+        },
+        "support": 9
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 8,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.5,
+          "tp": 8
+        },
+        "baseline_support": 16,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.914,
+          "fn": 0,
+          "fp": 3,
+          "precision": 0.842,
+          "recall": 1.0,
+          "tp": 16
+        },
+        "support": 16
+      }
+    },
+    "xcut.i18n": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 5,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.5,
+          "tp": 5
+        },
+        "baseline_support": 10,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.952,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.909,
+          "recall": 1.0,
+          "tp": 10
+        },
+        "support": 10
+      }
+    },
+    "xcut.logging": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.8,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.667,
+          "tp": 2
+        },
+        "baseline_support": 3,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 3,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 3
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.625,
+          "fn": 6,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.455,
+          "tp": 5
+        },
+        "baseline_support": 11,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 11
+        },
+        "support": 11
+      }
+    },
+    "xcut.security": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.571,
+          "fn": 3,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.4,
+          "tp": 2
+        },
+        "baseline_support": 5,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 5
+        },
+        "support": 5
+      }
+    },
+    "xcut.validation": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 2
+        },
+        "baseline_support": 2,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 2,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 2
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.25,
+          "fn": 4,
+          "fp": 2,
+          "precision": 0.333,
+          "recall": 0.2,
+          "tp": 1
+        },
+        "baseline_support": 5,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.222,
+          "fn": 4,
+          "fp": 3,
+          "precision": 0.25,
+          "recall": 0.2,
+          "tp": 1
+        },
+        "support": 5
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.316,
+          "fn": 9,
+          "fp": 4,
+          "precision": 0.429,
+          "recall": 0.25,
+          "tp": 3
+        },
+        "baseline_support": 12,
+        "beats_f1": true,
+        "model": {
+          "f1": 0.8,
+          "fn": 0,
+          "fp": 6,
+          "precision": 0.667,
+          "recall": 1.0,
+          "tp": 12
+        },
+        "support": 12
+      }
+    }
+  },
+  "seed": 0,
+  "splits": {
+    "heldout_flat": {
+      "baseline": {
+        "items": 109,
+        "macro": {
+          "f1": 0.387,
+          "precision": 0.491,
+          "recall": 0.394
+        },
+        "macro_over": 34,
+        "micro": {
+          "f1": 0.489,
+          "fn": 142,
+          "fp": 86,
+          "precision": 0.559,
+          "recall": 0.434,
+          "tp": 109
+        }
+      },
+      "beats_macro_f1": false,
+      "beats_micro_f1": false,
+      "model": {
+        "items": 109,
+        "macro": {
+          "f1": 0.142,
+          "precision": 0.179,
+          "recall": 0.152
+        },
+        "macro_over": 34,
+        "micro": {
+          "f1": 0.343,
+          "fn": 191,
+          "fp": 39,
+          "precision": 0.606,
+          "recall": 0.239,
+          "tp": 60
+        },
+        "per_concept": {
+          "arch.plugin": {
+            "f1": 0.0,
+            "fn": 14,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "cs.data_structures": {
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "cs.ml": {
+            "f1": 0.0,
+            "fn": 43,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.api": {
+            "f1": 0.308,
+            "fn": 3,
+            "fp": 6,
+            "precision": 0.25,
+            "recall": 0.4,
+            "tp": 2
+          },
+          "layer.build": {
+            "f1": 0.714,
+            "fn": 1,
+            "fp": 3,
+            "precision": 0.625,
+            "recall": 0.833,
+            "tp": 5
+          },
+          "layer.cli": {
+            "f1": 0.387,
+            "fn": 17,
+            "fp": 2,
+            "precision": 0.75,
+            "recall": 0.261,
+            "tp": 6
+          },
+          "layer.config": {
+            "f1": 0.75,
+            "fn": 6,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.6,
+            "tp": 9
+          },
+          "layer.domain": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.io": {
+            "f1": 0.0,
+            "fn": 5,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.os": {
+            "f1": 0.0,
+            "fn": 7,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.persistence": {
+            "f1": 0.0,
+            "fn": 22,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.tests": {
+            "f1": 0.984,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.969,
+            "recall": 1.0,
+            "tp": 31
+          },
+          "layer.ui": {
+            "f1": 0.364,
+            "fn": 3,
+            "fp": 4,
+            "precision": 0.333,
+            "recall": 0.4,
+            "tp": 2
+          },
+          "layer.util": {
+            "f1": 0.286,
+            "fn": 4,
+            "fp": 1,
+            "precision": 0.5,
+            "recall": 0.2,
+            "tp": 1
+          },
+          "net.client": {
+            "f1": 0.0,
+            "fn": 7,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "net.http": {
+            "f1": 0.0,
+            "fn": 4,
+            "fp": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "ood.inheritance": {
+            "f1": 0.0,
+            "fn": 7,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "ood.interface": {
+            "f1": 0.182,
+            "fn": 3,
+            "fp": 6,
+            "precision": 0.143,
+            "recall": 0.25,
+            "tp": 1
+          },
+          "ood.value_object": {
+            "f1": 0.5,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.333,
+            "recall": 1.0,
+            "tp": 1
+          },
+          "parse.codegen": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "parse.lexer": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "parse.parser": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 4,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.chain": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.command": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.factory": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.observer": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.strategy": {
+            "f1": 0.2,
+            "fn": 8,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.111,
+            "tp": 1
+          },
+          "scm.packaging": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "scm.vcs": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "ser.serialization": {
+            "f1": 0.143,
+            "fn": 8,
+            "fp": 4,
+            "precision": 0.2,
+            "recall": 0.111,
+            "tp": 1
+          },
+          "xcut.caching": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.concurrency": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.errors": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.i18n": {
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.logging": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.validation": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          }
+        }
+      }
+    },
+    "heldout_structured": {
+      "baseline": {
+        "items": 116,
+        "macro": {
+          "f1": 0.433,
+          "precision": 0.514,
+          "recall": 0.415
+        },
+        "macro_over": 44,
+        "micro": {
+          "f1": 0.602,
+          "fn": 127,
+          "fp": 62,
+          "precision": 0.698,
+          "recall": 0.53,
+          "tp": 143
+        }
+      },
+      "beats_macro_f1": false,
+      "beats_micro_f1": false,
+      "model": {
+        "items": 116,
+        "macro": {
+          "f1": 0.214,
+          "precision": 0.287,
+          "recall": 0.187
+        },
+        "macro_over": 44,
+        "micro": {
+          "f1": 0.424,
+          "fn": 182,
+          "fp": 57,
+          "precision": 0.607,
+          "recall": 0.326,
+          "tp": 88
+        },
+        "per_concept": {
+          "arch.client_server": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "arch.mvc": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "arch.plugin": {
+            "f1": 0.4,
+            "fn": 1,
+            "fp": 2,
+            "precision": 0.333,
+            "recall": 0.5,
+            "tp": 1
+          },
+          "arch.repository": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "cs.data_structures": {
+            "f1": 0.0,
+            "fn": 5,
+            "fp": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.api": {
+            "f1": 0.316,
+            "fn": 7,
+            "fp": 6,
+            "precision": 0.333,
+            "recall": 0.3,
+            "tp": 3
+          },
+          "layer.build": {
+            "f1": 0.727,
+            "fn": 2,
+            "fp": 1,
+            "precision": 0.8,
+            "recall": 0.667,
+            "tp": 4
+          },
+          "layer.cli": {
+            "f1": 0.545,
+            "fn": 7,
+            "fp": 3,
+            "precision": 0.667,
+            "recall": 0.462,
+            "tp": 6
+          },
+          "layer.config": {
+            "f1": 0.75,
+            "fn": 2,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.6,
+            "tp": 3
+          },
+          "layer.domain": {
+            "f1": 0.571,
+            "fn": 3,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.4,
+            "tp": 2
+          },
+          "layer.io": {
+            "f1": 0.0,
+            "fn": 4,
+            "fp": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.os": {
+            "f1": 0.667,
+            "fn": 2,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.5,
+            "tp": 2
+          },
+          "layer.tests": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 32
+          },
+          "layer.ui": {
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "layer.util": {
+            "f1": 0.5,
+            "fn": 6,
+            "fp": 4,
+            "precision": 0.556,
+            "recall": 0.455,
+            "tp": 5
+          },
+          "net.client": {
+            "f1": 0.0,
+            "fn": 7,
+            "fp": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "net.http": {
+            "f1": 0.4,
+            "fn": 23,
+            "fp": 4,
+            "precision": 0.692,
+            "recall": 0.281,
+            "tp": 9
+          },
+          "net.server": {
+            "f1": 0.5,
+            "fn": 2,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.333,
+            "tp": 1
+          },
+          "net.transport": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "ood.inheritance": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 4,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "ood.interface": {
+            "f1": 0.154,
+            "fn": 2,
+            "fp": 20,
+            "precision": 0.091,
+            "recall": 0.5,
+            "tp": 2
+          },
+          "ood.value_object": {
+            "f1": 0.364,
+            "fn": 6,
+            "fp": 1,
+            "precision": 0.667,
+            "recall": 0.25,
+            "tp": 2
+          },
+          "parse.ast": {
+            "f1": 0.0,
+            "fn": 4,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "parse.codegen": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "parse.lexer": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "parse.parser": {
+            "f1": 0.25,
+            "fn": 9,
+            "fp": 3,
+            "precision": 0.4,
+            "recall": 0.182,
+            "tp": 2
+          },
+          "pattern.adapter": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.chain": {
+            "f1": 0.6,
+            "fn": 4,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.429,
+            "tp": 3
+          },
+          "pattern.command": {
+            "f1": 0.769,
+            "fn": 3,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.625,
+            "tp": 5
+          },
+          "pattern.decorator": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.factory": {
+            "f1": 0.0,
+            "fn": 3,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.observer": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.strategy": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "pattern.visitor": {
+            "f1": 0.0,
+            "fn": 2,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "scm.packaging": {
+            "f1": 0.0,
+            "fn": 16,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "scm.vcs": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "ser.serialization": {
+            "f1": 0.0,
+            "fn": 15,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.auth": {
+            "f1": 0.0,
+            "fn": 4,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.caching": {
+            "f1": 0.0,
+            "fn": 5,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.compat": {
+            "f1": 0.0,
+            "fn": 5,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.concurrency": {
+            "f1": 0.0,
+            "fn": 4,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.errors": {
+            "f1": 0.667,
+            "fn": 4,
+            "fp": 1,
+            "precision": 0.833,
+            "recall": 0.556,
+            "tp": 5
+          },
+          "xcut.i18n": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.logging": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "xcut.validation": {
+            "f1": 0.222,
+            "fn": 4,
+            "fp": 3,
+            "precision": 0.25,
+            "recall": 0.2,
+            "tp": 1
+          }
+        }
+      }
+    },
+    "train": {
+      "baseline": {
+        "items": 307,
+        "macro": {
+          "f1": 0.46,
+          "precision": 0.673,
+          "recall": 0.404
+        },
+        "macro_over": 48,
+        "micro": {
+          "f1": 0.571,
+          "fn": 353,
+          "fp": 160,
+          "precision": 0.681,
+          "recall": 0.492,
+          "tp": 342
+        }
+      },
+      "beats_macro_f1": true,
+      "beats_micro_f1": true,
+      "model": {
+        "items": 307,
+        "macro": {
+          "f1": 0.804,
+          "precision": 0.706,
+          "recall": 0.968
+        },
+        "macro_over": 48,
+        "micro": {
+          "f1": 0.805,
+          "fn": 35,
+          "fp": 284,
+          "precision": 0.699,
+          "recall": 0.95,
+          "tp": 660
+        },
+        "per_concept": {
+          "arch.mvc": {
+            "f1": 0.75,
+            "fn": 0,
+            "fp": 4,
+            "precision": 0.6,
+            "recall": 1.0,
+            "tp": 6
+          },
+          "arch.pipeline": {
+            "f1": 0.8,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.667,
+            "recall": 1.0,
+            "tp": 2
+          },
+          "arch.plugin": {
+            "f1": 0.813,
+            "fn": 0,
+            "fp": 6,
+            "precision": 0.684,
+            "recall": 1.0,
+            "tp": 13
+          },
+          "cs.data_structures": {
+            "f1": 0.857,
+            "fn": 1,
+            "fp": 2,
+            "precision": 0.818,
+            "recall": 0.9,
+            "tp": 9
+          },
+          "layer.api": {
+            "f1": 0.721,
+            "fn": 1,
+            "fp": 16,
+            "precision": 0.579,
+            "recall": 0.957,
+            "tp": 22
+          },
+          "layer.build": {
+            "f1": 0.941,
+            "fn": 2,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 0.889,
+            "tp": 16
+          },
+          "layer.cli": {
+            "f1": 0.73,
+            "fn": 1,
+            "fp": 16,
+            "precision": 0.59,
+            "recall": 0.958,
+            "tp": 23
+          },
+          "layer.config": {
+            "f1": 0.809,
+            "fn": 6,
+            "fp": 3,
+            "precision": 0.864,
+            "recall": 0.76,
+            "tp": 19
+          },
+          "layer.domain": {
+            "f1": 0.774,
+            "fn": 0,
+            "fp": 7,
+            "precision": 0.632,
+            "recall": 1.0,
+            "tp": 12
+          },
+          "layer.io": {
+            "f1": 0.667,
+            "fn": 0,
+            "fp": 16,
+            "precision": 0.5,
+            "recall": 1.0,
+            "tp": 16
+          },
+          "layer.os": {
+            "f1": 0.71,
+            "fn": 0,
+            "fp": 9,
+            "precision": 0.55,
+            "recall": 1.0,
+            "tp": 11
+          },
+          "layer.persistence": {
+            "f1": 0.857,
+            "fn": 2,
+            "fp": 2,
+            "precision": 0.857,
+            "recall": 0.857,
+            "tp": 12
+          },
+          "layer.tests": {
+            "f1": 0.946,
+            "fn": 8,
+            "fp": 2,
+            "precision": 0.978,
+            "recall": 0.916,
+            "tp": 87
+          },
+          "layer.ui": {
+            "f1": 0.894,
+            "fn": 1,
+            "fp": 4,
+            "precision": 0.84,
+            "recall": 0.955,
+            "tp": 21
+          },
+          "layer.util": {
+            "f1": 0.788,
+            "fn": 0,
+            "fp": 7,
+            "precision": 0.65,
+            "recall": 1.0,
+            "tp": 13
+          },
+          "net.client": {
+            "f1": 0.737,
+            "fn": 2,
+            "fp": 8,
+            "precision": 0.636,
+            "recall": 0.875,
+            "tp": 14
+          },
+          "net.http": {
+            "f1": 0.842,
+            "fn": 3,
+            "fp": 18,
+            "precision": 0.757,
+            "recall": 0.949,
+            "tp": 56
+          },
+          "net.server": {
+            "f1": 0.889,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.8,
+            "recall": 1.0,
+            "tp": 12
+          },
+          "net.transport": {
+            "f1": 0.815,
+            "fn": 0,
+            "fp": 5,
+            "precision": 0.688,
+            "recall": 1.0,
+            "tp": 11
+          },
+          "ood.inheritance": {
+            "f1": 0.533,
+            "fn": 0,
+            "fp": 21,
+            "precision": 0.364,
+            "recall": 1.0,
+            "tp": 12
+          },
+          "ood.interface": {
+            "f1": 0.766,
+            "fn": 0,
+            "fp": 11,
+            "precision": 0.621,
+            "recall": 1.0,
+            "tp": 18
+          },
+          "ood.state_machine": {
+            "f1": 0.75,
+            "fn": 1,
+            "fp": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "tp": 3
+          },
+          "ood.value_object": {
+            "f1": 0.818,
+            "fn": 0,
+            "fp": 8,
+            "precision": 0.692,
+            "recall": 1.0,
+            "tp": 18
+          },
+          "parse.ast": {
+            "f1": 0.737,
+            "fn": 0,
+            "fp": 5,
+            "precision": 0.583,
+            "recall": 1.0,
+            "tp": 7
+          },
+          "parse.codegen": {
+            "f1": 0.75,
+            "fn": 0,
+            "fp": 8,
+            "precision": 0.6,
+            "recall": 1.0,
+            "tp": 12
+          },
+          "parse.lexer": {
+            "f1": 0.8,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.667,
+            "recall": 1.0,
+            "tp": 2
+          },
+          "parse.parser": {
+            "f1": 0.756,
+            "fn": 0,
+            "fp": 11,
+            "precision": 0.607,
+            "recall": 1.0,
+            "tp": 17
+          },
+          "pattern.adapter": {
+            "f1": 0.692,
+            "fn": 0,
+            "fp": 8,
+            "precision": 0.529,
+            "recall": 1.0,
+            "tp": 9
+          },
+          "pattern.chain": {
+            "f1": 0.824,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.7,
+            "recall": 1.0,
+            "tp": 7
+          },
+          "pattern.command": {
+            "f1": 0.821,
+            "fn": 1,
+            "fp": 6,
+            "precision": 0.727,
+            "recall": 0.941,
+            "tp": 16
+          },
+          "pattern.decorator": {
+            "f1": 0.727,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.571,
+            "recall": 1.0,
+            "tp": 4
+          },
+          "pattern.factory": {
+            "f1": 0.667,
+            "fn": 0,
+            "fp": 5,
+            "precision": 0.5,
+            "recall": 1.0,
+            "tp": 5
+          },
+          "pattern.observer": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 4
+          },
+          "pattern.proxy": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 2
+          },
+          "pattern.strategy": {
+            "f1": 0.727,
+            "fn": 0,
+            "fp": 6,
+            "precision": 0.571,
+            "recall": 1.0,
+            "tp": 8
+          },
+          "pattern.visitor": {
+            "f1": 0.8,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.667,
+            "recall": 1.0,
+            "tp": 4
+          },
+          "scm.packaging": {
+            "f1": 0.766,
+            "fn": 1,
+            "fp": 10,
+            "precision": 0.643,
+            "recall": 0.947,
+            "tp": 18
+          },
+          "scm.vcs": {
+            "f1": 0.75,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.6,
+            "recall": 1.0,
+            "tp": 3
+          },
+          "ser.serialization": {
+            "f1": 0.727,
+            "fn": 5,
+            "fp": 10,
+            "precision": 0.667,
+            "recall": 0.8,
+            "tp": 20
+          },
+          "xcut.auth": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 5
+          },
+          "xcut.caching": {
+            "f1": 0.636,
+            "fn": 0,
+            "fp": 8,
+            "precision": 0.467,
+            "recall": 1.0,
+            "tp": 7
+          },
+          "xcut.compat": {
+            "f1": 0.643,
+            "fn": 0,
+            "fp": 10,
+            "precision": 0.474,
+            "recall": 1.0,
+            "tp": 9
+          },
+          "xcut.concurrency": {
+            "f1": 0.875,
+            "fn": 0,
+            "fp": 6,
+            "precision": 0.778,
+            "recall": 1.0,
+            "tp": 21
+          },
+          "xcut.errors": {
+            "f1": 0.914,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.842,
+            "recall": 1.0,
+            "tp": 16
+          },
+          "xcut.i18n": {
+            "f1": 0.952,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.909,
+            "recall": 1.0,
+            "tp": 10
+          },
+          "xcut.logging": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 11
+          },
+          "xcut.security": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 5
+          },
+          "xcut.validation": {
+            "f1": 0.8,
+            "fn": 0,
+            "fp": 6,
+            "precision": 0.667,
+            "recall": 1.0,
+            "tp": 12
+          }
+        }
+      }
+    }
+  },
+  "taxonomy_version": "2.0.0",
+  "threshold": 0.5
+}
