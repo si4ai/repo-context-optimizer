@@ -115,6 +115,22 @@
 
 ### changed
 
+- README rewritten as a product page: what rco saves and where it costs
+  more, a 30-second start, a command table, a languages summary and how
+  rco is built. The spec sections moved, text unchanged apart from heading
+  levels and links, to `docs/design/`; the per-command sections to
+  `docs/commands.md`. New `docs/support-matrix.md`, `docs/architecture.md`
+  (with a layer diagram) and `docs/baseline/main-8730f35-compare.md`.
+  Every figure names the rco git sha it was measured at: pack figures at
+  `8730f35`, which has 13 commits where rco cost more than reading the
+  files (same-folder imports, card 1385); language figures at the sha
+  each was measured at. `docs/baseline/v0.1.8-compare.md` stays as the
+  previous comparison. The README agent section matches `AGENT_BLOCK`.
+  `tests/test_readme.py` caps the README at 150 lines, checks that every
+  `rco` command it names exists, and checks the links in these docs;
+  `tests/test_architecture.py` checks the architecture page against the
+  CLI and the source tree. The README ledger (`verify/validator`) now
+  finds its quotes in the moved docs too.
 - pack caches the import graph, call index, refs and token counts in the
   same user-cache store as per-file extract facts, keyed on the content
   of their inputs and a version (card 1373 step 3). a cold fill of the
