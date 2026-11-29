@@ -166,6 +166,7 @@ def test_rescoring_the_committed_model_matches_the_run_file():
     for name in ct.SPLIT_SETS:
         assert fresh["splits"][name]["model"]["micro"] == run["splits"][name]["model"]["micro"]
         assert fresh["splits"][name]["model"]["macro"] == run["splits"][name]["model"]["macro"]
+    assert fresh["per_concept"] == run["per_concept"]
 
 
 def test_retrain_matches_the_committed_model():
@@ -194,3 +195,37 @@ def test_trainer_is_not_part_of_the_runtime_package():
     assert hits == []
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "sklearn" not in pyproject and "scikit-learn" not in pyproject
+
+
+def test_usage_line_names_features_not_out():
+    assert "[--features FEATURES]" in (ct.__doc__ or "")
+    assert "[--out FEATURES]" not in (ct.__doc__ or "")
+
+
+def test_check_fails_when_a_per_concept_run_row_is_edited(tmp_path):
+    # mutant M5: layer.io structured F1 edited to 0.9 with beats_f1 true
+    dest = tmp_path / "model-tfidf-lr-run.json"
+    run = json.loads((DATA / "model-tfidf-lr-run.json").read_text(encoding="utf-8"))
+    row = run["per_concept"]["layer.io"]["heldout_structured"]
+    row["model"] = dict(row["model"], f1=0.9)
+    row["beats_f1"] = True
+    dest.write_text(ct._dump(run), encoding="ascii")
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "concept_train.py"),
+            "check",
+            "--dir",
+            str(DATA),
+            "--run",
+            str(dest),
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["ok"] is False
+    assert any("run" in e for e in out["errors"])

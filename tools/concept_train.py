@@ -6,9 +6,9 @@ TF-IDF over paths, identifiers, imports and docstring first lines, then
 one-versus-rest logistic regression. Standard library only. No LLM.
 Same seed and same feature file produce the same model bytes.
 
-  python3 tools/concept_train.py extract --clones CLONES [--dir DIR] [--out FEATURES]
+  python3 tools/concept_train.py extract --clones CLONES [--dir DIR] [--features FEATURES]
   python3 tools/concept_train.py train   [--dir DIR] [--features FEATURES] [--model MODEL] [--run RUN]
-  python3 tools/concept_train.py check   [--dir DIR] [--features FEATURES] [--model MODEL]
+  python3 tools/concept_train.py check   [--dir DIR] [--features FEATURES] [--model MODEL] [--run RUN]
 
 extract  reads each labelled item from the pinned clones and writes a
          lowercase token list per item (no repo source is copied).
@@ -437,11 +437,8 @@ def _dump(obj: dict) -> str:
     return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
 
 
-def run_train(dirpath: Path, features_path: Path, model_path: Path, run_path: Path, apply: bool) -> dict:
-    tax, corpus, labels = cb.load(dirpath)
-    features = json.loads(features_path.read_text(encoding="utf-8"))
-    baseline = json.loads((dirpath / "baseline-run.json").read_text(encoding="utf-8"))
-    model, _ = train_model(features, tax, corpus)
+def build_run(model: dict, features: dict, corpus: dict, baseline: dict, apply: bool) -> dict:
+    """score the model and attach drop decisions. apply=False in check."""
     run = compare_to_baseline(model, features, corpus, baseline)
     drops = drop_decisions(run)
     run["drop_decisions"] = drops
@@ -451,6 +448,15 @@ def run_train(dirpath: Path, features_path: Path, model_path: Path, run_path: Pa
             "the model did not beat the names baseline on held-out "
             "structured micro F1, so no concept is marked dropped"
         )
+    return run
+
+
+def run_train(dirpath: Path, features_path: Path, model_path: Path, run_path: Path, apply: bool) -> dict:
+    tax, corpus, labels = cb.load(dirpath)
+    features = json.loads(features_path.read_text(encoding="utf-8"))
+    baseline = json.loads((dirpath / "baseline-run.json").read_text(encoding="utf-8"))
+    model, _ = train_model(features, tax, corpus)
+    run = build_run(model, features, corpus, baseline, apply)
     model_path.write_text(_dump(model), encoding="ascii")
     run_path.write_text(_dump(run), encoding="ascii")
     if apply and drops:
@@ -464,19 +470,28 @@ def run_train(dirpath: Path, features_path: Path, model_path: Path, run_path: Pa
     return run
 
 
-def run_check(dirpath: Path, features_path: Path, model_path: Path) -> list[str]:
+def run_check(dirpath: Path, features_path: Path, model_path: Path, run_path: Path) -> list[str]:
     tax, corpus, _ = cb.load(dirpath)
     features = json.loads(features_path.read_text(encoding="utf-8"))
-    committed = model_path.read_text(encoding="utf-8")
+    baseline = json.loads((dirpath / "baseline-run.json").read_text(encoding="utf-8"))
+    committed_model = model_path.read_text(encoding="utf-8")
+    committed_run = run_path.read_text(encoding="utf-8")
     model, _ = train_model(features, tax, corpus)
-    fresh = _dump(model)
+    # check does not apply drops; it must match the committed run file
+    fresh_run = _dump(build_run(model, features, corpus, baseline, apply=False))
+    fresh_model = _dump(model)
     errs = []
-    if fresh != committed:
+    if fresh_model != committed_model:
         errs.append("retrained model does not match the committed model file")
         # help a later debug without dumping weights
-        a = hashlib.sha256(committed.encode()).hexdigest()
-        b = hashlib.sha256(fresh.encode()).hexdigest()
-        errs.append(f"committed sha256 {a} retrained {b}")
+        a = hashlib.sha256(committed_model.encode()).hexdigest()
+        b = hashlib.sha256(fresh_model.encode()).hexdigest()
+        errs.append(f"committed model sha256 {a} retrained {b}")
+    if fresh_run != committed_run:
+        errs.append("retrained run numbers do not match the committed run file")
+        a = hashlib.sha256(committed_run.encode()).hexdigest()
+        b = hashlib.sha256(fresh_run.encode()).hexdigest()
+        errs.append(f"committed run sha256 {a} retrained {b}")
     return errs
 
 
@@ -523,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(summary, indent=1, sort_keys=True))
         return 0
     if a.cmd == "check":
-        errs = run_check(a.dir, features_path, model_path)
+        errs = run_check(a.dir, features_path, model_path, run_path)
         print(json.dumps({"ok": not errs, "errors": errs}, indent=1))
         return 1 if errs else 0
     return 2
