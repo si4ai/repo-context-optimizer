@@ -5,7 +5,7 @@ from rco.registry import LANG_OF
 
 README = Path(__file__).resolve().parents[1] / "README.md"
 NAME = {"js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
-        "csharp": "C#", "php": "PHP", "python": "Python", "sh": "shell"}
+        "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "sh": "shell"}
 
 
 def _code_contracts() -> str:

@@ -953,3 +953,12 @@ specs
 # card 1372 step 4
 leaner
 spec
+copyright
+custom
+define
+ignored
+license
+mozilla
+statements
+wall
+licensed

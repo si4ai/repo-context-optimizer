@@ -589,6 +589,22 @@ Applied in 0.2.0 (card 1365):
   guards each function with `function_exists`. Attrs record `abstract`,
   `final`, `static` and `readonly` where present.
 
+Applied in 0.2.0 (card 1369):
+
+- Applied: a `css` extractor (`rco/lang/css/extract.py`) on the same scanner
+  (`engine.py`, lang `css`: only `/* */` comments, so `//` in
+  `url(http://...)` is text; strings end at a newline). One FIELD per
+  top-level statement, named by a rule's selector list or an at-rule's
+  prelude (`@media (...)`, `@keyframes name`, `@import url(x.css)`,
+  `@layer a, b`), so the pack derives no prose doc for a selector. Custom
+  properties (`--name`) declared in a top-level `:root`, `:host` or `html`
+  rule, or in such a rule directly inside a top-level at-rule, are CONSTANT
+  nodes with their value (whitespace folded, `!important` dropped, `...`
+  past 80 characters). The first node of a name wins. Rules nested in a
+  block (CSS nesting, rules inside `@media`) are not read. Every top-level
+  statement is public. CSS declares no functions, so its spec has no
+  `decls` and no call graph.
+
 Applied in 0.1.2 (modules from manifests and an override file):
 
 - Applied: `module_of(path, layout=None)` and `group(paths, layout=None)`
