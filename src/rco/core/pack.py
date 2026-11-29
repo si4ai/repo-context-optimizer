@@ -239,8 +239,16 @@ def built_lines(p: Pack, named: bool = True) -> list[str]:
     else:
         where = f"{b.behind} commit{'' if b.behind == 1 else 's'} behind HEAD"
     n = len(b.differs)
-    tree = "matches" if n == 0 else f"{n} file{'' if n == 1 else 's'} differ{'s' if n == 1 else ''}"
     head = b.head[:7] if b.head else "none"
+    if b.source == "worktree":
+        tree = "included" if n == 0 else f"included ({n} file{'' if n == 1 else 's'})"
+        out = [f"# built from {p.sha[:7]} ({b.source}); HEAD {head}; {where}; working tree {tree}"]
+        if named and b.differs:
+            shown = ", ".join(b.differs[:WARN_NAMES])
+            more = f" (+{n - WARN_NAMES} more)" if n > WARN_NAMES else ""
+            out.append(f"# working tree included: {shown}{more}")
+        return out
+    tree = "matches" if n == 0 else f"{n} file{'' if n == 1 else 's'} differ{'s' if n == 1 else ''}"
     out = [f"# built from {p.sha[:7]} ({b.source}); HEAD {head}; {where}; working tree {tree}"]
     if named and b.differs:
         shown = ", ".join(b.differs[:WARN_NAMES])
@@ -252,10 +260,11 @@ def built_lines(p: Pack, named: bool = True) -> list[str]:
 def pack_markdown(p: Pack, for_label: str = "") -> str:
     noop = next((n for n in NOOP_NOTES if n in p.notes), None)
     if noop:
-        # card 1341: one line, so a pack with nothing to add costs as little as it
-        # can; the card 1315 warning still follows when the --for files changed
-        warn = [x for x in built_lines(p) if x.startswith("# warning:")]
-        return "\n".join([f"# rco pack  (SHA={p.sha[:7]}): {noop}", *warn]) + "\n"
+        # card 1341: one short body line; a staleness warning or the
+        # "working tree included" names line still follows when it applies
+        extra = [x for x in built_lines(p)
+                 if x.startswith("# warning:") or x.startswith("# working tree included:")]
+        return "\n".join([f"# rco pack  (SHA={p.sha[:7]}): {noop}", *extra]) + "\n"
     flagged = _name_flags(p.notes)
     out = [f"# rco pack  (SHA={p.sha[:7]}, budget={p.budget} estimated tokens)"]
     out += built_lines(p, named=bool(p.trees) or bool(for_label))
@@ -325,6 +334,21 @@ def _built(repo: Path, sha: str, source: str, owners: Sequence[str] | None) -> B
     return BuiltFrom(source, head, behind, differs)
 
 
+def live_sha(repo: Path, sha: str, as_if_head: bool = False) -> str:
+    """The SHA pack should build from: a worktree snapshot when sha is HEAD and dirty.
+
+    Older SHAs and replay (as_if_head) stay at the named commit, so the
+    same commit still gives the same output. The snapshot is a git commit
+    object (gitread.snapshot); same working tree, same SHA.
+    """
+    if as_if_head or not gitread.has_commit(repo):
+        return sha
+    head = gitread.resolve(repo, "HEAD")
+    if sha != head or not gitread.worktree_differs(repo, sha):
+        return sha
+    return gitread.snapshot(repo, "worktree")
+
+
 def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
          budget: int = DEFAULT_BUDGET, store: Store | None = None,
          fit_to_imports: bool = True, as_if_head: bool = False) -> Pack:
@@ -335,6 +359,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     the budget at half the estimated tokens of the imported files. Tests of
     the cut order turn it off to keep a fixed budget on small fixtures.
 
+    When sha is the current HEAD and the working tree differs, the pack is
+    built from a worktree snapshot so mid-change edits are in the outline;
+    the header says `working tree included` and is not a staleness warning.
+    Older SHAs and replay stay at the named commit.
+
     as_if_head (card 1344; rco replay): render the freshness header as if sha
     were HEAD with a clean working tree, which is what an agent packing at
     that commit sees. Replay's own checkout sits at a later HEAD, and without
@@ -342,6 +371,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     """
     if budget < MIN_BUDGET:
         raise UsageError(f"--budget must be at least {MIN_BUDGET}")
+    requested = sha
+    sha = live_sha(repo, sha, as_if_head)
+    live = sha != requested
+    if live:
+        store = None  # published trees are for the commit, not the snapshot
     m = _map_from_store(store, sha) if store is not None else None
     notes: list[str] = []
     source = "store"
@@ -377,8 +411,19 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             notes.append("no module owns the --for paths")
     hop_ids = sorted({n for o in owners for n in by_id[o].depends_on + by_id[o].used_by}
                      - set(owners), key=_hop_key)
-    built = (BuiltFrom(source, sha, 0, ()) if as_if_head
-             else _built(repo, sha, source, owners if for_paths else None))
+    if as_if_head:
+        built = BuiltFrom(source, requested, 0, ())
+    elif live:
+        # include the working tree, but report freshness against HEAD
+        differs = gitread.worktree_differs(repo, requested)
+        if for_paths:
+            layout = modules.layout_at(repo, sha)
+            keep = set(owners)
+            differs = tuple(d for d in differs if layout.module_of(modules.for_path(d)) in keep)
+        head = gitread.resolve(repo, "HEAD") if gitread.has_commit(repo) else None
+        built = BuiltFrom("worktree", head, 0, differs)
+    else:
+        built = _built(repo, sha, source, owners if for_paths else None)
     trees: list[Tree] = []
     if for_paths:
         code = _code_sources(repo, sha)

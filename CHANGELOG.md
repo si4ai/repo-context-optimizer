@@ -48,6 +48,11 @@
 
 ### fixed
 
+- `rco pack` on the current HEAD includes uncommitted working-tree edits
+  (tracked changes plus untracked files that are not ignored) via a
+  worktree snapshot, so a mid-change pack outlines the code the agent is
+  editing; a pack of a historical SHA is unchanged (card 1382)
+
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
