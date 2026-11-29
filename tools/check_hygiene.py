@@ -362,10 +362,9 @@ def ordinary_words(
 ) -> tuple[set[str], set[str]]:
     """Return (allow, vocab).
 
-    allow is the words file plus config extras.
-    vocab is allow plus lower-case words in the tree. A title-case token
-    is an ordinary word when its lower-case form is in vocab, at a line
-    start, a sentence start, or mid-line.
+    allow is the words file plus config extras, used for mid-line tokens.
+    vocab is allow plus lower-case words in the tree, used at line and
+    sentence starts.
     """
     allow = load_word_file(words_file)
     allow.update(w.casefold() for w in extra if w)
@@ -383,18 +382,18 @@ def ordinary_words(
 
 
 def text_has_personal_name_token(text: str, allow: set[str], vocab: set[str]) -> bool:
-    """True when a title-case token is not an ordinary word.
-
-    Ordinary means the lower-case form is in vocab (the allow list plus
-    lower-case words already in the tree). That is the same test a
-    line or sentence start already used. A token not in vocab still
-    counts as a name, including at a line or sentence start.
-    """
     if not text:
         return False
+    starts = {
+        m.start(1)
+        for rx in (_LINE_START_RE, _SENTENCE_START_RE)
+        for m in rx.finditer(text)
+        if m.group(1).casefold() in vocab
+    }
     for match in _NAME_TOKEN_RE.finditer(text):
-        folded = match.group(0).casefold()
-        if folded not in vocab and folded not in allow:
+        if match.start() in starts:
+            continue
+        if match.group(0).casefold() not in allow:
             return True
     return False
 

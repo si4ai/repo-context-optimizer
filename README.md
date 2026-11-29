@@ -20,11 +20,11 @@ pip install repo-context-optimizer   # installs the `rco` command
 Measured with `rco replay` at rco `8730f35` (tiktoken `o200k_base`, budget 12000), unless a row names another sha. The estimate is what an agent would read with rco versus without it. It is not a test of an agent. These pack numbers have not been redone on current `main`.
 
 - **Our repos save about 45% to 65% of tokens.** Since 1 Nov 2026, total tokens saved (win/tie/loss versus reading the files): [md2xarticle](https://github.com/si4ai/md2xarticle) `e0eee6f` 45.2% (18 commits, 13/5/0), this repo `8730f35` 62.5% (149, 121/20/8), [the-mill](https://github.com/si4ai/the-mill) `f6daf98` 64.8% (298, 205/88/5). A skipped pack is a tie.
-- **rco cost more than reading the files on 13 of those commits** (8 on this repo, 5 on the-mill, none of the 60 last-10 commits on six outside repos). All 13 follow the same-folder import change: the pack follows those imports, the skip no longer fires, and a forest of related modules can ship. Replay's import graph still disagrees with pack, so part of each loss may be accounting.
+- **rco cost more than reading the files on 13 of those commits** (8 on this repo, 5 on the-mill, none of the 60 last-10 commits on six outside repos). All 13 follow the same-folder import change: the pack follows those imports, the skip no longer fires, and a Forest of related modules can ship. Replay's import graph still disagrees with pack, so part of each loss may be accounting.
 - **On commits where rco sends a pack, rco, aider's map at the same size, and a ctags outline stay within a few points.** Same-token totals for rco / aider at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0; the-mill (210) 71.1 / 71.2 / 71.5 / 73.5; transformers (10) 86.3 / 86.5 / 86.3 / 88.8. A compact outline is what saves the tokens, so the saving alone does not set rco apart. The 71.1% is not the 64.8% all-commit figure.
 - **It loses on wide modules.** At the same size, aider's map covers more of the imported files on the-mill (3184 vs 2792 of 5353) and on transformers (109 vs 45 of 234).
 - **Call sites still lag a grep of the changed names.** rco's own meter is 541/541 on this repo and 242/242 on the-mill, and that meter is not grep. Line-level grep of changed public names in importers, 26 the-mill commits: 7162 grep hits in 581 files; the pack held 239 call-site lines, and a pack line appeared in 219 of those 581 files. 25 commits on this repo: 5402 hits, 300 files, 483 pack lines, 210/300 files. Every pack call-site line was a grep hit. The pack keeps the first use per importer and name.
-- **A warm pack is fast; a cold pack on a large repo is still slow.** Isolated machine, `8730f35`, default workers, cold/warm seconds: this repo 1.76/0.81, the-mill 6.41/0.92, django 13.49/2.96, transformers 51.57/11.11. Packs were byte-identical at 1, 4 and 8 workers. The cache is the speedup, not the worker count. On replay commits (shared box, not isolated) median seconds for rco / aider at rco's size / ctags: the-mill 2.90 / 1.98 / 0.01, transformers 18.6 / 43.6 / 0.14.
+- **A warm pack is fast; a cold pack on a large repo is still slow.** Isolated machine, rco `ebf039f`, 12000-token budget, seconds cold / warm / warm after a small edit, at 1 and 8 workers: the-mill 7.71 / 0.72 / 1.07 and 5.24 / 0.70 / 1.05; django 15.30 / 2.67 / 3.29 and 11.55 / 2.77 / 3.81; transformers 53.62 / 8.12 / 9.93 and 37.65 / 8.02 / 11.22. Packs were byte-identical at 1, 4 and 8 workers, cold and warm. The cache is the speedup; more workers cut cold time by a quarter to a third. On replay commits (shared box, not isolated, rco `8730f35`) median seconds for rco / aider at rco's size / ctags: the-mill 2.90 / 1.98 / 0.01, transformers 18.6 / 43.6 / 0.14.
 - **Not measured: whether an agent does its task better.** That needs the same task run with and without rco, and it has not been run.
 
 By language and repo type, with the sha each number was measured at, see the [support matrix](docs/support-matrix.md).
@@ -53,9 +53,9 @@ flowchart TB
     E --> F["Shared base<br/>gitread, canon, model, output"]
 ```
 
-Code computes everything: trees (the signatures of each file), the import graph and the forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
+Code computes everything: Trees (the signatures of each file), the import graph and the Forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
 
-**Terms.** A *contract* is the public signatures and types rco extracts from a file (a tree). The *owning module* is the module that contains a file. *One hop* means the in-repo files a file imports, or the files that import it, and not their imports in turn. *W/T/L* is the count of commits where rco used fewer tokens than reading the files (win), the same number (tie), or more (loss). A *clean* hint from `rco triage` means no changed file and no changed contract is used; a *structural* hint names the contract that changed and the files that need an update. Triage never rebases.
+**Terms.** A *contract* is the public signatures and types rco extracts from a file (a Tree). The *owning module* is the module that contains a file. *One hop* means the in-repo files a file imports, or the files that import it, and not their imports in turn. *W/T/L* is the count of commits where rco used fewer tokens than reading the files (win), the same number (tie), or more (loss). A *clean* hint from `rco triage` means no changed file and no changed contract is used; a *structural* hint names the contract that changed and the files that need an update. Triage never rebases.
 
 ## Commands
 
@@ -63,7 +63,7 @@ Code computes everything: trees (the signatures of each file), the import graph 
 |---|---|
 | `rco pack` | Module map and imported-file signatures for an agent, within a token budget |
 | `rco replay` | Estimates rco's saving on your last code commits |
-| `rco tree` | Prints the contract trees of a commit |
+| `rco tree` | Prints the contract Trees of a commit |
 | `rco forest` | Prints how the modules fit together |
 | `rco diff` | Shows contract changes between two commits |
 | `rco affected` | Lists the tests that can see a change |
@@ -97,10 +97,10 @@ Every number is from the [support matrix](docs/support-matrix.md), which says wh
 
 ## How rco is built and maintained
 
-- **Deterministic.** The same commit gives the same output. Trees are canonical JSON, golden tests compare the bytes of whole maps, and rco needs no model or network to run, except tiktoken's one-time encoding download when the tokens extra is installed.
+- **Deterministic.** The same commit gives the same output. Trees are canonical JSON, golden tests compare the bytes of whole Maps, and rco needs no model or network to run, except tiktoken's one-time encoding download when the tokens extra is installed.
 - A concept classifier was started. It is not part of the `rco` package and no command calls it.
 
-  reason TBD.
+  Reason TBD.
 
 - **Tests and CI checks.** CI picks jobs by the paths a pull request changes. A pytest suite runs, a build of the wheel is installed and run, the model of the update protocol is checked with SPIN, and a strict hygiene check looks for personal identifiers and secrets. The other CI jobs only report.
 - **One design for every language.** Each language is a package under `lang/` on a shared scanner, and a registry picks the algorithm by repo type and language. A test fails if any other module branches on a language name, and another fails if a module under `lang/` has no test file.
