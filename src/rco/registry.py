@@ -12,13 +12,13 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
-from rco.lang import csharp, go, java, js, kotlin, php, python, rust, sh
+from rco.lang import csharp, go, java, js, kotlin, php, python, rust, sh, swift
 from rco.lang.spec import Language
 
 ANY = "any"  # the repo type every repo has today
 
 LANGUAGES: tuple[Language, ...] = tuple(sorted(
-    (m.LANGUAGE for m in (csharp, go, java, js, kotlin, php, python, rust, sh)), key=lambda x: x.name))
+    (m.LANGUAGE for m in (csharp, go, java, js, kotlin, php, python, rust, sh, swift)), key=lambda x: x.name))
 LANG_OF: dict[str, str] = {e: lang.name for lang in LANGUAGES for e in lang.exts}
 _TABLE: dict[tuple[str, str], Language] = {(ANY, lang.name): lang for lang in LANGUAGES}
 

@@ -1,0 +1,128 @@
+"""Import edges of one Swift file, and the repo facts they need (rules in rco.lang.swift)."""
+from __future__ import annotations
+
+import posixpath
+import re
+from pathlib import PurePosixPath
+from typing import Mapping
+
+from rco.lang.engine import match_paren, scan
+from rco.lang.facts import RepoFacts, _common_dirs
+from rco.core.modules import dir_of
+
+_TARGET = re.compile(r"\.(?P<kw>target|testTarget|executableTarget|macro|plugin|systemLibrary)\s*\(")
+_ARG = r"\b{}\s*:\s*\"(?P<v>[^\"]*)\""
+_DEFAULT_ROOT = {"testTarget": "Tests", "plugin": "Plugins"}  # every other kind: Sources
+_IMPORT = re.compile(r"^[ \t]*(?P<testable>@testable[ \t]+)?(?:@[A-Za-z_]\w*(?:\([^)\n]*\))?[ \t]+)*"
+                     r"import[ \t]+(?:(?:typealias|struct|class|enum|protocol|let|var|func|actor)"
+                     r"[ \t]+)?(?P<name>[A-Za-z_]\w*)", re.M)
+_DECL = re.compile(r"(?P<mods>(?:(?:@[A-Za-z_][\w.]*(?:\([^()\n]*\))?|[a-z]+(?:\(set\))?)[ \t]+)*)"
+                   r"(?:class|struct|enum|protocol|actor|typealias|func|var|let|macro)[ \t]+"
+                   r"(?P<name>[A-Za-z_]\w*)")
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+_PUBLIC = re.compile(r"(?<![\w(])(?:open|public|package)(?![\w(])")
+_HIDDEN = re.compile(r"(?<![\w(])(?:private|fileprivate)(?![\w(])")
+
+
+def _manifest(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return name == "Package.swift" or (name.startswith("Package@swift-") and name.endswith(".swift"))
+
+
+def _targets(path: str, text: str) -> list[tuple[str, str]]:
+    """(target name, source directory) of each target a Package.swift declares, as text."""
+    s = scan(text, "swift")
+    base = dir_of(path)
+    out: list[tuple[str, str]] = []
+    inside = -1  # `.target(name:)` inside a target's dependencies names a dependency, not a target
+    for m in _TARGET.finditer(s.code):
+        o = m.end() - 1
+        if o < inside:
+            continue
+        inside = match_paren(s.code, o)
+        args = s.nc[o:inside + 1]
+        nm = re.search(_ARG.format("name"), args)
+        if not nm:
+            continue
+        pm = re.search(_ARG.format("path"), args)
+        rel = pm.group("v") if pm else f"{_DEFAULT_ROOT.get(m.group('kw'), 'Sources')}/{nm.group('v')}"
+        d = posixpath.normpath(posixpath.join("" if base == "." else base, rel)) if rel else base
+        if not d.startswith(".."):
+            out.append((nm.group("v"), d))
+    return out
+
+
+def _under(p: str, d: str) -> bool:
+    return d == "." or p == d or p.startswith(d + "/")
+
+
+def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
+    """Swift modules: each Package.swift target's directory (default Sources/<Target>), else
+    the top-level folder (an Xcode project, best effort); and the top-level names each
+    module's files declare."""
+    swift = sorted(p for p in paths if p.endswith(".swift") and not _manifest(p))
+    if not swift:
+        return {}
+    dirs: list[tuple[str, str]] = []  # (directory, target name)
+    for p in sorted(paths):
+        if PurePosixPath(p).name == "Package.swift" and p in sources:
+            dirs += [(d, n) for n, d in _targets(p, sources[p].decode("utf-8-sig", "replace"))]
+    dirs.sort(key=lambda x: (-len(x[0]), x))
+    module: dict[str, str] = {}
+    targets: dict[str, list[str]] = {}
+    for n_dir, n in dirs:
+        targets.setdefault(n, []).append(n_dir)
+    for p in swift:
+        d = next((d for d, _n in dirs if _under(p, d)), None)
+        if d is None:  # no target holds it: its top-level folder is its module
+            d = p.split("/", 1)[0] if "/" in p else "."
+            if d != "." and d not in targets.get(d, []):
+                targets.setdefault(d, []).append(d)
+        module[p] = d
+    names: dict[str, dict[str, list[str]]] = {}
+    public: dict[str, dict[str, list[str]]] = {}
+    for p in swift:
+        if p not in sources:
+            continue
+        s = scan(sources[p].decode("utf-8-sig", "replace"), "swift")
+        for m in _DECL.finditer(s.code):
+            ls = s.code.rfind("\n", 0, m.start()) + 1
+            if s.depth_at(m.start()) != 0 or s.code[ls:m.start()].strip():
+                continue
+            mods = m.group("mods")
+            if _HIDDEN.search(mods):
+                continue
+            names.setdefault(module[p], {}).setdefault(m.group("name"), []).append(p)
+            if _PUBLIC.search(mods):
+                public.setdefault(module[p], {}).setdefault(m.group("name"), []).append(p)
+
+    def freeze(t: dict[str, dict[str, list[str]]]) -> dict[str, dict[str, tuple[str, ...]]]:
+        return {k: {n: tuple(sorted(set(v))) for n, v in sorted(t[k].items())} for k in sorted(t)}
+    return {"swift_module": module,
+            "swift_targets": {k: tuple(sorted(set(v))) for k, v in sorted(targets.items())},
+            "swift_names": freeze(names), "swift_public": freeze(public)}
+
+
+def _swift(path: str, text: str, f: RepoFacts) -> set[str]:
+    own = f.swift_module.get(path)
+    if own is None:
+        return set()
+    s = scan(text, "swift")
+    idents = set(_IDENT.findall(s.code))
+    hits: set[str] = set()
+
+    def named(table: Mapping[str, tuple[str, ...]]) -> None:
+        for nm in idents & table.keys():
+            hits.update(table[nm])
+    named(f.swift_names.get(own, {}))  # same module: no import, the names it uses
+    here = dir_of(path)
+    for m in _IMPORT.finditer(s.code):
+        dirs = [d for d in f.swift_targets.get(m.group("name"), ()) if d != own]
+        if not dirs:
+            continue
+        best = max(_common_dirs(d, here) for d in dirs)
+        for d in dirs:
+            if _common_dirs(d, here) == best:
+                # `@testable import` also sees internal names
+                named((f.swift_names if m.group("testable") else f.swift_public).get(d, {}))
+    return hits

@@ -39,6 +39,18 @@
   `composer.json`, `composer.lock` and `phpunit.xml` as build files and
   `*Test.php` or `tests/` files as tests. The replay on
   laravel/framework is in `docs/baseline/lang-php.md` (#118, card 1365)
+- Swift: signatures in the Tree (classes, structs, enums and their cases,
+  protocols, actors, extensions, typealiases, functions, initializers,
+  subscripts and properties; `open`, `public` and `package` only) and
+  edges through SwiftPM targets read from Package.swift as text (no Swift
+  is run): `import M` and `@testable import M` reach the files of target
+  M that declare a name the file uses, and files of one module reach each
+  other by the names they declare, so the pack, `rco replay` and `rco
+  metrics measure` see Swift files and their importers; `rco affected`
+  treats `Package.swift`, `Package.resolved`, `*.podspec` and the like as
+  build files and `*Tests.swift` or `Tests/` files as tests. The replay on
+  Alamofire/Alamofire (66% median saving, 0 losses over 100 commits) is in
+  `docs/baseline/lang-swift.md` (card 1367)
 - `rco affected`: an infra file under `test_data/` or `__tests__/` is test
   data too (as under `fixtures/`, `testdata/` and `golden/`) (#118, card 1365)
 - `rco affected`: a changed build file selects every test for each language

@@ -589,6 +589,30 @@ Applied in 0.2.0 (card 1365):
   guards each function with `function_exists`. Attrs record `abstract`,
   `final`, `static` and `readonly` where present.
 
+Applied in 0.2.0 (card 1367):
+
+- Applied: a `swift` extractor (`rco/lang/swift/extract.py`) on the same
+  scanner (`engine.py`, lang `swift`: nested block comments, `"` and `"""`
+  strings with `\(...)` interpolation, raw `#"..."#` strings with any
+  number of `#`, and backtick names are masked; `'` starts no string).
+  Declarations are read in order, so attributes (`@available(...)`),
+  modifiers, `#if` blocks and signatures over several lines work. Top-level
+  functions, `let` and `var` are children of the SRCMODULE (as in Go).
+  Children: CLASS (`kind` is `class`, `struct`, `enum`, `protocol`,
+  `actor`, `extension`, `typealias` or `associatedtype`), FUNCTION
+  (top-level `func`, `macro`), METHOD (`func`, `init`, `subscript`), FIELD
+  (`var`, `let`, enum cases with their associated values) and CONSTANT (a
+  top-level or `static` `let`). `extension X` is a CLASS named `X` of kind
+  `extension`; extensions with the same header in one file merge. A
+  protocol requirement keeps its `{ get set }`. Public means `open`,
+  `public` or `package`; a protocol member, an enum case, and a member of
+  a `public extension` with no access word of its own take the
+  container's access; an extension is shown when it is public, has a
+  public member, or adds a conformance and is not `private` or
+  `fileprivate`. Attrs record `static`, `class`, `final`, `override`,
+  `mutating`, `convenience`, `required`, `nonisolated`, `lazy`, `weak`,
+  `optional`, `indirect` and `let` where present.
+
 Applied in 0.1.2 (modules from manifests and an override file):
 
 - Applied: `module_of(path, layout=None)` and `group(paths, layout=None)`

@@ -271,6 +271,21 @@ step-0 follow-up PR, sent to every open step first.
   global function adds no edge unless the file imports it, so a helpers
   file is not linked everywhere. Twin declarations that tie all get an
   edge.
+  Swift (0.2.0, card 1367): modules come from SwiftPM. Every Package.swift
+  is read as text, never run: each `.target`, `.testTarget`,
+  `.executableTarget`, `.macro` and `.plugin` maps its `name:` to its
+  `path:` (default `Sources/<Target>`, `Tests/<Target>` for a test target,
+  relative to the Package.swift folder); a `.target(name:)` inside a
+  target's dependencies is a dependency, not a target. A file belongs to the
+  target whose folder holds it (the longest one). A file under no target
+  (an Xcode project with no Package.swift) belongs to its top-level folder,
+  best effort, and that folder name is what `import` finds. Files of one
+  module need no import, so a file gets an edge to each file of its own
+  module that declares a top-level name the file uses (not `private` or
+  `fileprivate`). `import M` adds the files of module M that declare a
+  public (`open`, `public`, `package`) top-level name the file uses;
+  `@testable import M` also counts internal names. A module named by an
+  import that is not in the repo (Foundation, XCTest) adds nothing.
 - Applied: modules come from the layout in tree-contract section 4
   (amended): `rco.toml`, then manifests, then directories. `rco forest`,
   `rco pack`, `rco update` and `rco check` all use the layout read at the

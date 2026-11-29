@@ -42,7 +42,9 @@ Test files: Python `test_*.py` and `*_test.py` (pytest's default); Go
 `tests/` or a `*.Tests` directory; Kotlin `*Test.kt`, `*Tests.kt`, `*IT.kt`,
 `*TestCase.kt`, `*Spec.kt` or under `test/`, `tests/` or a `*Test` source set;
 PHP `*Test.php`, `*Tests.php`,
-`*TestCase.php` or under `tests/` or `test/`.
+`*TestCase.php` or under `tests/` or `test/`; Swift `*Test.swift`,
+`*Tests.swift`, `*Spec.swift` or under `Tests/`, `tests/`, `Test/`, `test/`
+or a `*Tests` target folder.
 """
 from __future__ import annotations
 
