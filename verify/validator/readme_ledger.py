@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """readme_ledger: every README promise -> probe -> PASS / FAIL / UNTESTABLE.
 
+The promises live in README.md and in the docs the README sections moved to (SPEC_DOCS).
+A quote is found in any of them; the report line is a number for README.md and path:number
+for a moved doc.
+
   python3 verify/validator/readme_ledger.py [--ref HEAD] [--repo DIR] [--out DIR]
       [--offline] [--check-runs] [--red-on FAIL,UNTESTABLE,STALE]
-A claim with no probe is UNTESTABLE. A claim whose quote is no longer in README.md is STALE
+A claim with no probe is UNTESTABLE. A claim whose quote is no longer in README.md or SPEC_DOCS is STALE
 (update claims.yaml). By default every status but PASS is a finding; --red-on narrows the
 statuses that give exit 1 (CI passes --red-on FAIL, so only a false claim is red).
 Exit 0 = no red status, 1 = a red status, 2 = error.
@@ -23,6 +27,11 @@ sys.dont_write_bytecode = True
 import spin_gate  # noqa: E402
 
 CTX: dict = {}
+# the README sections that moved out of README.md, whose text the claims still quote
+SPEC_DOCS = ("docs/commands.md", *(f"docs/design/{n}.md" for n in (
+    "zero-config", "concepts", "fingerprints", "incremental-update", "output-contract", "secrets",
+    "storage-backends", "metrics", "roadmap", "verification", "open-questions", "merge-planning",
+    "prior-art", "process")))
 
 
 def git(*a, cwd=None, ok=False):
@@ -51,7 +60,7 @@ def defaults_consistent(t: Path):
 
 
 def sample_pack_tokens(t: Path):
-    m = re.search(r"#### Pack output \(example\).*?```markdown\n(.*?)```", CTX["readme"], re.S)
+    m = re.search(r"#{3,4} Pack output \(example\).*?```markdown\n(.*?)```", CTX["readme"], re.S)
     c = re.search(r"This sample is about (\d+) estimated tokens", CTX["readme"])
     if not m or not c:
         return ("FAIL", "sample block or its token claim not found")
@@ -341,18 +350,22 @@ def _run(a, red) -> int:
     sha = git("rev-parse", a.ref).strip(); short = sha[:8]
     log = git("rev-list", "--reverse", sha).split()
     CTX.update(ref=a.ref, sha=sha, short=short, offline=a.offline, check_runs=a.check_runs, files=git("ls-tree", "-r", "--name-only", sha).split("\n"),
-               readme=git("show", f"{sha}:README.md"), first=log[0], third=log[min(2, len(log) - 1)])
-    lines = CTX["readme"].splitlines()
+               first=log[0], third=log[min(2, len(log) - 1)])
+    docs = [("README.md", git("show", f"{sha}:README.md"))]
+    docs += [(d, git("show", f"{sha}:{d}", ok=True)) for d in SPEC_DOCS]
+    docs = [(d, text) for d, text in docs if text is not None]
+    CTX["readme"] = "\n".join(text for _, text in docs)
+    lines = [(d if d != "README.md" else "", i + 1, l) for d, text in docs for i, l in enumerate(text.splitlines())]
     claims = yaml.safe_load((HERE / "claims.yaml").read_text())
     rows = []
     with tempfile.TemporaryDirectory() as td:
         t = Path(td)
         tarfile.open(fileobj=io.BytesIO(subprocess.run(["git", "archive", sha], cwd=REPO, capture_output=True, check=True).stdout)).extractall(t, filter="data")
         for c in claims:
-            hit = [i + 1 for i, l in enumerate(lines) if c["quote"] in l]
+            hit = [f"{d}:{n}" if d else n for d, n, l in lines if c["quote"] in l]
             line = hit[0] if hit else None
             if not hit:
-                st, det = "STALE", "quote no longer in README.md: update claims.yaml"
+                st, det = "STALE", "quote no longer in README.md or its moved docs: update claims.yaml"
             elif not c.get("probe"):
                 st, det = "UNTESTABLE", f"no probe yet ({c['kind']}: needs rco code)" if c["kind"] == "planned" else "no probe yet"
             else:

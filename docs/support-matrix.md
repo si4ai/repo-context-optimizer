@@ -1,0 +1,104 @@
+# Support matrix
+
+What rco supports today, and what it saves an agent where that has been measured. The README has the short version.
+
+**Status** is one of:
+
+| Status | Meaning |
+|---|---|
+| shipped | In the released package (0.1.8) and in the code on `main`. |
+| partial | Shipped, but resolves only part of what it should. The row says how much. |
+| on main | In the code on `main`, listed in the CHANGELOG under Unreleased, not in a release yet. |
+| open PR | Code exists on a pull request, not on `main`. |
+| planned | A card exists, no code yet. |
+| fallback | Not a supported language. The file shows by path only. |
+
+A language that ships in the released package is **shipped**, unless on the repo measured only a minority of its files have an import edge and savings stay thin, in which case it is **partial**. Rust is partial: on the 0.1.8 run, 37 of 105 files on ripgrep (35%) had an edge, and at `8730f35` replay saved 10.8%, with 6/4/0. JavaScript and TypeScript is shipped: on the 0.1.8 run, 300 of 614 `.ts` files on vite (49%) had an edge, and at `8730f35` replay saved 77.4% with 7/3/0.
+
+**Token savings** are what `rco replay` reports: tokens an agent would read with rco versus without it (tiktoken `o200k_base`, budget 12000). "Without" is the changed files, the in-repo files they import (one hop), and the importers of any file whose public signature changed. It is an estimate, not a measurement of an agent. A commit where rco sends nothing counts as a tie, never a win. Total saved is both-direction token totals. W/T/L is win / tie / loss versus reading the files. Anywhere the table says **not measured**, nobody has run a comparable replay, and no number is implied. Every figure names the rco git sha it was measured at. Pack figures at `8730f35` have not been redone on current `main`.
+
+## Languages
+
+| Language | Status | What rco reads | Token savings (measured) | Source |
+|---|---|---|---|---|
+| Python | shipped | Signatures, import edges | django `c896b3e` last 10: 57.3% total, 51.0% median, 10/0/0. transformers `e5bbd1d` last 10: 86.3% total, 87.6% median, 10/0/0. At `8730f35` | C |
+| SQL | shipped | Schema tables and columns; no import edges | not measured | none |
+| JavaScript, TypeScript | shipped | Signatures, import edges (on vite, 300 of 614 `.ts` files had an edge on the 0.1.8 run) | vite `7d0c054` last 10: 77.4% total, 82.5% median, 7/3/0. At `8730f35` | C |
+| Go | shipped | Signatures, import edges (on cli/cli, 495 of 674 non-test `.go` files had an edge on the 0.1.8 run) | cli/cli `aec3808` last 10: 83.4% total, 33.1% median, 10/0/0. At `8730f35`. Median and total diverge | C |
+| Rust | partial | Signatures, import edges (on ripgrep, 37 of 105 `.rs` files had an edge on the 0.1.8 run) | ripgrep `3e85c6c` last 10: 10.8% total, 2.1% median, 6/4/0. At `8730f35` | C |
+| shell | shipped | Signatures, import edges | nvm `eb0c8b9` last 10: 0%, 0/10/0, every commit a skip. At `8730f35` | C |
+| PowerShell | shipped | Same package as shell (`.ps1`) | not measured | none |
+| Java | on main | Signatures, import edges | guava last 10 (n=9): 82.6% total, 87.8% median, 9/0/0. At `7cbc034`, not rerun at `8730f35` | C, [Java replay](baseline/lang-java.md) |
+| C# | on main | Signatures, import edges | Newtonsoft.Json last 10: 78.5% total, 84.7% median, 10/0/0. serilog last 10: 60.6% total, 61.6% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [C# replay](baseline/lang-csharp.md) |
+| Kotlin | on main | Signatures, import edges | okhttp last 10 is Java and Kotlin together, not split: 70.7% total, 72.9% median, 10/0/0, call sites 8/24. At `7cbc034`, not rerun at `8730f35` | C, [Kotlin replay](baseline/lang-kotlin.md) |
+| PHP | on main | Signatures, import edges | laravel/framework last 10: 62.4% total, 74.7% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [PHP replay](baseline/lang-php.md) |
+| Ruby | on main | Signatures, import edges | rubocop/rubocop `c2d511d`, 317 commits since 1 Nov 2026: 38.7% total, 33.3% median, 313/4/0. At `11afa3c` | C, [Ruby replay](baseline/lang-ruby.md) |
+| CSS | on main | Top-level selectors, at-rules and `:root` custom properties; `@import` / `url()` edges | pdf.js `62f8448` `web/*.css` since 1 Jun 2026, CSS-only, n=39: 40.1% total, 11.5% per-commit median (26.9% excluding ties), 24/15/0. the-mill Wall `*.css` since 1 Nov 2026, CSS-only, n=43: 0%, 0/43/0. At `39d574ca` vs then-`main` `9dd03c7`. CSS is now on `main`. 30.1% is the ratio of median token counts, not the per-commit median | C, [CSS replay](baseline/lang-css.md) |
+| Swift | on main | Signatures, import edges | Alamofire `d0c82bb` last 100: 56.6% total, 70.6% median, 91/9/0. At `14467c9`. Now on `main` (`ebf039f`, PR #140); not remeasured there | C |
+| C and C++ | planned | Header public declarations, best effort | not measured | none |
+| COBOL | planned | Fixed and free format, `COPY` and `CALL` edges | not measured | none |
+| Any other language | fallback | Path only. On redis (C), `rco replay` exits 2: no code commit to replay. | not measured | none |
+
+### Dropped languages
+
+None. A dropped language is a deliberate decision: it stays listed here, never deleted, with `dropped_reason` (one line), `evidence` (the replay result), `dropped_on` and `revisit_when`. A language that is listed nowhere on this page is a real gap, and gets added as planned.
+
+## Repo types
+
+| Repo type | Status | What happens | Token savings (measured) | Source |
+|---|---|---|---|---|
+| Single package | shipped | Modules come from the package layout | not measured as a type; see the repos below | none |
+| Monorepo | shipped | Modules come from `rco.toml`, then `package.json` or `Cargo.toml`, then directories | not measured as a type | none |
+| Polyglot | shipped | Each language's parser is used where there is one; other files show by path | not measured as a type | none |
+| Submodules | shipped | Skipped, with a note in the output | not applicable | `tests/test_acceptance.py` |
+| LFS | shipped | LFS pointer files are opaque: not fetched, not parsed as the real file | not applicable | `tests/test_acceptance.py` |
+| Empty or no commits | shipped | Empty pack and Tree, exit 0 | not applicable | `tests/test_acceptance.py` |
+| Shallow clone | shipped | `rco replay --last 10` ran on shallow clones | see the repos below | C |
+
+## Repos measured at `8730f35`
+
+Savings are total tokens saved over the commits replayed. W/T/L is commits where rco won, tied (sent nothing, or the same size) and lost. At `8730f35` rco cost more than reading the files on 13 commits: 8 on this repo, 5 on the-mill, 0 on the 60 last-10 commits of the six outside repos. Isolated-machine pack seconds are default workers, cold / warm. Language-only replays at other shas are in the language table, not repeated here.
+
+| Repo | Commits | Saved | Median | W/T/L | Pack seconds, cold / warm | Source |
+|---|---|---|---|---|---|---|
+| repo-context-optimizer (this repo) `8730f35` | 149 since 1 Nov 2026 | 62.5% | 62.3% | 121/20/8 | 1.76 / 0.81 | C |
+| md2xarticle `e0eee6f` | 18 since 1 Nov 2026 | 45.2% | 33.0% | 13/5/0 | | C |
+| the-mill `f6daf98` | 298 since 1 Nov 2026 | 64.8% | 61.2% | 205/88/5 | 6.41 / 0.92 (`0206ca12`) | C |
+| django `c896b3e` | 10 | 57.3% | 51.0% | 10/0/0 | 13.49 / 2.96 | C |
+| transformers `e5bbd1d` | 10 | 86.3% | 87.6% | 10/0/0 | 51.57 / 11.11 (`04925af0`) | C |
+| vite `7d0c054` | 10 | 77.4% | 82.5% | 7/3/0 | | C |
+| cli/cli `aec3808` | 10 | 83.4% | 33.1% | 10/0/0 | | C |
+| ripgrep `3e85c6c` | 10 | 10.8% | 2.1% | 6/4/0 | | C |
+| nvm `eb0c8b9` | 10 | 0% | 0% | 0/10/0 | | C |
+
+The 0.1.8 package figures, including that comparison's pack seconds against aider, remain in [the 0.1.8 comparison](baseline/v0.1.8-compare.md).
+
+## Other segments at `8730f35`
+
+| Segment | Result | Source |
+|---|---|---|
+| Commits that import nothing worth outlining | A skipped pack is a tie. W/T/L in the repo table | C |
+| Wide modules, many imported files | At the same size, aider's map covers more imported files on the-mill (3184 vs 2792 of 5353) and transformers (109 vs 45 of 234). this repo 1612 / 1597 / 1668 of 1684 (rco / aider / ctags); md2xarticle 175 / 168 / 175 of 175 | C |
+| Commits that change a public signature | rco's own meter is 541/541 (this repo) and 242/242 (the-mill); that meter is not grep. Line-level grep of changed public names in importers, 26 the-mill commits: 7162 hits in 581 files, pack held 239 call-site lines, a pack line in 219/581 files. 25 commits on this repo: 5402 hits, 300 files, 483 pack lines, 210/300 files. Every pack call-site line was a grep hit | C |
+| Same-token saving vs aider at rco's size, ctags, grep | Within a few points on commits where rco sends a pack. the-mill n=210: 71.1 / 71.2 / 71.5 / 73.5. this repo n=129: 63.7 / 63.7 / 67.8 / 71.0. transformers n=10: 86.3 / 86.5 / 86.3 / 88.8. Do not mix these with the all-commit totals | C |
+| Pack speed | Isolated runs (fresh facts DB per worker), packs byte-identical at 1/4/8 workers. Warm is the cache. At rco `ebf039f`, 8 workers, cold / warm / warm after a small edit: the-mill 5.24 / 0.70 / 1.05, django 11.55 / 2.77 / 3.81, transformers 37.65 / 8.02 / 11.22 s; cold at 1 worker 7.71, 15.30 and 53.62 s. On replay commits (shared box, rco `8730f35`) median seconds rco / aider at rco's size / ctags: the-mill 2.90 / 1.98 / 0.01, transformers 18.6 / 43.6 / 0.14 | C |
+| Losses | 13 commits, all same-folder imports after that change. Listed in the comparison | C |
+| `rco diff` / `rco tree` / `rco affected` / `rco live` | Measured; see the comparison. affected does not show that skipping the rest of the suite is safe. live was wrong on this repo's `rco pack --help` flags | C |
+| Cold-agent task success | not measured. No same-task comparison of an agent with and without rco has been run | none |
+
+## Where the numbers come from
+
+- **C**: [the `8730f35` comparison](baseline/main-8730f35-compare.md). Pack, compare, call-site, timing, diff, tree, affected and live figures at rco `8730f35`. Ruby at `11afa3c`, CSS at `39d574ca` vs `9dd03c7`, Swift at `14467c9`, Java / C# / Kotlin / PHP at `7cbc034`.
+- **A** and **B**: [the 0.1.8 comparison](baseline/v0.1.8-compare.md), kept as the previous package. Edge-coverage counts in the language rows (ripgrep 37 of 105, vite 300 of 614, cli/cli 495 of 674) are from that run, not remeasured at `8730f35`.
+- Comparison with aider's map, a ctags outline and grep: the same commits, the same 12000-token budget, tokens counted the same way for every tool. The ctags and grep baselines borrow rco's import graph and changed-name list, so they show what a cheap format can match once that work exists, not what those tools do alone.
+- `none`: no measurement exists for that row.
+
+## Still in process
+
+- Replay and compare have not been redone on current `main` (`ebf039f`: Ruby, CSS and Swift now on `main`). Pack timing was redone there.
+- Swift has not been remeasured on current `main` (`ebf039f`). The figure is still `14467c9`.
+- Java, C#, Kotlin and PHP are still the `7cbc034` last-10 runs.
+- SQL and PowerShell are not measured.
+- No agent-task quality test has been run.
+
+To measure your own repo, run `rco replay`. It prints the same figures for your history, and says so plainly when rco does not win.
