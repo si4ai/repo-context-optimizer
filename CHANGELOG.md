@@ -71,6 +71,17 @@
   build files and `*Tests.swift` or `Tests/` files as tests. The replay on
   Alamofire/Alamofire (66% median saving, 0 losses over 100 commits) is in
   `docs/baseline/lang-swift.md` (card 1367)
+- CSS: top-level selectors and at-rules (`@media`, `@keyframes`, `@import`
+  and the like) and `:root` custom properties in the Tree, one line each,
+  and edges from `@import` and `url()` of another stylesheet relative to
+  the file, so the pack, `rco replay` and `rco metrics measure` see `.css`
+  files and the stylesheets they import. A hand-written scanner, no new
+  dependency. `rco affected` now reads a changed `.css` file as code: it
+  selects the tests that reach it by imports or name its file, where a
+  stylesheet no code file named used to select every test. The replay
+  (0 losses; 36.7% median saving CSS only on mozilla/pdf.js `web/*.css`,
+  0.0% on the-mill Wall stylesheets, which import nothing) is in
+  `docs/baseline/lang-css.md` (card 1369)
 - `rco affected`: an infra file under `test_data/` or `__tests__/` is test
   data too (as under `fixtures/`, `testdata/` and `golden/`) (#118, card 1365)
 - `rco affected`: a changed build file selects every test for each language

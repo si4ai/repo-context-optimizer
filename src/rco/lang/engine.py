@@ -21,6 +21,7 @@ SIG_MAX = 240
 # heredocs and nowdocs, and "..." strings with {$...} templates.
 # Swift (card 1367): nested block comments; "..." and """...""" strings with \(...)
 # interpolation, raw strings #"..."# (any number of #), backtick names; ' starts no string.
+# CSS (card 1369): /* */ comments only (`//` is text, as in url(http://...)); strings end at a newline.
 # Ruby (card 1366): _scan_ruby, its own masks and `end`-keyword depth (see there).
 # brace languages with """ text blocks, single-line "string" and 'c' literals (card 1362);
 # later brace languages join this set as their cards land.
@@ -62,7 +63,7 @@ def _line_comment_end(text: str, i: int, n: int, lang: str) -> int:
     return j
 
 def scan(text: str, lang: str) -> Scan:
-    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php", "ruby", "swift" or "sh".
+    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php", "css", "ruby", "swift" or "sh".
 
     A replay run caches it by text (rco.core.memo). Ruby has its own masks and
     keyword depth (_scan_ruby); every other language shares _scan.
@@ -145,7 +146,7 @@ def _scan(text: str, lang: str) -> Scan:
             _blank(code, i, j)
             i = j
             continue
-        if lang != "sh" and c == "/" and nxt == "/":
+        if lang not in ("sh", "css") and c == "/" and nxt == "/":
             j = _line_comment_end(text, i, n, lang)
             comments.append((i, j))
             _blank(nc, i, j)
@@ -243,7 +244,7 @@ def _scan(text: str, lang: str) -> Scan:
                 q = "'"
             if lang == "swift" and c == "'":
                 q = ""
-            if lang == "rust" and c == "`":
+            if lang in ("rust", "css") and c == "`":
                 q = ""
         if lang == "rust" and c == "r" and (nxt == '"' or nxt == "#") \
                 and not (i > 0 and (text[i - 1].isalnum() or text[i - 1] == "_")):
@@ -297,7 +298,7 @@ def _scan(text: str, lang: str) -> Scan:
                     continue
                 if ch == q:
                     break
-                if ch == "\n" and q in "\"'" and lang in ("js", "go", "kotlin") + tuple(_TRIPLE_LANGS):
+                if ch == "\n" and q in "\"'" and lang in ("js", "go", "kotlin", "css") + tuple(_TRIPLE_LANGS):
                     break  # unterminated single-line string
                 j += 1
             end = min(j, n)
