@@ -970,3 +970,5 @@ specification
 style
 struct
 replay
+# card 1378
+minor

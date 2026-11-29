@@ -1,9 +1,8 @@
-"""Ruby spec: registration, test files, build files and the call rule (rco.lang.ruby), card 1366."""
+"""Ruby spec: registration, test files, build files and the call rule (rco.registry), card 1366."""
 from rco.ci.affected import is_test
 from rco.extract import EXTRACTORS
-from rco.lang.ruby import LANGUAGE
 from rco.lang.ruby.extract import RubyExtractor
-from rco.registry import lang_of
+from rco.registry import lang_of, pick
 
 
 def test_ruby_is_registered_and_claims_ruby_files():
@@ -27,5 +26,5 @@ def test_gem_files_are_build_files():
 
 
 def test_calls_read_bare_and_dotted_method_names():
-    got = LANGUAGE.calls("  add_offense(node) do |c|\n    autocorrect c\n  end\n  x.foo? && bar\n")
+    got = pick("ruby").calls("  add_offense(node) do |c|\n    autocorrect c\n  end\n  x.foo? && bar\n")
     assert {"add_offense", "autocorrect", "foo?", "bar"} <= got and "do" not in got and "end" not in got

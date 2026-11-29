@@ -244,3 +244,91 @@ def test_golden(tmp_path):
     if os.environ.get("RCO_REGEN") == "1":
         golden.write_bytes(got)
     assert got == golden.read_bytes()
+
+
+def test_a_command_subclass_gets_its_flags_and_the_shared_ones():
+    src = (
+        "from pathlib import Path\nimport argparse  # ArgumentParser\n"
+        "from rco.commands.common import Command, ReportCommand\n"
+        "class Pack(Command):\n"
+        "    name = 'pack'\n"
+        "    help = 'the pack'\n"
+        "    def add_arguments(self, k):\n"
+        "        k.add_argument('sha', nargs='?', default='HEAD')\n"
+        "        k.add_argument('--budget', type=int)\n"
+        "class Quiet(ReportCommand):\n"
+        "    name = 'metrics check'\n"
+        "    help = 'check the file'\n"
+        "    shared = False\n"
+        "    def add_arguments(self, ck):\n"
+        "        ck.add_argument('file')\n"
+    )
+    tree = _by_name(EX.extract(SourceFile("commands/pack.py", "0" * 40, src.encode())))
+    assert sorted(tree) == ["rco metrics check", "rco pack"]
+    pack = _by_name(tree["rco pack"].children)
+    assert tree["rco pack"].doc == "the pack"
+    assert {"sha", "--budget", "--repo", "--format", "--out"} <= set(pack)
+    assert pack["--out"].sig == "type=Path" and dict(pack["--out"].attrs) == {"default": "None"}
+    quiet = _by_name(tree["rco metrics check"].children)
+    assert set(quiet) == {"file"}
+
+
+def test_shared_flags_match_command_add_shared():
+    from rco.commands.common import Command
+    class X(Command):
+        name = "x"
+        help = "demo"
+        def add_arguments(self, p):
+            pass
+    live = _live(X().parser())
+    nodes = EX.extract(SourceFile("commands/x.py", "0" * 40, (
+        "import argparse  # ArgumentParser\n"
+        "from rco.commands.common import Command\n"
+        "class X(Command):\n"
+        "    name = 'x'\n"
+        "    help = 'demo'\n"
+        "    def add_arguments(self, p):\n"
+        "        pass\n"
+    ).encode()))
+    _assert_parity(X().parser(), nodes)
+
+
+def test_a_command_subclass_from_another_module_is_not_rco_name():
+    src = (
+        "import argparse\n"
+        "class Command:\n"
+        "    pass\n"
+        "class Build(Command):\n"
+        "    name = \"build\"\n"
+        "    def add_arguments(self, p):\n"
+        "        p.add_argument(\"--fast\", action=\"store_true\")\n"
+        "p = argparse.ArgumentParser(prog=\"mytool\")\n"
+        "s = p.add_subparsers()\n"
+        "b = s.add_parser(\"build\")\n"
+        "b.add_argument(\"--fast\", action=\"store_true\")\n"
+    )
+    tree = _by_name(EX.extract(SourceFile("app.py", "0" * 40, src.encode())))
+    assert "rco build" not in tree
+    assert "mytool build" in tree
+    assert {n.name for n in tree["mytool build"].children} == {"--fast"}
+
+
+def test_command_base_parser_is_not_a_dynamic_rco_command():
+    src = Path("src/rco/commands/common.py").read_bytes()
+    nodes = EX.extract(SourceFile("src/rco/commands/common.py", "0" * 40, src))
+    names = [n.name for n in nodes if n.kind is Kind.COMMAND]
+    assert not any("self.name" in n for n in names)
+
+
+def test_a_class_named_command_outside_rco_keeps_its_cli():
+    src = (
+        "import argparse\n"
+        "class Command:\n"
+        "    def main(self):\n"
+        "        p = argparse.ArgumentParser(prog=\"tool\")\n"
+        "        p.add_argument(\"--verbose\")\n"
+    )
+    for path in ("pkg/cli.py", "commands/common.py", "other/commands/common.py"):
+        names = set(_by_name(_extract(src, path)))
+        assert any("tool" in n for n in names), (path, names)
+    assert not any("tool" in n for n in _by_name(_extract(src, "src/rco/commands/common.py")))

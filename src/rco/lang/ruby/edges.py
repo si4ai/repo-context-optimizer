@@ -1,4 +1,4 @@
-"""Import edges of one Ruby file, and the repo facts they need (rules in rco.lang.ruby)."""
+"""Import edges of one Ruby file, and the repo facts they need (spec in rco.registry)."""
 from __future__ import annotations
 
 import posixpath
@@ -27,6 +27,9 @@ _DASH_I = re.compile(r"(?<![\w-])-I\s*(?P<p>[\w./-]+)")
 _LIBS = re.compile(r"\.libs\s*(?:<<|\.push\(?|\+=\s*\[?)\s*(?P<q>['\"])(?P<p>[^'\"]+)(?P=q)")
 MANIFESTS = ("Gemfile", "Rakefile", ".rspec")
 MANIFEST_SUFFIXES = (".gemspec",)
+_KW = frozenset(("if", "unless", "while", "until", "case", "when", "do", "end", "return", "and", "or",
+                 "not", "then", "else", "elsif", "begin", "rescue", "ensure", "yield", "self", "nil",
+                 "true", "false", "def", "class", "module", "super", "in"))
 
 
 def _literal_arg(nc: str, at: int) -> tuple[str, str] | None:
@@ -248,3 +251,9 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             for q in _rb_file_facts(sources[p].decode("utf-8-sig", "replace"))[1]:
                 consts.setdefault(q, []).append(p)
     return {"rb_load_paths": tuple(sorted(roots)), "rb_consts": {k: tuple(v) for k, v in consts.items()}}
+
+
+def calls(body: str) -> set[str]:
+    """Method names a body calls: name( , .name and a bare name that starts a statement."""
+    got = set(re.findall(r"(?:\.|^|[\s(;=!&|,{])([a-z_]\w*[?!]?)(?=[\s(.,;)}]|$)", body, re.M))
+    return got - _KW
