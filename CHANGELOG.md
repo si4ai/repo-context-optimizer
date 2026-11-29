@@ -65,15 +65,21 @@
   the frozen model and output contract are re-taken at their new paths.
   Output is byte-identical on the same replay and per-file checks as step 1
   (#120, card 1372)
-- Source layout, step 3 of 3 (card 1372): each command's run is one file in
-  `rco/commands/`, and `rco/cli.py` only parses and routes;
-  `tests/test_commands_cap.py` caps the logic a command file may hold.
+- Source layout, step 3 of 3 (card 1372): each command is a `Spec` in
+  `rco/commands/` (its name, help, its own arguments and its run, side by
+  side); `rco/cli.py` only parses and routes through one `ROUTES` table.
+  The commands with logic of their own have a file each (pack, check, tree,
+  update, metrics measure) and the rest are in `commands/reports.py`.
+  `tests/test_commands_cap.py` caps the logic a run may hold, async
+  functions included.
   Python is a registry language under `rco/lang/python/` (its extractors,
   import edges, test rule, build files and entry points) and the SQL
   extractor moves to `rco/lang/sql/`; `rco/extract.py` lists every
   extractor. No module outside `rco/lang/`, `rco/registry.py` and
   `rco/extract.py` names a language id or suffix or imports a language
-  package, and `tests/test_no_language_branches.py` checks it. The layout
+  package (relative imports and importlib strings too), and
+  `tests/test_no_language_branches.py` checks it, with each exemption pinned
+  to a count. The layout
   check now requires `test_<name>.py` itself and lists every entry under
   `src/rco`. The sdist ships every test package. Output is byte-identical
   on the same replay and per-file checks, with Python's import edges

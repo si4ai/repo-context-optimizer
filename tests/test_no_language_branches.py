@@ -4,8 +4,10 @@ A command asks rco.registry for a language's spec instead. This fails on an
 if/elif or match over a language id, a dict keyed by two or more of them, a
 scan()/pick() call with a literal language id, any other string constant
 equal to a language id or a language file suffix (a named set, tuple, list
-or frozenset of them included), and an import of a language package.
-EXEMPT lists the constants that only look like one, each with its reason.
+or frozenset of them included), and an import of a language package, by
+absolute or relative import, or by a string given to importlib or __import__ (a relative import_module name plus a package argument included).
+EXEMPT lists the constants that only look like one, each with how many times
+it may appear and why: a new one in the same file fails.
 """
 import ast
 from pathlib import Path
@@ -20,11 +22,11 @@ PACKAGES = {p.name for p in (SRC / "lang").iterdir() if (p / "__init__.py").is_f
 # lang ids, the SRCMODULE lang attrs some languages emit (fn_words keys), and the package dirs
 IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang.fn_words} | PACKAGES
 EXTS = {e for lang in LANGUAGES for e in (*lang.exts, *lang.nocase_exts)}
-EXEMPT = {
-    ("measure/bypass.py", "ts"): "the events.jsonl timestamp key, not TypeScript",
-    ("measure/events.py", "ts"): "the events.jsonl timestamp key, not TypeScript",
-    ("prose/derive.py", "go"): "a word _KW never counts as a call (Go's go statement among them)",
-    ("ci/live.py", "rco.lang.sql.extract"): "rco live --schema reads a SQL schema dump",
+EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times, reason)
+    ("measure/bypass.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
+    ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
+    ("prose/derive.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
+    ("ci/live.py", "rco.lang.sql.extract"): (1, "rco live --schema reads a SQL schema dump"),
 }
 
 
@@ -53,23 +55,77 @@ def _branches(tree: ast.AST) -> list[tuple[int, str]]:
     return out
 
 
-def _imported(n: ast.AST) -> list[str]:
+def _pkg_parts(rel: str) -> list[str]:
+    return ["rco", *rel.split("/")[:-1]]
+
+
+def _imported(n: ast.AST, rel: str) -> list[str]:
+    """Absolute dotted names an import statement brings in, a relative one resolved against rel."""
     if isinstance(n, ast.Import):
         return [a.name for a in n.names]
-    if isinstance(n, ast.ImportFrom) and n.module and not n.level:
-        return [n.module] + ([f"{n.module}.{a.name}" for a in n.names] if n.module == "rco.lang" else [])
-    return []
+    if not isinstance(n, ast.ImportFrom):
+        return []
+    base = _pkg_parts(rel)
+    if n.level:
+        base = base[:len(base) - (n.level - 1)]
+        mod = ".".join([*base, *([n.module] if n.module else [])])
+    else:
+        mod = n.module or ""
+    return [mod] + ([f"{mod}.{a.name}" for a in n.names] if mod == "rco.lang" else [])
 
 
-def _knows(tree: ast.AST) -> list[tuple[int, str]]:
-    """Language ids and suffixes as constants, and imports of a language package."""
+def _is_lang_package(dotted: str) -> bool:
+    parts = dotted.split(".")
+    return parts[:2] == ["rco", "lang"] and len(parts) > 2 and parts[2] in PACKAGES
+
+
+def _const_str(n: ast.AST | None) -> str | None:
+    if isinstance(n, ast.Constant) and isinstance(n.value, str):
+        return n.value
+    return None
+
+
+def _importlib_resolved(n: ast.AST) -> list[str]:
+    """A relative name given to importlib.import_module, resolved against its package argument."""
+    if not isinstance(n, ast.Call):
+        return []
+    name = getattr(n.func, "id", getattr(n.func, "attr", ""))
+    if name != "import_module":
+        return []
+    mod = _const_str(n.args[0]) if n.args else None
+    if not mod or not mod.startswith("."):
+        return []
+    pkg = _const_str(n.args[1]) if len(n.args) > 1 else None
+    for kw in n.keywords:
+        if kw.arg == "package":
+            pkg = _const_str(kw.value)
+    if not pkg:
+        return []
+    level = len(mod) - len(mod.lstrip("."))
+    rest = mod[level:]
+    parts = pkg.split(".")
+    if level - 1 > len(parts):
+        return []
+    if level > 1:
+        parts = parts[: len(parts) - (level - 1)]
+    if rest:
+        parts = [*parts, *rest.split(".")]
+    return [".".join(p for p in parts if p)]
+
+
+def _knows(tree: ast.AST, rel: str = "x.py") -> list[tuple[int, str]]:
+    """Language ids and suffixes as constants, imports of a language package, and a string that
+    names one (importlib.import_module, __import__, including a relative import_module name)."""
     out = []
     for n in ast.walk(tree):
-        if isinstance(n, ast.Constant) and isinstance(n.value, str) and (n.value in IDS or n.value in EXTS):
-            out.append((n.lineno, n.value))
-        for mod in _imported(n):
-            parts = mod.split(".")
-            if parts[:2] == ["rco", "lang"] and len(parts) > 2 and parts[2] in PACKAGES:
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if n.value in IDS or n.value in EXTS or _is_lang_package(n.value):
+                out.append((n.lineno, n.value))
+        for mod in _imported(n, rel):
+            if _is_lang_package(mod):
+                out.append((n.lineno, mod))
+        for mod in _importlib_resolved(n):
+            if _is_lang_package(mod):
                 out.append((n.lineno, mod))
     return out
 
@@ -79,31 +135,45 @@ def _outside() -> list[Path]:
                   if p.relative_to(SRC).parts[0] != "lang" and p.relative_to(SRC).as_posix() not in INSIDE)
 
 
-def _found(check) -> list[str]:
+def _texts() -> dict[str, str]:
+    return {p.relative_to(SRC).as_posix(): p.read_text(encoding="utf-8") for p in _outside()}
+
+
+def _found(check, texts: dict[str, str], exempt=EXEMPT) -> list[str]:
+    """One line per hit outside the exemptions: a file's constant is exempt only up to its count."""
     out = []
-    for p in _outside():
-        rel = p.relative_to(SRC).as_posix()
-        for ln, what in check(ast.parse(p.read_text(encoding="utf-8"))):
-            if (rel, what) not in EXEMPT:
+    for rel, text in texts.items():
+        seen: dict[str, int] = {}
+        for ln, what in check(ast.parse(text), rel):
+            seen[what] = seen.get(what, 0) + 1
+            if seen[what] > exempt.get((rel, what), (0, ""))[0]:
                 out.append(f"src/rco/{rel}:{ln}: {what}")
     return out
 
 
+def _branches_in(tree: ast.AST, rel: str) -> list[tuple[int, str]]:
+    return _branches(tree)
+
+
 def test_no_module_outside_lang_and_the_registry_branches_on_a_language_id():
-    found = _found(_branches)
+    found = _found(_branches_in, _texts())
     assert not found, "look the rule up with rco.registry.pick instead:\n" + "\n".join(found)
 
 
 def test_no_module_outside_lang_and_the_registry_names_a_language_or_imports_one():
-    found = _found(_knows)
+    found = _found(_knows, _texts())
     assert not found, ("move it into the language's spec (rco.lang.<language>) and read it through "
                        "rco.registry, or add an EXEMPT entry with the reason:\n" + "\n".join(found))
 
 
-def test_every_exemption_is_still_needed():
-    seen = {(p.relative_to(SRC).as_posix(), what)
-            for p in _outside() for _, what in _knows(ast.parse(p.read_text(encoding="utf-8")))}
-    assert set(EXEMPT) <= seen, f"drop the stale EXEMPT entries: {sorted(set(EXEMPT) - seen)}"
+def test_every_exemption_is_still_needed_exactly_as_often_as_it_says():
+    seen: dict[tuple[str, str], int] = {}
+    for rel, text in _texts().items():
+        for _, what in _knows(ast.parse(text), rel):
+            seen[(rel, what)] = seen.get((rel, what), 0) + 1
+    off = {k: (want[0], seen.get(k, 0)) for k, want in EXEMPT.items() if seen.get(k, 0) != want[0]}
+    assert not off, f"fix the EXEMPT counts (listed, found): {off}"
+    assert all(why.strip() for _, why in EXEMPT.values())
 
 
 def test_the_check_sees_each_kind_of_branch():
@@ -115,18 +185,52 @@ def test_the_check_sees_each_kind_of_branch():
     assert [ln for ln, _ in _branches(ast.parse(src))] == [1, 2, 3, 5, 6]
 
 
-@pytest.mark.parametrize("src, want", [
-    ('LANGS = {"go", "rust"}\n', ["go", "rust"]),
-    ('LANGS = ("kotlin",)\n', ["kotlin"]),
-    ('LANGS = ["csharp"]\n', ["csharp"]),
-    ('LANGS = frozenset({"python"})\n', ["python"]),
-    ('SUFFIXES = (".py", ".psm1")\n', [".py", ".psm1"]),
-    ('kind = "sql"\n', ["sql"]),
-    ("import rco.lang.go.edges\n", ["rco.lang.go.edges"]),
-    ("from rco.lang.python.extract import module_name\n", ["rco.lang.python.extract"]),
-    ("from rco.lang import java\n", ["rco.lang.java"]),
-    ("from rco.lang.common import is_public\nfrom rco.lang.spec import Language\n", []),
-    ('name = "golang"; ext = ".pyc"\n', []),
+@pytest.mark.parametrize("src, rel, want", [
+    ('LANGS = {"go", "rust"}\n', "x.py", ["go", "rust"]),
+    ('LANGS = ("kotlin",)\n', "x.py", ["kotlin"]),
+    ('LANGS = ["csharp"]\n', "x.py", ["csharp"]),
+    ('LANGS = frozenset({"python"})\n', "x.py", ["python"]),
+    ('SUFFIXES = (".py", ".psm1")\n', "x.py", [".py", ".psm1"]),
+    ('kind = "sql"\n', "x.py", ["sql"]),
+    ("import rco.lang.go.edges\n", "x.py", ["rco.lang.go.edges"]),
+    ("from rco.lang.python.extract import module_name\n", "x.py", ["rco.lang.python.extract"]),
+    ("from rco.lang import java\n", "x.py", ["rco.lang.java"]),
+    ("from rco.lang.common import is_public\nfrom rco.lang.spec import Language\n", "x.py", []),
+    ('name = "golang"; ext = ".pyc"\n', "x.py", []),
+    # relative imports resolve against the file's package (W1)
+    ("from ..lang.go import edges\n", "core/refs.py", ["rco.lang.go"]),
+    ("from ..lang import go\n", "core/refs.py", ["rco.lang.go"]),
+    ("from ...lang.java import x\n", "ci/sub/y.py", ["rco.lang.java"]),
+    ("from .lang import rust\n", "z.py", ["rco.lang.rust"]),
+    ("from ..lang.common import is_public\n", "core/refs.py", []),
+    ("from . import lang\n", "z.py", []),
+    # a string handed to importlib or __import__ (W1)
+    ('importlib.import_module("rco.lang.go.edges")\n', "x.py", ["rco.lang.go.edges"]),
+    ('__import__("rco.lang.php")\n', "x.py", ["rco.lang.php"]),
+    ('importlib.import_module("rco.lang.common")\n', "x.py", []),
+    # a relative import_module name plus a package argument (W-a)
+    ('importlib.import_module(".go.edges", "rco.lang")\n', "x.py", ["rco.lang.go.edges"]),
+    ('importlib.import_module(".go.edges", package="rco.lang")\n', "x.py", ["rco.lang.go.edges"]),
+    ('importlib.import_module("..java.extract", "rco.lang.foo")\n', "x.py", ["rco.lang.java.extract"]),
+    ('importlib.import_module(".common", "rco.lang")\n', "x.py", []),
 ])
-def test_the_check_sees_each_way_to_name_a_language(src, want):
-    assert sorted(what for _, what in _knows(ast.parse(src))) == sorted(want)
+def test_the_check_sees_each_way_to_name_a_language(src, rel, want):
+    assert sorted(what for _, what in _knows(ast.parse(src), rel)) == sorted(want)
+
+
+def test_an_exemption_covers_only_as_many_hits_as_its_count():
+    # a second "go" in the exempt file, or a first one in another, is a violation (W2)
+    exempt = {("prose/derive.py", "go"): (1, "a call keyword")}
+    one = {"prose/derive.py": 'KW = {"go", "if"}\n'}
+    two = {"prose/derive.py": 'KW = {"go", "if"}\nOTHER = frozenset({"go"})\n'}
+    other = {"prose/derive.py": 'KW = {"go"}\n', "prose/mine.py": 'X = {"go"}\n'}
+    assert _found(_knows, one, exempt) == []
+    assert [f.split(": ")[0] for f in _found(_knows, two, exempt)] == ["src/rco/prose/derive.py:2"]
+    assert [f.split(": ")[0] for f in _found(_knows, other, exempt)] == ["src/rco/prose/mine.py:1"]
+    assert len(_found(_knows, one, {})) == 1
+
+
+def test_a_relative_language_import_in_a_module_outside_lang_fails():
+    texts = {"core/refs.py": "from ..lang.go import edges\n", "core/ok.py": "from ..lang.common import is_public\n"}
+    got = _found(_knows, texts, {})
+    assert [g.split(": ")[0] for g in got] == ["src/rco/core/refs.py:1"]
