@@ -20,6 +20,10 @@ from typing import Iterable, Mapping, Sequence
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
+from rco.lang.css.edges import _css as css_edges
+from rco.lang.css.edges import calls as css_calls
+from rco.lang.css.edges import index as css_index
+from rco.lang.css.extract import CSS_EXT, CssExtractor
 from rco.lang.go.edges import _go as go_edges
 from rco.lang.go.edges import index as go_index
 from rco.lang.go.extract import GO_EXT, GoExtractor
@@ -72,6 +76,10 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*(?:(?!return\b|new\b|else\b|throw\b|case\b|yield\b|await\b)[^\s(){};=]+[ \t]+)+"
                r"{n}\s*[(<]",),
         fn_words={"csharp": ""},
+    ),
+    Language(
+        name="css", exts=CSS_EXT, extractor=CssExtractor(), index=css_index, edges=css_edges,
+        calls=css_calls,
     ),
     Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,

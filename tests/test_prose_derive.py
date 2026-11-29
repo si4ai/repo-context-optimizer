@@ -160,3 +160,8 @@ def test_hyphenated_function_names_pass_the_name_check(tmp_path):
     text = module_prose(t)
     assert text == "Defines function Test-PythonOk."
     assert unknown_names(text, t) == ()
+
+
+def test_a_language_with_no_declaration_shapes_has_no_calls():
+    from rco.prose.derive import _src_calls
+    assert _src_calls("web/a.css", b".a { color: rgb(0 0 0); }\n", [".a"]) == {}

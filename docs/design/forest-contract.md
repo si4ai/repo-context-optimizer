@@ -293,6 +293,12 @@ step-0 follow-up PR, sent to every open step first.
   `RuboCop::Cop` reopened in every file links nothing. Of several defining
   files, the one whose path spells the constant (`A::FooBar` in
   `a/foo_bar.rb`) wins, then the nearest.
+  CSS (0.2.0, card 1369): `@import` with a literal path (`"x.css"`,
+  `'x.css'` or `url(x.css)`) and `url()` of another `.css` file, relative to
+  the file's folder (a query or `#` part is dropped). A URL with a scheme
+  (`http:`, `data:`, `chrome:`), a `//` or `/` path, a template, or a path
+  not in the repo adds no edge. Class and id use from HTML, JS and TS files
+  is not linked.
 - Applied: modules come from the layout in tree-contract section 4
   (amended): `rco.toml`, then manifests, then directories. `rco forest`,
   `rco pack`, `rco update` and `rco check` all use the layout read at the

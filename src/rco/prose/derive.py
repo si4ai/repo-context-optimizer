@@ -351,7 +351,7 @@ def _alts(lang: str) -> tuple[str, ...]:
 def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set[str]]:
     """qualname -> bare names called in its body (non-Python, best effort)."""
     lang = lang_of(path)
-    if not lang:
+    if not lang or not _alts(lang):  # no declaration shapes (CSS): no call graph
         return {}
     names = tuple(sorted(set(fn_names)))
 
