@@ -40,7 +40,8 @@ def node_line(n: Node, lang: str = "") -> str:
         pre = dict(n.attrs).get("kind", "class") + " "
     if n.kind in (Kind.FUNCTION, Kind.METHOD) and dict(n.attrs).get("async") == "1":
         pre = "async " + pre if lang else "async def "
-    if lang and n.kind is Kind.CLASS and n.sig and n.sig[0] not in "<([":
+    if lang and n.kind is Kind.CLASS and n.sig and (n.sig[0] not in "<([" or n.sig.startswith("< ")):
+        # "< Base" is a Ruby superclass; "<T>" a type parameter list
         return f"{pre}{n.name} {n.sig}"
     return f"{pre}{n.name}{n.sig}" if n.kind in (Kind.FUNCTION, Kind.METHOD, Kind.CLASS, Kind.PROCEDURE) \
         else f"{pre}{n.name}" + (f" {n.sig}" if n.sig else "")

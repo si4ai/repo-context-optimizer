@@ -271,6 +271,22 @@ step-0 follow-up PR, sent to every open step first.
   global function adds no edge unless the file imports it, so a helpers
   file is not linked everywhere. Twin declarations that tie all get an
   edge.
+  Ruby (0.2.0, card 1366): `require_relative` with a literal path resolves
+  from the file's own directory. `require`, `autoload` and `load` with a
+  literal path resolve against the load paths: `lib/` (and rspec's `spec/`
+  and minitest's `test/`) beside the repo root and each Gemfile, gemspec or
+  Rakefile, plus the gemspec `require_paths`, `$LOAD_PATH` entries and
+  `-I` or `t.libs` entries those files name; of several load paths that
+  hold the file, the nearest to the requirer wins.
+  `File.expand_path('x', __dir__)` and `File.join(__dir__, 'x')` count as
+  literal; an interpolated or computed path (`Dir[...]`, `"x/#{y}"`) adds
+  no edge. A constant the file names (`Base`, `Foo::Bar`) resolves as Ruby
+  looks it up, innermost enclosing class or module first, then the top
+  level, to the files that define that class, module or constant; a module
+  that only holds other types is not a definition, so a namespace such as
+  `RuboCop::Cop` reopened in every file links nothing. Of several defining
+  files, the one whose path spells the constant (`A::FooBar` in
+  `a/foo_bar.rb`) wins, then the nearest.
 - Applied: modules come from the layout in tree-contract section 4
   (amended): `rco.toml`, then manifests, then directories. `rco forest`,
   `rco pack`, `rco update` and `rco check` all use the layout read at the
