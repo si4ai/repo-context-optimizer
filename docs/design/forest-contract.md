@@ -293,6 +293,21 @@ step-0 follow-up PR, sent to every open step first.
   `RuboCop::Cop` reopened in every file links nothing. Of several defining
   files, the one whose path spells the constant (`A::FooBar` in
   `a/foo_bar.rb`) wins, then the nearest.
+  Swift (0.2.0, card 1367): modules come from SwiftPM. Every Package.swift
+  is read as text, never run: each `.target`, `.testTarget`,
+  `.executableTarget`, `.macro` and `.plugin` maps its `name:` to its
+  `path:` (default `Sources/<Target>`, `Tests/<Target>` for a test target,
+  relative to the Package.swift folder); a `.target(name:)` inside a
+  target's dependencies is a dependency, not a target. A file belongs to the
+  target whose folder holds it (the longest one). A file under no target
+  (an Xcode project with no Package.swift) belongs to its top-level folder,
+  best effort, and that folder name is what `import` finds. Files of one
+  module need no import, so a file gets an edge to each file of its own
+  module that declares a top-level name the file uses (not `private` or
+  `fileprivate`). `import M` adds the files of module M that declare a
+  public (`open`, `public`, `package`) top-level name the file uses;
+  `@testable import M` also counts internal names. A module named by an
+  import that is not in the repo (Foundation, XCTest) adds nothing.
   CSS (0.2.0, card 1369): `@import` with a literal path (`"x.css"`,
   `'x.css'` or `url(x.css)`) and `url()` of another `.css` file, relative to
   the file's folder (a query or `#` part is dropped). A URL with a scheme

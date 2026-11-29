@@ -30,6 +30,10 @@ class RepoFacts:
     php_psr4: tuple[tuple[str, str], ...] = ()  # (namespace prefix with \\, directory), longest first
     php_decls: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # fq class or function -> files
     php_shorts: frozenset[str] = frozenset()  # the last segment of every php_decls key
+    swift_module: Mapping[str, str] = field(default_factory=dict)  # .swift path -> its module directory
+    swift_targets: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # module name -> directories
+    swift_names: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)  # module -> name -> files
+    swift_public: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)  # the public ones
     py_index: Mapping[str, str] = field(default_factory=dict)  # dotted Python module -> path
     rb_load_paths: tuple[str, ...] = ()  # Ruby load path directories (lib/, gemspec require_paths, -I)
     rb_consts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Ruby constant path -> files

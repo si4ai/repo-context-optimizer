@@ -19,6 +19,8 @@ SIG_MAX = 240
 # Kotlin (card 1364): own string rules, see _kt_string_end; nested block comments like Rust.
 # PHP (card 1365): only the code between <?php and ?> is scanned; # comments (not #[ attributes),
 # heredocs and nowdocs, and "..." strings with {$...} templates.
+# Swift (card 1367): nested block comments; "..." and """...""" strings with \(...)
+# interpolation, raw strings #"..."# (any number of #), backtick names; ' starts no string.
 # CSS (card 1369): /* */ comments only (`//` is text, as in url(http://...)); strings end at a newline.
 # Ruby (card 1366): _scan_ruby, its own masks and `end`-keyword depth (see there).
 # brace languages with """ text blocks, single-line "string" and 'c' literals (card 1362);
@@ -61,7 +63,7 @@ def _line_comment_end(text: str, i: int, n: int, lang: str) -> int:
     return j
 
 def scan(text: str, lang: str) -> Scan:
-    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php", "css", "ruby" or "sh".
+    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php", "css", "ruby", "swift" or "sh".
 
     A replay run caches it by text (rco.core.memo). Ruby has its own masks and
     keyword depth (_scan_ruby); every other language shares _scan.
@@ -152,7 +154,7 @@ def _scan(text: str, lang: str) -> Scan:
             i = j
             continue
         if lang != "sh" and c == "/" and nxt == "*":
-            if lang in ("rust", "kotlin"):  # nested block comments
+            if lang in ("rust", "kotlin", "swift"):  # nested block comments
                 d, j = 1, i + 2
                 while j < n and d:
                     if text.startswith("/*", j):
@@ -178,7 +180,13 @@ def _scan(text: str, lang: str) -> Scan:
             i = end
             last = '"'
             continue
-        if lang == "kotlin" and c == "`":  # `a name`: no braces from it, still an identifier
+        if lang == "swift" and (c == '"' or (c == "#" and _SWIFT_RAW.match(text, i))):
+            end, a, b = _swift_string_end(text, i)
+            _blank(code, i + a, max(i + a, end - b))
+            i = end
+            last = '"'
+            continue
+        if lang in ("kotlin", "swift") and c == "`":  # `a name`: no braces from it, still an identifier
             j = text.find("`", i + 1)
             j = n if j < 0 or "\n" in text[i:j] else j
             for k in range(i + 1, j):
@@ -234,6 +242,8 @@ def _scan(text: str, lang: str) -> Scan:
                     q = ""
             if lang == "go" and c == "'":
                 q = "'"
+            if lang == "swift" and c == "'":
+                q = ""
             if lang in ("rust", "css") and c == "`":
                 q = ""
         if lang == "rust" and c == "r" and (nxt == '"' or nxt == "#") \
@@ -354,6 +364,58 @@ def _kt_skip_template(text: str, j: int) -> int:
         elif ch == "'":
             k = text.find("'", j + 2)
             j = k + 1 if 0 <= k <= j + 5 else j + 1
+            continue
+        j += 1
+    return n
+
+
+_SWIFT_RAW = re.compile(r'#+"')
+
+
+def _swift_string_end(text: str, i: int) -> tuple[int, int, int]:
+    """(index after, opening length, closing length) of the Swift string that opens at i.
+
+    `#"..."#` is raw: only `\\#` escapes, and `\\#(...)` interpolates; the number of
+    # signs must match. `\\(...)` may hold strings and parentheses. A one-line
+    string that meets a newline ends there (closing length 0)."""
+    n = len(text)
+    k = 0
+    while i + k < n and text[i + k] == "#":
+        k += 1
+    triple = text.startswith('"""', i + k)
+    opening = k + (3 if triple else 1)
+    close = ('"""' if triple else '"') + "#" * k
+    esc = "\\" + "#" * k
+    j = i + opening
+    while j < n:
+        if text.startswith(esc, j):
+            j += len(esc)
+            if j < n and text[j] == "(":
+                j = _swift_interp_end(text, j + 1)
+            else:
+                j += 1
+            continue
+        if text.startswith(close, j):
+            return j + len(close), opening, len(close)
+        if not triple and text[j] == "\n":
+            return j, opening, 0
+        j += 1
+    return n, opening, 0
+
+
+def _swift_interp_end(text: str, j: int) -> int:
+    """Index after the `)` that closes a Swift `\\(` interpolation whose body starts at j."""
+    n, d = len(text), 1
+    while j < n:
+        ch = text[j]
+        if ch == "(":
+            d += 1
+        elif ch == ")":
+            d -= 1
+            if d == 0:
+                return j + 1
+        elif ch == '"' or (ch == "#" and _SWIFT_RAW.match(text, j)):
+            j = _swift_string_end(text, j)[0]
             continue
         j += 1
     return n

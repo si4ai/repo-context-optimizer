@@ -11,7 +11,7 @@ def test_registry_sorted_and_complete():
     names = [e.name for e in extract.EXTRACTORS]
     assert names == sorted(names) == ["cli", "csharp", "css", "go", "java", "js", "kotlin", "php", "python", "routes",
                                       "ruby", "rust",
-                                      "shell", "sql"]
+                                      "shell", "sql", "swift"]
     vers = extract.versions()
     assert vers == tuple(sorted(vers))
     assert "redact" in dict(vers)

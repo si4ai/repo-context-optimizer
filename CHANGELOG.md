@@ -59,6 +59,18 @@
   hand-written scanner, no new dependency. The replay on rubocop/rubocop
   (33% median saving, 0 losses over 317 commits) is in
   `docs/baseline/lang-ruby.md` (card 1366)
+- Swift: signatures in the Tree (classes, structs, enums and their cases,
+  protocols, actors, extensions, typealiases, functions, initializers,
+  subscripts and properties; `open`, `public` and `package` only) and
+  edges through SwiftPM targets read from Package.swift as text (no Swift
+  is run): `import M` and `@testable import M` reach the files of target
+  M that declare a name the file uses, and files of one module reach each
+  other by the names they declare, so the pack, `rco replay` and `rco
+  metrics measure` see Swift files and their importers; `rco affected`
+  treats `Package.swift`, `Package.resolved`, `*.podspec` and the like as
+  build files and `*Tests.swift` or `Tests/` files as tests. The replay on
+  Alamofire/Alamofire (66% median saving, 0 losses over 100 commits) is in
+  `docs/baseline/lang-swift.md` (card 1367)
 - CSS: top-level selectors and at-rules (`@media`, `@keyframes`, `@import`
   and the like) and `:root` custom properties in the Tree, one line each,
   and edges from `@import` and `url()` of another stylesheet relative to

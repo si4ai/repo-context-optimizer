@@ -121,6 +121,7 @@ _ASSET_TLDS = frozenset(
         "json",
         "whl",
         "gz",
+        "swift",  # SwiftPM version manifests: Package@swift-6.0.swift (card 1367)
     }
 )
 _NAME_TOKEN_RE = re.compile(r"\b[A-Z][a-z]{2,20}\b")
