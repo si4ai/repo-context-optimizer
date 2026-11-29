@@ -8,7 +8,7 @@ CONCEPTS = DOCS / "design" / "concepts.md"
 MATRIX = DOCS / "support-matrix.md"
 NAME = {"js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
         "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "ruby": "Ruby", "sh": "shell",
-        "sql": "SQL"}
+        "sql": "SQL", "swift": "Swift"}
 
 
 def _code_contracts() -> str:
@@ -27,7 +27,7 @@ def test_every_supported_language_is_in_the_code_contracts_list():
 
 def test_each_class_language_says_what_public_means():
     line = _code_contracts().split("(or the language's equivalent:", 1)[1]
-    for lang in ("java", "csharp", "kotlin", "php", "rust", "go"):
+    for lang in ("java", "csharp", "kotlin", "php", "rust", "go", "swift"):
         assert NAME[lang] in line, f"{NAME[lang]} has no public rule in the Code contracts list"
 
 

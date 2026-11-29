@@ -978,6 +978,35 @@ sorts
 specification
 style
 struct
+# card 1367
+alamofire
+array
+attempting
+bool
+determines
+duration
+element
+equatable
+extensions
+features
+gone
+hashable
+info
+initial
+kit
+modifiers
+net
+notifies
+parameters
+plugins
+podfile
+protected
+resources
+sendable
+sources
+success
+swift
+xcode
 replay
 # card 1378
 minor

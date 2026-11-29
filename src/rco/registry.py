@@ -59,6 +59,9 @@ from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
 from rco.lang.spec import Language, TestPatterns
+from rco.lang.swift.edges import _swift as swift_edges
+from rco.lang.swift.edges import index as swift_index
+from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 
 ANY = "any"  # the repo type every repo has today
 
@@ -165,6 +168,18 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
         nocase_exts=(".ps1", ".psm1"),
+    ),
+    Language(
+        name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
+        manifests=("Package.swift",),
+        # SwiftPM Tests/, a *Tests target folder, and *Tests names
+        is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",
+                              "dir:tests", "dir:Test", "dir:test", "dirsuffix:Tests")),
+        build_files=("Package.swift", "Package.resolved", "Package@swift-*.swift", "Podfile",
+                     "Podfile.lock", "*.podspec", "project.pbxproj"),
+        decls=(r"^[ \t]*(?:[\w@()]+[ \t]+)*func[ \t]+{n}\s*[(<]",
+               r"^[ \t]*(?:[\w@()]+[ \t]+)*(?:class|struct|enum|protocol|actor|typealias|var|let)[ \t]+{n}\b"),
+        fn_words={"swift": ""},
     ),
 )
 

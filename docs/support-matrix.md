@@ -34,7 +34,7 @@ A language that ships in the released package is **shipped**, unless on the repo
 | PHP | on main | Signatures, import edges | laravel/framework last 10: 62.4% total, 74.7% median, 10/0/0. At `7cbc034`, not rerun at `8730f35` | C, [PHP replay](baseline/lang-php.md) |
 | Ruby | on main | Signatures, import edges | rubocop/rubocop `c2d511d`, 317 commits since 1 Nov 2026: 38.7% total, 33.3% median, 313/4/0. At `11afa3c` | C, [Ruby replay](baseline/lang-ruby.md) |
 | CSS | on main | Top-level selectors, at-rules and `:root` custom properties; `@import` / `url()` edges | pdf.js `62f8448` `web/*.css` since 1 Jun 2026, CSS-only, n=39: 40.1% total, 11.5% per-commit median (26.9% excluding ties), 24/15/0. the-mill Wall `*.css` since 1 Nov 2026, CSS-only, n=43: 0%, 0/43/0. At `39d574ca` vs then-`main` `9dd03c7`. CSS is now on `main`. 30.1% is the ratio of median token counts, not the per-commit median | C, [CSS replay](baseline/lang-css.md) |
-| Swift | open PR | Signatures, import edges | Alamofire `d0c82bb` last 100: 56.6% total, 70.6% median, 91/9/0. At `14467c9`. PR #140 head `fe81e36a` not remeasured | C |
+| Swift | on main | Signatures, import edges | Alamofire `d0c82bb` last 100: 56.6% total, 70.6% median, 91/9/0. At `14467c9`. Now on `main` (`ebf039f`, PR #140); not remeasured there | C |
 | C and C++ | planned | Header public declarations, best effort | not measured | none |
 | COBOL | planned | Fixed and free format, `COPY` and `CALL` edges | not measured | none |
 | Any other language | fallback | Path only. On redis (C), `rco replay` exits 2: no code commit to replay. | not measured | none |
@@ -96,7 +96,7 @@ The 0.1.8 package figures, including that comparison's pack seconds against aide
 ## Still in process
 
 - Replay, compare and timing have not been redone on current `main` (`76bb826`, Ruby and CSS now on `main`).
-- Swift has not been remeasured at PR #140 head `fe81e36a`.
+- Swift has not been remeasured on current `main` (`ebf039f`). The figure is still `14467c9`.
 - Java, C#, Kotlin and PHP are still the `7cbc034` last-10 runs.
 - SQL and PowerShell are not measured.
 - No agent-task quality test has been run.

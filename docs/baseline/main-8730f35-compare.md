@@ -80,7 +80,7 @@ On replay commits (shared box, not isolated), median seconds rco / aider at rco'
 | Ruby | rubocop/rubocop `c2d511d` | `11afa3c` (now on `main`) | 317 since 1 Nov 2026 | 38.7% | 33.3% | 313/4/0 | call-site meter 51/51 |
 | CSS, CSS-only | mozilla/pdf.js `62f8448` `web/*.css` since 1 Jun 2026 | `39d574ca` vs then-`main` `9dd03c7` (CSS now on `main`) | 39 | 40.1% | 11.5% per commit (26.9% excluding ties) | 24/15/0 | 30.1% is the ratio of median token counts, not the per-commit median |
 | CSS, CSS-only | the-mill Wall `*.css` since 1 Nov 2026 | `39d574ca` vs `9dd03c7` | 43 | 0% | 0% | 0/43/0 | whole-commit on those 43 is 7.8% vs 9.3% on then-`main`, both 10/33/0 |
-| Swift | Alamofire `d0c82bb` | `14467c9` | last 100 | 56.6% | 70.6% | 91/9/0 | not on `main`; PR #140 head `fe81e36a` not remeasured; call-site meter 1139/1326, the miss is one over-budget commit `563595b5` |
+| Swift | Alamofire `d0c82bb` | `14467c9` | last 100 | 56.6% | 70.6% | 91/9/0 | now on `main` (`ebf039f`); not remeasured there; call-site meter 1139/1326, the miss is one over-budget commit `563595b5` |
 | Java | guava | `7cbc034` | last 10 (n=9) | 82.6% | 87.8% | 9/0/0 | not rerun at `8730f35` |
 | Java and Kotlin, not split | okhttp | `7cbc034` | last 10 | 70.7% | 72.9% | 10/0/0 | call sites 8/24; not rerun at `8730f35` |
 | C# | Newtonsoft.Json | `7cbc034` | last 10 | 78.5% | 84.7% | 10/0/0 | not rerun at `8730f35` |
@@ -103,8 +103,8 @@ Per-language write-ups of the language PRs remain in `lang-*.md` in this folder.
 
 ## Still in process
 
-- Pack, compare, diff, tree, iso and live numbers are `8730f35`, not current `main`.
-- Swift is not remeasured at PR #140 head `fe81e36a`.
+- Pack, compare, diff, tree, iso and live numbers are `8730f35`, not current `main` (`ebf039f`).
+- Swift is not remeasured on current `main` (`ebf039f`).
 - Java, C#, Kotlin and PHP are still the `7cbc034` last-10 runs.
 - SQL and PowerShell are not measured.
 - No agent-task quality test has been run.

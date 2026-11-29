@@ -231,6 +231,11 @@ def test_wsl_placeholders_and_near_misses_pass() -> None:
         assert not ch.text_has_personal_home_path(text), text
 
 
+def test_swiftpm_version_manifest_is_not_an_email() -> None:
+    assert not ch.text_has_personal_email("Package@swift-6.0.swift and Package@swift-5.9.swift")
+    assert ch.text_has_personal_email("mail " + _PLANTED_EMAIL)
+
+
 def test_pypi_and_sk_key_shapes_are_findings() -> None:
     body = "PLANTED0FIXTURE0NOT0A0REAL0TOKEN0000"
     assert "pypi-token" in ch.credential_kinds("pypi-" + "AgEIcHlwaS5vcmc" + body)
