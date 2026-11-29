@@ -40,7 +40,7 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
   - On `pull_request`: base = `git merge-base` of the PR base and head. It runs `rco diff`, `rco affected`, `rco drift pins` (when `pins/` exists), then `python -m rco.notice_report`, the cross-PR notice that ships in the wheel. The notice lists the other open PRs into the same base branch with `gh api`, fetches each head as `pr-N`, and runs `rco notice`. The step fails only if one of them exits 2 or 3.
   - On `push` to the default branch: `rco update --name <branch>`, with `.rco/` kept in `actions/cache`.
 - With `--hooks`: a `post-merge` hook that runs `rco update --name <branch>` in the background and always exits 0. `--remove-hooks` deletes it only if rco wrote it.
-- With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco pack --for FILE...` before it reads code. A second run leaves it as is; rco edits only between its markers. See the README, `rco init`.
+- With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco pack --for FILE...` before it reads code. A second run leaves it as is; rco edits only between its markers. See [`rco init`](../commands.md#rco-init---hooks---remove-hooks---no-config---no-ci---metrics---agents).
 
 Before or after setup, `pip install "repo-context-optimizer[tokens]"` and `rco replay` print an estimate of what rco saves on your last 10 code commits, with its method and limits. It needs no store and edits no file; with `.rco/` present it appends its one line to the events log.
 
@@ -59,7 +59,7 @@ Limits of the generated workflow:
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.1.9 CLI or wheel. NOT SHIPPED = planned in the README or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.1.9 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
 ### shipped in 0.1.9
 
@@ -97,12 +97,12 @@ Exit 2 = usage error, exit 3 = internal error, for every command. A CI job shoul
 | Code | Item | source |
 |---|---|---|
 | LP | LLM prose | hook exists, off by design |
-| MB | mill backend extra | README "storage backends"; design only |
-| MC | MCP backend / adapter | README roadmap |
-| TW | `tw rco update` recorded runs | README slice 5 |
-| NM | notices sent by mail through a backend | README "storage backends" |
+| MB | mill backend extra | [storage backends](../design/storage-backends.md); design only |
+| MC | MCP backend / adapter | [roadmap](../design/roadmap.md) |
+| TW | `tw rco update` recorded runs | [roadmap](../design/roadmap.md), slice 5 |
+| NM | notices sent by mail through a backend | [storage backends](../design/storage-backends.md) |
 
-A merge webhook still needs your own server. Merge planning beyond `rco plan` (planned file lists, lanes) is still a README proposal.
+A merge webhook still needs your own server. Merge planning beyond `rco plan` (planned file lists, lanes) is still [a proposal](../design/merge-planning.md).
 
 ## stages T0 to TN
 
