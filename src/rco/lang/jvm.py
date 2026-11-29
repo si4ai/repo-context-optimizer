@@ -2,26 +2,20 @@
 from __future__ import annotations
 
 from rco.lang.facts import RepoFacts, _common_dirs, _token_overlap
+from rco.lang.resolve_package import pick_nearest, source_root
 from rco.core.modules import dir_of
 
 
 def _kt_croot(c: str, f: RepoFacts) -> str:
-    pk, d = f.kt_pkg.get(c, ""), dir_of(c)
-    if d == pk:
-        return ""
-    return d[:len(d) - len(pk) - 1] if pk and d.endswith("/" + pk) else d
+    return source_root(dir_of(c), f.kt_pkg.get(c, ""))
 
 
 def _kt_pick(hits: tuple[str, ...], root: str, here: str, f: RepoFacts) -> list[str]:
     """Twin declarations (common and jvm source sets, say): own root, nearest; ties all stay."""
-    if len(hits) == 1:
-        return list(hits)
-
     def key(c: str) -> tuple:
         cr = _kt_croot(c, f)
         return (cr != root, -_common_dirs(dir_of(c), here), -_token_overlap(cr, root))
-    best = min(key(c) for c in hits)
-    return sorted(c for c in hits if key(c) == best)
+    return pick_nearest(hits, key)
 
 
 def _kt_lookup(parts: list[str], f: RepoFacts, root: str, here: str) -> list[str]:
@@ -36,15 +30,11 @@ def _kt_lookup(parts: list[str], f: RepoFacts, root: str, here: str) -> list[str
 def _java_pick(hits: list[str], root: str, here: str, tail: int) -> list[str]:
     """Several files match one name (android/ and guava/, say): own root, then nearest.
     Files that tie on every rule all stay, so path order never decides."""
-    if len(hits) == 1:
-        return hits
-
     def key(c: str) -> tuple:
         croot = c[:len(c) - tail].rstrip("/")
         # guava-tests/test sits nearer guava/src than android/ or the gwt super-source
         return (croot != root, -_common_dirs(dir_of(c), here), -_token_overlap(croot, root))
-    best = min(key(c) for c in hits)
-    return sorted(c for c in hits if key(c) == best)
+    return pick_nearest(hits, key)
 
 
 def _java_pkg_files(f: RepoFacts, pkg: str, here: str | None = None) -> list[str]:

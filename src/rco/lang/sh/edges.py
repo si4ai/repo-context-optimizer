@@ -89,3 +89,13 @@ def _sh(path: str, text: str, f: RepoFacts, ps: bool) -> set[str]:
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """Shell reads no manifest: every edge comes from the file itself."""
     return {}
+
+
+def edges(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Import edges of a shell or PowerShell file."""
+    return _sh(path, text, f, ps=path.endswith(".ps1"))
+
+
+def calls(body: str) -> set[str]:
+    """Command words a shell function body runs."""
+    return set(re.findall(r"(?:^|[\s;|&(`])([\w.:-]+)(?=\s|$|;)", body, re.M))
