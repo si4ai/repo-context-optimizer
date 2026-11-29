@@ -55,6 +55,7 @@ AGENT_BLOCK = """\
 - Read the pack first; open a raw file only when the pack does not answer.
 - If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
 - After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
+- Before you run tests, run `rco affected BASE HEAD` and run the tests it names. If it names none, run no local tests; CI runs the jobs the path map selects.
 """
 AGENTS_FILE = "AGENTS.md"
 CLAUDE_IMPORT = "@AGENTS.md\n"  # an agent that reads CLAUDE.md skips AGENTS.md
