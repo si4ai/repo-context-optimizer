@@ -42,3 +42,18 @@ def test_pack_is_byte_identical_at_1_and_4_workers(tmp_path, monkeypatch):
     c = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], budget=4000,
                                     fit_to_imports=False))
     assert a == c
+
+
+def test_a_bad_rco_workers_is_a_usage_error(tmp_path, monkeypatch, capsys):
+    import pytest
+    from rco import cli
+    from rco.core.output import Exit, UsageError
+    for raw in ("abc", "2.5"):
+        monkeypatch.setenv("RCO_WORKERS", raw)
+        with pytest.raises(UsageError):
+            coord.worker_count(50)
+    repo, sha = fixture.make_repo(tmp_path / "r", {"a.py": "def f():\n    return 1\n"})
+    monkeypatch.setenv("RCO_WORKERS", "abc")
+    assert cli.main(["pack", sha, "--repo", str(repo)]) == int(Exit.USAGE)
+    err = capsys.readouterr().err
+    assert "RCO_WORKERS" in err and "internal error" not in err

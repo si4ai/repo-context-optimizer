@@ -5,7 +5,8 @@ nodes. The coordinator owns the frontier, the done set, and the merge in
 sorted path order, so 1, 4 and 8 workers produce the same bytes.
 Worker count follows how many files are not yet in the facts store, and
 drops to none when the store is warm. RCO_WORKERS caps or sets the count
-(0 or 1 means in-process).
+(0 or 1 means in-process); a value that is not a whole number is a usage
+error (exit 2).
 """
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 from collections.abc import Callable, Sequence
 from typing import TypeVar
+
+from rco.core.output import UsageError
 
 T = TypeVar("T")
 U = TypeVar("U")
@@ -29,7 +32,10 @@ def worker_count(uncached: int) -> int:
         return 0
     raw = os.environ.get("RCO_WORKERS")
     if raw is not None and raw != "":
-        n = int(raw)
+        try:
+            n = int(raw)
+        except ValueError:
+            raise UsageError(f"RCO_WORKERS must be a whole number, not {raw!r}") from None
         if n <= 1:
             return 0
         return n
