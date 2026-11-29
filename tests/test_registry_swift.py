@@ -1,4 +1,4 @@
-"""Swift spec: registration, test files and build files (rco.lang.swift), card 1367."""
+"""Swift spec: registration, test files and build files (rco.registry), card 1367."""
 from rco.ci.affected import is_infra, is_test
 from rco.extract import EXTRACTORS
 from rco.lang.swift.extract import SwiftExtractor

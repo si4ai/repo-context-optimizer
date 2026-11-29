@@ -1,4 +1,4 @@
-"""Import edges of one Swift file, and the repo facts they need (rules in rco.lang.swift)."""
+"""Import edges of one Swift file, and the repo facts they need (spec in rco.registry)."""
 from __future__ import annotations
 
 import posixpath
