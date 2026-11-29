@@ -49,11 +49,42 @@ def nodes_for(src: SourceFile, link: bool = False) -> list[Node]:
     return uniq
 
 
+def _compute_file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
+    return tuple(_sorted(redact.redact_node(n)) for n in nodes_for(src, link))
+
+
 def _file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
-    """The redacted, sorted nodes of one file; a replay run caches them by path and bytes."""
+    """The redacted, sorted nodes of one file.
+
+    A memo.scope() caches them by path and bytes for the rest of the run.
+    A facts store (card 1373) caches them on disk by blob sha, path,
+    extractor versions and the symlink flag, and is filled only with
+    nodes this run actually computed.
+    """
+    from rco import extract
     from rco.core import memo
-    return memo.cached("file_nodes", (src.path, src.data, link),
-                       lambda: tuple(_sorted(redact.redact_node(n)) for n in nodes_for(src, link)))
+    from rco.store import StoreConflict
+    from rco.store.facts import active as facts_active
+
+    def load_or_compute() -> tuple[Node, ...]:
+        store = facts_active()
+        vers = extract.versions()
+        if store is not None and src.blob:
+            hit = store.get(src.blob, src.path, vers, link)
+            if hit is not None:
+                return hit
+        value = _compute_file_nodes(src, link)
+        if store is not None and src.blob:
+            try:
+                store.put(src.blob, src.path, vers, link, value)
+            except StoreConflict:
+                hit = store.get(src.blob, src.path, vers, link)
+                if hit is not None:
+                    return hit
+                raise
+        return value
+
+    return memo.cached("file_nodes", (src.path, src.data, link), load_or_compute)
 
 
 def build_tree(module: Module, files: Sequence[SourceFile],
@@ -74,6 +105,10 @@ def build_tree(module: Module, files: Sequence[SourceFile],
 
 def build_map(repo: Path, sha: str, only: Sequence[str] | None = None) -> Map:
     """Map of every module at sha, or of the modules that own the paths in only."""
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return build_map(repo, sha, only)
     notes: list[str] = []
     entries: list[gitread.Entry] = []
     for e in gitread.ls_tree(repo, sha):
