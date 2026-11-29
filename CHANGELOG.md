@@ -48,6 +48,16 @@
 
 ### fixed
 
+- `rco pack --for` follows same-folder imports: an absolute import of a
+  sibling file (a script-style `import helper` beside the importer, or
+  `import sibling` inside a package) is outlined the same way a dotted
+  package import is (card 1385)
+- `rco pack` on the current HEAD includes uncommitted working-tree edits
+  (tracked changes plus untracked files that are not ignored) via a
+  worktree snapshot, so a mid-change pack outlines the code the agent is
+  editing; a pack of an older SHA is unchanged. Prose from the store is
+  still attached for unchanged modules (card 1382)
+
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
@@ -55,6 +65,13 @@
   `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
+
+- `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
+  per run inside `memo.scope()`, so a pack reads each tree and blob once;
+  `rco pack` opens a scope, and `rco replay` already had one. The budget cut
+  still picks the same nodes as remasuring after every drop (binary search
+  on the cut count, then the same hop put-back); pack and replay output stay
+  byte-identical.
 
 - Source layout, step 1 of 3 (card 1372): each language besides Python and
   SQL is a package under `rco/lang/<language>/` (its extractor, its import edge rule

@@ -24,12 +24,13 @@ class Pack(Command):
         from rco.core import pack
         repo = repo_of(args)
         sha = resolve_sha(repo, args.sha)
-        warn_unmatched_for(repo, sha, args.for_paths)
         if sha is None:
             p = pack.empty_pack(args.budget)
         else:
             from rco.core.config import open_store
             store = open_store(repo, create=False)  # read only: pack never creates a store
+            # match untracked --for paths against the same snapshot pack() will use
+            warn_unmatched_for(repo, pack.live_sha(repo, sha), args.for_paths)
             p = pack.pack(repo, sha, args.for_paths, args.budget, store)
         if p.used > p.budget:
             note(f"pack used ~{p.used} tokens, over the budget of {p.budget}")

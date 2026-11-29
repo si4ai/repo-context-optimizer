@@ -91,10 +91,12 @@ class HopLine:
 class BuiltFrom:
     """Where a pack came from, computed when it was built (card 1315).
 
-    source is "store" or "git"; head is HEAD at build time (None without a
+    source is "store", "git", or "worktree" (a pack built from a worktree
+    snapshot of the current HEAD); head is HEAD at build time (None without a
     commit); behind counts commits from the pack's SHA to HEAD (None when the
     SHA is not on HEAD's history); differs lists working-tree paths that
-    differ from the pack's SHA (tracked changes plus untracked files).
+    differ from the named commit (tracked changes plus untracked files). When
+    source is "worktree" those paths are already in the pack, not a warning.
     """
 
     source: str
