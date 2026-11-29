@@ -138,10 +138,10 @@ def test_cut_order_hop_then_nodes_then_forest(tmp_path):
         owners = {"src/app", "src/app/core"}
         kinds = ["owner" if t.startswith("forest:") and t[7:] in owners else t.split(":", 1)[0]
                  for t in p.trimmed]
-        # card 1347: hop lines start empty, so first cuts are neighbor Forest
-        # lines, then Tree nodes, then owners; a hop cut only appears after
-        # that hop line was put back
-        assert kinds == sorted(kinds, key=["hop", "forest", "node", "owner"].index), (budget, kinds)
+        # hop lines start empty, so first cuts are neighbor Forest lines,
+        # then owners, then Tree nodes; a hop cut only appears after that
+        # hop line was put back
+        assert kinds == sorted(kinds, key=["hop", "forest", "owner", "node"].index), (budget, kinds)
         seen |= set(kinds)
     assert "node" in seen and "forest" in seen
 

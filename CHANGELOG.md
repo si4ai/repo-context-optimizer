@@ -48,6 +48,12 @@
 
 ### fixed
 
+- `rco pack --for` no longer skips or over-trims the outline at a small
+  budget: when half the imported tokens is under 128, it packs at the
+  minimum budget of 128 instead of a one-line no-op, and owner Forest
+  lines are cut before imported signatures so those signatures still fit
+  (card 1384)
+
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)

@@ -11,11 +11,12 @@ o200k_base when tiktoken is installed, otherwise characters / 3.5 (card 1343). A
 hop lines from the end, then empty Forest lines (layer 0, no edges, nothing
 owned, no prose) from the deepest level up, then Tree nodes of the farthest
 imported file first, then the remaining Forest entries. With --for, the
-budget is min(--budget, half the estimated tokens of the imported files);
-when that is below MIN_BUDGET, or the --for files import nothing in the
-repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
+budget is min(--budget, half the estimated tokens of the imported files),
+and at least MIN_BUDGET when anything is imported; when the --for files
+import nothing in the repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
 owning modules and their one-hop modules; those neighbor lines are cut
-before any Tree node, and the owners' lines go last (card 1342). A one-hop
+before any Tree node, then the owners' lines, then Tree nodes, so imported
+signatures outlast Forest lines at a small budget (card 1342). A one-hop
 module is a Forest line or a hop line, not both: a hop line is put back
 only after its Forest line was cut, last cut first, if it still fits
 (card 1347). Hop lists put test modules after
@@ -399,14 +400,19 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             # than reading the --for files alone
             return _noop_pack(sha, budget, (*notes, NOOP_NOTE), built, " ".join(for_paths))
         if fit_to_imports and ranked:
-            # card 1341: the budget is a cap, not a fill target
+            # card 1341: the budget is a cap, not a fill target. When half the
+            # imported tokens is under MIN_BUDGET, pack at MIN_BUDGET anyway;
+            # a no-op would hide an outline that still fits.
             half = sum(estimate_tokens(code[p].decode("utf-8", "replace")) for p in ranked) // 2
-            if min(budget, half) < MIN_BUDGET:
-                # card 1341 (auditor 7164): too little to outline in the smallest pack
-                return _noop_pack(sha, budget, (*notes, SMALL_NOTE), built, " ".join(for_paths))
             if half < budget:
-                budget = half
-                notes.append(f"budget scaled to {budget}: half the estimated tokens of the imported files")
+                budget = max(MIN_BUDGET, half)
+                if half < MIN_BUDGET:
+                    notes.append(
+                        f"budget set to {budget}: half the estimated tokens of the imported "
+                        "files is under the minimum")
+                else:
+                    notes.append(
+                        f"budget scaled to {budget}: half the estimated tokens of the imported files")
         rank = {p: i for i, p in enumerate(ranked)}
         per_file: dict[str, list[tuple[Tree, Node]]] = {}
         for t in m.trees:
@@ -453,8 +459,12 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             if idx is not None:
                 trimmed.append(f"forest:{entries.pop(idx).id}")
                 return True
-        # with --for only the owners' lines are left here, and they go last
-        idx = None if owners else _next_forest_cut(entries, all_ids, empty_only=True)
+        # with --for, cut owner Forest lines before Tree nodes so a small
+        # budget keeps imported signatures instead of only the owner heading
+        if owners:
+            idx = _next_forest_cut(entries, all_ids, empty_only=False)
+        else:
+            idx = _next_forest_cut(entries, all_ids, empty_only=True)
         if idx is not None:
             trimmed.append(f"forest:{entries.pop(idx).id}")
             return True
