@@ -39,6 +39,19 @@
   `composer.json`, `composer.lock` and `phpunit.xml` as build files and
   `*Test.php` or `tests/` files as tests. The replay on
   laravel/framework is in `docs/baseline/lang-php.md` (#118, card 1365)
+- Ruby: signatures in the Tree (classes and modules by full constant path,
+  methods, `self.` methods, attributes, aliases and constants; not
+  private) and edges from `require_relative`, `require`, `autoload` and
+  `load` with literal paths (load paths from `lib/`, the gemspec
+  `require_paths`, and `$LOAD_PATH` or `-I` entries in the Gemfile,
+  gemspec or Rakefile) and from constants resolved by Ruby's lexical
+  lookup, so the pack, `rco replay` and `rco metrics measure` see Ruby
+  files and their importers; `rco affected` treats `Gemfile`,
+  `Gemfile.lock`, `*.gemspec`, `Rakefile` and `.rspec` as build files and
+  `*_spec.rb`, `*_test.rb`, `spec/` or `test/` files as tests. A
+  hand-written scanner, no new dependency. The replay on rubocop/rubocop
+  (33% median saving, 0 losses over 317 commits) is in
+  `docs/baseline/lang-ruby.md` (card 1366)
 - `rco affected`: an infra file under `test_data/` or `__tests__/` is test
   data too (as under `fixtures/`, `testdata/` and `golden/`) (#118, card 1365)
 - `rco affected`: a changed build file selects every test for each language
