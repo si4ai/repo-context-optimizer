@@ -2,7 +2,7 @@
 
 The pack is the map: the repo Forest and, with --for, the signatures of the
 files the --for files import (one hop in the file import graph, across
-module boundaries; card 1340). The --for files' own outlines are left out:
+module boundaries, including same-folder imports; card 1340). The --for files' own outlines are left out:
 the agent opens those files anyway to edit them. Imported files are ranked
 by distance from the --for files: files more --for files import come
 first, then files whose directory is nearer, then by path. Raw files are
@@ -389,7 +389,7 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         # card 1350: file_graph needs manifests (go.mod, Cargo.toml, package.json)
         # in sources so module-path and workspace imports resolve; 1349 still
         # drops non-code paths from the outline list
-        ranked = [p for p in rank_imports(fps, imports.file_graph(paths, sources, only=fps))
+        ranked = [p for p in rank_imports(fps, imports.file_graph(paths, sources, local=True, only=fps))
                   if p in code]
         if fit_to_imports and owners and not ranked:
             # card 1341: nothing in the repo to outline; any pack would cost more

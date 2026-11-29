@@ -48,6 +48,11 @@
 
 ### fixed
 
+- `rco pack --for` follows same-folder imports: an absolute import of a
+  sibling file (a script-style `import helper` beside the importer, or
+  `import sibling` inside a package) is outlined the same way a dotted
+  package import is (card 1385)
+
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
