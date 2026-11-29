@@ -54,6 +54,13 @@
 
 ### changed
 
+- `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
+  per run inside `memo.scope()`, so a pack reads each tree and blob once;
+  `rco pack` opens a scope, and `rco replay` already had one. The budget cut
+  still picks the same nodes as remasuring after every drop (binary search
+  on the cut count, then the same hop put-back); pack and replay output stay
+  byte-identical.
+
 - Source layout, step 1 of 3 (card 1372): each language besides Python and
   SQL is a package under `rco/lang/<language>/` (its extractor, its import edge rule
   and a `LANGUAGE` spec with its test-file, build-file, call and reference

@@ -7,7 +7,7 @@ the agent opens those files anyway to edit them. Imported files are ranked
 by distance from the --for files: files more --for files import come
 first, then files whose directory is nearer, then by path. Raw files are
 fetched on demand. The budget is tokens of the rendered markdown, footer included:
-o200k_base when tiktoken is installed, otherwise characters / 3.5 (card 1343). Over budget, cuts go in this order:
+o200k_base when tiktoken is installed, otherwise characters / 3.5 (card 1343). A binary search on the cut count keeps the same nodes as remasuring after every cut (card 1373). Over budget, cuts go in this order:
 hop lines from the end, then empty Forest lines (layer 0, no edges, nothing
 owned, no prose) from the deepest level up, then Tree nodes of the farthest
 imported file first, then the remaining Forest entries. With --for, the
@@ -28,7 +28,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Sequence
 
-from rco.core import build, canon, forest, gitread, imports, modules
+from rco.core import build, canon, forest, gitread, imports, memo, modules
 from rco.core.forest_model import (DEFAULT_BUDGET, BuiltFrom, ForestEntry, HopLine, Pack,
                                    ProseSource, estimate_tokens, is_stale, pack_to_obj)
 from rco.core.model import Kind, Map, Node, Tree, node_key
@@ -342,6 +342,9 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     """
     if budget < MIN_BUDGET:
         raise UsageError(f"--budget must be at least {MIN_BUDGET}")
+    if not memo.active():
+        with memo.scope():
+            return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
     m = _map_from_store(store, sha) if store is not None else None
     notes: list[str] = []
     source = "store"
@@ -475,9 +478,41 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             return True
         return False
 
-    while _measure(current(), label) > budget:
-        if not cut_one():
-            break
+    def cut_while_over() -> None:
+        """The fewest leading cut_one() calls that bring used <= budget (card 1373).
+
+        The linear loop remeasured the whole pack after every node. A binary
+        search on the cut count picks the same prefix (same nodes, same
+        trimmed list) with a logarithmic number of exact measures.
+        """
+        if _measure(current(), label) <= budget:
+            return
+        start = (entries[:], trees[:], hop[:], neighbors[:], trimmed[:])
+
+        def restore() -> None:
+            entries[:], trees[:], hop[:], neighbors[:], trimmed[:] = (
+                start[0][:], start[1][:], start[2][:], start[3][:], start[4][:])
+
+        n = 0
+        while cut_one():
+            n += 1
+        if n == 0:
+            return
+        lo, hi = 1, n
+        while lo < hi:
+            mid = (lo + hi) // 2
+            restore()
+            for _ in range(mid):
+                cut_one()
+            if _measure(current(), label) <= budget:
+                hi = mid
+            else:
+                lo = mid + 1
+        restore()
+        for _ in range(lo):
+            cut_one()
+
+    cut_while_over()
     # leftover budget: put hop lines back, last cut first, while they still fit.
     # The trial measure uses the trimmed list that would actually be emitted, so
     # putting a hop back cannot hide a longer # trimmed line.

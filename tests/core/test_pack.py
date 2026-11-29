@@ -454,3 +454,28 @@ def test_pack_stays_under_budget_on_seeded_sweep(tmp_path):
         p = pack(repo, sha, paths, budget, fit_to_imports=False)
         assert p.used <= budget, (budget, p.used, p.notes)
         assert estimate_tokens(pack_markdown(p, "focus/__init__.py")) <= budget
+
+
+def test_budget_cut_does_not_remeasure_after_every_node(tmp_path, monkeypatch):
+    """Card 1373: the cut search takes a logarithmic number of exact measures."""
+    from rco.core import pack as packmod
+
+    files = {f"m{i:02d}/a.py": f"x{i} = {i}\n" for i in range(40)}
+    repo, sha = fixture.make_repo(tmp_path / "many", files)
+    full = pack(repo, sha, None, 10 ** 6)
+    n_items = len(full.forest)
+    assert n_items >= 20
+    calls = {"n": 0}
+    real = packmod._measure
+
+    def counted(p, label):
+        calls["n"] += 1
+        return real(p, label)
+
+    monkeypatch.setattr(packmod, "_measure", counted)
+    budget = max(MIN_BUDGET, full.used // 2)
+    p = pack(repo, sha, None, budget)
+    # hop put-back and the final used line also measure; still far below one
+    # measure per Forest line (the linear loop would remasure after every cut)
+    assert calls["n"] < n_items, (calls["n"], n_items, len(p.trimmed))
+    assert p.used <= budget or p.notes
