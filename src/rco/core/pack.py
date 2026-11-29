@@ -374,8 +374,9 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     requested = sha
     sha = live_sha(repo, sha, as_if_head)
     live = sha != requested
-    if live:
-        store = None  # published trees are for the commit, not the snapshot
+    # The snapshot SHA is never in the store, so the map is built from git
+    # and includes mid-change edits. Keep the store so prose for unchanged
+    # modules is still attached (an uncommitted rco.toml must not drop it).
     m = _map_from_store(store, sha) if store is not None else None
     notes: list[str] = []
     source = "store"
