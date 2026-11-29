@@ -1043,18 +1043,3 @@ wide
 terms
 caveats
 comparison
-# ordinary words in the product README and support matrix
-nov
-jun
-isolated
-alamofire
-beside
-head
-total
-losses
-imported
-grep
-caught
-speed
-within
-reason

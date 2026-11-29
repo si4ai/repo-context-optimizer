@@ -104,6 +104,18 @@ def test_planted_name_is_a_finding_and_default_exit_is_zero(tmp_path: Path) -> N
     assert ch.main(["--root", str(repo), "--base", base, "--head", "HEAD", "--strict"]) == 1
 
 
+def test_title_case_ordinary_word_is_not_a_name_mid_line(tmp_path: Path) -> None:
+    """A capital mid-line uses the same ordinary-word test as a sentence start."""
+    repo, base = _base_repo(tmp_path)
+    _write(repo, "docs/words.md", "the reason is listed here.\n")
+    _commit(repo, "add notes\n\nRole: builder\n")
+    _write(repo, "docs/note.md", "see the Reason listed here.\n")
+    _commit(repo, "capitalize reason\n\nRole: builder\n")
+    code, findings = _scan(repo, base)
+    assert code == 0
+    assert findings == []
+
+
 def test_clean_range_is_silent_under_strict(tmp_path: Path) -> None:
     repo, base = _base_repo(tmp_path)
     _write(
