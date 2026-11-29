@@ -60,13 +60,13 @@ def test_whole_repo_pack_keeps_the_given_budget(tmp_path):
     assert pack(repo, sha, None, 5000).budget == 5000
 
 
-def test_noop_pack_keeps_the_changed_warning(tmp_path, capsys):
+def test_noop_pack_has_no_stale_warning_when_worktree_is_included(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
     (repo / "app" / "solo.py").write_text("x = 1\n")
     assert cli.main(["pack", "--repo", str(repo), "--for", "app/solo.py"]) == Exit.OK
     lines = capsys.readouterr().out.splitlines()
     assert "nothing to add for these files" in lines[0]
-    assert lines[1:] == ["# warning: changed since this pack: app/solo.py"]
+    assert all("changed since this pack" not in x for x in lines)
 
 
 def _sized(tokens: int) -> str:
