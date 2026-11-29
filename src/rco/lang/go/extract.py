@@ -7,7 +7,7 @@ from typing import ClassVar
 from rco.lang.common import _container, _merge, _stmt_end, _text, _value
 from rco.lang.engine import (Scan, doc_before, find_open, line_starts, match_brace, match_paren,
                              norm, scan)
-from rco.model import Kind, Node, SourceFile
+from rco.core.model import Kind, Node, SourceFile
 
 GO_EXT = (".go",)
 

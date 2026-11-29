@@ -7,7 +7,7 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
-from rco.modules import dir_of
+from rco.core.modules import dir_of
 
 _SH_SOURCE = re.compile(r"(?:^|[;&|]\s*|\bthen\s+|\bdo\s+)[ \t]*(?:source|\.)[ \t]+(?P<arg>\S)",
                         re.M)
@@ -89,3 +89,13 @@ def _sh(path: str, text: str, f: RepoFacts, ps: bool) -> set[str]:
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """Shell reads no manifest: every edge comes from the file itself."""
     return {}
+
+
+def edges(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Import edges of a shell or PowerShell file."""
+    return _sh(path, text, f, ps=path.endswith(".ps1"))
+
+
+def calls(body: str) -> set[str]:
+    """Command words a shell function body runs."""
+    return set(re.findall(r"(?:^|[\s;|&(`])([\w.:-]+)(?=\s|$|;)", body, re.M))

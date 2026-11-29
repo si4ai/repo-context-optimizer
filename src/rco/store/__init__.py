@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol, runtime_checkable
 
-from rco.canon import canonical_json
-from rco.forest_model import Prose, prose_from_obj, prose_to_obj
+from rco.core.canon import canonical_json
+from rco.core.forest_model import Prose, prose_from_obj, prose_to_obj
 
 
 class NodeKind(str, Enum):

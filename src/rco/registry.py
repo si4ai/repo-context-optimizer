@@ -1,4 +1,4 @@
-"""Pick the algorithm for a file by repo type and language (card 1372).
+"""Pick the algorithm for a file by repo type and language (cards 1372, 1378).
 
 A small fixed table keyed by (repo type, language) holds one rco.lang.spec
 Language per key; a command asks `pick` for the spec and calls the algorithm
@@ -6,26 +6,225 @@ it needs, so no command branches on a language name. The key comes only
 from the file's path (its suffix) and the repo type, and `repo_type` reads
 only repo content, so the pick is deterministic. Today every repo is of type
 "any" and each language has one entry: the algorithms rco always ran.
+
+The table is a base spec with per-language overrides. is_test is patterns.
+extract.py and edges.py stay in the language folder.
+
+Adding a language: start from `lang/go/` and see `lang/__init__.py`.
 """
 from __future__ import annotations
 
 from pathlib import PurePosixPath
-from typing import Iterable
+from typing import Iterable, Mapping, Sequence
 
-from rco.lang import csharp, go, java, js, kotlin, php, rust, sh
-from rco.lang.spec import Language
+from rco.lang.csharp.edges import _cs as csharp_edges
+from rco.lang.csharp.edges import index as csharp_index
+from rco.lang.csharp.extract import CSharpExtractor
+from rco.lang.css.edges import _css as css_edges
+from rco.lang.css.edges import calls as css_calls
+from rco.lang.css.edges import index as css_index
+from rco.lang.css.extract import CSS_EXT, CssExtractor
+from rco.lang.go.edges import _go as go_edges
+from rco.lang.go.edges import index as go_index
+from rco.lang.go.extract import GO_EXT, GoExtractor
+from rco.lang.java.edges import _java as java_edges
+from rco.lang.java.edges import index as java_index
+from rco.lang.java.extract import JavaExtractor
+from rco.lang.js.edges import _js as js_edges
+from rco.lang.js.edges import index as js_index
+from rco.lang.js.extract import JS_EXT, JsExtractor
+from rco.lang.kotlin.edges import _kt as kotlin_edges
+from rco.lang.kotlin.edges import index as kotlin_index
+from rco.lang.kotlin.extract import KotlinExtractor
+from rco.lang.php.edges import _php as php_edges
+from rco.lang.php.edges import index as php_index
+from rco.lang.php.extract import PhpExtractor
+from rco.lang.python.cli import CliExtractor
+from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
+from rco.lang.python.edges import index as python_index
+from rco.lang.python.entries import PYPROJECT, entry_points as python_entry_points
+from rco.lang.python.extract import PythonExtractor, module_name
+from rco.lang.python.routes import RoutesExtractor
+from rco.lang.ruby.edges import MANIFEST_SUFFIXES as RUBY_MANIFEST_SUFFIXES
+from rco.lang.ruby.edges import MANIFESTS as RUBY_MANIFESTS
+from rco.lang.ruby.edges import _ruby as ruby_edges
+from rco.lang.ruby.edges import calls as ruby_calls
+from rco.lang.ruby.edges import index as ruby_index
+from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
+from rco.lang.rust.edges import _rs as rust_edges
+from rco.lang.rust.edges import index as rust_index
+from rco.lang.rust.extract import RUST_EXT, RustExtractor
+from rco.lang.sh.edges import calls as sh_calls
+from rco.lang.sh.edges import edges as sh_edges
+from rco.lang.sh.edges import index as sh_index
+from rco.lang.sh.extract import SH_EXT, ShellExtractor
+from rco.lang.spec import Language, TestPatterns
 
 ANY = "any"  # the repo type every repo has today
 
-LANGUAGES: tuple[Language, ...] = tuple(sorted(
-    (m.LANGUAGE for m in (csharp, go, java, js, kotlin, php, rust, sh)), key=lambda x: x.name))
+# Per-language overrides on the Language defaults (rco.lang.spec). Extractors
+# and edge rules stay in the language folder; this table holds the rest.
+_SPECS: tuple[Language, ...] = (
+    Language(
+        name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
+        edges=csharp_edges, manifest_suffixes=(".csproj",),
+        is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
+                              "stemsuffix:Fixture", "dirci:test", "dirci:tests",
+                              "dirsuffix:.Tests", "dirsuffix:.Test", "dirsuffix:.UnitTests")),
+        build_files=("*.csproj", "*.sln", "*.slnx", "*.props", "*.targets", "global.json",
+                     "nuget.config", "NuGet.Config"),
+        decls=(r"^[ \t]*(?:(?!return\b|new\b|else\b|throw\b|case\b|yield\b|await\b)[^\s(){};=]+[ \t]+)+"
+               r"{n}\s*[(<]",),
+        fn_words={"csharp": ""},
+    ),
+    Language(
+        name="css", exts=CSS_EXT, extractor=CssExtractor(), index=css_index, edges=css_edges,
+        calls=css_calls,
+    ),
+    Language(
+        name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
+        manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
+        build_files=("go.mod", "go.sum"),
+        decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
+        fn_words={"go": "func "}, package_scope=True,
+    ),
+    Language(
+        name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
+        is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
+                              "stemsuffix:TestCase", "stemprefix:Test", "dir:test", "dir:tests")),
+        build_files=("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
+                     "settings.gradle.kts", "gradle.properties", "libs.versions.toml", "*.gradle",
+                     "*.gradle.kts"),
+        # modifiers and a return type are space-free tokens: no backtracking on blanked comments
+        decls=(r"^[ \t]*(?:(?!return\b|new\b|else\b|throw\b|case\b|yield\b)[^\s(){};=]+[ \t]+)+{n}\s*\(",),
+        fn_words={"java": ""},
+    ),
+    Language(
+        name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
+        manifests=("package.json",), root_manifests=("package.json",),
+        is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
+        build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
+        decls=(r"function\s*\*?\s*{n}\s*[(<]",
+               r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
+               r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]"),
+        fn_words={"js": "function ", "ts": "function "},
+    ),
+    Language(
+        name="kotlin", exts=(".kt",), extractor=KotlinExtractor(), index=kotlin_index,
+        edges=kotlin_edges,
+        is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
+                              "stemsuffix:TestCase", "stemsuffix:Spec", "dir:test", "dir:tests",
+                              "dirsuffix+:Test")),
+        build_files=("build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle",
+                     "gradle.properties", "libs.versions.toml", "pom.xml", "*.gradle.kts"),
+        decls=(r"^[ \t]*(?:[\w@:]+[ \t]+)*fun[ \t]+(?:<[^>\n]*>[ \t]*)?(?:[\w<>?, ]+\.)?{n}\s*[(<]",
+               r"^[ \t]*(?:[\w@:]+[ \t]+)*(?:class|interface|object|typealias|val|var)[ \t]+{n}\b"),
+        fn_words={"kotlin": ""},
+    ),
+    Language(
+        name="php", exts=(".php",), extractor=PhpExtractor(), index=php_index, edges=php_edges,
+        manifests=("composer.json",),
+        is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
+                              "dir:tests", "dir:test")),
+        build_files=("composer.json", "composer.lock", "phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml"),
+        decls=(r"^[ \t]*(?:[a-z]+[ \t]+)*function[ \t]+&?[ \t]*{n}[ \t]*\(",
+               r"^[ \t]*(?:[a-z]+[ \t]+)*(?:class|interface|trait|enum)[ \t]+{n}\b"),
+        fn_words={"php": ""},
+    ),
+    Language(
+        name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
+        byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
+        is_test=TestPatterns(("name:test_*.py", "name:*_test.py")),
+        build_files=("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",
+                     ".coveragerc", "sitecustomize.py", "Pipfile", "Pipfile.lock", "poetry.lock",
+                     "uv.lock", "requirements*.txt", "requirements*.in", "constraints*.txt",
+                     "constraints*.in"),
+        entry_points=python_entry_points, side_files=(PYPROJECT,),
+        dotted=True, module_name=module_name, module_index=_dotted_index, package_of=_package_of,
+    ),
+    Language(
+        name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
+        manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
+        # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
+        is_test=TestPatterns(("stemsuffix:_spec", "stemsuffix:_test", "stemprefix:test_", "dir:spec",
+                              "dir:test")),
+        build_files=("Gemfile", "Gemfile.lock", "*.gemspec", "Rakefile", ".rspec"),
+        decls=(r"^[ \t]*def[ \t]+(?:self\.)?{n}(?![\w?!=])",
+               r"^[ \t]*(?:class|module)[ \t]+(?:\w+::)*{n}\b"),
+        calls=ruby_calls, fn_words={"ruby": "def "}, member_sep=r"(?:\.|::)",
+    ),
+    Language(
+        name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
+        manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),
+        is_test=TestPatterns(("parent:tests", "parent:test")),
+        build_files=("Cargo.toml", "Cargo.lock"),
+        decls=(r"\bfn\s+{n}\b",), fn_words={"rust": "fn "}, member_sep=r"(?:\.|::)",
+    ),
+    Language(
+        name="sh", exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
+        decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
+        fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
+        nocase_exts=(".ps1", ".psm1"),
+    ),
+)
+
+LANGUAGES: tuple[Language, ...] = tuple(sorted(_SPECS, key=lambda x: x.name))
 LANG_OF: dict[str, str] = {e: lang.name for lang in LANGUAGES for e in lang.exts}
 _TABLE: dict[tuple[str, str], Language] = {(ANY, lang.name): lang for lang in LANGUAGES}
 
 
+# the language whose names resolve by dotted module path (its PYMODULE nodes carry no lang attr)
+DOTTED: Language = next(lang for lang in LANGUAGES if lang.dotted)
+NOCASE_EXTS: tuple[str, ...] = tuple(e for lang in LANGUAGES for e in lang.nocase_exts)
+SIDE_FILES: frozenset[str] = frozenset(f for lang in LANGUAGES for f in lang.side_files)
+
+
 def lang_of(path: str) -> str:
-    """The language id of a path by its suffix; "" for Python and files rco reads no code in."""
+    """The language id of a path by its suffix; "" for a file rco reads no code in."""
     return LANG_OF.get(PurePosixPath(path).suffix, "")
+
+
+def is_dotted(path: str) -> bool:
+    """A file whose imports and references resolve by dotted module path."""
+    return lang_of(path) == DOTTED.name
+
+
+def dotted_index(paths: Sequence[str]) -> dict[str, str]:
+    """Dotted module name -> repo path, over the dotted-language files among paths."""
+    return DOTTED.module_index(paths)
+
+
+def package_of(path: str) -> list[str]:
+    """The package a dotted-language file's relative imports start in."""
+    return DOTTED.package_of(path)
+
+
+def drop_dotted_ext(name: str) -> str:
+    """name without a dotted language's file suffix at its end."""
+    for e in DOTTED.exts:
+        name = name.removesuffix(e)
+    return name
+
+
+def nocase(path: str) -> bool:
+    """Names in this file match without case (PowerShell)."""
+    return path.lower().endswith(NOCASE_EXTS)
+
+
+def side_file(path: str) -> bool:
+    """A repo file outside the code that a language's entry point rule reads."""
+    return path in SIDE_FILES
+
+
+def entry_points(paths: Sequence[str], sources: Mapping[str, bytes],
+                 owner: Mapping[str, str]) -> dict[str, set[str]]:
+    """Module id -> entry point names, from every language's entry point rule."""
+    out: dict[str, set[str]] = {}
+    for lang in LANGUAGES:
+        if lang.entry_points is not None:
+            for mod, names in lang.entry_points(paths, sources, owner).items():
+                out.setdefault(mod, set()).update(names)
+    return out
 
 
 def repo_type(paths: Iterable[str] = ()) -> str:

@@ -1,6 +1,6 @@
 """Phase 2 step 4: mined prose picks a fixed source order, caps and redacts."""
-from rco.forest_model import PROSE_CAP
-from rco.model import Module
+from rco.core.forest_model import PROSE_CAP
+from rco.core.model import Module
 from rco.prose.mine import cap, first_paragraph, mine
 
 

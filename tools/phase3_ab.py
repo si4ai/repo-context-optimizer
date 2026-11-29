@@ -24,10 +24,11 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import phase0_baseline as p0
-from rco import __version__, gitread
-from rco.forest_model import DEFAULT_BUDGET, pack_to_obj
-from rco.output import UsageError
-from rco.pack import PackReport, pack, pack_markdown
+from rco import __version__
+from rco.core import gitread
+from rco.core.forest_model import DEFAULT_BUDGET, pack_to_obj
+from rco.core.output import UsageError
+from rco.core.pack import PackReport, pack, pack_markdown
 
 SCHEMA = "rco.phase3_ab/1"
 CLAIMABLE_SOURCES = ("platform", "tokenizer")

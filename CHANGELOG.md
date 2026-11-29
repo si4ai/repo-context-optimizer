@@ -4,6 +4,19 @@
 
 ### added
 
+- `rco pack --for` adds a Call sites section: the first use, in each file
+  that imports a --for file, of every public name of that file whose
+  contract changed. On a working tree the change is measured against
+  HEAD; `rco replay` measures it against the commit's parent. Importers
+  that hold a call site count toward the scaled budget, and the lines are
+  cut after Tree nodes. A pack with no changed public name is unchanged
+  (card 1360)
+- a deterministic TF-IDF plus logistic regression concept model, scored
+  against the no-ML `names` baseline on the same held-out splits:
+  structured micro F1 is 0.424 against 0.602, and flat is 0.343 against
+  0.489, so no concept is marked dropped. the trainer and the model file
+  stay out of the rco package; no new dependency (card 1376)
+
 - Java: signatures in the Tree (classes, interfaces, enums, records,
   annotations, methods, constructors, fields and constants, public and
   protected only) and import edges through packages and any source root,
@@ -33,6 +46,30 @@
   `composer.json`, `composer.lock` and `phpunit.xml` as build files and
   `*Test.php` or `tests/` files as tests. The replay on
   laravel/framework is in `docs/baseline/lang-php.md` (#118, card 1365)
+- Ruby: signatures in the Tree (classes and modules by full constant path,
+  methods, `self.` methods, attributes, aliases and constants; not
+  private) and edges from `require_relative`, `require`, `autoload` and
+  `load` with literal paths (load paths from `lib/`, the gemspec
+  `require_paths`, and `$LOAD_PATH` or `-I` entries in the Gemfile,
+  gemspec or Rakefile) and from constants resolved by Ruby's lexical
+  lookup, so the pack, `rco replay` and `rco metrics measure` see Ruby
+  files and their importers; `rco affected` treats `Gemfile`,
+  `Gemfile.lock`, `*.gemspec`, `Rakefile` and `.rspec` as build files and
+  `*_spec.rb`, `*_test.rb`, `spec/` or `test/` files as tests. A
+  hand-written scanner, no new dependency. The replay on rubocop/rubocop
+  (33% median saving, 0 losses over 317 commits) is in
+  `docs/baseline/lang-ruby.md` (card 1366)
+- CSS: top-level selectors and at-rules (`@media`, `@keyframes`, `@import`
+  and the like) and `:root` custom properties in the Tree, one line each,
+  and edges from `@import` and `url()` of another stylesheet relative to
+  the file, so the pack, `rco replay` and `rco metrics measure` see `.css`
+  files and the stylesheets they import. A hand-written scanner, no new
+  dependency. `rco affected` now reads a changed `.css` file as code: it
+  selects the tests that reach it by imports or name its file, where a
+  stylesheet no code file named used to select every test. The replay
+  (0 losses; 36.7% median saving CSS only on mozilla/pdf.js `web/*.css`,
+  0.0% on the-mill Wall stylesheets, which import nothing) is in
+  `docs/baseline/lang-css.md` (card 1369)
 - `rco affected`: an infra file under `test_data/` or `__tests__/` is test
   data too (as under `fixtures/`, `testdata/` and `golden/`) (#118, card 1365)
 - `rco affected`: a changed build file selects every test for each language
@@ -40,38 +77,130 @@
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
 
+### fixed
+
+- `rco pack --for` no longer skips or over-trims the outline at a small
+  budget: when half the imported tokens is under 128, it packs at the
+  minimum budget of 128 instead of a one-line no-op, owner Forest lines
+  are cut before imported signatures, and a tight budget cuts the last
+  descendant of a tree node rather than the whole node, so the closest
+  signatures still fit (card 1384)
+- `rco pack --for` follows same-folder imports: an absolute import of a
+  sibling file (a script-style `import helper` beside the importer, or
+  `import sibling` inside a package) is outlined the same way a dotted
+  package import is (card 1385)
+- `rco pack` on the current HEAD includes uncommitted working-tree edits
+  (tracked changes plus untracked files that are not ignored) via a
+  worktree snapshot, so a mid-change pack outlines the code the agent is
+  editing; a pack of an older SHA is unchanged. Prose from the store is
+  still attached for unchanged modules (card 1382)
+
+- `tools/concept_train.py train --apply-drops` reads
+  `drop_decisions` from the run, so it no longer raises
+  `NameError` and can update taxonomy.json (card 1376)
+- Python `importlib.import_module` calls that pass the module as
+  `name=` or `package=` are resolved as imports (card 1380)
+
 ### changed
 
-- README rewritten as a product page: what rco saves and where it loses,
-  a 30-second start, a command table, a languages and repo-type summary and
-  how rco is built. The spec sections moved, text unchanged apart from heading levels and links, to
-  `docs/design/`; the per-command sections to `docs/commands.md`. New
-  `docs/support-matrix.md` and `docs/architecture.md` (with a layer
-  diagram). `tests/test_readme.py` caps the README at 150 lines, checks that
-  every `rco` command it names exists, and checks the links in these docs;
+- README rewritten as a product page: what rco saves and where it costs
+  more, a 30-second start, a command table, a languages summary and how
+  rco is built. The spec sections moved, text unchanged apart from heading
+  levels and links, to `docs/design/`; the per-command sections to
+  `docs/commands.md`. New `docs/support-matrix.md`, `docs/architecture.md`
+  (with a layer diagram) and `docs/baseline/main-8730f35-compare.md`.
+  Every figure names the rco git sha it was measured at: pack figures at
+  `8730f35`, which has 13 commits where rco cost more than reading the
+  files (same-folder imports, card 1385); language figures at the sha
+  each was measured at. `docs/baseline/v0.1.8-compare.md` stays as the
+  previous comparison. The README agent section matches `AGENT_BLOCK`.
+  `tests/test_readme.py` caps the README at 150 lines, checks that every
+  `rco` command it names exists, and checks the links in these docs;
   `tests/test_architecture.py` checks the architecture page against the
-  CLI and the source tree. The README ledger (`verify/validator`) now finds
-  its quotes in the moved docs too.
-  Follow-up from the wording review: the 0.1.8 figures say "within a
-  point"; SQL and PowerShell are marked not measured; the fallback
-  savings cell is "not measured"; sources A and B link to
-  `docs/baseline/v0.1.8-compare.md`; shipped versus partial is defined
-  by minority edge coverage plus thin savings; language replays in
-  `docs/baseline/` are "since 0.2.0"; a short glossary; the
-  architecture draft-history paragraph is gone; and the "no network"
-  claim names tiktoken's one-time encoding download.
-- Source layout, step 1 of 3 (card 1372): each language besides Python is a
-  package under `rco/lang/<language>/` (its extractor, its import edge rule
+  CLI and the source tree. The README ledger (`verify/validator`) now
+  finds its quotes in the moved docs too.
+- pack caches the import graph, call index, refs and token counts in the
+  same user-cache store as per-file extract facts, keyed on the content
+  of their inputs and a version (card 1373 step 3). a cold fill of the
+  store uses one sqlite transaction, not one commit per file, and takes
+  the write lock only to write what the run computed, at its end, so a
+  second rco on the same store does not wait for the first; a write lock
+  not granted in time means the run goes on without the cache. leftover
+  uncached files are parsed by a coordinator; worker count follows how
+  many files are not yet stored, and drops to none when the store is
+  warm. `RCO_WORKERS` sets 1, 4 or 8 workers (0 or 1 means in-process);
+  a value that is not a whole number is a usage error (exit 2).
+  pack and replay stay byte-identical at 1, 4 and 8 workers.
+
+- per-file extract facts are cached in a SQLite file in the user cache
+  directory, keyed on blob sha, path and extractor versions (card 1373
+  step 2). `build_map` (and so pack, tree, check, update and the other
+  build users) reads a hit and writes back what it computed. The
+  per-checkout pointer, sha index and events log stay in `.rco/`. New
+  cache directories are created 0700. When the facts file cannot be
+  created, opened or written (read-only home, a cache path that is a
+  file, a corrupt file), the command notes it on stderr and runs without
+  it, with the same output and exit code.
+
+- `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
+  per run inside `memo.scope()`, so a pack reads each tree and blob once;
+  `rco pack` opens a scope, and `rco replay` already had one. The budget cut
+  still picks the same nodes as remasuring after every drop (binary search
+  on the cut count, then the same hop put-back); pack and replay output stay
+  byte-identical.
+
+- Source layout, step 1 of 3 (card 1372): each language besides Python and
+  SQL is a package under `rco/lang/<language>/` (its extractor, its import edge rule
   and a `LANGUAGE` spec with its test-file, build-file, call and reference
   rules) on the shared scanner `rco/lang/engine.py`. `rco/registry.py` picks
-  a language's algorithms by repo type and language, so `rco.edges`,
-  `rco.affected`, `rco.refs`, `rco.render` and the call graph look a
+  a language's algorithms by repo type and language, so `rco.core.edges`,
+  `rco.ci.affected`, `rco.core.refs`, `rco.render` and the call graph look a
   language's rules up instead of an if/elif over language ids; every repo
   has the one type "any" today. The
   tests mirror the layout under `tests/lang/`, and
   `tests/test_layout_mirror.py` checks every module there has its test file.
   Output is byte-identical: the replay on three repos and every file's edges
   and Tree on nine repos match the previous main (#119, card 1372)
+- Source layout, step 2 of 3 (card 1372): the flat modules move into three
+  packages. `rco/core/` holds the models, build, forest, pack, diff, refs,
+  edges, update and their helpers; `rco/measure/` holds replay, metrics,
+  meter, bypass and the events log; `rco/ci/` holds affected, check,
+  triage, pin, plan and live. `python -m rco`, the `rco` command and
+  `python -m rco.notice_report` keep their names. The tests mirror the
+  packages under `tests/core/`, `tests/measure/` and `tests/ci/`, and
+  `tests/test_layout_mirror.py` now covers all four packages. The pins of
+  the frozen model and output contract are re-taken at their new paths.
+  Output is byte-identical on the same replay and per-file checks as step 1
+  (#120, card 1372)
+- Source layout, step 3 of 3 (card 1372): each command is a `Spec` in
+  `rco/commands/` (its name, help, its own arguments and its run, side by
+  side); `rco/cli.py` only parses and routes through one `ROUTES` table.
+  The commands with logic of their own have a file each (pack, check, tree,
+  update, metrics measure) and the rest are in `commands/reports.py`.
+  `tests/test_commands_cap.py` caps the logic a run may hold, async
+  functions included.
+  Python is a registry language under `rco/lang/python/` (its extractors,
+  import edges, test rule, build files and entry points) and the SQL
+  extractor moves to `rco/lang/sql/`; `rco/extract.py` lists every
+  extractor. No module outside `rco/lang/`, `rco/registry.py` and
+  `rco/extract.py` names a language id or suffix or imports a language
+  package (relative imports and importlib strings too), and
+  `tests/test_no_language_branches.py` checks it, with each exemption pinned
+  to a count. The layout
+  check now requires `test_<name>.py` itself and lists every entry under
+  `src/rco`. The sdist ships every test package. Output is byte-identical
+  on the same replay and per-file checks, with Python's import edges
+  compared too (card 1372)
+- Sharing pass after the 1372 layout (cards 1378, 1379, 1380, 1381):
+  language specs fold into one table in `rco/registry.py` as a base
+  spec with per-language overrides, and `is_test` is patterns;
+  `extract.py` and `edges.py` stay in each language folder. Shared
+  path and package import resolvers take separators and roots as
+  data. Commands share a `Command` base and a `ReportCommand` middle
+  class for `--repo`, `--format` and `--out`. Specs are read-only,
+  with no module-level mutable state. Help text stays byte-identical.
+  Output is byte-identical on the same replay and per-file checks as
+  the 1372 layout steps (cards 1378-1381)
 
 ## 0.1.8 - 2026-11-27
 

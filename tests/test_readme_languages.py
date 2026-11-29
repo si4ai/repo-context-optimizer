@@ -7,7 +7,8 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 CONCEPTS = DOCS / "design" / "concepts.md"
 MATRIX = DOCS / "support-matrix.md"
 NAME = {"js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
-        "csharp": "C#", "php": "PHP", "sh": "shell"}
+        "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "ruby": "Ruby", "sh": "shell",
+        "sql": "SQL"}
 
 
 def _code_contracts() -> str:

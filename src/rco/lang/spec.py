@@ -5,23 +5,30 @@ Language spec of a file and calls the algorithm it needs. Which commands use
 which interface:
 
 - tree, map, pack, replay: `extractor` (code contracts) and `fn_words`;
-- forest, pack, affected, impact, replay: `index` and `edges` (import edges),
-  with `manifests` and `manifest_suffixes` as the files `index` reads;
+- forest, pack, affected, impact, replay: `index` and `edges` or
+  `byte_edges` (import edges, through `file_edges`), with `manifests` and
+  `manifest_suffixes` as the files `index` reads;
+- modules: `root_manifests` (a package.json or Cargo.toml directory is a module);
+- forest: `entry_points` and `side_files` (files outside the code that rule
+  reads);
 - affected: `is_test` and `build_files`;
 - prose (call graph): `decls` and `calls`;
-- refs: `member_sep`, `package_scope` and `paren_decl`.
+- refs: `member_sep`, `package_scope`, `paren_decl` and `nocase_exts`;
+- refs, prose and the replay meter: `dotted` languages resolve names by
+  dotted module path (`module_name`, `module_index`, `package_of`).
 
 Every algorithm is deterministic: its output depends only on the repo's
 files (and, through rco.registry, rco.toml).
 """
 from __future__ import annotations
 
+import fnmatch
 import re
 from dataclasses import dataclass, field
-from typing import ClassVar, Mapping, Protocol
+from typing import Callable, ClassVar, Mapping, Protocol, Sequence
 
 from rco.lang.facts import RepoFacts
-from rco.model import Node, SourceFile
+from rco.core.model import Node, SourceFile
 
 
 class Extractor(Protocol):
@@ -47,6 +54,19 @@ class EdgeRule(Protocol):
     def __call__(self, path: str, text: str, f: RepoFacts) -> set[str]: ...
 
 
+class ByteEdgeRule(Protocol):
+    """In-repo paths one file imports, read from its bytes; local also tries the file's directory."""
+
+    def __call__(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]: ...
+
+
+class EntryRule(Protocol):
+    """Module id -> entry point names, from the module's files and the side files."""
+
+    def __call__(self, paths: Sequence[str], sources: Mapping[str, bytes],
+                 owner: Mapping[str, str]) -> dict[str, set[str]]: ...
+
+
 class TestRule(Protocol):
     """Is the file at these path parts a test (README "rco affected")?"""
 
@@ -68,6 +88,62 @@ def never(parts: list[str]) -> bool:
     return False
 
 
+def matches_test(parts: list[str], patterns: tuple[str, ...]) -> bool:
+    """True when a path's parts match any is_test pattern (data, not a per-language function).
+
+    Patterns are `kind:value`:
+    - `name:GLOB` - the basename matches the glob
+    - `stemprefix:S` / `stemsuffix:S` - the basename without its last suffix
+    - `dir:NAME` / `dirci:NAME` - a directory component equals NAME (dirci: without case)
+    - `dirsuffix:S` - a directory component ends with S
+    - `dirsuffix+:S` - ends with S and is not exactly S
+    - `parent:NAME` - the immediate parent directory is NAME
+    - `dotpart:N:VAL` - `name.split(".")[N]` is VAL, and the name has more than two parts
+    """
+    if not parts or not patterns:
+        return False
+    name, dirs = parts[-1], parts[:-1]
+    parent = dirs[-1] if dirs else ""
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    dots = name.split(".")
+    for pat in patterns:
+        kind, _, rest = pat.partition(":")
+        if kind == "name" and fnmatch.fnmatch(name, rest):
+            return True
+        if kind == "stemprefix" and stem.startswith(rest):
+            return True
+        if kind == "stemsuffix" and stem.endswith(rest):
+            return True
+        if kind == "dir" and rest in dirs:
+            return True
+        if kind == "dirci" and rest.lower() in {d.lower() for d in dirs}:
+            return True
+        if kind == "dirsuffix" and any(d.endswith(rest) for d in dirs):
+            return True
+        if kind == "dirsuffix+" and any(d.endswith(rest) and d != rest for d in dirs):
+            return True
+        if kind == "parent" and parent == rest:
+            return True
+        if kind == "dotpart":
+            idx_s, _, val = rest.partition(":")
+            idx = int(idx_s)
+            if len(dots) > 2 and -len(dots) <= idx < len(dots) and dots[idx] == val:
+                return True
+    return False
+
+
+@dataclass(frozen=True)
+class TestPatterns:
+    """An is_test rule stored as patterns; Language.is_test stays callable."""
+
+    __test__ = False
+
+    patterns: tuple[str, ...]
+
+    def __call__(self, parts: list[str]) -> bool:
+        return matches_test(parts, self.patterns)
+
+
 @dataclass(frozen=True)
 class Language:
     """Every algorithm rco runs for one language; today's are the only entries."""
@@ -76,10 +152,13 @@ class Language:
     exts: tuple[str, ...]  # file suffixes, with the dot
     extractor: Extractor
     index: FactIndex
-    edges: EdgeRule
+    edges: EdgeRule | None = None  # from the decoded text; or byte_edges
+    byte_edges: ByteEdgeRule | None = None  # from the bytes (the parser reads the encoding)
+    extractors: tuple[Extractor, ...] = ()  # more extractors for the same files (frameworks)
     manifests: tuple[str, ...] = ()  # file names index reads
     manifest_suffixes: tuple[str, ...] = ()  # file suffixes index reads
-    is_test: TestRule = never
+    root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
+    is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
     decls: tuple[str, ...] = ()  # declaration shapes for the call graph; {n} is the name
     calls: CallRule = default_calls
@@ -87,3 +166,18 @@ class Language:
     member_sep: str = r"\."  # what joins a receiver and a member name
     package_scope: bool = False  # importers write pkg.Name; files of one directory see each other
     paren_decl: bool = False  # `name()` at the start of a line declares name
+    nocase_exts: tuple[str, ...] = ()  # suffixes whose names match without case
+    entry_points: EntryRule | None = None
+    side_files: tuple[str, ...] = ()  # repo paths outside the code that entry_points read
+    dotted: bool = False  # imports and references resolve by dotted module path
+    module_name: Callable[[str], str] | None = None  # path -> dotted module name
+    module_index: Callable[[Sequence[str]], dict[str, str]] | None = None  # dotted name -> path
+    package_of: Callable[[str], list[str]] | None = None  # the package a file's relative imports start in
+
+    def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
+        """In-repo paths the file imports, sorted, itself excluded."""
+        if self.byte_edges is not None:
+            return self.byte_edges(path, data, f, local)
+        got = self.edges(path, data.decode("utf-8-sig", errors="replace"), f)
+        got.discard(path)
+        return tuple(sorted(got))

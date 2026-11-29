@@ -33,11 +33,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from rco import __version__, gitread
-from rco.canon import canonical_json
-from rco.config import worktree_top
-from rco.forest_model import estimate_tokens, token_method
-from rco.output import Exit, UsageError, write_atomic
+from rco import __version__
+from rco.core import gitread
+from rco.core.canon import canonical_json
+from rco.core.config import worktree_top
+from rco.core.forest_model import estimate_tokens, token_method
+from rco.core.output import Exit, UsageError, write_atomic
 
 SCHEMA_INIT = "rco.init/1"
 HOOK_MARK = "# rco: post-merge hook (rco init --hooks)"
@@ -52,7 +53,7 @@ AGENT_BLOCK = """\
 - Run `rco update` once per checkout.
 - Before you read code, run `rco pack --for FILE...` for the files you will touch.
 - Read the pack first; open a raw file only when the pack does not answer.
-- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly.
+- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
 - After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
 """
 AGENTS_FILE = "AGENTS.md"

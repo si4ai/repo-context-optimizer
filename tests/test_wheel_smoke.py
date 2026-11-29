@@ -41,6 +41,18 @@ def test_wheel_must_carry_every_module(tmp_path):
         "missing from wheel: rco/store/__init__.py"]
 
 
+def test_the_sdist_must_carry_every_test_file(tmp_path):
+    tests = tmp_path / "tests"
+    (tests / "lang" / "go").mkdir(parents=True)
+    (tests / "__pycache__").mkdir()
+    for rel in ("test_a.py", "lang/__init__.py", "lang/go/test_edges.py", "__pycache__/x.pyc"):
+        (tests / rel).write_text("")
+    names = [P + "tests/test_a.py", P + "tests/lang/__init__.py", P + "tests/lang/go/test_edges.py"]
+    assert check_dist.tests_findings(names, tests) == []
+    assert check_dist.tests_findings(names[:1], tests) == [
+        "missing from sdist: tests/lang/__init__.py", "missing from sdist: tests/lang/go/test_edges.py"]
+
+
 def test_check_dist_usage_exit_2(tmp_path):
     p = subprocess.run([sys.executable, str(ROOT / "ci" / "check_dist.py"), str(tmp_path)],
                        capture_output=True)

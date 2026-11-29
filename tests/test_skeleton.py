@@ -1,15 +1,16 @@
 """Step-1 skeleton: the package imports, the registry is sorted, the CLI dispatches."""
 from pathlib import Path
 
-from rco import canon, cli, extract
-from rco.model import Kind, Map, Node, Tree, walk
-from rco.output import Exit
+from rco import cli, extract
+from rco.core import canon
+from rco.core.model import Kind, Map, Node, Tree, walk
+from rco.core.output import Exit
 
 
 def test_registry_sorted_and_complete():
     names = [e.name for e in extract.EXTRACTORS]
-    assert names == sorted(names) == ["cli", "csharp", "go", "java", "js", "kotlin", "php", "python", "routes",
-                                      "rust",
+    assert names == sorted(names) == ["cli", "csharp", "css", "go", "java", "js", "kotlin", "php", "python", "routes",
+                                      "ruby", "rust",
                                       "shell", "sql"]
     vers = extract.versions()
     assert vers == tuple(sorted(vers))

@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from rco import build, canon, fixture
-from rco.forest_model import is_stale
+from rco.core import build, canon, fixture
+from rco.core.forest_model import is_stale
 from rco.prose import drain_queue
 from rco.prose.llm import ProseCommandError, llm_prose
 from rco.store import IndexRow, MemoryStore, NodeKind
@@ -67,7 +67,7 @@ def test_superseded_row_is_dropped_and_stale_is_computed(tmp_path):
 
 
 def test_llm_hook_runs_named_command_only(tmp_path):
-    from rco.model import Tree
+    from rco.core.model import Tree
     t = Tree("pkg", "h", (), ())
     cmd = f"{shlex.quote(sys.executable)} -c \"import sys,json; json.load(sys.stdin); print('Short prose.')\""
     assert llm_prose(t, cmd) == "Short prose."

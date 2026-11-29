@@ -429,6 +429,7 @@ reset
 result
 results
 retag
+retrigger
 return
 returns
 review
@@ -898,6 +899,92 @@ language
 languages
 pick
 types
+# card 1372 step 2
+authorization
+basic
+bearer
+canonical
+computed
+condition
+counter
+crash
+determinism
+drift
+hook
+kinds
+layer
+match
+mined
+points
+reading
+recorded
+redact
+redaction
+replace
+scheduler
+scratch
+secrets
+stand
+strongly
+turn
+uses
+verification
+# card 1372 step 3
+emit
+lambda
+namespace
+accounts
+action
+grammatical
+manifest
+mod
+mount
+raw
+regenerate
+routes
+sorted
+starred
+subscript
+tuple
+# card 1372 step 3 follow-up
+absolute
+ownership
+specs
+# card 1372 step 4
+leaner
+spec
+copyright
+custom
+define
+ignored
+license
+mozilla
+statements
+wall
+licensed
+# card 1366 (ruby)
+bar
+blank
+cop
+dir
+gem
+gemfile
+keyword
+magic
+rainbow
+rakefile
+ruby
+sorts
+specification
+style
+struct
+replay
+# card 1378
+minor
+# restack merge commits
+restack
+swift
+# card 1386 (readme product page)
 acceptance
 adopting
 baselines
@@ -937,10 +1024,8 @@ released
 reports
 repos
 roadmap
-ruby
 saved
 savings
-secrets
 segment
 sets
 shipped
@@ -952,11 +1037,23 @@ slice
 slower
 structural
 submodules
-swift
 ten
 usage
-verification
 wide
 terms
 caveats
 comparison
+# ordinary words in the product README and support matrix
+nov
+jun
+isolated
+alamofire
+beside
+head
+total
+losses
+imported
+grep
+caught
+speed
+within

@@ -8,7 +8,8 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
-from rco.modules import dir_of
+from rco.lang.resolve_package import pick_nearest
+from rco.core.modules import dir_of
 
 _CS_ID = r"[A-Za-z_]\w*"
 _CS_NS = re.compile(rf"\bnamespace\s+(?P<name>{_CS_ID}(?:\s*\.\s*{_CS_ID})*)\s*[{{;]")
@@ -31,7 +32,7 @@ def _cs_file_facts(text: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[t
                       m.group("alias") or "", re.sub(r"\s+", "", m.group("name")))
                      for m in _CS_USING.finditer(code))
         return nss, tuple(sorted(types)), uses
-    from rco import memo
+    from rco.core import memo
     return memo.cached("cs_facts", text, compute)
 
 
@@ -104,10 +105,10 @@ def _cs(path: str, text: str, f: RepoFacts) -> set[str]:
                                                     or _cs_project_of(c, f) in sees)]
         if not keep:
             return
-        def pkey(pr: str) -> tuple:  # own project, then nearest; projects that tie all stay
+        def pkey(c: str) -> tuple:  # own project, then nearest; projects that tie all stay
+            pr = _cs_project_of(c, f) or ""
             return (pr != (me or ""), -_common_dirs(pr, dir_of(path)))
-        best = min(pkey(_cs_project_of(c, f) or "") for c in keep)
-        hits.update(c for c in keep if pkey(_cs_project_of(c, f) or "") == best)
+        hits.update(pick_nearest(keep, pkey))
 
     for ns in visible:
         bucket = f.cs_types.get(ns)

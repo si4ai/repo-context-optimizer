@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from rco import build, canon, fixture
+from rco.core import build, canon, fixture
 
 HERE = Path(__file__).parent
 CASES = ["py_basic", "polyglot_basic"]

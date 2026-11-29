@@ -15,9 +15,10 @@ import warnings
 from pathlib import PurePosixPath
 from typing import Mapping
 
-from rco.forest_model import PROSE_CAP
-from rco.model import Module
-from rco.redact import redact_text
+from rco.core.forest_model import PROSE_CAP
+from rco.core.model import Module
+from rco.core.redact import redact_text
+from rco.registry import is_dotted
 
 _README = re.compile(r"^readme(\.(md|rst|txt))?$", re.IGNORECASE)
 
@@ -58,7 +59,7 @@ def docstring(data: bytes) -> str:
 
 def mine(module: Module, sources: Mapping[str, bytes]) -> str:
     """Prose text, at most PROSE_CAP characters, redacted; "" when nothing is found."""
-    py = [p for p in module.files if p.endswith(".py") and p in sources]
+    py = [p for p in module.files if is_dotted(p) and p in sources]
     init = [p for p in py if PurePosixPath(p).name == "__init__.py"]
     others = [p for p in py if p not in init]
     readmes = [p for p in module.files if _README.match(PurePosixPath(p).name) and p in sources]

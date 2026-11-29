@@ -1,9 +1,9 @@
 """JS/TS code contract (rco.lang.js.extract)."""
 from pathlib import Path
 
-from rco import build, fixture
+from rco.core import build, fixture
 from rco.lang.js.extract import JsExtractor
-from rco.model import Kind, SourceFile, Tree, walk
+from rco.core.model import Kind, SourceFile, Tree, walk
 
 HERE = Path(__file__).resolve().parents[2]
 
@@ -65,7 +65,7 @@ def test_js_braces_in_strings_regex_and_comments_do_not_shift_depth():
 
 
 def test_js_signature_change_is_a_contract_change_and_body_change_is_not(tmp_path):
-    from rco import diff
+    from rco.core import diff
     base = {"web/a.js": "export function f(a) { return a; }\n"}
     repo, a = fixture.make_repo(tmp_path / "d", base)
     _, b = fixture.make_repo(tmp_path / "d", {"web/a.js": "export function f(a) { return a + 1; }\n"})

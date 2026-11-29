@@ -1,7 +1,7 @@
 """Phase 2 step 4: prose that cites a name missing from the Tree is flagged."""
-from rco.model import Kind, Node, Tree
+from rco.core.model import Kind, Node, Tree
 from rco.prose import flags
-from rco.forest_model import Prose, ProseSource
+from rco.core.forest_model import Prose, ProseSource
 from rco.prose.check import cited_names, unknown_names
 
 T = Tree("pkg", "sha256:" + "0" * 64, (("python", "1"),), (

@@ -9,7 +9,9 @@ from typing import Mapping
 
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
-from rco.modules import JS_EXT, dir_of
+from rco.core.modules import dir_of
+from rco.lang.js.extract import JS_EXT
+from rco.lang.resolve_path import first_in, join_dir, with_exts
 
 _JS_SPEC = re.compile(
     r"""(?:\bimport\s+(?:type\s+)?(?:[\w$*{}\s,]+?\s+from\s+)?|\bexport\s+(?:type\s+)?[\w$*{}\s,]+?\s+from\s+"""
@@ -17,7 +19,7 @@ _JS_SPEC = re.compile(
 
 
 def _js_candidates(base: str) -> list[str]:
-    out = [base] + [base + e for e in JS_EXT] + [f"{base}/index{e}" for e in JS_EXT]
+    out = with_exts(base, JS_EXT)
     stem, ext = posixpath.splitext(base)
     if ext in (".js", ".mjs", ".cjs", ".jsx"):  # TS sources imported with a .js suffix
         out += [stem + e for e in (".ts", ".tsx", ".mts", ".cts")]
@@ -32,7 +34,7 @@ def _js(path: str, text: str, f: RepoFacts) -> set[str]:
             continue
         spec = m.group("spec").split("?", 1)[0].split("#", 1)[0]
         if spec.startswith("."):
-            base = _norm(posixpath.join(dir_of(path) if dir_of(path) != "." else "", spec))
+            base = join_dir(dir_of(path), spec)
         else:
             parts = spec.split("/")
             name = "/".join(parts[:2]) if spec.startswith("@") else parts[0]
@@ -43,17 +45,16 @@ def _js(path: str, text: str, f: RepoFacts) -> set[str]:
             if not rest:
                 bases = ([f.js_mains[name]] if name in f.js_mains else []) + [
                     _norm(posixpath.join("" if root == "." else root, x)) for x in ("index", "src/index")]
-                hit = next((c for b in bases if b for c in _js_candidates(b) if c in f.paths), None)
+                hit = first_in([c for b in bases if b for c in _js_candidates(b)], f.paths)
                 if hit:
                     hits.add(hit)
                 continue
-            base = _norm(posixpath.join("" if root == "." else root, rest))
+            base = join_dir(root, rest)
         if base is None:
             continue
-        for c in _js_candidates(base):
-            if c in f.paths:
-                hits.add(c)
-                break
+        hit = first_in(_js_candidates(base), f.paths)
+        if hit:
+            hits.add(hit)
     return hits
 
 

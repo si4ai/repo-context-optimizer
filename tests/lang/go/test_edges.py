@@ -1,5 +1,5 @@
 """Go import edges (rco.lang.go.edges)."""
-from rco.edges import file_edges, repo_facts
+from rco.core.edges import file_edges, repo_facts
 
 
 def _edges(files, path):

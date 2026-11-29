@@ -1,0 +1,179 @@
+"""Build Trees and Maps from a commit (tree-contract section 6)."""
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path, PurePosixPath
+from typing import Sequence
+
+from rco import extract
+from rco.core import canon, gitread, modules, redact
+from rco.core.model import Kind, Map, Module, Node, SourceFile, Tree, node_sort_key
+
+
+def _sorted(n: Node) -> Node:
+    return replace(
+        n,
+        attrs=tuple(sorted(n.attrs)),
+        children=tuple(sorted((_sorted(c) for c in n.children), key=node_sort_key)),
+    )
+
+
+def file_node(path: str, attrs: tuple[tuple[str, str], ...] = ()) -> Node:
+    return Node(Kind.FILE, PurePosixPath(path).name, path, attrs=attrs)
+
+
+def nodes_for(src: SourceFile, link: bool = False) -> list[Node]:
+    """Every extractor that claims the file; FILE outline when none does."""
+    if link:
+        return [file_node(src.path, (("link", "1"),))]
+    if src.data.startswith(gitread.LFS_MAGIC):
+        return [file_node(src.path, (("lfs", "pointer"),))]
+    out: list[Node] = []
+    claimed = False
+    for ex in extract.EXTRACTORS:
+        if ex.claims(src.path):
+            claimed = True
+            out.extend(ex.extract(src))
+    if not claimed:
+        return [file_node(src.path)]
+    # duplicate FILE error nodes from several extractors collapse into one
+    seen: set[tuple] = set()
+    uniq = []
+    for n in out:
+        if n.kind is Kind.FILE:
+            k = (n.name, n.path, n.attrs)
+            if k in seen:
+                continue
+            seen.add(k)
+        uniq.append(n)
+    return uniq
+
+
+def _extract_job(arg: tuple[str, str, bytes, bool]) -> tuple[str, str, bool, tuple[Node, ...]]:
+    """
+    Pure worker: path, blob, bytes, link -> nodes. No store and no memo.
+    """
+    path, blob, data, link = arg
+    return path, blob, link, _compute_file_nodes(SourceFile(path, blob, data), link)
+
+
+def _compute_file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
+    return tuple(_sorted(redact.redact_node(n)) for n in nodes_for(src, link))
+
+
+def _file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
+    """The redacted, sorted nodes of one file.
+
+    A memo.scope() caches them by path and bytes for the rest of the run.
+    A facts store (card 1373) caches them on disk by blob sha, path,
+    extractor versions and the symlink flag, and is filled only with
+    nodes this run actually computed.
+    """
+    from rco import extract
+    from rco.core import memo
+    from rco.store import StoreConflict
+    from rco.store.facts import active as facts_active
+
+    def load_or_compute() -> tuple[Node, ...]:
+        store = facts_active()
+        vers = extract.versions()
+        if store is not None and src.blob:
+            hit = store.get(src.blob, src.path, vers, link)
+            if hit is not None:
+                return hit
+        value = _compute_file_nodes(src, link)
+        if store is not None and src.blob:
+            try:
+                store.put(src.blob, src.path, vers, link, value)
+            except StoreConflict:
+                hit = store.get(src.blob, src.path, vers, link)
+                if hit is not None:
+                    return hit
+                raise
+        return value
+
+    return memo.cached("file_nodes", (src.path, src.data, link), load_or_compute)
+
+
+def build_tree(module: Module, files: Sequence[SourceFile],
+               links: frozenset[str] = frozenset()) -> Tree:
+    """Tree of one module. files must cover module.files; links are symlink paths."""
+    by_path = {f.path: f for f in files}
+    nodes: list[Node] = []
+    for p in module.files:
+        nodes.extend(_file_nodes(by_path[p], p in links))
+    vers = extract.versions()
+    return Tree(
+        module=module.id,
+        module_hash=canon.module_hash(module, {f.path: f.blob for f in files}, vers),
+        extractors=vers,
+        nodes=tuple(sorted(nodes, key=node_sort_key)),
+    )
+
+
+def build_map(repo: Path, sha: str, only: Sequence[str] | None = None) -> Map:
+    """Map of every module at sha, or of the modules that own the paths in only."""
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return build_map(repo, sha, only)
+    notes: list[str] = []
+    entries: list[gitread.Entry] = []
+    for e in gitread.ls_tree(repo, sha):
+        if e.mode == gitread.MODE_SUBMODULE:
+            notes.append(f"skipped submodule {e.path}")
+        else:
+            entries.append(e)
+    layout = modules.layout_at(repo, sha, entries)
+    notes.extend(layout.notes)
+    mods = layout.group(e.path for e in entries)
+    if only is not None:
+        want = {layout.module_of(modules.for_path(p)) for p in only}
+        mods = tuple(m for m in mods if m.id in want)
+    keep = {p for m in mods for p in m.files}
+    entries = [e for e in entries if e.path in keep]
+    links = frozenset(e.path for e in entries if e.mode == gitread.MODE_SYMLINK)
+    data = gitread.read_blobs(repo, [e.blob for e in entries if e.path not in links])
+    srcs = {e.path: SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob])
+            for e in entries}
+    _fill_file_nodes(srcs, links)
+    trees = tuple(build_tree(m, [srcs[p] for p in m.files], links) for m in mods)
+    return Map(sha=sha, trees=trees, notes=tuple(sorted(notes)))
+
+
+def _fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None:
+    """Load or compute every file's nodes; leftover misses run in the pool."""
+    from rco import extract
+    from rco.core import coord, memo
+    from rco.store import StoreConflict
+    from rco.store.facts import active as facts_active
+
+    store = facts_active()
+    vers = extract.versions()
+    jobs: list[tuple[str, str, bytes, bool]] = []
+    for path in sorted(srcs):
+        src = srcs[path]
+        link = path in links
+        if memo.has("file_nodes", (src.path, src.data, link)):
+            continue
+        if store is not None and src.blob:
+            hit = store.get(src.blob, src.path, vers, link)
+            if hit is not None:
+                memo.store("file_nodes", (src.path, src.data, link), hit)
+                continue
+        jobs.append((src.path, src.blob, src.data, link))
+    workers = coord.worker_count(len(jobs))
+    results = coord.run_jobs(_extract_job, jobs, workers)
+    from contextlib import nullcontext
+    writer = store.batch() if store is not None else nullcontext()
+    with writer:
+        for path, blob, link, nodes in results:
+            src = srcs[path]
+            memo.store("file_nodes", (src.path, src.data, link), nodes)
+            if store is not None and blob:
+                try:
+                    store.put(blob, path, vers, link, nodes)
+                except StoreConflict:
+                    hit = store.get(blob, path, vers, link)
+                    if hit is not None:
+                        memo.store("file_nodes", (src.path, src.data, link), hit)

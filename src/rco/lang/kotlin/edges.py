@@ -8,7 +8,8 @@ from typing import Mapping
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
 from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick
-from rco.modules import dir_of
+from rco.lang.resolve_package import source_root
+from rco.core.modules import dir_of
 
 _KT_ID = r"[A-Za-z_]\w*"
 _KT_MODS = ("public|private|protected|internal|open|abstract|final|sealed|data|enum|annotation|inner|"
@@ -40,7 +41,7 @@ def _kt_file_facts(text: str) -> tuple[str, tuple[str, ...], tuple[tuple[str, bo
         imps = tuple((re.sub(r"\s+", "", m.group("name")), bool(m.group("star")), m.group("alias") or "")
                      for m in _KT_IMPORT.finditer(code))
         return pk, tuple(sorted(n for n in names if n)), imps
-    from rco import memo
+    from rco.core import memo
     return memo.cached("kt_facts", text, compute)
 
 
@@ -50,7 +51,7 @@ def _kt(path: str, text: str, f: RepoFacts) -> set[str]:
     s = scan(text, "kotlin")
     here = dir_of(path)
     pk, _names, imports = _kt_file_facts(text)
-    root = _kt_root(here, pk)
+    root = source_root(here, pk)
     idents = set(re.findall(_KT_ID, s.code))
     hits: set[str] = set()
     imported: set[str] = set()
@@ -82,12 +83,6 @@ def _kt(path: str, text: str, f: RepoFacts) -> set[str]:
         if stem in idents and stem not in imported:
             hits.add(c)
     return hits
-
-
-def _kt_root(here: str, pk: str) -> str:
-    if here == pk:
-        return ""
-    return here[:len(here) - len(pk) - 1] if pk and here.endswith("/" + pk) else here
 
 
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:

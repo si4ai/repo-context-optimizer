@@ -56,7 +56,7 @@ def _anchors(path: Path) -> set[str]:
 
 def test_relative_links_in_the_readme_and_its_moved_docs_resolve():
     docs = [README, ROOT / "docs" / "commands.md", ROOT / "docs" / "architecture.md",
-            ROOT / "docs" / "support-matrix.md", ROOT / "docs" / "baseline" / "v0.1.8-compare.md",
+            ROOT / "docs" / "support-matrix.md", ROOT / "docs" / "baseline" / "v0.1.8-compare.md", ROOT / "docs" / "baseline" / "main-8730f35-compare.md",
             *sorted((ROOT / "docs" / "design").glob("*.md"))]
     bad = []
     for doc in docs:

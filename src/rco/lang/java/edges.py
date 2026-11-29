@@ -8,7 +8,8 @@ from typing import Mapping
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs
 from rco.lang.jvm import _java_class, _java_pick, _java_pkg_files, _kt_lookup, _kt_pick
-from rco.modules import dir_of
+from rco.lang.resolve_package import source_root
+from rco.core.modules import dir_of
 
 _JAVA_ID = r"[A-Za-z_$][\w$]*"
 _JAVA_IMPORT = re.compile(rf"\bimport\s+(?:static\s+)?(?P<name>{_JAVA_ID}(?:\s*\.\s*{_JAVA_ID})*)"
@@ -21,15 +22,9 @@ def _java(path: str, text: str, f: RepoFacts) -> set[str]:
         return set()
     s = scan(text, "java")
     here = dir_of(path)
-    root = here if here != "." else ""
     pm = _JAVA_PACKAGE.search(s.code)
-    pdir = ""
-    if pm:
-        pdir = re.sub(r"\s+", "", pm.group("name")).replace(".", "/")
-        if here == pdir:
-            root = ""
-        elif here.endswith("/" + pdir):
-            root = here[:len(here) - len(pdir) - 1]
+    pdir = re.sub(r"\s+", "", pm.group("name")).replace(".", "/") if pm else ""
+    root = source_root("" if here == "." else here, pdir)
     idents = set(re.findall(_JAVA_ID, s.code))
     hits: set[str] = set()
     imported: set[str] = set()

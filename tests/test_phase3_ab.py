@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rco import fixture
+from rco.core import fixture
 from rco.__init__ import __version__ as RCO_VERSION
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))

@@ -8,22 +8,26 @@ pip install repo-context-optimizer   # installs the `rco` command
 
 ### If you are an agent
 
-Run `rco pack --for FILE...` with the files you will touch.
-Read the pack.
-Open raw files only on demand.
+## rco: read the pack before the code
+- Run `rco update` once per checkout.
+- Before you read code, run `rco pack --for FILE...` for the files you will touch.
+- Read the pack first; open a raw file only when the pack does not answer.
+- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
+- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
 
 ## What it saves, and where it loses
 
-Measured with `rco replay` on rco 0.1.8, over real commits. The estimate is what an agent would read with rco versus without it. It is not a test of an agent.
+Measured with `rco replay` at rco `8730f35` (tiktoken `o200k_base`, budget 12000), unless a row names another sha. The estimate is what an agent would read with rco versus without it. It is not a test of an agent. These pack numbers have not been redone on current `main`.
 
-- **Our repos save 45% to 65% of tokens** (45.5%, 64.0% and 64.9% on three repos, 417 commits). **On the commits measured, rco never cost more than reading the files directly: 0 losses on 477 commits** (our three repos plus 60 commits on six outside repos).
-- **It ties aider's repo map and a ctags outline at the same size.** On commits where rco sends a pack, all three save within a point of each other (the-mill 71.2%, 71.3%, 71.6%; transformers 86.8%, 86.9%, 86.3%). A compact outline is what saves the tokens, so the saving alone does not set rco apart.
-- **It loses on wide modules.** At the same size, aider's map covers more of the imported files on the-mill (3260 vs 2637 of 5353) and on transformers (106 vs 29 of 234).
-- **It loses to grep on call sites.** When a public signature changes, rco's pack held 16 of 242 call sites on the-mill. A grep for the changed names found 97.
-- **It is slower on big repos:** 6 seconds a pack on the-mill, 17 on django and 73 on transformers, against 2.5, 5 and 36 for aider's map at the same budget.
+- **Our repos save about 45% to 65% of tokens.** Since 1 Nov 2026, total tokens saved (win/tie/loss versus reading the files): [md2xarticle](https://github.com/si4ai/md2xarticle) `e0eee6f` 45.2% (18 commits, 13/5/0), this repo `8730f35` 62.5% (149, 121/20/8), [the-mill](https://github.com/si4ai/the-mill) `f6daf98` 64.8% (298, 205/88/5). A skipped pack is a tie.
+- **rco cost more than reading the files on 13 of those commits** (8 on this repo, 5 on the-mill, none of the 60 last-10 commits on six outside repos). All 13 follow the same-folder import change: the pack follows those imports, the skip no longer fires, and a Forest of related modules can ship. Replay's import graph still disagrees with pack, so part of each loss may be accounting.
+- **On commits where rco sends a pack, rco, aider's map at the same size, and a ctags outline stay within a few points.** Same-token totals for rco / aider at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0; the-mill (210) 71.1 / 71.2 / 71.5 / 73.5; transformers (10) 86.3 / 86.5 / 86.3 / 88.8. A compact outline is what saves the tokens, so the saving alone does not set rco apart. The 71.1% is not the 64.8% all-commit figure.
+- **It loses on wide modules.** At the same size, aider's map covers more of the imported files on the-mill (3184 vs 2792 of 5353) and on transformers (109 vs 45 of 234).
+- **Call sites still lag a grep of the changed names.** rco's own meter is 541/541 on this repo and 242/242 on the-mill, and that meter is not grep. Line-level grep of changed public names in importers, 26 the-mill commits: 7162 grep hits in 581 files; the pack held 239 call-site lines, and a pack line appeared in 219 of those 581 files. 25 commits on this repo: 5402 hits, 300 files, 483 pack lines, 210/300 files. Every pack call-site line was a grep hit. The pack keeps the first use per importer and name.
+- **A warm pack is fast; a cold pack on a large repo is still slow.** Isolated machine, `8730f35`, default workers, cold/warm seconds: this repo 1.76/0.81, the-mill 6.41/0.92, django 13.49/2.96, transformers 51.57/11.11. Packs were byte-identical at 1, 4 and 8 workers. The cache is the speedup, not the worker count. On replay commits (shared box, not isolated) median seconds for rco / aider at rco's size / ctags: the-mill 2.90 / 1.98 / 0.01, transformers 18.6 / 43.6 / 0.14.
 - **Not measured: whether an agent does its task better.** That needs the same task run with and without rco, and it has not been run.
 
-By language and repo type, with what each number is from, see the [support matrix](docs/support-matrix.md).
+By language and repo type, with the sha each number was measured at, see the [support matrix](docs/support-matrix.md).
 
 ## 30-second start
 
@@ -42,14 +46,14 @@ rco init --agents               # point AGENTS.md and similar files at `rco pack
 
 ```mermaid
 flowchart TB
-    A["16 commands<br/>core, measure, ci"] --> B["Map layer<br/>build, forest, refs"]
+    A["16 commands<br/>commands/, measure/, ci/"] --> B["Map layer<br/>core/: build, forest, refs"]
     B --> C["File graph<br/>imports, edges"]
     C --> D["Language registry"]
-    D --> E["lang/ specs on a shared engine<br/>Python and SQL have their own extractors"]
+    D --> E["lang/&lt;language&gt;/ on a shared engine"]
     E --> F["Shared base<br/>gitread, canon, model, output"]
 ```
 
-*As of restructure step 1, PR 119.* Code computes everything: Trees (the signatures of each file), the import graph and the Forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
+Code computes everything: Trees (the signatures of each file), the import graph and the Forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
 
 **Terms.** A *contract* is the public signatures and types rco extracts from a file (a Tree). The *owning module* is the module that contains a file. *One hop* means the in-repo files a file imports, or the files that import it, and not their imports in turn. *W/T/L* is the count of commits where rco used fewer tokens than reading the files (win), the same number (tie), or more (loss). A *clean* hint from `rco triage` means no changed file and no changed contract is used; a *structural* hint names the contract that changed and the files that need an update. Triage never rebases.
 
@@ -78,18 +82,19 @@ Options, exit codes and examples are in [docs/commands.md](docs/commands.md).
 
 ## Languages and repo types
 
-| Status | Languages and repo types | Savings measured with 0.1.8 |
+| Status | Languages and repo types | Token savings (sha on each row of the matrix) |
 |---|---|---|
-| ✅ shipped | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 58.8% to 86.8%, TS/JS 77.8%, Go 83.4% (26.1% without importers), shell 0%; SQL and PowerShell not measured |
-| 🟡 partial | Rust: 37 of 105 files resolve an import | ripgrep 10.4% |
-| 🔵 on `main`, not released | Java, C#, Kotlin, PHP | not measured in the comparison |
-| 🗓️ planned | Ruby, Swift, C and C++, CSS, COBOL | not measured |
+| ✅ shipped in 0.1.8 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
+| 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
+| 🔵 on `main`, not released | Java, C#, Kotlin, PHP, Ruby, CSS | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1% (the-mill CSS-only 0%) |
+| 🟣 open PR, not on `main` | Swift | Alamofire 56.6% at `14467c9`; not remeasured at the current PR head |
+| 🗓️ not in this ship | C and C++, COBOL | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
 | ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |
 
-A language is partial when, on the repo measured, only a minority of files have an import edge and savings stay thin. Rust is at 35% of files (37 of 105 on ripgrep), 10.4% saved, with half the commits a skip or tie. JavaScript and TypeScript is shipped: 49% of files (300 of 614 on vite) and 77.8% saved, with 0 losses.
+A language is partial when, on the repo measured, only a minority of files have an import edge and savings stay thin. Rust was 35% of files (37 of 105 on ripgrep) on the 0.1.8 run. JavaScript and TypeScript is shipped: 49% of `.ts` files (300 of 614 on vite) on that run, and 77.4% saved at `8730f35`.
 
-Every number is from the [support matrix](docs/support-matrix.md), which says what each one is from. The raw per-repo results are in [the 0.1.8 comparison](docs/baseline/v0.1.8-compare.md).
+Every number is from the [support matrix](docs/support-matrix.md), which says what each one is from. Current pack figures are in [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md). The previous package is in [the 0.1.8 comparison](docs/baseline/v0.1.8-compare.md).
 
 ## How rco is built and maintained
 
@@ -100,7 +105,7 @@ Every number is from the [support matrix](docs/support-matrix.md), which says wh
 
 - **Tests and CI checks.** CI picks jobs by the paths a pull request changes. A pytest suite runs, a build of the wheel is installed and run, the model of the update protocol is checked with SPIN, and a strict hygiene check looks for personal identifiers and secrets. The other CI jobs only report.
 - **One design for every language.** Each language is a package under `lang/` on a shared scanner, and a registry picks the algorithm by repo type and language. A test fails if any other module branches on a language name, and another fails if a module under `lang/` has no test file.
-- **Measured, not asserted.** Savings come from `rco replay` on real history, with losses counted. Since 0.2.0, each new language lands with its own replay on a public repo, recorded in `docs/baseline/`.
+- **Measured, not asserted.** Savings come from `rco replay` on real history, with losses counted. Each new language lands with its own replay on a public repo, recorded in `docs/baseline/`.
 - **Released from a tag.** Each release has a CHANGELOG entry. A `v*` tag must sit on `main`, and the release runs the tests, builds and smoke-tests the wheel, and publishes to PyPI by trusted publishing, with no stored token.
 
 The process and the design behind it are in [docs/design/](docs/design/).
