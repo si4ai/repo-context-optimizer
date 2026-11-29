@@ -63,6 +63,13 @@ def resolve(repo: Path, rev: str) -> str:
 
 
 def ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
+    """The entries at sha. Cached inside memo.scope(); uncached otherwise (card 1373)."""
+    from rco.core import memo
+    key = (str(Path(repo).resolve()), sha)
+    return memo.cached("ls_tree", key, lambda: _ls_tree(repo, sha))
+
+
+def _ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
     out = _git(repo, "ls-tree", "-r", "-z", "--full-tree", sha)
     entries = []
     for rec in out.split(b"\0"):
@@ -75,9 +82,29 @@ def ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
 
 
 def read_blobs(repo: Path, blobs: Iterable[str]) -> dict[str, bytes]:
+    """Bytes for each blob id. Cached per id inside memo.scope() (card 1373)."""
     want = sorted(set(blobs))
     if not want:
         return {}
+    from rco.core import memo
+    if not memo.active():
+        return _read_blobs(repo, want)
+    got: dict[str, bytes] = {}
+    missing: list[str] = []
+    for oid in want:
+        if memo.has("blob", oid):
+            got[oid] = memo.cached("blob", oid, lambda: b"")
+        else:
+            missing.append(oid)
+    if missing:
+        fetched = _read_blobs(repo, missing)
+        for oid, data in fetched.items():
+            memo.store("blob", oid, data)
+            got[oid] = data
+    return got
+
+
+def _read_blobs(repo: Path, want: list[str]) -> dict[str, bytes]:
     out = _git(repo, "cat-file", "--batch", stdin=("\n".join(want) + "\n").encode())
     got: dict[str, bytes] = {}
     i = 0
