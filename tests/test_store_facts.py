@@ -85,6 +85,75 @@ def test_facts_land_in_the_user_cache_not_the_checkout(tmp_path):
     store.close()
 
 
+def test_batch_is_still_write_once(tmp_path):
+    s = FactsStore(tmp_path / "facts.db")
+    vers, blob, path = _vers(), "abc" * 10 + "ghi", "c.py"
+    nodes = (Node(Kind.FILE, "c.py", "c.py"),)
+    other = (Node(Kind.FILE, "c.py", "c.py", attrs=(("x", "1"),)),)
+    with s.batch():
+        s.put(blob, path, vers, False, nodes)
+        s.put(blob, path, vers, False, nodes)
+    with pytest.raises(StoreConflict):
+        with s.batch():
+            s.put(blob, path, vers, False, other)
+    assert s.get(blob, path, vers, False) == nodes
+    s.close()
+
+
+def test_layer_facts_are_write_once(tmp_path):
+    from rco.core.canon import canonical_json
+    s = FactsStore(tmp_path / "facts.db")
+    s.put_layer("tokens", "k", canonical_json(12))
+    s.put_layer("tokens", "k", canonical_json(12))
+    assert int(__import__("json").loads(s.get_layer("tokens", "k"))) == 12
+    with pytest.raises(StoreConflict):
+        s.put_layer("tokens", "k", canonical_json(13))
+    s.close()
+
+
+def test_file_graph_second_call_does_not_recompute(tmp_path, monkeypatch):
+    from rco.core import edges, fixture, imports, gitread
+    repo, sha = fixture.make_repo(tmp_path / "r", {"pkg/a.py": "import pkg.b\n",
+                                                   "pkg/b.py": "x = 1\n",
+                                                   "pkg/__init__.py": ""})
+    sources = {e.path: gitread.read_blobs(repo, [e.blob])[e.blob]
+               for e in gitread.ls_tree(repo, sha) if e.path.endswith(".py")}
+    paths = list(sources)
+    calls = {"n": 0}
+    real = edges.pick
+
+    def counted(lang):
+        impl = real(lang)
+        class Wrap:
+            def __getattr__(self, name):
+                return getattr(impl, name)
+            def file_edges(self, path, data, f, local=False):
+                calls["n"] += 1
+                return impl.file_edges(path, data, f, local)
+        return Wrap()
+
+    monkeypatch.setattr(edges, "pick", counted)
+    first = imports.file_graph(paths, sources)
+    after = calls["n"]
+    assert after >= 1
+    second = imports.file_graph(paths, sources)
+    assert calls["n"] == after
+    assert first == second
+
+
+def test_estimate_tokens_hits_the_store():
+    from rco.core.forest_model import estimate_tokens
+    from rco.store.facts import active, scope
+    text = "hello token cache " * 50
+    with scope():
+        a = estimate_tokens(text)
+        store = active()
+        rows = store._db.execute("SELECT count(*) FROM layer_facts WHERE kind='tokens'").fetchone()
+        assert rows[0] >= 1
+        b = estimate_tokens(text)
+    assert a == b
+
+
 def test_get_keys_on_path_and_versions(tmp_path):
     s = FactsStore(tmp_path / "facts.db")
     vers, blob = _vers(), "abc" * 10 + "123"
@@ -160,3 +229,126 @@ def test_an_unusable_cache_runs_without_it(tmp_path, monkeypatch, capsys, case):
         from rco import cli
         assert cli.main([*cmd, "--repo", str(repo)]) in (0, 2)
         assert "internal error" not in capsys.readouterr().err
+
+
+_HOLDER = r"""
+import sqlite3, sys, time
+from rco.store.facts import FactsStore
+from rco import extract
+from rco.core.model import Kind, Node
+db, mode, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])
+if mode == "batch":
+    s = FactsStore(db)
+    with s.batch():
+        s.put("f" * 40, "held.py", extract.versions(), False, (Node(Kind.FILE, "held.py", "held.py"),))
+        print("ready", flush=True)
+        time.sleep(secs)
+    s.close()
+else:
+    c = sqlite3.connect(db, isolation_level=None)
+    c.execute("BEGIN IMMEDIATE")
+    print("ready", flush=True)
+    time.sleep(secs)
+    c.execute("ROLLBACK")
+"""
+
+
+def _hold(db, mode, secs):
+    """Start another process that holds db (a batch, or a raw write lock) for secs."""
+    import subprocess
+    import sys
+    import rco
+    env = dict(os.environ, PYTHONPATH=str(Path(rco.__file__).resolve().parents[1]))
+    p = subprocess.Popen([sys.executable, "-c", _HOLDER, str(db), mode, str(secs)],
+                         stdout=subprocess.PIPE, text=True, env=env)
+    assert p.stdout.readline().strip() == "ready"
+    return p
+
+
+def _small_repo(tmp_path):
+    return fixture.make_repo(tmp_path / "r", {
+        "pkg/__init__.py": "",
+        "pkg/a.py": "def run() -> int:\n    return 1\n",
+        "pkg/b.py": "from pkg.a import run\n\n\ndef main() -> int:\n    return run()\n",
+    })
+
+
+def test_a_batch_in_another_process_does_not_block_this_one(tmp_path):
+    from rco.store.facts import scope
+    db = Path(os.environ["RCO_FACTS_DB"])
+    FactsStore(db).close()
+    repo, sha = _small_repo(tmp_path)
+    holder = _hold(db, "batch", 3)
+    try:
+        s = FactsStore(db, timeout=0.5)
+        with scope(s):
+            got = build.build_map(repo, sha)
+        assert s.usable  # wrote its own facts without waiting for the other batch
+        entries = {e.path: e for e in gitread.ls_tree(repo, sha)}
+        assert s.get(entries["pkg/a.py"].blob, "pkg/a.py", _vers(), False) is not None
+        s.close()
+    finally:
+        assert holder.wait(timeout=30) == 0
+    with scope(FactsStore(tmp_path / "fresh.db")):
+        assert got == build.build_map(repo, sha)
+    s = FactsStore(db)
+    assert s.get("f" * 40, "held.py", _vers(), False) is not None  # the batch landed on exit
+    s.close()
+
+
+def test_a_write_lock_held_too_long_runs_without_the_cache(tmp_path, monkeypatch, capsys):
+    from rco import cli
+    from rco.store import facts
+    repo, sha = _small_repo(tmp_path)
+    assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+    want = capsys.readouterr().out
+    db = tmp_path / "locked.db"
+    FactsStore(db).close()
+    monkeypatch.setenv("RCO_FACTS_DB", str(db))
+    monkeypatch.setattr(facts, "open_facts_store",
+                        lambda: FactsStore(facts.default_path(), timeout=0.3))
+    holder = _hold(db, "lock", 5)
+    try:
+        assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+        got = capsys.readouterr()
+    finally:
+        assert holder.wait(timeout=30) == 0
+    assert got.out == want
+    assert "facts cache" in got.err and "internal error" not in got.err
+
+
+def test_a_failed_batch_writes_nothing(tmp_path):
+    s = FactsStore(tmp_path / "facts.db")
+    vers, blob = _vers(), "abc" * 10 + "999"
+    nodes = (Node(Kind.FILE, "d.py", "d.py"),)
+    with pytest.raises(RuntimeError):
+        with s.batch():
+            s.put(blob, "d.py", vers, False, nodes)
+            assert s.get(blob, "d.py", vers, False) == nodes  # a batch sees its own puts
+            raise RuntimeError("stop")
+    assert s.get(blob, "d.py", vers, False) is None
+    s.close()
+
+
+def test_layer_keys_see_every_input():
+    """Warm layer facts match cold ones when only one key input differs."""
+    from rco.core import edges
+    from rco.core.forest_model import estimate_tokens
+    from rco.prose import derive
+    from rco.store.facts import scope
+    data = b"import pkg.b\n"
+    with_b = {"pkg/__init__.py": b"", "pkg/a.py": data, "pkg/b.py": b"x = 1\n"}
+    no_b = {"pkg/__init__.py": b"", "pkg/a.py": data, "pkg/c.py": b"x = 1\n"}
+    f_with, f_without = (edges.repo_facts(frozenset(s), s) for s in (with_b, no_b))
+    cold_edges = [edges.file_edges("pkg/a.py", data, f) for f in (f_with, f_without)]
+    assert cold_edges[0] != cold_edges[1]  # same file bytes, other repo facts
+    one = b"def f():\n    g()\n"
+    two = b"def h():\n    k(1)\n"
+    cold_calls = [derive._py_call_facts("m.py", d) for d in (one, two)]
+    assert cold_calls[0] != cold_calls[1]  # same path, other bytes
+    texts = ("ab" * 60, "a b " * 30)  # same length, other text
+    cold_tokens = [estimate_tokens(t) for t in texts]
+    with scope():
+        assert [edges.file_edges("pkg/a.py", data, f) for f in (f_with, f_without)] == cold_edges
+        assert [derive._py_call_facts("m.py", d) for d in (one, two)] == cold_calls
+        assert [estimate_tokens(t) for t in texts] == cold_tokens
