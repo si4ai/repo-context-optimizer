@@ -252,6 +252,7 @@ job
 join
 json
 july
+jun
 june
 keep
 keeps
@@ -324,6 +325,7 @@ northwind
 not
 note
 notes
+nov
 november
 now
 null
