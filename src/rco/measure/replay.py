@@ -59,6 +59,7 @@ def assumptions(tokenizer: str, is_estimate: bool) -> list[str]:
         "with rco: the rco pack for the changed files plus the changed files, "
         "which the agent still opens to edit; the pack outlines only the files "
         "they import, so each changed file is counted once",
+        "the pack's call-site lines compare the changed files with the commit's parent",
         "when the pack skips (nothing worth outlining), nothing is sent: "
         "with rco equals without rco for that commit",
         "oracle: the pack targets exactly the files the commit changed; "
@@ -158,16 +159,17 @@ def _median(xs: list[int]) -> float | int:
     return int(m) if float(m).is_integer() else m
 
 
-def _pack_at(repo: Path, sha: str, changed: list[str], budget: int):
+def _pack_at(repo: Path, sha: str, changed: list[str], budget: int, base: str | None = None):
     from rco.core.pack import NOOP_NOTES, pack, pack_markdown
-    p = pack(repo, sha, changed, budget, as_if_head=True)
+    p = pack(repo, sha, changed, budget, as_if_head=True, base=base)
     skipped = any(n in p.notes for n in NOOP_NOTES)
     return p, pack_markdown(p, " ".join(changed)), skipped
 
 
-def pack_text_at(repo: Path, sha: str, changed: list[str], budget: int) -> str:
-    """The pack text replay counts for these changed files at sha."""
-    return _pack_at(repo, sha, changed, budget)[1]
+def pack_text_at(repo: Path, sha: str, changed: list[str], budget: int,
+                 base: str | None = None) -> str:
+    """The pack text replay counts for these changed files at sha (base: the commit's parent)."""
+    return _pack_at(repo, sha, changed, budget, base)[1]
 
 
 def _one(repo: Path, sha: str, parent: str, budget: int,
@@ -240,7 +242,7 @@ def _one(repo: Path, sha: str, parent: str, budget: int,
 
     changed_tokens, imported_tokens = count(text(changed)), count(text(imported))
     importer_tokens = count(text(importers))
-    p, pack_text, skipped = _pack_at(repo, sha, changed, budget)
+    p, pack_text, skipped = _pack_at(repo, sha, changed, budget, parent)  # card 1360
     in_pack = {n.path for t in p.trees for n in t.nodes}
     pack_tokens = 0 if skipped else count(pack_text)
     without, with_ = arms(
