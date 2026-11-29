@@ -332,6 +332,54 @@ def test_leftover_budget_keeps_hops_that_fit(tmp_path):
             hits += 1
     assert hits or full.used  # walk ran
 
+
+def test_hop_lines_are_restored_last_cut_first(tmp_path):
+    """Card 1357: leftover hop lines come back last cut first."""
+    fns = "\n\n".join(
+        f"def f{i:02d}(x: int) -> int:\n"
+        f"    \"\"\"fn {i:02d} does work with a slightly longer docstring.\"\"\"\n"
+        f"    return x + {i}\n"
+        for i in range(4)
+    )
+    files = {
+        "app/__init__.py": "",
+        "app/main.py": "from lib.big import f00\n\n\ndef run() -> int:\n    return f00(1)\n",
+        "lib/__init__.py": "",
+        "lib/big.py": fns,
+    }
+    for name in ("aa", "bb", "cc"):
+        files[f"{name}/__init__.py"] = ""
+        files[f"{name}/u.py"] = (
+            f"from app.main import run\n\n\ndef g_{name}() -> int:\n    return run()\n"
+        )
+    repo, sha = fixture.make_repo(tmp_path / "hop_order", files)
+    paths = ["app/main.py"]
+    full = pack(repo, sha, paths, 10 ** 6, fit_to_imports=False)
+    owners = {"app"}
+    neighbors = {e.id for e in full.forest} - owners
+    assert len(neighbors) >= 2 and not full.hop
+    last_only = False
+    first_only = False
+    for budget in range(MIN_BUDGET, full.used + 1):
+        p = pack(repo, sha, paths, budget, fit_to_imports=False)
+        cut = [t[7:] for t in p.trimmed
+               if t.startswith("forest:") and t[7:] in neighbors]
+        hops = {h.id for h in p.hop}
+        if len(cut) < 2:
+            continue
+        first, last = cut[0], cut[-1]
+        if last in hops and first not in hops:
+            last_only = True
+            break
+        if first in hops and last not in hops:
+            first_only = True
+    assert last_only, (
+        "expected a budget where the last-cut hop is restored "
+        "and the first-cut hop is not"
+    )
+    assert not first_only
+
+
 def test_pack_unmatched_for_warns_and_keeps_stdout(tmp_path, capsys):
     repo, _ = _repo(tmp_path)
     plain = cli.main(["pack", "--repo", str(repo)])
