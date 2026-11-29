@@ -4,10 +4,9 @@ The rule: src/rco/<dir>/<name>.py is tested in tests/<dir>/test_<name>.py.
 More tests may sit in tests/<dir>/test_<name>_<topic>.py, but a topic file
 never stands in for test_<name>.py, and it does not count for a shorter
 stem when that full name is itself a module in the same package
-(test_forest_model.py covers forest_model.py, not forest.py). A language
-package's __init__.py (its LANGUAGE spec) is tested in
-tests/<dir>/test_language.py; an __init__.py that holds only a docstring
-needs no test. Every package and module directly under src/rco is in
+(test_forest_model.py covers forest_model.py, not forest.py). A language package's __init__.py is tested in tests/<dir>/test_language.py
+when it holds the LANGUAGE spec; an __init__.py that holds only a docstring
+needs no test (the spec lives in rco.registry). Every package and module directly under src/rco is in
 MIRRORED or TOP_LEVEL, or in UNMIRRORED with the reason. EXEMPT names a
 module with no tests of its own, and why.
 """

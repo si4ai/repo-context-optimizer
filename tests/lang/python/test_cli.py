@@ -244,3 +244,48 @@ def test_golden(tmp_path):
     if os.environ.get("RCO_REGEN") == "1":
         golden.write_bytes(got)
     assert got == golden.read_bytes()
+
+
+def test_a_command_subclass_gets_its_flags_and_the_shared_ones():
+    src = (
+        "from pathlib import Path\nimport argparse  # ArgumentParser\n"
+        "class Pack(Command):\n"
+        "    name = 'pack'\n"
+        "    help = 'the pack'\n"
+        "    def add_arguments(self, k):\n"
+        "        k.add_argument('sha', nargs='?', default='HEAD')\n"
+        "        k.add_argument('--budget', type=int)\n"
+        "class Quiet(ReportCommand):\n"
+        "    name = 'metrics check'\n"
+        "    help = 'check the file'\n"
+        "    shared = False\n"
+        "    def add_arguments(self, ck):\n"
+        "        ck.add_argument('file')\n"
+    )
+    tree = _by_name(EX.extract(SourceFile("commands/pack.py", "0" * 40, src.encode())))
+    assert sorted(tree) == ["rco metrics check", "rco pack"]
+    pack = _by_name(tree["rco pack"].children)
+    assert tree["rco pack"].doc == "the pack"
+    assert {"sha", "--budget", "--repo", "--format", "--out"} <= set(pack)
+    assert pack["--out"].sig == "type=Path" and dict(pack["--out"].attrs) == {"default": "None"}
+    quiet = _by_name(tree["rco metrics check"].children)
+    assert set(quiet) == {"file"}
+
+
+def test_shared_flags_match_command_add_shared():
+    from rco.commands.common import Command
+    class X(Command):
+        name = "x"
+        help = "demo"
+        def add_arguments(self, p):
+            pass
+    live = _live(X().parser())
+    nodes = EX.extract(SourceFile("commands/x.py", "0" * 40, (
+        "import argparse  # ArgumentParser\n"
+        "class X(Command):\n"
+        "    name = 'x'\n"
+        "    help = 'demo'\n"
+        "    def add_arguments(self, p):\n"
+        "        pass\n"
+    ).encode()))
+    _assert_parity(X().parser(), nodes)

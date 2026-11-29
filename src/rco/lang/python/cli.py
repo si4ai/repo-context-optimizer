@@ -9,7 +9,10 @@ Every command, the root and each subcommand, is one top-level COMMAND node
 named by its full path (`rco diff`); its options and positionals are FLAG
 children. A command or flag name that is not a literal (an unknown registry,
 a computed name) appears as `{expr}` and sets `dynamic=1` on its COMMAND.
-A file that never names `ArgumentParser` yields no nodes.
+A file that never names `ArgumentParser` yields no nodes. A Command or
+ReportCommand subclass (rco.commands.common) is a command named `rco {name}`:
+add_arguments fills its flags, and add_shared supplies --repo, --format and
+--out unless shared is False.
 """
 from __future__ import annotations
 
@@ -204,6 +207,9 @@ class _Interp:
                 if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     self.call_fn(_Fn(st, self.module), [], {}, entry=True)
                 elif isinstance(st, ast.ClassDef):
+                    if self._command_kind(st):
+                        self.bind_command_class(st)
+                        continue
                     for m in st.body:
                         if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                             self.call_fn(_Fn(m, self.module), [], {}, entry=True)
@@ -211,6 +217,58 @@ class _Interp:
             for c in self.cmds.values():
                 c.dynamic = True
         return self.nodes()
+
+    @staticmethod
+    def _command_kind(st: ast.ClassDef) -> str:
+        """'Command' or 'ReportCommand' if this class is one, else ''."""
+        for b in st.bases:
+            name = getattr(b, "id", getattr(b, "attr", ""))
+            if name in ("Command", "ReportCommand"):
+                return name
+        return ""
+
+    def bind_command_class(self, st: ast.ClassDef) -> None:
+        """A Command subclass: one parser named rco {name}, its flags, then the shared ones."""
+        if st.name in ("Command", "ReportCommand"):
+            return
+        fields: dict[str, object] = {}
+        methods: dict[str, ast.FunctionDef] = {}
+        for m in st.body:
+            if isinstance(m, ast.Assign) and len(m.targets) == 1 and isinstance(m.targets[0], ast.Name):
+                fields[m.targets[0].id] = self.ev(m.value, self.module)
+            elif isinstance(m, ast.AnnAssign) and isinstance(m.target, ast.Name) and m.value is not None:
+                fields[m.target.id] = self.ev(m.value, self.module)
+            elif isinstance(m, ast.FunctionDef):
+                methods[m.name] = m
+        cmd_name = fields.get("name")
+        if not isinstance(cmd_name, str) or not cmd_name:
+            return
+        prog = f"rco {cmd_name}"
+        c = self.cmd(prog)
+        help_ = fields.get("help")
+        if isinstance(help_, str):
+            c.doc = c.doc or help_.split("\n", 1)[0]
+        if prog not in self.roots:
+            self.roots.append(prog)
+        parser = _P(prog)
+        if "add_arguments" in methods:
+            self.call_fn(_Fn(methods["add_arguments"], self.module), [U, parser], {})
+        shared = fields.get("shared", True)
+        if "add_shared" in methods:
+            self.call_fn(_Fn(methods["add_shared"], self.module), [U, parser], {})
+        elif shared is True:
+            self._default_shared(parser)
+
+    def _default_shared(self, p: _P) -> None:
+        """The flags Command.add_shared adds; kept in lockstep by tests/lang/python/test_cli.py."""
+        c = self.cmd(p.path)
+        c.flags.append(Node(Kind.FLAG, "--repo", sig="",
+                            doc="git repository (default: .)", attrs=(("default", "'.'"),)))
+        c.flags.append(Node(Kind.FLAG, "--format", sig='choices=["markdown","json"]',
+                            doc="output format (default: markdown)",
+                            attrs=(("default", "'markdown'"),)))
+        c.flags.append(Node(Kind.FLAG, "--out", sig="type=Path",
+                            doc="write the report to FILE", attrs=(("default", "None"),)))
 
     def nodes(self) -> list[Node]:
         out: list[Node] = []
