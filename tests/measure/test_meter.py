@@ -1,10 +1,8 @@
 """card 1359: without-rco counts importers of a changed public signature."""
-from rco import cli
 from rco.core import fixture
 from rco.measure import metrics
 from rco.measure.meter import (call_site_in_pack, call_sites, changed_names, interface_changed,
                                merge_graphs, public_contract, read_set)
-from rco.core.output import Exit
 
 
 LIB_V1 = "def add(a: int, b: int) -> int:\n    return a + b\n"
@@ -120,12 +118,10 @@ def test_measure_and_replay_agree_on_a_signature_change(tmp_path):
     fixture.commit(repo, {"pkg/lib.py": LIB_SIG})
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    pack = tmp_path / "pack.md"
-    assert cli.main(["pack", head, "--repo", str(repo), "--for", "pkg/lib.py",
-                     "--out", str(pack)]) == Exit.OK
-    pack_text = pack.read_text()
     name, count = metrics.counter()
     from rco.measure import replay as replay_mod
+    # card 1360: replay's pack compares with the commit's parent, so measure gets that pack
+    pack_text = replay_mod.pack_text_at(repo, head, ["pkg/lib.py"], 12000, base=parent)
     doc = metrics.write_metrics(repo, parent, head, 1, pack_text, 12000, count, name)
     recs = replay_mod.replay(repo, last=1, budget=12000, max_files=200,
                              count=count, tokenizer=name)
