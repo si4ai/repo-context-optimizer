@@ -20,3 +20,14 @@ def test_fixtures_and_goldens_are_lf():
     for rel in paths:
         data = (ROOT / rel).read_bytes()
         assert b"\r" not in data, rel
+
+
+def test_gitattributes_only_change_selects_pytest():
+    """Card 1361: a PR that changes only .gitattributes still runs this file."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from ci.test_select import load_map, select_jobs
+
+    rules, jobs = load_map(ROOT / "ci" / "test-select.toml")
+    assert "pytest" in jobs
+    assert select_jobs([".gitattributes"], rules) == {"pytest"}
