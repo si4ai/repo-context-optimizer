@@ -249,6 +249,7 @@ def test_golden(tmp_path):
 def test_a_command_subclass_gets_its_flags_and_the_shared_ones():
     src = (
         "from pathlib import Path\nimport argparse  # ArgumentParser\n"
+        "from rco.commands.common import Command, ReportCommand\n"
         "class Pack(Command):\n"
         "    name = 'pack'\n"
         "    help = 'the pack'\n"
@@ -282,6 +283,7 @@ def test_shared_flags_match_command_add_shared():
     live = _live(X().parser())
     nodes = EX.extract(SourceFile("commands/x.py", "0" * 40, (
         "import argparse  # ArgumentParser\n"
+        "from rco.commands.common import Command\n"
         "class X(Command):\n"
         "    name = 'x'\n"
         "    help = 'demo'\n"
@@ -289,3 +291,30 @@ def test_shared_flags_match_command_add_shared():
         "        pass\n"
     ).encode()))
     _assert_parity(X().parser(), nodes)
+
+
+def test_a_command_subclass_from_another_module_is_not_rco_name():
+    src = (
+        "import argparse\n"
+        "class Command:\n"
+        "    pass\n"
+        "class Build(Command):\n"
+        "    name = \"build\"\n"
+        "    def add_arguments(self, p):\n"
+        "        p.add_argument(\"--fast\", action=\"store_true\")\n"
+        "p = argparse.ArgumentParser(prog=\"mytool\")\n"
+        "s = p.add_subparsers()\n"
+        "b = s.add_parser(\"build\")\n"
+        "b.add_argument(\"--fast\", action=\"store_true\")\n"
+    )
+    tree = _by_name(EX.extract(SourceFile("app.py", "0" * 40, src.encode())))
+    assert "rco build" not in tree
+    assert "mytool build" in tree
+    assert {n.name for n in tree["mytool build"].children} == {"--fast"}
+
+
+def test_command_base_parser_is_not_a_dynamic_rco_command():
+    src = Path("src/rco/commands/common.py").read_bytes()
+    nodes = EX.extract(SourceFile("src/rco/commands/common.py", "0" * 40, src))
+    names = [n.name for n in nodes if n.kind is Kind.COMMAND]
+    assert not any("self.name" in n for n in names)
