@@ -10,6 +10,7 @@ what its rule reads.
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import PurePosixPath
 from typing import Mapping
 
@@ -34,7 +35,8 @@ def repo_facts(paths: frozenset[str], sources: Mapping[str, bytes]) -> RepoFacts
     return RepoFacts(frozenset(paths), **fields)
 
 
-def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
+def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False,
+               digest: str | None = None) -> tuple[str, ...]:
     """In-repo paths a file imports, sorted, itself excluded; () for a file in no language.
 
     local also tries an unresolved import against the file's own directory,
@@ -43,4 +45,37 @@ def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False) -> tup
     lang = lang_of(path)
     if not lang:
         return ()
-    return pick(lang).file_edges(path, data, f, local)
+    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    def compute() -> list[str]:
+        return list(pick(lang).file_edges(path, data, f, local))
+    store = facts_active()
+    if store is None:
+        return tuple(compute())
+    import hashlib
+    if digest is None:
+        digest = facts_digest(f)
+    key = layer_key("file_edges", path, hashlib.sha256(data).hexdigest(), int(local),
+                    digest, list(edges_versions()))
+    return tuple(cached_layer("file_edges", key, compute))
+
+
+def edges_versions() -> tuple[tuple[str, str], ...]:
+    """Sorted (name, version) of every extractor the edge rules sit beside."""
+    from rco import extract
+    return extract.versions()
+
+
+def _jsonable(obj: object) -> object:
+    if isinstance(obj, dict):
+        return {str(k): _jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_jsonable(v) for v in obj]
+    if isinstance(obj, (set, frozenset)):
+        return sorted((_jsonable(v) for v in obj), key=lambda x: repr(x))
+    return obj
+
+
+def facts_digest(f: RepoFacts) -> str:
+    """A content hash of the repo-wide facts the edge rules read."""
+    from rco.store.facts import layer_key
+    return layer_key("repo_facts", _jsonable(asdict(f)))

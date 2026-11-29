@@ -54,6 +54,15 @@
 
 ### changed
 
+- pack caches the import graph, call index, refs and token counts in the
+  same user-cache store as per-file extract facts, keyed on the content
+  of their inputs and a version (card 1373 step 3). a cold fill of the
+  store uses one sqlite transaction, not one commit per file. leftover
+  uncached files are parsed by a coordinator; worker count follows how
+  many files are not yet stored, and drops to none when the store is
+  warm. `RCO_WORKERS` sets 1, 4 or 8 workers (0 or 1 means in-process).
+  pack and replay stay byte-identical at 1, 4 and 8 workers.
+
 - per-file extract facts are cached in a SQLite file in the user cache
   directory, keyed on blob sha, path and extractor versions (card 1373
   step 2). `build_map` (and so pack, tree, check, update and the other

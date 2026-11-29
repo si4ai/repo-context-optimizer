@@ -83,3 +83,72 @@ def test_facts_land_in_the_user_cache_not_the_checkout(tmp_path):
     hit = store.get(entries["a.py"].blob, "a.py", _vers(), False)
     assert hit is not None and hit[0].path == "a.py"
     store.close()
+
+
+def test_batch_is_still_write_once(tmp_path):
+    s = FactsStore(tmp_path / "facts.db")
+    vers, blob, path = _vers(), "abc" * 10 + "ghi", "c.py"
+    nodes = (Node(Kind.FILE, "c.py", "c.py"),)
+    other = (Node(Kind.FILE, "c.py", "c.py", attrs=(("x", "1"),)),)
+    with s.batch():
+        s.put(blob, path, vers, False, nodes)
+        s.put(blob, path, vers, False, nodes)
+    with pytest.raises(StoreConflict):
+        with s.batch():
+            s.put(blob, path, vers, False, other)
+    assert s.get(blob, path, vers, False) == nodes
+    s.close()
+
+
+def test_layer_facts_are_write_once(tmp_path):
+    from rco.core.canon import canonical_json
+    s = FactsStore(tmp_path / "facts.db")
+    s.put_layer("tokens", "k", canonical_json(12))
+    s.put_layer("tokens", "k", canonical_json(12))
+    assert int(__import__("json").loads(s.get_layer("tokens", "k"))) == 12
+    with pytest.raises(StoreConflict):
+        s.put_layer("tokens", "k", canonical_json(13))
+    s.close()
+
+
+def test_file_graph_second_call_does_not_recompute(tmp_path, monkeypatch):
+    from rco.core import edges, fixture, imports, gitread
+    repo, sha = fixture.make_repo(tmp_path / "r", {"pkg/a.py": "import pkg.b\n",
+                                                   "pkg/b.py": "x = 1\n",
+                                                   "pkg/__init__.py": ""})
+    sources = {e.path: gitread.read_blobs(repo, [e.blob])[e.blob]
+               for e in gitread.ls_tree(repo, sha) if e.path.endswith(".py")}
+    paths = list(sources)
+    calls = {"n": 0}
+    real = edges.pick
+
+    def counted(lang):
+        impl = real(lang)
+        class Wrap:
+            def __getattr__(self, name):
+                return getattr(impl, name)
+            def file_edges(self, path, data, f, local=False):
+                calls["n"] += 1
+                return impl.file_edges(path, data, f, local)
+        return Wrap()
+
+    monkeypatch.setattr(edges, "pick", counted)
+    first = imports.file_graph(paths, sources)
+    after = calls["n"]
+    assert after >= 1
+    second = imports.file_graph(paths, sources)
+    assert calls["n"] == after
+    assert first == second
+
+
+def test_estimate_tokens_hits_the_store():
+    from rco.core.forest_model import estimate_tokens
+    from rco.store.facts import active, scope
+    text = "hello token cache " * 50
+    with scope():
+        a = estimate_tokens(text)
+        store = active()
+        rows = store._db.execute("SELECT count(*) FROM layer_facts WHERE kind='tokens'").fetchone()
+        assert rows[0] >= 1
+        b = estimate_tokens(text)
+    assert a == b

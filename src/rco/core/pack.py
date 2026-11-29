@@ -345,6 +345,10 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     if not memo.active():
         with memo.scope():
             return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
     m = _map_from_store(store, sha) if store is not None else None
     notes: list[str] = []
     source = "store"
