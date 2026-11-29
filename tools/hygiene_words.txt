@@ -955,3 +955,5 @@ leaner
 spec
 # card 1378
 minor
+# restack merge commits
+restack
