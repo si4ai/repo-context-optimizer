@@ -48,6 +48,22 @@
 
 ### fixed
 
+- `rco pack --for` no longer skips or over-trims the outline at a small
+  budget: when half the imported tokens is under 128, it packs at the
+  minimum budget of 128 instead of a one-line no-op, owner Forest lines
+  are cut before imported signatures, and a tight budget cuts the last
+  descendant of a tree node rather than the whole node, so the closest
+  signatures still fit (card 1384)
+- `rco pack --for` follows same-folder imports: an absolute import of a
+  sibling file (a script-style `import helper` beside the importer, or
+  `import sibling` inside a package) is outlined the same way a dotted
+  package import is (card 1385)
+- `rco pack` on the current HEAD includes uncommitted working-tree edits
+  (tracked changes plus untracked files that are not ignored) via a
+  worktree snapshot, so a mid-change pack outlines the code the agent is
+  editing; a pack of an older SHA is unchanged. Prose from the store is
+  still attached for unchanged modules (card 1382)
+
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)

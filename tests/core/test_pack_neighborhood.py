@@ -36,7 +36,7 @@ def test_without_for_keeps_the_full_forest(tmp_path):
     assert {f"m{i:03d}" for i in range(N)} <= {e.id for e in p.forest}
 
 
-def test_neighbor_lines_cut_before_trees_and_owner_last(tmp_path):
+def test_neighbor_lines_cut_before_owners_and_trees(tmp_path):
     repo, sha = _repo(tmp_path)
     full = pack(repo, sha, ["focus/f.py"], 10 ** 6, fit_to_imports=False)
     seen_node_cut = False
@@ -47,10 +47,11 @@ def test_neighbor_lines_cut_before_trees_and_owner_last(tmp_path):
         kinds = ["owner" if t == "forest:focus" else t.split(":", 1)[0] for t in cuts]
         if "node" in kinds:
             seen_node_cut = True
+            first_node = kinds.index("node")
             # every neighbor Forest line went before the first Tree node
-            assert {"forest:m001", "forest:m002", "forest:m003"} <= set(cuts[:kinds.index("node")])
-        if "owner" in kinds:
-            assert not p.trees  # the owner's line goes last
+            assert {"forest:m001", "forest:m002", "forest:m003"} <= set(cuts[:first_node])
+            # the owner Forest line also went before the first Tree node
+            assert "forest:focus" in cuts[:first_node]
     assert seen_node_cut
 
 
@@ -65,9 +66,9 @@ def test_neighbor_lines_cut_in_reverse_hop_order(tmp_path):
         assert cuts == ["forest:m003", "forest:m002", "forest:m001"][:len(cuts)]
 
 
-def test_empty_owner_line_still_goes_last(tmp_path):
-    # README: "the owning modules' Forest lines go last", even an owner whose
-    # line counts as empty (layer 0, no edges, nothing owned, no prose)
+def test_empty_owner_line_is_cut_before_trees(tmp_path):
+    # an owner whose line counts as empty (layer 0, no edges, nothing owned,
+    # no prose) is still cut before imported Tree nodes
     repo, sha = _repo(tmp_path)
     sha = fixture.commit(repo, {"lone/__init__.py": "", "lone/x.py": "X = 1\n"})
     paths = ["focus/f.py", "lone/x.py"]
@@ -76,8 +77,10 @@ def test_empty_owner_line_still_goes_last(tmp_path):
     seen_node_cut = False
     for budget in range(MIN_BUDGET, full.used + 1, 16):
         p = pack(repo, sha, paths, budget, fit_to_imports=False)
-        if any(t.startswith("node:") for t in p.trimmed):
+        cuts = list(p.trimmed)
+        node_i = next((i for i, t in enumerate(cuts) if t.startswith("node:")), None)
+        if node_i is not None:
             seen_node_cut = True
-        if "forest:lone" in p.trimmed or "forest:focus" in p.trimmed:
-            assert not p.trees  # no owner line goes before the last Tree node
+            # both owners go before the first Tree node
+            assert "forest:lone" in cuts[:node_i] and "forest:focus" in cuts[:node_i]
     assert seen_node_cut

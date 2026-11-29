@@ -10,7 +10,7 @@ import pytest
 from rco import cli
 from rco.core import build, canon, fixture
 from rco.core.forest_model import Prose, ProseSource, estimate_tokens, pack_from_obj, pack_to_obj
-from rco.core.model import node_key
+from rco.core.model import node_key, walk
 from rco.core.output import Exit, UsageError
 from rco.core.pack import MIN_BUDGET, pack, pack_markdown
 from rco.store import IndexRow, MemoryStore, NodeKind
@@ -107,11 +107,9 @@ def test_never_over_budget_and_every_cut_named(tmp_path, case):
         assert p.used == estimate_tokens(text)
         full_p = pack(repo, sha, full[:2], 10**6, fit_to_imports=False)
         kept = ({f"hop:{h.id}" for h in p.hop} | {f"forest:{e.id}" for e in p.forest}
-                | {f"node:{t.module}|{node_key(n.path, n.name, n.kind)}" for t in p.trees
-                   for n in t.nodes})
+                | {f"node:{t.module}|{k}" for t in p.trees for k, _ in walk(t)})
         everything = ({f"forest:{e.id}" for e in full_p.forest}
-                      | {f"node:{t.module}|{node_key(n.path, n.name, n.kind)}"
-                         for t in full_p.trees for n in t.nodes})
+                      | {f"node:{t.module}|{k}" for t in full_p.trees for k, _ in walk(t)})
         # card 1347: a hop line stands in for a trimmed Forest line, so hop:id
         # in kept is covered by forest:id in everything / trimmed
         adjusted = set(p.trimmed)
@@ -138,10 +136,10 @@ def test_cut_order_hop_then_nodes_then_forest(tmp_path):
         owners = {"src/app", "src/app/core"}
         kinds = ["owner" if t.startswith("forest:") and t[7:] in owners else t.split(":", 1)[0]
                  for t in p.trimmed]
-        # card 1347: hop lines start empty, so first cuts are neighbor Forest
-        # lines, then Tree nodes, then owners; a hop cut only appears after
-        # that hop line was put back
-        assert kinds == sorted(kinds, key=["hop", "forest", "node", "owner"].index), (budget, kinds)
+        # hop lines start empty, so first cuts are neighbor Forest lines,
+        # then owners, then Tree nodes; a hop cut only appears after that
+        # hop line was put back
+        assert kinds == sorted(kinds, key=["hop", "forest", "owner", "node"].index), (budget, kinds)
         seen |= set(kinds)
     assert "node" in seen and "forest" in seen
 
@@ -334,6 +332,54 @@ def test_leftover_budget_keeps_hops_that_fit(tmp_path):
             hits += 1
     assert hits or full.used  # walk ran
 
+
+def test_hop_lines_are_restored_last_cut_first(tmp_path):
+    """Card 1357: leftover hop lines come back last cut first."""
+    fns = "\n\n".join(
+        f"def f{i:02d}(x: int) -> int:\n"
+        f"    \"\"\"fn {i:02d} does work with a slightly longer docstring.\"\"\"\n"
+        f"    return x + {i}\n"
+        for i in range(4)
+    )
+    files = {
+        "app/__init__.py": "",
+        "app/main.py": "from lib.big import f00\n\n\ndef run() -> int:\n    return f00(1)\n",
+        "lib/__init__.py": "",
+        "lib/big.py": fns,
+    }
+    for name in ("aa", "bb", "cc"):
+        files[f"{name}/__init__.py"] = ""
+        files[f"{name}/u.py"] = (
+            f"from app.main import run\n\n\ndef g_{name}() -> int:\n    return run()\n"
+        )
+    repo, sha = fixture.make_repo(tmp_path / "hop_order", files)
+    paths = ["app/main.py"]
+    full = pack(repo, sha, paths, 10 ** 6, fit_to_imports=False)
+    owners = {"app"}
+    neighbors = {e.id for e in full.forest} - owners
+    assert len(neighbors) >= 2 and not full.hop
+    last_only = False
+    first_only = False
+    for budget in range(MIN_BUDGET, full.used + 1):
+        p = pack(repo, sha, paths, budget, fit_to_imports=False)
+        cut = [t[7:] for t in p.trimmed
+               if t.startswith("forest:") and t[7:] in neighbors]
+        hops = {h.id for h in p.hop}
+        if len(cut) < 2:
+            continue
+        first, last = cut[0], cut[-1]
+        if last in hops and first not in hops:
+            last_only = True
+            break
+        if first in hops and last not in hops:
+            first_only = True
+    assert last_only, (
+        "expected a budget where the last-cut hop is restored "
+        "and the first-cut hop is not"
+    )
+    assert not first_only
+
+
 def test_pack_unmatched_for_warns_and_keeps_stdout(tmp_path, capsys):
     repo, _ = _repo(tmp_path)
     plain = cli.main(["pack", "--repo", str(repo)])
@@ -371,7 +417,10 @@ def test_backslash_for_paths_match_forward_slash(tmp_path, capsys):
         want = capsys.readouterr()
         assert cli.main([cmd, "--repo", str(repo), "--format", "json", "--for", back]) == Exit.OK
         got = capsys.readouterr()
-        assert "no module owns" not in got.err and want.err == got.err
+        # the --for label can change used by a token, which is also in stderr
+        def _err(s: str) -> str:
+            return re.sub(r"tokens=\d+", "tokens=N", s)
+        assert "no module owns" not in got.err and _err(want.err) == _err(got.err)
         if cmd == "tree":
             assert got.out == want.out
         else:

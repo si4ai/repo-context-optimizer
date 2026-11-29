@@ -2,7 +2,7 @@
 
 The pack is the map: the repo Forest and, with --for, the signatures of the
 files the --for files import (one hop in the file import graph, across
-module boundaries; card 1340). The --for files' own outlines are left out:
+module boundaries, including same-folder imports; card 1340). The --for files' own outlines are left out:
 the agent opens those files anyway to edit them. Imported files are ranked
 by distance from the --for files: files more --for files import come
 first, then files whose directory is nearer, then by path. Raw files are
@@ -11,11 +11,12 @@ o200k_base when tiktoken is installed, otherwise characters / 3.5 (card 1343). A
 hop lines from the end, then empty Forest lines (layer 0, no edges, nothing
 owned, no prose) from the deepest level up, then Tree nodes of the farthest
 imported file first, then the remaining Forest entries. With --for, the
-budget is min(--budget, half the estimated tokens of the imported files);
-when that is below MIN_BUDGET, or the --for files import nothing in the
-repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
+budget is min(--budget, half the estimated tokens of the imported files),
+and at least MIN_BUDGET when anything is imported; when the --for files
+import nothing in the repo, they get a one-line no-op pack instead (card 1341). With --for, the Forest holds only the
 owning modules and their one-hop modules; those neighbor lines are cut
-before any Tree node, and the owners' lines go last (card 1342). A one-hop
+before any Tree node, then the owners' lines, then Tree nodes, so imported
+signatures outlast Forest lines at a small budget (card 1342). A one-hop
 module is a Forest line or a hop line, not both: a hop line is put back
 only after its Forest line was cut, last cut first, if it still fits
 (card 1347). Hop lists put test modules after
@@ -31,7 +32,7 @@ from typing import Sequence
 from rco.core import build, canon, forest, gitread, imports, memo, modules
 from rco.core.forest_model import (DEFAULT_BUDGET, BuiltFrom, ForestEntry, HopLine, Pack,
                                    ProseSource, estimate_tokens, is_stale, pack_to_obj)
-from rco.core.model import Kind, Map, Node, Tree, node_key
+from rco.core.model import CONTAINERS, Kind, Map, Node, Tree, node_key, qualname
 from rco.core.output import Exit, UsageError
 from rco.prose import derived_prose
 from rco.prose.derive import call_index, with_derived_docs
@@ -239,8 +240,16 @@ def built_lines(p: Pack, named: bool = True) -> list[str]:
     else:
         where = f"{b.behind} commit{'' if b.behind == 1 else 's'} behind HEAD"
     n = len(b.differs)
-    tree = "matches" if n == 0 else f"{n} file{'' if n == 1 else 's'} differ{'s' if n == 1 else ''}"
     head = b.head[:7] if b.head else "none"
+    if b.source == "worktree":
+        tree = "included" if n == 0 else f"included ({n} file{'' if n == 1 else 's'})"
+        out = [f"# built from {p.sha[:7]} ({b.source}); HEAD {head}; {where}; working tree {tree}"]
+        if named and b.differs:
+            shown = ", ".join(b.differs[:WARN_NAMES])
+            more = f" (+{n - WARN_NAMES} more)" if n > WARN_NAMES else ""
+            out.append(f"# working tree included: {shown}{more}")
+        return out
+    tree = "matches" if n == 0 else f"{n} file{'' if n == 1 else 's'} differ{'s' if n == 1 else ''}"
     out = [f"# built from {p.sha[:7]} ({b.source}); HEAD {head}; {where}; working tree {tree}"]
     if named and b.differs:
         shown = ", ".join(b.differs[:WARN_NAMES])
@@ -252,10 +261,11 @@ def built_lines(p: Pack, named: bool = True) -> list[str]:
 def pack_markdown(p: Pack, for_label: str = "") -> str:
     noop = next((n for n in NOOP_NOTES if n in p.notes), None)
     if noop:
-        # card 1341: one line, so a pack with nothing to add costs as little as it
-        # can; the card 1315 warning still follows when the --for files changed
-        warn = [x for x in built_lines(p) if x.startswith("# warning:")]
-        return "\n".join([f"# rco pack  (SHA={p.sha[:7]}): {noop}", *warn]) + "\n"
+        # card 1341: one short body line; a staleness warning or the
+        # "working tree included" names line still follows when it applies
+        extra = [x for x in built_lines(p)
+                 if x.startswith("# warning:") or x.startswith("# working tree included:")]
+        return "\n".join([f"# rco pack  (SHA={p.sha[:7]}): {noop}", *extra]) + "\n"
     flagged = _name_flags(p.notes)
     out = [f"# rco pack  (SHA={p.sha[:7]}, budget={p.budget} estimated tokens)"]
     out += built_lines(p, named=bool(p.trees) or bool(for_label))
@@ -289,6 +299,20 @@ def _measure(p: Pack, label: str) -> int:
             return used
         used = nxt
     return used
+
+
+
+def _cut_last_descendant(
+    n: Node, path: str, parent_qn: str
+) -> tuple[Node | None, str]:
+    """Drop the last descendant; return (kept node or None, its walk key)."""
+    qn = qualname(parent_qn, n)
+    if n.children:
+        child_parent = "" if n.kind in CONTAINERS else qn
+        kept, key = _cut_last_descendant(n.children[-1], path, child_parent)
+        children = n.children[:-1] if kept is None else n.children[:-1] + (kept,)
+        return replace(n, children=children), key
+    return None, node_key(path, qn, n.kind)
 
 
 def _code_sources(repo: Path, sha: str) -> dict[str, bytes]:
@@ -325,6 +349,21 @@ def _built(repo: Path, sha: str, source: str, owners: Sequence[str] | None) -> B
     return BuiltFrom(source, head, behind, differs)
 
 
+def live_sha(repo: Path, sha: str, as_if_head: bool = False) -> str:
+    """The SHA pack should build from: a worktree snapshot when sha is HEAD and dirty.
+
+    Older SHAs and replay (as_if_head) stay at the named commit, so the
+    same commit still gives the same output. The snapshot is a git commit
+    object (gitread.snapshot); same working tree, same SHA.
+    """
+    if as_if_head or not gitread.has_commit(repo):
+        return sha
+    head = gitread.resolve(repo, "HEAD")
+    if sha != head or not gitread.worktree_differs(repo, sha):
+        return sha
+    return gitread.snapshot(repo, "worktree")
+
+
 def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
          budget: int = DEFAULT_BUDGET, store: Store | None = None,
          fit_to_imports: bool = True, as_if_head: bool = False) -> Pack:
@@ -334,6 +373,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     short no-op pack when the --for files import nothing in the repo, and cap
     the budget at half the estimated tokens of the imported files. Tests of
     the cut order turn it off to keep a fixed budget on small fixtures.
+
+    When sha is the current HEAD and the working tree differs, the pack is
+    built from a worktree snapshot so mid-change edits are in the outline;
+    the header says `working tree included` and is not a staleness warning.
+    Older SHAs and replay stay at the named commit.
 
     as_if_head (card 1344; rco replay): render the freshness header as if sha
     were HEAD with a clean working tree, which is what an agent packing at
@@ -353,6 +397,12 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
     if facts is not None and not facts.in_batch():
         with facts.batch():
             return pack(repo, sha, for_paths, budget, store, fit_to_imports, as_if_head)
+    requested = sha
+    sha = live_sha(repo, sha, as_if_head)
+    live = sha != requested
+    # The snapshot SHA is never in the store, so the map is built from git
+    # and includes mid-change edits. Keep the store so prose for unchanged
+    # modules is still attached (an uncommitted rco.toml must not drop it).
     m = _map_from_store(store, sha) if store is not None else None
     notes: list[str] = []
     source = "store"
@@ -388,8 +438,19 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             notes.append("no module owns the --for paths")
     hop_ids = sorted({n for o in owners for n in by_id[o].depends_on + by_id[o].used_by}
                      - set(owners), key=_hop_key)
-    built = (BuiltFrom(source, sha, 0, ()) if as_if_head
-             else _built(repo, sha, source, owners if for_paths else None))
+    if as_if_head:
+        built = BuiltFrom(source, requested, 0, ())
+    elif live:
+        # include the working tree, but report freshness against HEAD
+        differs = gitread.worktree_differs(repo, requested)
+        if for_paths:
+            layout = modules.layout_at(repo, sha)
+            keep = set(owners)
+            differs = tuple(d for d in differs if layout.module_of(modules.for_path(d)) in keep)
+        head = gitread.resolve(repo, "HEAD") if gitread.has_commit(repo) else None
+        built = BuiltFrom("worktree", head, 0, differs)
+    else:
+        built = _built(repo, sha, source, owners if for_paths else None)
     trees: list[Tree] = []
     if for_paths:
         code = _code_sources(repo, sha)
@@ -400,21 +461,26 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         # card 1350: file_graph needs manifests (go.mod, Cargo.toml, package.json)
         # in sources so module-path and workspace imports resolve; 1349 still
         # drops non-code paths from the outline list
-        ranked = [p for p in rank_imports(fps, imports.file_graph(paths, sources, only=fps))
+        ranked = [p for p in rank_imports(fps, imports.file_graph(paths, sources, local=True, only=fps))
                   if p in code]
         if fit_to_imports and owners and not ranked:
             # card 1341: nothing in the repo to outline; any pack would cost more
             # than reading the --for files alone
             return _noop_pack(sha, budget, (*notes, NOOP_NOTE), built, " ".join(for_paths))
         if fit_to_imports and ranked:
-            # card 1341: the budget is a cap, not a fill target
+            # card 1341: the budget is a cap, not a fill target. When half the
+            # imported tokens is under MIN_BUDGET, pack at MIN_BUDGET anyway;
+            # a no-op would hide an outline that still fits.
             half = sum(estimate_tokens(code[p].decode("utf-8", "replace")) for p in ranked) // 2
-            if min(budget, half) < MIN_BUDGET:
-                # card 1341 (auditor 7164): too little to outline in the smallest pack
-                return _noop_pack(sha, budget, (*notes, SMALL_NOTE), built, " ".join(for_paths))
             if half < budget:
-                budget = half
-                notes.append(f"budget scaled to {budget}: half the estimated tokens of the imported files")
+                budget = max(MIN_BUDGET, half)
+                if half < MIN_BUDGET:
+                    notes.append(
+                        f"budget set to {budget}: half the estimated tokens of the imported "
+                        "files is under the minimum")
+                else:
+                    notes.append(
+                        f"budget scaled to {budget}: half the estimated tokens of the imported files")
         rank = {p: i for i, p in enumerate(ranked)}
         per_file: dict[str, list[tuple[Tree, Node]]] = {}
         for t in m.trees:
@@ -461,8 +527,12 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             if idx is not None:
                 trimmed.append(f"forest:{entries.pop(idx).id}")
                 return True
-        # with --for only the owners' lines are left here, and they go last
-        idx = None if owners else _next_forest_cut(entries, all_ids, empty_only=True)
+        # with --for, cut owner Forest lines before Tree nodes so a small
+        # budget keeps imported signatures instead of only the owner heading
+        if owners:
+            idx = _next_forest_cut(entries, all_ids, empty_only=False)
+        else:
+            idx = _next_forest_cut(entries, all_ids, empty_only=True)
         if idx is not None:
             trimmed.append(f"forest:{entries.pop(idx).id}")
             return True
@@ -473,10 +543,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
                 del trees[cut]
                 return True
             last = t.nodes[-1]
-            trimmed.append(f"node:{t.module}|{node_key(last.path, last.name, last.kind)}")
-            t = Tree(t.module, t.module_hash, t.extractors, t.nodes[:-1])
-            if t.nodes:
-                trees[cut] = t
+            kept, key = _cut_last_descendant(last, last.path, "")
+            trimmed.append(f"node:{t.module}|{key}")
+            nodes = t.nodes[:-1] if kept is None else t.nodes[:-1] + (kept,)
+            if nodes:
+                trees[cut] = Tree(t.module, t.module_hash, t.extractors, nodes)
             else:
                 del trees[cut]  # every node is named in trimmed; drop the empty heading
             return True

@@ -218,6 +218,34 @@ def test_agents_report_includes_block_tokens(tmp_path, capsys):
     assert out["agents_tokens"] == want and out["agents_tokenizer"] == method
 
 
+def test_agents_tokenizer_follows_tiktoken_import(tmp_path, monkeypatch):
+    """Card 1358: the reported method name follows whether tiktoken imports."""
+    import sys
+    import types
+    import rco.core.forest_model as fm
+
+    repo, _ = _repo(tmp_path)
+
+    def reported(tiktoken_mod):
+        monkeypatch.setattr(fm, "_enc", None)
+        monkeypatch.setattr(fm, "_enc_failed", False)
+        monkeypatch.setitem(sys.modules, "tiktoken", tiktoken_mod)
+        return init(repo, config=False, ci=False, agents=True).agents_tokenizer
+
+    assert reported(None) == "characters / 3.5"
+
+    try:
+        import tiktoken as real
+        real.get_encoding("o200k_base")
+        present = real
+    except Exception:
+        present = types.ModuleType("tiktoken")
+        present.get_encoding = lambda name: types.SimpleNamespace(
+            encode=lambda s, disallowed_special=(): s.split()
+        )
+    assert reported(present) == "tiktoken o200k_base"
+
+
 def test_init_without_agents_omits_token_fields(tmp_path):
     repo, _ = _repo(tmp_path)
     rep = init(repo, config=True, ci=False, agents=False)
