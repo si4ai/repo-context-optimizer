@@ -88,6 +88,13 @@
   (`*.csproj`, `*.sln`, `*.props`, `build.gradle(.kts)`, `pom.xml` and the
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
+- `rco map --list [KIND|PATH]`, `--search REGEX` and `--get NAME` look
+  nodes up in the map and print a JSON list of the node objects as they
+  are in its Trees, walking `trees[].nodes[]` and their children. `--get`
+  is always a list, because names collide. `map-lookup.py`,
+  `map-lookup.ps1` and `map-lookup.sh` (jq) in docs/guide/examples do the
+  same three on the JSON with no rco code. The agent block says the map is
+  JSON to look up, not text to grep (card 1391)
 
 ### fixed
 
