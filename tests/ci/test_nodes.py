@@ -79,6 +79,20 @@ def m():
 """
 
 
+RUNS_SCRIPT = b"""
+import subprocess
+
+subprocess.run(["sh", "ci/run.sh"])
+"""
+
+RUNS_IN_TEST = b"""
+
+def test_script():
+    import subprocess
+    subprocess.run(["sh", "ci/run.sh"])
+"""
+
+
 def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",)):
     head = {"lib.py": head_lib, "tests/test_lib.py": tests, **(extra or {})}
     base = {"lib.py": base_lib, "tests/test_lib.py": tests, **(extra or {})}
@@ -136,11 +150,16 @@ def test_whole_file_fallbacks():
     conf = CONFTEST
     fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), extra={"tests/conftest.py": conf})
     assert fx.whole == (("tests/test_lib.py", "fixture in tests/conftest.py reaches a change"),)
-    # a non-Python change the test reads by path
-    head = {"lib.py": LIB, "tests/test_lib.py": TESTS}
+    # a non-Python change the test runs by path from module-level code
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS + RUNS_SCRIPT}
     n = select_nodes(["ci/run.sh"], ["tests/test_lib.py"], ["ci/run.sh", "tests/test_lib.py"],
                      head, head, {}, {"ci/run.sh": ("tests/test_lib.py",)})
     assert n.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
+    # the same script run inside one test selects that test
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS + RUNS_IN_TEST}
+    n = select_nodes(["ci/run.sh"], ["tests/test_lib.py"], ["ci/run.sh", "tests/test_lib.py"],
+                     head, head, {}, {"ci/run.sh": ("tests/test_lib.py",)})
+    assert n.nodes == ("tests/test_lib.py::test_script",) and n.whole == ()
 
 
 def test_taint_reaches_through_helpers_aliases_and_strings():
