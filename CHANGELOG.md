@@ -130,6 +130,12 @@
 
 ### fixed
 
+- `rco merge-check --order` takes each branch's changes from its merge-base
+  with `--onto` (default: the default branch), not from each pair's
+  merge-base, so target commits between two cut points no longer make a
+  false cycle; a pair's text verdict is `git merge-tree`'s conflicted files
+  (`conflicts`), and a file both changed in different places stays listed
+  under `overlap` without failing the pair (card 1406)
 - The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
   as usage errors. The events ledger probes `map` and `diff` instead of
   `pack` and `check` (card 1398)
