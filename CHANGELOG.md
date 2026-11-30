@@ -91,6 +91,11 @@
 
 ### fixed
 
+- `config_tamper` fails only when the head config hides a hidden-code
+  finding. A watched-file touch is still printed, but it is not a
+  failure on its own, so a legitimate edit of `ci.yml` or
+  `test-select.toml` can be green (PRs 136, 156, 161)
+
 - `rco pack --for` no longer skips or over-trims the outline at a small
   budget: when half the imported tokens is under 128, it packs at the
   minimum budget of 128 instead of a one-line no-op, owner Forest lines
