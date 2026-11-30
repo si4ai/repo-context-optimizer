@@ -313,6 +313,16 @@
   Output is byte-identical on the same replay and per-file checks as
   the 1372 layout steps (cards 1378-1381)
 
+### process and docs
+
+- `docs/github-setup.md` is an adopter how-to for four optional CI
+  patterns: wire `rco tests` into pytest (with the full-suite fallback),
+  skip jobs by path so required checks report skipped, run slow
+  whole-repo checks once per fold into main, and arm auto-merge only
+  when the target ruleset requires the always-running checks. Each
+  section says when it applies. This repository is the example;
+  the text links to the workflow files rather than copying them
+
 ## 0.1.8 - 2026-11-27
 
 `rco pack --for` now outlines only the files those paths import, caps
