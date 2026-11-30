@@ -7,7 +7,7 @@ never puts a token in a URL or command line.
 
     python tools/fetch_rco_metrics.py --repo OWNER/NAME --out DIR [--limit N]
 
-Then: rco metrics summary DIR
+Then: rco baseline --last or rco baseline --since
 """
 from __future__ import annotations
 

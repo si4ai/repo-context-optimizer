@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased (0.2.0)
+## 0.1.9 - 2026-11-30
+
+The nine commands are `map`, `tree`, `forest`, `diff`, `tests`,
+`merge-check`, `baseline`, `verify` and `init`. The former names
+(`pack`, `affected`, `live`, `metrics`, `update`) are usage errors that
+name the current commands. CI selects pytest with `rco tests` and
+path-selected jobs; SPIN and the README ledger run only when a release
+branch folds into main. Java, C#, Kotlin, PHP, Ruby, CSS and Swift join
+the shipped languages.
 
 ### added
 
@@ -382,6 +390,12 @@
   always-running checks. Each section says when it applies. This
   repository is the example; the text links to the workflow files
   rather than copying them
+
+- CI path-selects jobs and runs pytest on the nodes `rco tests` selects.
+  SPIN and the README ledger run only on a fold of a `release/**` branch
+  into main, or on `workflow_dispatch` (#179)
+- ci_gate judges the newest run of each workflow, not a run a body edit
+  cancelled, and does not wait for pr_text on merge_group (#180, #191)
 
 ## 0.1.8 - 2026-11-27
 
