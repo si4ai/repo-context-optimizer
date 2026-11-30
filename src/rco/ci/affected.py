@@ -11,7 +11,15 @@ A changed file is also read "by path" by every code file whose text names
 its file name (`ci/report.sh`, `data/cases.json`): a test that runs a
 script or opens a data file selects itself, and a helper that does so
 selects the tests that import it. This is a text match, so it can select
-too much, never too little, for files named in full.
+too much, never too little, for files named in full. In a Python file a
+comment or docstring is prose, and a file that builds no path inside the
+repo names in a dict key or after a parameter (`tmp_path / "README.md"`)
+the files it writes, not ours.
+
+A changed file is also read by every Python file that walks or globs the
+repo directory it lies in (`SRC.rglob("*.py")`; rco.ci.nodes.tree_scans),
+so a new module selects the test that checks every module. A scan only
+adds tests: it never stands in for a file's other readers.
 
 What neither can see makes the answer "run everything" (`run_all`), with
 each reason listed:
@@ -32,7 +40,8 @@ of only such docs needs no tests (`select` is "none"). Files under a test
 directory (`tests/`, `fixtures/`, `testdata/`, ...) are never docs.
 `--ignore GLOB` drops paths a repo knows no test reads. A changed nested
 `conftest.py` selects every test under its directory. Imports computed at
-run time, and files opened by a computed name or a glob, are not seen.
+run time, and files opened by a computed name or a glob of a directory
+the AST does not resolve, are not seen.
 
 Test files: Python `test_*.py` and `*_test.py` (pytest's default); Go
 `*_test.go`; JS/TS `*.test.*`, `*.spec.*` or under `__tests__/`; Rust
@@ -55,7 +64,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
-from rco.ci.nodes import Nodes, select_nodes
+from rco.ci.nodes import Nodes, code_text, reads_repo, scanned, select_nodes, tree_scans
 from rco.core import gitread, imports
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
@@ -125,6 +134,8 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
                     paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
     """Changed path -> code files whose text names its file name (not the file itself).
 
+    A Python file names it only in code: a comment or docstring is prose.
+
     paths: every path in the repo. When another file shares the changed file's
     name (`docs/README.md` beside `README.md`), a reader must also name its
     directory next to the name (`docs/README.md`, `"docs" / "README.md"`), so
@@ -151,11 +162,32 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
     found: dict[str, set[str]] = {}
     for src in sources:
         for path, text in src.items():
+            if path.endswith(".py") and rx.search(text):
+                # a comment or docstring naming it is prose; in a file that builds no path
+                # inside the repo, a dict key (a fixture tree) or a name joined onto a
+                # parameter (`tmp_path / "README.md"`) is a file it writes (card 1410)
+                text = code_text(text, written=not reads_repo(path, text)) or text
             for m in set(rx.findall(text)):
                 for p in names[m.decode()]:
                     if p != path and (p not in in_dir or in_dir[p].search(text)):
                         found.setdefault(p, set()).add(path)
     return {p: tuple(sorted(r)) for p, r in sorted(found.items())}
+
+
+def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, tuple[str, ...]]:
+    """Changed path -> Python files that walk or glob a repo directory it lies in (card 1410).
+
+    A test that scans the tree (`SRC.rglob("*.py")`) reads a new module it never
+    names or imports; see rco.ci.nodes.tree_scans.
+    """
+    scans = {path: s for path, text in sources.items() if path.endswith(".py")
+             and (s := tree_scans(path, text, sources))}
+    found: dict[str, tuple[str, ...]] = {}
+    for p in changed:
+        rs = tuple(sorted(f for f, s in scans.items() if f != p and scanned(p, s)))
+        if rs:
+            found[p] = rs
+    return found
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +198,7 @@ class Selection:
     reasons: tuple[str, ...]
     by_path: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> code files naming it
     docs: tuple[str, ...] = ()  # changed docs no code file names: they select nothing
+    scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +215,7 @@ class Affected:
     docs: tuple[str, ...] = ()
     nodes: tuple[str, ...] = ()  # pytest node IDs for the selected tests (card 1410)
     whole: tuple[tuple[str, str], ...] = ()  # test file -> why it runs whole, not by function
+    scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
 
     @property
     def select(self) -> str:
@@ -206,12 +240,14 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
     kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
     rev = _reverse(graphs)
     by_path = readers_by_path(kept, sources, head_paths)
+    scans = scanners(kept, sources[-1]) if sources else {}
     at_head = set(head_paths)
     tests: set[str] = set()
     reasons, docs = [], []
     work = [p for p in kept if is_code(p)]
     for p in kept:
         work.extend(by_path.get(p, ()))
+        work.extend(scans.get(p, ()))  # only adds: a scan cannot vouch for a file's other readers
         name = p.rsplit("/", 1)[-1]
         if is_infra(p):
             reasons.append(f"{p}: test config or infra, so every test may see it")
@@ -221,7 +257,8 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):
-            docs.append(p)
+            if p not in scans:
+                docs.append(p)
         else:
             reasons.append(f"{p}: not code and no code file names it, so its readers are unknown")
     seen: set[str] = set()
@@ -233,7 +270,8 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
         work.extend(sorted(rev.get(p, set()) - seen))
     tests |= {p for p in seen if is_test(p) and p in at_head}
     return Selection(tuple(sorted(seen)), tuple(sorted(tests)), bool(reasons),
-                     tuple(sorted(reasons)), tuple(by_path.items()), tuple(sorted(docs)))
+                     tuple(sorted(reasons)), tuple(by_path.items()), tuple(sorted(docs)),
+                     tuple(scans.items()))
 
 
 def select(changed: Sequence[str], head_paths: Sequence[str],
@@ -274,12 +312,12 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         pats = [glob_regex(g) for g in ignore]
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
-                                 dict(s.by_path))
+                           dict(s.by_path), dict(s.scans))
     print(f"rco tests: {counted(len(changed), 'changed file')}, "
           f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole)
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans)
 
 
 @dataclass(frozen=True)
@@ -293,7 +331,8 @@ class AffectedReport:
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
-                "nodes": list(r.nodes), "whole": dict(r.whole)}
+                "nodes": list(r.nodes), "whole": dict(r.whole),
+                "scans": {p: list(rs) for p, rs in r.scans}}
 
     def to_markdown(self) -> str:
         r = self.result
@@ -316,6 +355,9 @@ class AffectedReport:
         if r.by_path:
             out += ["", f"## Read by path ({len(r.by_path)})", ""]
             out += [f"- `{p}`: named in " + ", ".join(f"`{x}`" for x in rs) for p, rs in r.by_path]
+        if r.scans:
+            out += ["", f"## In a scanned directory ({len(r.scans)})", ""]
+            out += [f"- `{p}`: walked by " + ", ".join(f"`{x}`" for x in rs) for p, rs in r.scans]
         if r.docs:
             out += ["", f"## Docs, no tests ({len(r.docs)})", ""]
             out += [f"- `{p}`" for p in r.docs]
