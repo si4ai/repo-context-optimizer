@@ -114,16 +114,20 @@ def test_default_is_json_and_replay_is_gone(tmp_path, capsys):
     assert "invalid choice" in err and "replay" in err
 
 
-def test_metrics_measure_and_summary_are_usage_errors(tmp_path, capsys):
+def test_metrics_and_every_subcommand_are_usage_errors(tmp_path, capsys):
     repo, base, *_ = _repo(tmp_path)
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    assert cli.main(["metrics", "measure", "--repo", str(repo),
-                     "--base", base, "--head", head, "--pr", "1"]) == Exit.USAGE
-    err = capsys.readouterr().err
-    assert "invalid choice" in err and "measure" in err
-    assert cli.main(["metrics", "summary", str(tmp_path)]) == Exit.USAGE
-    err = capsys.readouterr().err
-    assert "invalid choice" in err and "summary" in err
+    cases = (
+        ["metrics"],
+        ["metrics", "measure", "--repo", str(repo), "--base", base, "--head", head, "--pr", "1"],
+        ["metrics", "summary", str(tmp_path)],
+        ["metrics", "bypass", "--repo", str(repo)],
+        ["metrics", "check", str(tmp_path / "rco-metrics.json")],
+    )
+    for argv in cases:
+        assert cli.main(argv) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "invalid choice" in err and "metrics" in err, (argv, err)
 
 
 def test_pr_uses_base_head_commits_and_check_accepts_the_file(tmp_path, capsys, monkeypatch):
@@ -140,7 +144,6 @@ def test_pr_uses_base_head_commits_and_check_accepts_the_file(tmp_path, capsys, 
     assert doc["base_sha"] == a and doc["head_sha"] == c
     assert {row["sha"] for row in doc["commits"]} == {b, c}
     assert metrics.check(doc) == []
-    assert cli.main(["metrics", "check", str(out)]) == Exit.OK
 
 
 def test_pr_cannot_combine_with_last_or_since(tmp_path, capsys):

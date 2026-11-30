@@ -151,18 +151,14 @@ def test_summary_empty_dir_is_usage(tmp_path, capsys):
         metrics.summarize([tmp_path])
 
 
-def test_check_accepts_baseline_json_only(tmp_path, capsys):
+def test_check_accepts_baseline_json_only(tmp_path):
     # a schema-1 file is no longer accepted (card 1396: no compatibility path)
     p = _write(tmp_path / "rco-metrics.json", _doc(498, 0.1486))
     assert metrics.check(json.loads(p.read_text()))
-    assert cli.main(["metrics", "check", str(p)]) == Exit.FINDINGS
-    capsys.readouterr()
-    assert cli.main(["metrics", "check", str(tmp_path / "missing.json")]) == Exit.FINDINGS
-    capsys.readouterr()
     p.write_text('{"schema": 2}\n')
-    assert cli.main(["metrics", "check", str(p)]) == Exit.FINDINGS
-    err = capsys.readouterr().err
-    assert "schema" in err
+    bad = metrics.check(json.loads(p.read_text()))
+    assert bad and "schema" in bad[0]
+    assert metrics.check({"schema": "rco.baseline/1"})  # incomplete
 
 
 def test_baseline_pr_writes_baseline_json_that_check_accepts(tmp_path, capsys, monkeypatch):

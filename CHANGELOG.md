@@ -193,6 +193,13 @@
 
 ### changed
 
+- `rco metrics` and every subcommand (`measure`, `summary`, `bypass`,
+  `check`) are usage errors, with no aliases. `rco init --metrics` still
+  writes `rco-metrics.json` from `rco baseline --pr` and uploads the
+  artifact; it no longer calls `metrics check`. `src/rco/measure/bypass.py`
+  and `metrics.check_file` are gone. The library in `rco.measure.metrics`
+  (write, summarize, `check` of a document) stays, as do the events log
+  writer and `rco baseline` (card 1399)
 - `rco init` writes only current command names. The pull-request job runs
   `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
   into the same base (listed with `gh api --paginate`, fetched as

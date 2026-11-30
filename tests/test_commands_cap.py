@@ -137,15 +137,12 @@ def test_every_spec_is_routed_once_under_its_own_name_and_prog():
 def test_every_parser_command_is_a_route_and_a_route_a_command():
     sub = next(a for a in cli.make_parser()._actions if getattr(a, "choices", None))
     top = {n for n in cli.ROUTES if " " not in n}
-    assert set(sub.choices) == top | {"metrics"}
-    msub = next(a for a in sub.choices["metrics"]._actions if getattr(a, "choices", None))
-    assert {f"metrics {n}" for n in msub.choices} == {n for n in cli.ROUTES if n.startswith("metrics ")}
+    assert set(sub.choices) == top
+    assert all(" " not in n for n in cli.ROUTES)
 
 
 def test_the_shared_flags_parse_the_same_in_every_command():
     for name in cli.ROUTES:
-        if name == "metrics check":
-            continue
         ns = cli.make_parser().parse_args([*name.split(), *_required(name), "--format", "json"])
         assert ns.format == "json" and ns.repo == "." and ns.out is None, name
 

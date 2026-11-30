@@ -23,14 +23,13 @@ class _Parser(argparse.ArgumentParser):
         raise _ParserError(f"{self.prog}: {message}")
 
 
-# the dispatch table: command (or "metrics SUBCOMMAND") -> its Spec; the order is the order of
-# `rco --help`. A command's arguments and run live in its own commands/ file.
+# the dispatch table: command -> its Spec; the order is the order of `rco --help`.
+# A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "diff": reports.DIFF, "tests": reports.TESTS,
     "init": reports.INIT, "verify": reports.VERIFY, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
     "forest": reports.FOREST,
-    "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
 }
 # a folded or renamed command -> the command that does its work now; the old name is a usage
 # error that names the new one (no alias).
@@ -43,13 +42,7 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"rco {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     for name, spec in ROUTES.items():
-        if " " not in name:
-            sub.add_parser(name, help=spec.help, parents=[spec.parser()])
-    metrics = sub.add_parser("metrics", help="token-efficiency metrics for pull requests")
-    msub = metrics.add_subparsers(dest="metrics_cmd", required=True, parser_class=_Parser)
-    for name, spec in ROUTES.items():
-        if name.startswith("metrics "):
-            msub.add_parser(name.removeprefix("metrics "), help=spec.help, parents=[spec.parser()])
+        sub.add_parser(name, help=spec.help, parents=[spec.parser()])
     return p
 
 
@@ -66,12 +59,8 @@ def run(args: argparse.Namespace) -> Exit:
 
 
 def _event_cmd(args: object | None) -> str | None:
-    """The events-log command name: the subcommand, plus the metrics subcommand."""
-    cmd = getattr(args, "cmd", None)
-    if not cmd:
-        return None
-    sub = getattr(args, "metrics_cmd", None) if cmd == "metrics" else None
-    return f"{cmd} {sub}" if sub else cmd
+    """The events-log command name."""
+    return getattr(args, "cmd", None)
 
 
 def _repo_from_argv(argv: Sequence[str] | None) -> Path:

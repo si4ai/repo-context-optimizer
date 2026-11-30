@@ -28,9 +28,9 @@ def _exists(name: str) -> bool:
 
 
 # Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
-# card lands: metrics is still in the CLI until card 1399 removes it.
+# card lands: every command card has landed, so both are empty.
 _PENDING_NEW: frozenset[str] = frozenset()
-_PENDING_GONE = frozenset({"metrics"})
+_PENDING_GONE: frozenset[str] = frozenset()
 
 
 def test_every_command_has_a_row(capsys):
