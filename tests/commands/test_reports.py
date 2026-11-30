@@ -17,13 +17,13 @@ def test_diff_is_core_diff(repo, via_cli, direct):
     assert via_cli("diff", "--repo", str(root), base, head) == direct(diff.diff(root, base, head, None))
 
 
-# --- affected: rco affected routes to ci.affected with rco.toml's ignores.
+# --- tests: rco tests routes to ci.affected with rco.toml's ignores.
 
 
 def test_affected_is_ci_affected(repo, via_cli, direct):
     root, base, head = repo
     want = affected.AffectedReport(affected.affected(root, base, head, None, ()), False)
-    assert via_cli("affected", "--repo", str(root), base, head) == direct(want)
+    assert via_cli("tests", "--repo", str(root), base, head) == direct(want)
 
 
 # --- init: rco init refuses flag pairs that cannot go together, then runs rco.init.

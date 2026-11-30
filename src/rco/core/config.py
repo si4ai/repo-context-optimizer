@@ -8,8 +8,8 @@ rules (`[[module]]`) in the same file are read from git at each SHA instead
     backend = "sqlite"          # or the name of an rco.backends entry point
     [store]
     path = ".rco/rco.db"        # sqlite only; relative to the working tree top
-    [affected]
-    ignore = ["docs/**"]        # added to every `rco affected --ignore`
+    [tests]
+    ignore = ["docs/**"]        # added to every `rco tests --ignore`
 
 A missing file means the defaults. A file that is not valid TOML is noted
 on stderr and ignored, like a bad module rule. A setting with the wrong
@@ -51,7 +51,7 @@ NOT_SHIPPED = {"mill": "the mill backend extra", "mcp": "the MCP backend"}
 class Config:
     backend: str = "sqlite"
     store: Mapping[str, Any] = field(default_factory=dict)
-    affected_ignore: tuple[str, ...] = ()
+    tests_ignore: tuple[str, ...] = ()
     top: Path | None = None
 
 
@@ -78,11 +78,22 @@ def parse(text: str, top: Path | None = None) -> Config:
         raise UsageError(f"{CONFIG_FILE}: [store] must be a table")
     if "path" in store and (not isinstance(store["path"], str) or not store["path"].strip()):
         raise UsageError(f"{CONFIG_FILE}: [store] path must be a non-empty string")
-    aff = doc.get("affected", {})
-    ignore = aff.get("ignore", []) if isinstance(aff, dict) else None
+    section = _tests_section(doc)
+    sel = doc.get(section, {})
+    ignore = sel.get("ignore", []) if isinstance(sel, dict) else None
     if not isinstance(ignore, list) or not all(isinstance(g, str) for g in ignore):
-        raise UsageError(f"{CONFIG_FILE}: [affected] ignore must be a list of globs")
+        raise UsageError(f"{CONFIG_FILE}: [{section}] ignore must be a list of globs")
     return Config(backend.strip(), dict(store), tuple(ignore), top)
+
+
+def _tests_section(doc: dict) -> str:
+    """[tests] (card 1400). The old [affected] still reads, with a warning; both is an error."""
+    if "affected" not in doc:
+        return "tests"
+    if "tests" in doc:
+        raise UsageError(f"{CONFIG_FILE}: [affected] and [tests] both set; keep [tests]")
+    print(f"rco: {CONFIG_FILE}: [affected] is now [tests]; rename the section", file=sys.stderr)
+    return "affected"
 
 
 def load(repo: Path) -> Config:

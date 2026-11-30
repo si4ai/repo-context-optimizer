@@ -1,4 +1,4 @@
-"""Test selection from a diff: which tests can see a change (`rco affected`).
+"""Test selection from a diff: which tests can see a change (`rco tests`; card 1400 renamed it from affected).
 
 A test is selected when it is a changed file or reaches a changed file
 through in-repo imports (Python, JS/TS, Go, Rust, shell; rco.core.imports and
@@ -60,7 +60,7 @@ from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
 from rco.registry import LANGUAGES, lang_of, pick
 
-SCHEMA_AFFECTED = "rco.affected/1"
+SCHEMA_TESTS = "rco.tests/1"
 _TEST_DIRS = {"tests", "test"}
 # a file under one of these is test data, never docs
 _FIXTURE_DIRS = {"testdata", "test_data", "fixtures", "__tests__", "golden"}
@@ -251,7 +251,7 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     head_paths = [e.path for e in he]
     s = selection(changed, head_paths, graphs, ignore, texts)
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
-    print(f"rco affected: {counted(len(changed), 'changed file')}, "
+    print(f"rco tests: {counted(len(changed), 'changed file')}, "
           f"{counted(len(s.tests), 'test')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
@@ -265,16 +265,16 @@ class AffectedReport:
 
     def to_obj(self) -> dict:
         r = self.result
-        return {"schema": SCHEMA_AFFECTED, "base": r.base, "head": r.head,
+        return {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs)}
 
     def to_markdown(self) -> str:
         r = self.result
-        if self.as_list:  # one path per line, for `pytest $(rco affected --list)`
+        if self.as_list:  # one path per line, for `pytest $(rco tests --list)`
             return "".join(f"{p}\n" for p in (r.all_tests if r.run_all else r.tests)) or "\n"
-        out = [f"# rco affected {r.base[:12]}..{r.head[:12]}", ""]
+        out = [f"# rco tests {r.base[:12]}..{r.head[:12]}", ""]
         if r.run_all:
             out += ["**Run all tests.** The import graph cannot see who reads:", ""]
             out += [f"- {x}" for x in r.reasons] + [""]
