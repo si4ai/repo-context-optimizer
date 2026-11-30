@@ -245,7 +245,7 @@ jobs:
           # the step shell is bash -e: catch the exit code, or a drift (1)
           # would end the step before it can become a warning.
           code=0
-          PYTHONPATH=src python -m rco drift pins > drift.md || code=$?
+          PYTHONPATH=src python -m rco drift pins --format markdown > drift.md || code=$?
           cat drift.md
           cat drift.md >> "$GITHUB_STEP_SUMMARY"
           case "$code" in
@@ -326,8 +326,8 @@ jobs:
             cat "$out" >> "$GITHUB_STEP_SUMMARY"
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }
-          run diff.md diff "$base" "$PR_HEAD"
-          run affected.md affected "$base" "$PR_HEAD"
+          run diff.md diff "$base" "$PR_HEAD" --format markdown
+          run affected.md affected "$base" "$PR_HEAD" --format markdown
           exit "$worst"
 
   # after a push to main, refresh the cached rco store. skipped on
