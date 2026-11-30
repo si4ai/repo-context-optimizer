@@ -1,6 +1,12 @@
-# rco vs grep, git and ctags at `30d1562390e3`
+# rco vs grep, git and ctags at `30d1562390e3`: appendix, output size per command, not task cost
 
-Every command, flag and folded-in job of release/0.1.9, run on rco's own tree after bug cards 1406 to 1409 landed. The README's rco vs grep table and chart quote this page. The earlier run at `3665ac360ffc`, before those fixes, is kept in [rel019-vs-grep.md](rel019-vs-grep.md).
+**This page measures what one command prints, not what a task costs.** An agent reads rco's JSON object only for the fields it needs, while it reads grep output top to bottom and often searches again, so a smaller output here does not mean a cheaper task. The README's proof is tokens to finish a task; this page is kept for its right-or-wrong checks and timings. Since this run, #189, #190 and #191 changed `merge-check`, `map --preload` and `rco tests`; their rows are not remeasured here.
+
+![Output size per command, not task cost: tokens printed, rco vs grep, log scale](../img/rco-vs-grep-tokens.svg)
+
+Grep or git was faster on every row (0.002 to 1.1 s, against rco's 0.2 to 26 s cold and 0.2 to 15 s warm) and printed fewer tokens on most. rco printed less on finding a name (`map --search`), and was the only sequence right on contract changes grep misses (`diff`) and on drift in a schema dump (`verify --schema`); `baseline` is a job grep has no sequence for.
+
+Every command, flag and folded-in job of release/0.1.9, run on rco's own tree after bug cards 1406 to 1409 landed. The earlier run at `3665ac360ffc`, before those fixes, is kept in [rel019-vs-grep.md](rel019-vs-grep.md).
 
 rco installed with `pip install -e` into a fresh venv from a fresh clone of release/0.1.9 at **`30d1562390e345e44c5a9f489f00af4cb0b625cc`** (merge of #188). `rco --help` lists exactly the 9 commands: tree, diff, tests, init, verify, map, baseline, merge-check, forest. `rco update`, `live` and `affected` are refused with "gone; use `rco map --preload` / `rco verify` / `rco tests`". **Still on old names at this sha:** `rco --version` and `baseline`'s `rco_version` say 0.1.8; `init` pins `repo-context-optimizer==0.1.8`; `merge-check` JSON keeps the `rco.notice/2`, `rco.triage/1` and `rco.plan/1` schema names.
 

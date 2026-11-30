@@ -42,7 +42,7 @@ def svg(data, sha: str) -> str:
     w = label_w + bar_w + 90
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" font-family="sans-serif" font-size="12">',
          f'<rect width="{w}" height="{h}" fill="white"/>',
-         f'<text x="10" y="20" font-size="14" font-weight="bold">Tokens printed, rco vs grep/git/ctags (log scale, tiktoken cl100k_base, release/0.1.9 {escape(sha)})</text>',
+         f'<text x="10" y="20" font-size="12" font-weight="bold">Output size per command, not task cost: tokens printed, rco vs grep (log scale, tiktoken cl100k_base, release/0.1.9 {escape(sha)})</text>',
          f'<rect x="10" y="30" width="12" height="10" fill="#2b6cb0"/><text x="26" y="39">rco</text>',
          f'<rect x="70" y="30" width="12" height="10" fill="#dd6b20"/><text x="86" y="39">grep / git / ctags</text>',
          f'<text x="210" y="39" fill="#555">fewer is better only where both answered; the report\'s table says which did</text>']

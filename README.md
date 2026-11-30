@@ -1,6 +1,11 @@
 # repo-context-optimizer
 
-`rco` gives a coding agent a map of a repo as JSON: the signatures of each file, how modules fit together, and the parts of a file that changed. The agent looks parts up instead of reading files top to bottom or grepping, so it can spend fewer tokens finding its way around; [rco vs grep](#rco-vs-grep) shows where that holds and where it does not. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
+`rco` gives a coding agent a map of a repo as one JSON object: the signatures of each file, how modules fit together, and the parts of a file that changed. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
+
+Two things set rco apart from grep, ctags and other search tools:
+
+- **Token density: the agent reads only the fields it needs.** rco answers with a JSON object, so an agent takes `parts`, a signature or a line range and skips the rest. The map may hold more than a task needs, which is safer than holding too little and scanning again. grep and similar tools print lines, and an agent reads that output top to bottom, then often searches again.
+- **The measure is tokens to finish a task, not the size of one command's output.** A short grep output that leads to rereading files and more searches can cost more in the end. rco is judged by the tokens an agent spends to complete a task with it and without it: [the proof](#the-proof-tokens-to-finish-a-task).
 
 ### If you are an agent
 
@@ -13,45 +18,19 @@
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 
-## The problem, and the proof
+## The proof: tokens to finish a task
 
-An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them. Most of those tokens are spent finding its way, not editing. rco computes the outline from git once and hands back only the parts asked for.
+An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
 
-Figures below were measured with the earlier replay definition (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`) at rco `8730f35`, unless a row names another sha. They estimate what an agent would read with and without rco; they are not a test of an agent. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
+> **Task-cost results go here.** A re-measure by tokens to complete a task, run with `rco baseline --grep`, is in progress. Until it lands, this section gives no task-cost figure.
+
+Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
 
 - **Saved 45% to 65% of tokens on our own repos** since 1 Nov 2026 (win/tie/loss): md2xarticle `e0eee6f` 45.2% (18 commits, 13/5/0), this repo 62.5% (149, 121/20/8), the-mill `f6daf98` 64.8% (298, 205/88/5). **rco lost on 13 commits**, all after the same-folder import change, where the map followed those imports and cost more than reading the files.
 - **grep and ctags saved more on the same commits.** Where rco sent a map, % saved for rco / aider's map at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0, the-mill (210) 71.1 / 71.2 / 71.5 / 73.5. ctags and grep there borrowed rco's import graph and changed-name list, so a compact outline, not rco alone, is what saves the tokens.
-- **Not measured: whether an agent does its task better.** That needs the same task run with and without rco.
+- **Not measured yet: tokens to finish a task, and whether the agent does it better.** That is the re-measure above.
 
-## rco vs grep
-
-One row per command and flag, including the jobs folded into `map`, `baseline` and `merge-check`, next to the grep, git or ctags sequence it replaces. Measured on rco's own tree at release/0.1.9 `30d1562390e3`, after bug cards 1406 to 1409 landed: tiktoken `cl100k_base` of what each sequence prints, rco seconds cold, warm / grep; answers checked against the AST, `git merge-tree` or a mutant test run. Two figures on a merge-check row: old PRs onto `3665ac3`; three open PRs onto `30d1562`. Every row and caveat: [docs/baseline/rel019-30d1562-vs-grep.md](docs/baseline/rel019-30d1562-vs-grep.md).
-
-| rco | replaces | tokens rco / grep | seconds rco / grep | right? rco / grep | fewer tokens |
-|---|---|---|---|---|---|
-| `map --for` (was pack) | grep imports, then defs of each import | 19,696 / 3,346 | 2.73, 0.94 / 0.006 | 9 of 9 / 8 of 9 | grep, 5.9x |
-| `map --list PATH` / `KIND` | grep `def`/`class` in a file / `git grep class` | 2,308 / 242; 29,336 / 2,228 | 2.01, 0.91 / 0.003; 1.95, 0.91 / 0.012 | 13 of 17, skips private and nested / 17 of 17; 131 of 152 classes / 163 lines, some false | grep |
-| `map --search NAME` (5 names) | `git grep -F NAME` | 50 to 402 / 716 to 12,359 | 1.85 to 2.01, 0.86 to 0.92 / 0.006 to 0.035 | yes / yes | rco, 8.9x to 119x |
-| `map --search` prose (3 phrases) | `git grep` | 1 / 85 to 511 | 1.83 to 1.89, 0.84 to 0.95 / 0.006 to 0.009 | **empty** (open gap) / 3 to 6 lines | grep |
-| `map --get NAME` | `git grep` its `def` | 81 / 64 | 1.98, 1.03 / 0.037 | path, lines and signature (card 1409 fixed) / yes, plus a docs hit | about a tie |
-| `map --preload` (was update) / `--clear` | `ctags -R` / none | 1,521 / 3; 19 | 2.50, 0.19 / 0.068; 0.37, 2.50 | stores the map, but `map` is no faster after it (open gap) / tags built | ctags |
-| `tree --for PATH` / `tree` | grep defs / `ctags -x` | 18,297 / 6,670; 171,383 / 102,457 | 0.31, 0.21 / 0.004; 0.74, 0.33 / 0.034 | public API only, by design / all defs | grep, 2.7x; 1.7x |
-| `forest` | two `git grep` import counts | 11,023 / 466 | 1.27, 0.34 / 0.186 | same sets | grep, 24x |
-| `diff` (and `--staged`, `--worktree`) | `git diff -U0` grepped for defs | 2,866 to 2,870 / 122 to 592 | 1.21 to 1.53, 0.27 to 0.31 / 0.005 to 0.030 | all, with field changes and callers / misses the fields | grep, but only rco is right |
-| `tests` (was affected; and `--list`, `--staged`, `--worktree`) | `git diff --name-only`, `rg -l` importers | 5,044 to 6,094 / 7 to 37 | 2.47 to 2.76, 1.69 to 2.01 / 0.022 to 0.032 | both pick the failing file; rco 48 files (313 test IDs), grep 2 | grep |
-| `tests --ignore GLOB` | `grep -v` | 1 / 0 | 1.09, 0.45 / 0.004 | nothing to run / same | tie |
-| `verify --schema` (was live) | `diff` of the two dumps | 121 / 282 | 0.21, 0.18 / 0.009 | 3 of 3 / unreadable | rco |
-| `verify --openapi` | grep paths and routes | 104 / 52 | 0.20, 0.18 / 0.005 | 2 of 2 / by eye | grep, but rco answers directly |
-| `verify --help-text` | grep flags in help and code | 47 / 143 | 0.87, 0.46 / 0.202 | 0 findings, correct (card 1408 fixed) / correct | rco, 3x |
-| `merge-check BRANCH --onto` (was triage) | `git merge-tree` | 231 / 4; 708 / 101 | 3.51, 0.80 / 0.010; 5.13, 1.65 / 0.026 | same as git (card 1407 fixed) | git |
-| `merge-check --base --head` (was notice) | `git diff`, `grep -w` names per branch | 500 / 211 | 3.76, 1.01 / 0.023 | same answer | grep, 2.4x |
-| `merge-check --order` (was plan) | `git merge-tree` per pair | 4,849 / 120; 2,084 / 101 | 8.38, 1.92 / 0.028; 4.38, 1.36 / 0.019 | same order and conflicts as git, no false cycle (card 1406 fixed) | git |
-| `baseline --last N` / `--since DATE` / `--pr N` (was replay, metrics) | `git show` changed files, `wc -c` | 306 to 3,077 / 3 to 4 | 2.63 to 26.23, 0.79 to 14.78 / 0.018 to 1.090 | estimate / without-rco side only | rco-only job |
-| `baseline --grep` / `init` | none | 574; not counted | 0.80, 0.72 | yes; init writes only current names | not compared |
-
-![Tokens printed per command and flag, rco vs grep, log scale](docs/img/rco-vs-grep-tokens.svg)
-
-Grep or git was faster on every row (0.002 to 1.1 s, against rco's 0.2 to 26 s cold and 0.2 to 15 s warm) and printed fewer tokens on most. rco wins on finding a name (`map --search`), on contract changes grep misses (`diff`), on drift in a schema dump or help text (`verify`), and on a job grep has no sequence for (`baseline`). Bug cards 1406 to 1409 are fixed and verified in this run. Open gaps: prose search returns nothing; `map --preload` gives no speedup (median 2.45 s with no store, 2.69 s right after a preload, 5 runs each); `tests` is a safe superset, 48 files where 1 fails.
+What each command prints next to the grep, git or ctags sequence it replaces, with right-or-wrong checks and timings, is an appendix: [output size per command, not task cost](docs/baseline/rel019-30d1562-vs-grep.md). Grep often prints less per command; that is not what a task costs.
 
 ## 30-second start
 

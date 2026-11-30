@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="910" height="1082" font-family="sans-serif" font-size="12">
 <rect width="910" height="1082" fill="white"/>
-<text x="10" y="20" font-size="14" font-weight="bold">Tokens printed, rco vs grep/git/ctags (log scale, tiktoken cl100k_base, release/0.1.9 30d1562390e3)</text>
+<text x="10" y="20" font-size="12" font-weight="bold">Output size per command, not task cost: tokens printed, rco vs grep (log scale, tiktoken cl100k_base, release/0.1.9 30d1562390e3)</text>
 <rect x="10" y="30" width="12" height="10" fill="#2b6cb0"/><text x="26" y="39">rco</text>
 <rect x="70" y="30" width="12" height="10" fill="#dd6b20"/><text x="86" y="39">grep / git / ctags</text>
 <text x="210" y="39" fill="#555">fewer is better only where both answered; the report's table says which did</text>
