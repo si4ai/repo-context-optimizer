@@ -21,3 +21,35 @@ jobs:
     uses: si4ai/.github/.github/workflows/hygiene.yml@ecf51b780e21d05a3062281a5b65eeb62d653d4c
     with:
       strict: true
+
+  # tools/check_hygiene.py here is the pre-commit copy of the shared
+  # check the job above runs. Fail when it drifts from the shared file at
+  # the same pin, so pre-commit and CI give the same answer.
+  copy_matches_shared:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          pin=$(grep -oE 'si4ai/\.github/\.github/workflows/hygiene\.yml@[0-9a-f]{40}' .github/workflows/hygiene_gate.yml | head -1 | cut -d@ -f2)
+          test -n "$pin"
+          echo "sha=$pin" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: ${{ steps.pin.outputs.sha }}
+          path: .si4ai-github
+          persist-credentials: false
+      - run: |
+          here=$(sha256sum tools/check_hygiene.py | cut -d' ' -f1)
+          shared=$(sha256sum .si4ai-github/tools/check_hygiene.py | cut -d' ' -f1)
+          echo "tools/check_hygiene.py $here; shared at ${{ steps.pin.outputs.sha }} $shared"
+          if [ "$here" != "$shared" ]; then
+            echo "::error::tools/check_hygiene.py differs from si4ai/.github tools/check_hygiene.py at the pinned sha; copy the shared file here"
+            exit 1
+          fi
