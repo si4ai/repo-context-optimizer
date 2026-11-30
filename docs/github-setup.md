@@ -76,7 +76,7 @@ Default: authors, including other desk apps, do not merge, enqueue, auto-merge, 
 
 The wheel ships only the `rco` package. The process checks below live in this repository, so copy them at the tag of the rco version you install. They are optional CI hardening, not required to run rco.
 
-After you copy them, rewrite `KNOWN_JOBS` in `ci/test_select.py`, the job names in `ci/test-select.toml`, and the `select` job outputs in your CI workflow. Those names are this repository's `pytest` and `spin` jobs and will not select another repository's tests until you change them. The copied tools need Python 3.11 or newer. Keep `.githooks/pre-commit` as LF line endings; a CRLF hook will not run.
+After you copy them, rewrite `KNOWN_JOBS` in `ci/test_select.py`, the job names in `ci/test-select.toml`, and the `select` job outputs in your CI workflow. Those names are this repository's path-selected jobs (`pytest`, `package`, and the report jobs listed in the map) and will not select another repository's tests until you change them. The copied tools need Python 3.11 or newer. Keep `.githooks/pre-commit` as LF line endings; a CRLF hook will not run.
 
 - `ci/test_select.py`, and `ci/test-select.toml` as a starting map
 - `tools/check_hidden_code.py`
@@ -91,16 +91,16 @@ After you copy them, rewrite `KNOWN_JOBS` in `ci/test_select.py`, the job names 
 Shape your `ci.yml` like this repository's:
 
 - A `select` job that runs `ci/test_select.py` against `ci/test-select.toml`.
-- Product jobs (`pytest`, and others) that run only when the map selects them. A file that matches no rule runs no product job.
-- `hidden_code_report`, **outside** the map, on every pull request, push to the default branch, and (once a queue exists) `merge_group`. The job is report-only: no `--strict`. A crash must fail the job.
+- Product jobs (`pytest`, `package`, and the report jobs in the map) that run only when the map selects them. A file that matches no rule runs no path-selected job, and does not fail for being unlisted.
+- `hidden_code_report` is in the map: it runs only when a file it scans has changed, and is report-only (no `--strict`). A crash must fail the job.
 - Pin actions to a 40-hex SHA, with the version in a comment. Prefer `persist-credentials: false`. Restrict allowed actions in the repo settings and turn on SHA pinning when the plan allows it.
 - Add `codeql.yml` and `.github/dependabot.yml` when you are ready. Dependabot should be the one author allowed to change a lock file without a matching manifest change (the hidden-code scanner already exempts it).
 
-Do not copy this repository's `validator.yml`; its jobs (`readme_ledger`, `config_tamper`) check rco itself. If you later add a job that checks a Validator app status, give it a configurable app login and run it on `pull_request` and `merge_group`.
+Do not copy this repository's `validator.yml`; its jobs check rco itself. `config_tamper` is path-selected. `readme_ledger` (and the SPIN gate it runs first) is fold-only: a pull request from `release/**` into `main`, or `workflow_dispatch`, never a card pull request. If you later add a job that checks a Validator app status, give it a configurable app login and run it on the fold into `main`, not on every card pull request.
 
 ## Test selection
 
-`ci/test-select.toml` is the map. Each `[[rule]]` lists path globs and job names. Unknown job names are an error. Keep report-only scans that exist to catch unmapped files **out** of this map, or they will not run on the files they are meant to catch.
+`ci/test-select.toml` is the map. Each `[[rule]]` lists path globs and job names. Unknown job names are an error. A file that matches no rule runs no path-selected job, and does not fail for being unlisted. Jobs that verify pull-request text or commit trailers (`hygiene`, `pr_text`, `role_trailer`) stay out of the map and remain always-on, because they still apply when only documentation changes.
 
 An optional `ci/hidden-code.toml` can override the hidden-code scanner:
 
@@ -117,7 +117,7 @@ Flags `--map` and `--control-plane` override the same fields. Defaults match the
 
 ## Hygiene and PR text
 
-`hygiene_report` in `.github/workflows/ci.yml` calls the shared `si4ai/.github` hygiene workflow, pinned to a full commit sha, on every pull request, push to the default branch, and `merge_group`, the same way as `hidden_code_report`. That workflow runs the same `tools/check_hygiene.py`; this repo keeps its copy for the pre-commit hook. The `ci.yml` job is still report-only (no `--strict`), because `ci.yml` is a watched file. The merge gate is `.github/workflows/hygiene_gate.yml`, which calls the same shared workflow with `strict: true` so identifier findings fail the check (card 1353). It flags non-documentation addresses, home paths with a login segment, emails outside placeholder domains, credential shapes, title-case name tokens that are not ordinary words, typographic marks, byte-order marks, and junk files, in the commit range and in the PR title and body. The report names the kind and the path or commit, never the matched text; a crash fails the job. Flags or `ci/hygiene.toml` tune the words file and options.
+`hygiene_report` in `.github/workflows/ci.yml` calls the shared `si4ai/.github` hygiene workflow, pinned to a full commit sha, on every pull request, push to the default branch, and `merge_group`. It stays always-on because it verifies the pull-request text and the diff, including documentation. That workflow runs the same `tools/check_hygiene.py`; this repo keeps its copy for the pre-commit hook. The `ci.yml` job is still report-only (no `--strict`), because `ci.yml` is a watched file. The merge gate is `.github/workflows/hygiene_gate.yml`, which calls the same shared workflow with `strict: true` so identifier findings fail the check (card 1353). It flags non-documentation addresses, home paths with a login segment, emails outside placeholder domains, credential shapes, title-case name tokens that are not ordinary words, typographic marks, byte-order marks, and junk files, in the commit range and in the PR title and body. The report names the kind and the path or commit, never the matched text; a crash fails the job. Flags or `ci/hygiene.toml` tune the words file and options.
 
 `.github/workflows/pr_text.yml` calls the shared pr_text workflow. It scans PR and issue titles and bodies and comments when they are posted or edited, plus a daily sweep, and fails on a hit, because the edit history keeps every revision. Title-case words this repo uses in headings belong in `tools/hygiene_words.txt`.
 

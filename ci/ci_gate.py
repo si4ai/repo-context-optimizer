@@ -15,8 +15,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# Workflows that must finish on a pull_request or merge_group before
-# the gate decides. release.yml is tag-only. This workflow is excluded.
+# Workflows that must finish on a pull_request before the gate decides.
+# pr_text does not run on push or merge_group (no pull_request event).
+# release.yml is tag-only. This workflow is excluded.
 EXPECTED = ("CI", "hygiene_gate", "Validator checks", "pr_text")
 SELF_WORKFLOW = "ci_gate"
 OK = {"success", "skipped"}
@@ -101,7 +102,7 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
     reasons = []
     have = {(run.get("name") or "") for run in runs}
     expected = list(EXPECTED)
-    if event == "push":
+    if event in ("push", "merge_group"):
         expected = [n for n in expected if n != "pr_text"]
     for name in expected:
         if name not in have:

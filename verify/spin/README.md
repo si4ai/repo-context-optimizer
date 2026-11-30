@@ -1,5 +1,7 @@
 # SPIN model of `rco map --preload` (was `rco update`), lazy fill and `rco map --clear`
 
+CI does not run this model on card pull requests or on pushes to a release branch. Validator runs it once per fold, as part of the Pass, via `verify/validator/spin_gate.py` in the `readme_ledger` job (a pull request from `release/**` into `main`, or `workflow_dispatch`).
+
 This is a model of the publish protocol described in `../../docs/design/`, in the files `fingerprints.md`, `incremental-update.md` and `verification.md` (the sections "Fingerprints", "Incremental update after each merge" and "Verification" of the old README). The protocol was first modelled before any code existed; its code is now `src/rco/core/update.py`.
 
 Card 1403 folds `rco update` into `rco map --preload` (same work: publish the Trees of a commit, move the named pointer, drain the prose queue) and adds `rco map --clear`. Cards 1388 and 1403 make plain `rco map` fill missing Trees lazily on read, without moving a pointer. In this model the process that publishes is called the preloader. P1 to P8 below check the preload protocol, and the map cells (section "map --preload, --clear and lazy fill" below) add a `rco map` reader and `--clear` (P9 to P12).

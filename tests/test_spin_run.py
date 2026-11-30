@@ -161,7 +161,9 @@ def test_pipefail_is_set():
     assert "set -uo pipefail" in text or "set -o pipefail" in text
 
 
-def test_run_sh_change_selects_pytest_and_spin():
+def test_run_sh_change_selects_pytest_not_spin():
+    """SPIN is fold-only: run.sh still selects pytest, never a spin job on a card PR."""
     rules, jobs = load_map(ROOT / "ci" / "test-select.toml")
-    assert "pytest" in jobs and "spin" in jobs
-    assert select_jobs(["verify/spin/run.sh"], rules) == {"pytest", "spin"}
+    assert "pytest" in jobs
+    assert "spin" not in jobs
+    assert select_jobs(["verify/spin/run.sh"], rules) == {"pytest"}
