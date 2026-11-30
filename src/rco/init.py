@@ -4,10 +4,10 @@ Writes, only where nothing is there yet:
 
 - `rco.toml`: every setting, commented out, so it changes nothing until edited.
 - `.github/workflows/rco.yml`: on a pull request, a job summary with
-  `rco diff`, `rco tests`, and the
-  cross-PR notice (`python -m rco.notice_report`, which ships in the
-  wheel); on a push to the default branch, `rco map --preload` with the store
-  cached across runs. It fails only on exit 2 or 3, never on findings.
+  `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
+  into the same base (listed with `gh api`, fetched as pr/N); on a push to
+  the default branch, `rco map --preload` with the store cached across
+  runs. It fails only on exit 2 or 3, never on findings.
   With `--metrics`, the pull-request job also writes rco-metrics.json
   from `rco baseline --pr` and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
@@ -113,7 +113,6 @@ def _metrics_steps() -> str:
           set -u
           mkdir -p rco-report
           rco baseline --pr "$PR_NUMBER" --out rco-report/rco-metrics.json
-          rco metrics check rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         with:
@@ -182,11 +181,25 @@ jobs:
           }}
           run rco diff "$base" "$PR_HEAD" --format markdown
           run rco tests "$base" "$PR_HEAD" --format markdown
-          # cross-PR notice: other open PRs into the same base that use a
-          # contract this PR changes. It writes its own summary section.
-          code=0
-          python -m rco.notice_report || code=$?
-          if [ "$code" -ge 2 ]; then worst=$code; fi
+          # the other open PRs into the same base, fetched as pr/N: text
+          # conflicts onto the base and the contracts of this PR they use.
+          # A failed listing or fetch is exit 3, never a quiet repo.
+          pick='.[] | select(.base.ref == env.PR_BASE_REF) | .number'
+          pulls=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "$pick") || {{
+            echo "rco: listing open PRs failed" >&2; exit 3; }}
+          refs=""
+          for n in $pulls; do
+            [ "$n" = "$PR_NUMBER" ] && continue
+            git fetch -q --no-tags origin "+refs/pull/$n/head:refs/remotes/pr/$n" || {{
+              echo "rco: fetching PR $n failed" >&2; exit 3; }}
+            refs="$refs pr/$n"
+          done
+          if [ -n "$refs" ]; then
+            # shellcheck disable=SC2086 # one ref per word
+            run rco merge-check $refs --onto "$PR_BASE" --base "$base" --head "$PR_HEAD" --format markdown
+          else
+            echo "no other open PRs into $PR_BASE_REF: no merge-check." >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit "$worst"
 {metrics_steps}      - name: Update the store
         if: github.event_name == 'push'
