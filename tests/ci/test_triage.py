@@ -75,21 +75,43 @@ def test_notice_names_other_prs_using_a_changed_contract(tmp_path):
     assert "uses" in rep.to_markdown()
 
 
-def test_cli_triage_json_deterministic(tmp_path, capsysbinary):
+def test_cli_merge_check_json_deterministic(tmp_path, capsysbinary):
     repo, _ = _setup(tmp_path)
-    args = ["triage", "clean", "uses", "--onto", "main", "--repo", str(repo), "--format", "json"]
+    args = ["merge-check", "clean", "uses", "--onto", "main", "--repo", str(repo), "--format", "json"]
     assert cli.main(args) == 1
     first = capsysbinary.readouterr().out
     assert cli.main(args) == 1
     assert capsysbinary.readouterr().out == first
     obj = json.loads(first)
-    assert obj["schema"] == "rco.triage/1"
-    assert [b["clean"] for b in obj["branches"]] == [True, False]
+    assert obj["schema"] == "rco.merge-check/1"
+    assert obj["onto"]["schema"] == "rco.triage/1"
+    assert obj["notice"]["schema"] == "rco.notice/2"
+    assert [b["clean"] for b in obj["onto"]["branches"]] == [True, False]
 
 
-def test_cli_triage_needs_a_branch(tmp_path):
+def test_cli_merge_check_needs_a_branch(tmp_path):
     repo, _ = _setup(tmp_path)
-    assert cli.main(["triage", "--repo", str(repo)]) == 2
+    assert cli.main(["merge-check", "--repo", str(repo)]) == 2
+
+
+def test_cli_merge_check_notice_findings_do_not_change_exit(tmp_path, capsysbinary):
+    """Exit 1 only on text conflicts onto --onto, not on notice findings (card 1397)."""
+    repo, base = _setup(tmp_path)
+    # onto=clean has no contract change, so triage of 'uses' onto 'clean' is clean;
+    # notice of main (this PR) still sees 'uses' as affected.
+    args = ["merge-check", "uses", "--onto", "clean", "--base", base, "--head", "main",
+            "--repo", str(repo), "--format", "json"]
+    rc = cli.main(args)
+    obj = json.loads(capsysbinary.readouterr().out)
+    assert rc == 0
+    assert obj["onto"]["branches"][0]["clean"] is True
+    assert obj["notice"]["branches"][0]["clean"] is False
+
+
+def test_cli_old_names_are_usage_errors(tmp_path):
+    repo, _ = _setup(tmp_path)
+    for cmd in ("triage", "notice", "plan"):
+        assert cli.main([cmd, "clean", "--repo", str(repo)]) == 2
 
 
 POLY = {
@@ -135,13 +157,11 @@ def test_triage_and_notice_see_callers_in_every_bundled_language(tmp_path):
     note = triage.notice(repo, base, "main", ["users"])
     assert dict(note.branches[0].impacted) == got and note.exit_code() is Exit.OK
 
-def test_notice_no_branch_names_notice_not_triage(tmp_path, capsys):
+def test_merge_check_order_needs_two_branches(tmp_path, capsys):
     repo, _ = _setup(tmp_path)
-    assert cli.main(["notice", "--repo", str(repo)]) == 2
+    assert cli.main(["merge-check", "--order", "clean", "--repo", str(repo)]) == 2
     err = capsys.readouterr().err
-    assert "rco notice:" in err
-    assert "the following arguments are required" in err
-    assert "triage needs" not in err
+    assert "merge-check --order needs two or more BRANCH" in err
 
 
 def test_notice_lists_changes_once_with_neutral_wording(tmp_path):
