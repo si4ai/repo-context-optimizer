@@ -24,8 +24,9 @@ def test_readme_is_under_the_line_cap():
     assert n <= MAX_LINES, f"README.md has {n} lines, over {MAX_LINES}: move detail to docs/"
 
 
-# Docs wait for card 1393: README still names triage/notice/plan; the CLI has merge-check.
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
+# Docs wait for card 1393: README still names triage/notice/plan/metrics;
+# the CLI has merge-check and baseline, and no metrics group (card 1399).
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "metrics"})
 _DOCS_NEW = frozenset({"merge-check", "baseline"})
 
 

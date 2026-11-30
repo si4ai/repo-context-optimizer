@@ -96,7 +96,7 @@ def test_every_command_defaults_to_json():
             continue
         assert fmt[0].default == "json", name
         assert set(fmt[0].choices) == {"json", "markdown"}, name
-    assert without == ["metrics check"]  # prints nothing but its exit code's reason
+    assert without == []
 
 
 def test_markdown_renders_the_same_object(repo, capsys):

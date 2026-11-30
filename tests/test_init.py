@@ -96,7 +96,8 @@ def test_metrics_workflow_writes_and_uploads_the_artifact():
     a = workflow_text("main", metrics=True)
     assert "rco baseline --pr" in a and "rco pack" not in a
     assert "rco metrics measure" not in a
-    assert "rco metrics check" in a
+    assert "rco metrics check" not in a
+    assert "rco metrics" not in a
     assert "--out rco-report/rco-metrics.json" in a
     assert "name: rco-report" in a
     assert "path: rco-report/" in a
@@ -161,7 +162,7 @@ def test_init_workflows_parse_as_yaml():
         assert any("rco diff" in r and "rco affected" in r for r in runs)
         if metrics:
             assert any("rco baseline --pr" in r for r in runs)
-            assert any("rco metrics check" in r for r in runs)
+            assert all("rco metrics" not in r for r in runs)
             assert all("rco metrics measure" not in r for r in runs)
             assert all("python3 -c" not in r for r in runs)
         else:

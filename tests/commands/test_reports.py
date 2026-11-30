@@ -1,12 +1,10 @@
 """The report commands (rco.commands.reports): each routes its arguments to the module that does the work."""
-import pytest
-
 from rco import cli
 from rco.ci import affected, live, pin, plan, triage
 from rco.core import build, canon, diff, fixture, forest
 from rco.core.forest_model import Forest
-from rco.core.output import Exit, UsageError
-from rco.measure import baseline, bypass, metrics
+from rco.core.output import Exit
+from rco.measure import baseline, metrics
 
 
 # --- diff: rco diff routes to core.diff.
@@ -121,46 +119,20 @@ def test_merge_check_order_is_ci_plan(repo, via_cli, direct):
         direct(plan.plan(root, ["main", "other"], None))
 
 
-# --- metrics measure / summary: usage errors (card 1396); no aliases.
+# --- metrics: the command group is a usage error (card 1399); no aliases.
 
 
-def test_metrics_measure_and_summary_are_usage_errors(repo, capsys):
+def test_metrics_and_every_subcommand_are_usage_errors(repo, capsys):
     root, base, head = repo
-    assert cli.main(["metrics", "measure", "--repo", str(root), "--base", base, "--head", head,
-                     "--pr", "1"]) == Exit.USAGE
-    assert "invalid choice" in capsys.readouterr().err
-    assert cli.main(["metrics", "summary", str(root)]) == Exit.USAGE
-    assert "invalid choice" in capsys.readouterr().err
-
-
-# --- metrics bypass: rco metrics bypass refuses flags that cannot go together.
-
-
-@pytest.mark.parametrize("base,days,window", [("x", 3, 0), (None, 0, 0), (None, None, -1)])
-def test_check_window_refuses(base, days, window):
-    with pytest.raises(UsageError):
-        bypass.check_window(base, days, window)
-
-
-def test_bypass_is_measure_bypass(repo, tmp_path, via_cli, direct):
-    root, base, _ = repo
-    (root / ".rco").mkdir()
-    assert cli.main(["map", "--repo", str(root)]) == Exit.OK  # writes one events line
-    ev = root / ".rco" / "events.jsonl"
-    found, bad = bypass.read_events(ev)
-    want = bypass.bypass(root, found, bypass.code_commits(root, base, 14), 240 * 60, bad, False)
-    assert via_cli("metrics", "bypass", "--repo", str(root), "--base", base, "--events", str(ev)) == direct(want)
-
-
-def test_bypass_usage_error(repo):
-    root, _, _ = repo
-    assert cli.main(["metrics", "bypass", "--repo", str(root), "--days", "0"]) == Exit.USAGE
-
-
-# --- metrics check: rco metrics check routes to measure.metrics.check_file.
-
-
-def test_metrics_check_is_check_file(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # the events line goes to the cwd's repo: never this checkout's
-    missing = tmp_path / "rco-metrics.json"
-    assert cli.main(["metrics", "check", str(missing)]) == int(metrics.check_file(missing))
+    missing = root / "rco-metrics.json"
+    cases = (
+        ["metrics"],
+        ["metrics", "measure", "--repo", str(root), "--base", base, "--head", head, "--pr", "1"],
+        ["metrics", "summary", str(root)],
+        ["metrics", "bypass", "--repo", str(root), "--base", base],
+        ["metrics", "check", str(missing)],
+    )
+    for argv in cases:
+        assert cli.main(argv) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "invalid choice" in err and "metrics" in err, (argv, err)

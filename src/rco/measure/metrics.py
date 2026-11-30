@@ -10,11 +10,10 @@ tokenizer. The with/without definition is shared with `rco replay` in
 `rco.measure.meter.read_set` (cards 1351 and 1359). The file schema is an integer 1, the same document the-mill
 already uploads, so a roll-up can mix sources.
 
-    rco metrics measure --base SHA --head SHA --pr N --map map.json \\
-        --out rco-metrics.json --format json
-    rco metrics check rco-metrics.json
-    rco metrics summary DIR_OR_FILE...
-    rco metrics summary DIR --json
+    metrics.write_metrics(...) writes one rco-metrics.json file.
+    metrics.summarize(paths) rolls many of those files up.
+    metrics.check(doc) reports missing or wrong-typed fields on a
+    rco.baseline/1 document.
 """
 from __future__ import annotations
 
@@ -164,8 +163,8 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, map_text: str,
 def check(doc: object) -> list[str]:
     """A list of missing or wrong-typed fields; empty when the file is usable.
 
-    `metrics check` accepts only `rco.baseline/1` (card 1396). There is no
-    schema-1 compatibility path.
+    `check` accepts only `rco.baseline/1` (card 1396). There is no
+    schema-1 compatibility path. The `metrics check` command is gone (card 1399).
     """
     if not isinstance(doc, dict):
         return ["not a JSON object"]
@@ -209,7 +208,7 @@ def _check_baseline(doc: dict) -> list[str]:
 
 
 def _check_schema1(doc: dict) -> list[str]:
-    """Fields of a schema-1 metrics document (used by summarize, not `metrics check`)."""
+    """Fields of a schema-1 metrics document (used by summarize, not `check`)."""
     bad = [f"missing {k}" for k in FIELDS if k not in doc]
     for side in ("without_rco", "with_rco"):
         s = doc.get(side)
@@ -406,25 +405,6 @@ class MetricsReport:
 
     def exit_code(self) -> Exit:
         return Exit.OK
-
-
-def check_file(path: Path) -> Exit:
-    """Exit 1 unless the metrics file is present and complete."""
-    if not path.is_file() or path.stat().st_size == 0:
-        note(f"{path} missing or empty")
-        return Exit.FINDINGS
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as e:
-        note(f"{path}: not JSON: {e}")
-        return Exit.FINDINGS
-    except OSError as e:
-        note(f"{path}: {e}")
-        return Exit.FINDINGS
-    bad = check(doc)
-    for b in bad:
-        note(f"{path}: {b}")
-    return Exit.FINDINGS if bad else Exit.OK
 
 
 def read_map(path: str | None) -> str:

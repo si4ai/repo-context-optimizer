@@ -141,6 +141,14 @@
 
 ### changed
 
+- `rco metrics` and every subcommand (`measure`, `summary`, `bypass`,
+  `check`) are usage errors, with no aliases. `rco init --metrics` still
+  writes `rco-metrics.json` from `rco baseline --pr` and uploads the
+  artifact; it no longer calls `metrics check`. `src/rco/measure/bypass.py`
+  and `metrics.check_file` are gone. The library in `rco.measure.metrics`
+  (write, summarize, `check` of a document) stays, as do the events log
+  writer and `rco baseline` (card 1399)
+
 - README rewritten as a product page: what rco saves and where it costs
   more, a 30-second start, a command table, a languages summary and how
   rco is built. The spec sections moved, text unchanged apart from heading

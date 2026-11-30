@@ -78,19 +78,18 @@ def test_one_line_per_run(tmp_path):
     assert len({e["run"] for e in got}) == 3
 
 
-def test_metrics_subcommand_named(tmp_path):
+def test_metrics_is_a_usage_error(tmp_path, capsys):
     repo, _ = _repo(tmp_path)
-    missing = tmp_path / "nope.json"
-    code = cli.main(["metrics", "check", str(missing)])
-    assert code != Exit.OK
-    # metrics check has no --repo; run it from the repo so the event lands there
     cwd = os.getcwd()
     os.chdir(repo)
     try:
-        cli.main(["metrics", "check", str(missing)])
+        code = cli.main(["metrics", "check", str(tmp_path / "nope.json")])
     finally:
         os.chdir(cwd)
-    assert [e["cmd"] for e in _lines(repo)] == ["metrics check"]
+    assert code == Exit.USAGE
+    assert "invalid choice" in capsys.readouterr().err
+    (ev,) = _lines(repo)
+    assert ev["cmd"] is None and ev["exit"] == 2
 
 
 def test_failed_run_still_logged(tmp_path):

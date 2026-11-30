@@ -113,7 +113,6 @@ def _metrics_steps() -> str:
           set -u
           mkdir -p rco-report
           rco baseline --pr "$PR_NUMBER" --out rco-report/rco-metrics.json
-          rco metrics check rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         with:
