@@ -1,9 +1,9 @@
-"""rco triage and rco notice (README `rco triage`, Phase 5; card 1189).
+"""rco merge-check: --onto and the uses of this PR's changes (Phase 5; cards 1189, 1397).
 
 Hints only. Neither command rebases, merges, pushes or writes a ref; both
 read the git object store through gitread and rco diff.
 
-triage BRANCH... --onto TARGET
+merge-check BRANCH... --onto TARGET (the `onto` part)
     Upstream changes are the contract diff merge-base(TARGET, BRANCH) ->
     TARGET. A branch is clean when `git merge-tree --write-tree` merges it
     onto TARGET with no conflicted file (a file both sides changed in
@@ -11,13 +11,14 @@ triage BRANCH... --onto TARGET
     code files references a changed symbol. Otherwise it gets a structural
     brief. Exit 1 when any brief is emitted.
 
-notice OTHER... [--base BASE] [--head HEAD]
+merge-check OTHER... [--base BASE] [--head HEAD] (the `uses` part)
     The cross-PR contract notice: this PR's contract changes, listed once,
     and, per other open branch, the files it changed that use one of those
     contracts and the files changed on both sides. The wording is a hint about the PR's own changes, not an upstream structural brief.
     It names branches (PRs), never desks: mapping a PR to a desk needs a
     per-desk GitHub identity (see the mail backend in the README).
     Always exit 0, so a CI job running it stays a visible hint, not a block.
+    Its per-branch `uses_changes` is not a merge verdict; `onto.clean` is.
 
 References come from rco.core.refs, the qualified index rco diff uses: Python,
 JS/TS, Go, Rust, shell and PowerShell, each resolved to the changed
@@ -33,9 +34,11 @@ from typing import Sequence
 from rco.core import build, diff, gitread, refs
 from rco.core.output import Exit, UsageError
 
-SCHEMA_TRIAGE = "rco.triage/1"
-SCHEMA_NOTICE = "rco.notice/2"
-SCHEMA_MERGE_CHECK = "rco.merge-check/1"
+# 0.1.9 names: one command, rco merge-check; its two parts are --onto and the uses
+# of this PR's changes (--base/--head). The old triage and notice names are gone.
+SCHEMA_TRIAGE = "rco.merge-check.onto/1"
+SCHEMA_NOTICE = "rco.merge-check.uses/1"
+SCHEMA_MERGE_CHECK = "rco.merge-check/2"
 CLEAN = "clean: no text conflict, no changed contract used"
 
 
@@ -52,6 +55,11 @@ class BranchHint:
     @property
     def clean(self) -> bool:
         return not self.conflicts and not self.impacted
+
+    @property
+    def uses_changes(self) -> bool:
+        """The branch's changed files use a contract the other side changed."""
+        return bool(self.impacted)
 
     def to_obj(self) -> dict:
         return {
@@ -98,7 +106,7 @@ class TriageReport:
                 "branches": [b.to_obj() for b in self.branches]}
 
     def to_markdown(self) -> str:
-        title = "rco triage" if self.schema == SCHEMA_TRIAGE else "rco notice"
+        title = "rco merge-check" if self.schema == SCHEMA_TRIAGE else "rco merge-check uses"
         lines = [f"# {title}  (target={self.target[:12]}, hint only: nothing is rebased or pushed)"]
         for b in self.branches:
             lines += ["", f"## {b.branch} ({b.sha[:12]})", *b.brief(self.target[:12])]
@@ -148,8 +156,8 @@ def _need(branches: Sequence[str], cmd: str) -> None:
 
 
 def triage(repo: Path, branches: Sequence[str], onto: str | None = None,
-           progress: str = "rco triage") -> TriageReport:
-    _need(branches, "triage")
+           progress: str = "rco merge-check") -> TriageReport:
+    _need(branches, "merge-check")
     target = gitread.resolve(repo, onto or gitread.default_branch(repo))
     hints = []
     for br in branches:
@@ -178,7 +186,7 @@ class NoticeReport:
             "changes": [{"op": c.op, "key": c.key, "kind": c.kind, "path": c.path,
                          "before": c.before, "after": c.after} for c in self.changes],
             "branches": [
-                {"branch": b.branch, "sha": b.sha, "base": b.base, "clean": b.clean,
+                {"branch": b.branch, "sha": b.sha, "base": b.base, "uses_changes": b.uses_changes,
                  "overlap": list(b.overlap),
                  "impacted": [{"file": f, "names": list(n)} for f, n in b.impacted]}
                 for b in self.branches
@@ -187,7 +195,7 @@ class NoticeReport:
 
     def to_markdown(self) -> str:
         lines = [
-            f"# rco notice  (this PR={self.head[:12]}, base={self.base[:12]}, "
+            f"# rco merge-check uses  (this PR={self.head[:12]}, base={self.base[:12]}, "
             "hint only: nothing is rebased or pushed)",
             "",
             "## Contract changes in this PR",
@@ -201,7 +209,7 @@ class NoticeReport:
             lines.append("none")
         for b in self.branches:
             lines += ["", f"## {b.branch} ({b.sha[:12]})"]
-            if b.clean:
+            if not b.uses_changes and not b.overlap:
                 lines.append(
                     "no files this branch changed use a contract this PR changed, "
                     "and no files changed on both sides"
@@ -220,8 +228,8 @@ class NoticeReport:
 
 
 def notice(repo: Path, base: str | None, head: str | None, others: Sequence[str],
-            progress: str = "rco notice") -> NoticeReport:
-    _need(others, "notice")
+            progress: str = "rco merge-check") -> NoticeReport:
+    _need(others, "merge-check")
     mine = diff.diff(repo, base, head, progress=progress)
     head_sha = gitread.resolve(repo, mine.head)
     paths, _ = _changed(repo, mine.base, head_sha)
@@ -239,12 +247,12 @@ class MergeCheckReport:
     """Default `rco merge-check`: triage onto the target plus notice of this PR."""
 
     onto: TriageReport
-    notice: NoticeReport
+    uses: NoticeReport
 
     # compact on purpose (card 1407): conflicted files and uses, never the
     # contract change lists, which `rco diff` prints when an agent needs them
     def to_obj(self) -> dict:
-        t, n = self.onto, self.notice
+        t, n = self.onto, self.uses
         return {
             "schema": SCHEMA_MERGE_CHECK,
             "onto": {"schema": t.schema, "target": t.target, "branches": [
@@ -252,16 +260,18 @@ class MergeCheckReport:
                  "conflicts": list(b.conflicts),
                  "impacted": [{"file": f, "names": list(ns)} for f, ns in b.impacted]}
                 for b in t.branches]},
-            "notice": {"schema": n.schema, "head": n.head, "base": n.base,
-                       "changes": len(n.changes), "branches": [
-                {"branch": b.branch, "sha": b.sha, "clean": b.clean,
+            # one verdict per branch, onto.clean; this part says only whether the
+            # branch uses this PR's changes, so it cannot read as a second verdict
+            "uses": {"schema": n.schema, "head": n.head, "base": n.base,
+                     "changes": len(n.changes), "branches": [
+                {"branch": b.branch, "sha": b.sha, "uses_changes": b.uses_changes,
                  "overlap": list(b.overlap),
                  "impacted": [{"file": f, "names": list(ns)} for f, ns in b.impacted]}
                 for b in n.branches]},
         }
 
     def to_markdown(self) -> str:
-        t, n = self.onto, self.notice
+        t, n = self.onto, self.uses
         out = [f"# rco merge-check  (onto={t.target[:12]}, this PR={n.head[:12]}, "
                "hint only: nothing is rebased or pushed)", "", "## Text conflicts onto the target"]
         for b in t.branches:
@@ -275,7 +285,7 @@ class MergeCheckReport:
                 "`rco diff` lists them)"]
         for b in n.branches:
             out += ["", f"### {b.branch} ({b.sha[:12]})"]
-            if b.clean:
+            if not b.uses_changes and not b.overlap:
                 out.append("- none")
             out += [f"- changed on both: `{p}`" for p in b.overlap]
             out += [f"- `{f}` calls {', '.join(f'`{x}`' for x in ns)}" for f, ns in b.impacted]

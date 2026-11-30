@@ -1,4 +1,4 @@
-"""Simple merge planning (`rco plan BRANCH BRANCH...`, code MP).
+"""Simple merge planning (`rco merge-check --order BRANCH BRANCH...`, code MP).
 
 Deterministic, read-only, no LLM: nothing is merged, rebased or pushed.
 Each branch's changes are read from its own merge-base with the target
@@ -49,7 +49,7 @@ from rco.core import build, canon, diff, gitread, imports, refs
 from rco.core.forest import compute_forest, layers, map_modules
 from rco.core.output import Exit, UsageError, counted
 
-SCHEMA_PLAN = "rco.plan/1"
+SCHEMA_PLAN = "rco.merge-check.order/1"
 LIMITS = (
     "a function body changed under an unchanged contract is not a finding; "
     "it shows only through the shared tests",
@@ -125,7 +125,7 @@ class Plan:
 
     def to_markdown(self) -> str:
         onto = f", onto={self.onto[:12]}" if self.onto else ""
-        out = [f"# rco plan  (base={self.base[:12]}{onto}, plan only: nothing is merged or pushed)", ""]
+        out = [f"# rco merge-check --order  (base={self.base[:12]}{onto}, plan only: nothing is merged or pushed)", ""]
         out += ["## Merge order", ""]
         out += [f"{i + 1}. {', '.join(f'`{b}`' for b in layer)}" for i, layer in enumerate(self.order)]
         out += [f"- {n}" for n in self.notes]
@@ -187,7 +187,7 @@ def _hashes(m) -> dict[str, str]:
     return {t.module: canon.tree_hash(t) for t in m.trees}
 
 
-def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco plan") -> _Head:
+def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco merge-check") -> _Head:
     sha = gitread.resolve(repo, branch)
     entries = gitread.ls_tree(repo, sha)
     changed = tuple(diff.changed_paths(base_entries, entries))
@@ -250,7 +250,7 @@ _PY = frozenset(k.value for k in diff._PY_KINDS)
 
 
 def plan(repo: Path, branches: Sequence[str], base: str | None = None,
-         progress: str = "rco plan", onto: str | None = None) -> Plan:
+         progress: str = "rco merge-check", onto: str | None = None) -> Plan:
     if len(branches) < 2 or len(set(branches)) != len(branches):
         raise UsageError("plan needs two or more distinct BRANCHes")
     t0 = time.perf_counter()

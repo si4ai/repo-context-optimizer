@@ -1,4 +1,4 @@
-"""rco plan (MP): simple merge planning from Tree and Forest data, no LLM."""
+"""rco merge-check --order (MP): simple merge planning from Tree and Forest data, no LLM."""
 import json
 import subprocess
 
@@ -96,7 +96,7 @@ def test_plan_is_deterministic_and_cli(tmp_path, capsysbinary):
     assert a == b
     rc = cli.main(["merge-check", "--order", "sig", "uses", "--repo", str(repo), "--format", "json"])
     obj = json.loads(capsysbinary.readouterr().out)
-    assert rc == Exit.FINDINGS and obj["schema"] == "rco.plan/1" and obj["limits"]
+    assert rc == Exit.FINDINGS and obj["schema"] == "rco.merge-check.order/1" and obj["limits"]
     with pytest.raises(UsageError):
         plan.plan(repo, ["sig"])
     with pytest.raises(UsageError):

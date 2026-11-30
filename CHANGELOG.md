@@ -202,6 +202,12 @@
 
 ### changed
 
+- `rco merge-check` JSON is `rco.merge-check/2`: its parts are `onto`
+  (`rco.merge-check.onto/1`) and `uses` (`rco.merge-check.uses/1`, was the
+  `notice` key with `rco.notice/2`), and `--order` is `rco.merge-check.order/1`
+  (was `rco.plan/1`). `onto.clean` is the one verdict per branch; the `uses`
+  part has `uses_changes` in place of a second `clean` that could say true
+  next to `onto.clean: false` for the same branch (card 1417)
 - `rco metrics` and every subcommand (`measure`, `summary`, `bypass`,
   `check`) are usage errors, with no aliases. `rco init --metrics` still
   writes `rco-metrics.json` from `rco baseline --pr` and uploads the
