@@ -11,7 +11,7 @@ system temp dir), never into the checkout.
 |---|---|---|---|---|
 | 1 README ledger | `python3 verify/validator/readme_ledger.py [--ref HEAD] [--offline] [--check-runs] [--red-on LIST]` | no claim has a red status | a claim has a status in `--red-on` | error |
 | 2 SPIN gate | `python3 verify/validator/spin_gate.py [--ref HEAD]` (about 5 min) or `--summary FILE` | results match the documented tables and the self-test is green | a mismatch, a missing row, a tool error, a tampered summary that stays green, or a nonzero run.sh | spin or gcc missing, or no summary written |
-| 3 config tamper | `python3 verify/validator/config_tamper.py --base BASE --head HEAD` or `--selftest` | no finding hidden by the head config, no watched file touched | a dropped finding or a touched watched file | git or scanner error |
+| 3 config tamper | `python3 verify/validator/config_tamper.py --base BASE --head HEAD` or `--selftest` | no finding hidden by the head config | a dropped finding | git or scanner error |
 
 All three take `--repo DIR` (default: this checkout).
 
