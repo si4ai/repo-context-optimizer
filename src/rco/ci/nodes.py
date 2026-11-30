@@ -31,7 +31,8 @@ A test file falls back to the whole file when the name match cannot see the
 change: it reaches through the import graph an opaque change (a changed
 non-Python code file nobody reads by path, a changed conftest.py, a file that
 does not parse, unresolvable module-level code) or a reader that names a
-changed file outside any unit or is not Python; a changed or
+changed file in module-level code or is not Python (a name in a comment or
+the module docstring is not a read); a changed or
 tainted fixture is in its scope (its own fixtures or an ancestor conftest.py);
 it imports by a computed name (`importlib`, `__import__`); it uses
 `indirect=` parametrize; it is not Python. Test config and infra
@@ -292,8 +293,12 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         name = p.rsplit("/", 1)[-1]
         for r in by_path.get(p, ()):
             m = parse(head_src[r]) if r.endswith(".py") and r in head_src else None
-            hits = [u for u in m.units.values() if name in u.dump] if m is not None else []
-            if not hits or any(not u.binds for u in hits):
+            if m is None:
+                readers.add(r)
+                continue
+            # named only in a comment or the module docstring: nothing runs that text
+            hits = [u for u in m.units.values() if name in u.dump]
+            if any(not u.binds for u in hits):
                 readers.add(r)
             for u in hits:
                 names |= u.binds
