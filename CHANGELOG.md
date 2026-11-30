@@ -136,6 +136,15 @@
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
+- `rco map` fills the store lazily: when a store exists and lacks a
+  commit's Trees, a plain read saves them and then the sha index, never a
+  pointer, and never creates a store. `rco map --preload [COMMIT] [--name]`
+  does the work of `rco update`, and `rco map --clear [--name]` empties the
+  store in one transaction. The index write and the pointer swap each check,
+  in the same transaction, that every Tree they name is stored, so a clear
+  racing a preload or a fill no longer leaves a pointer or index naming
+  deleted Trees, and a preload of an already published commit rebuilds lost
+  Trees (SPIN cells code019 P11, clear_on_019 P2 and P12; card 1403)
 - Python `importlib.import_module` calls that pass the module as
   `name=` or `package=` are resolved as imports (card 1380)
 
