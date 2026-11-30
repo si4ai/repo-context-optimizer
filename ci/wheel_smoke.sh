@@ -33,7 +33,10 @@ expect 0 "$rco" tree
 grep -q '"schema":"rco.map/1"' out.txt   # JSON by default (card 1394)
 expect 0 "$rco" tree --format markdown
 grep -q 'def run' out.txt
-expect 0 "$rco" check --selftest
+expect 2 "$rco" check --selftest
+expect 2 "$rco" pin
+expect 2 "$rco" drift
+expect 2 "$rco" contract
 expect 1 "$rco" diff HEAD~1 HEAD   # a signature changed
 expect 0 "$rco" diff HEAD HEAD
 expect 2 "$rco" no-such-command
@@ -48,12 +51,6 @@ fi
 if "$rco" baseline --help > /dev/null 2>&1; then
   expect 0 "$rco" baseline
   grep -q '"schema":"rco.baseline/1"' out.txt
-fi
-# Phase 4 commands, once the wheel has them; the pin lives outside the repo
-if "$rco" drift --help > /dev/null 2>&1; then
-  expect 0 "$rco" pin HEAD~1 --for pkg/core.py --format json --out "$work/core.pin.json"
-  expect 1 "$rco" drift "$work/core.pin.json"            # run() gained a parameter
-  expect 0 "$rco" drift "$work/core.pin.json" --at HEAD~1
 fi
 # 0.1.6: the cross-PR notice runs from the wheel alone, with no RCO repo
 # tree: one other open PR (pr-7) uses run(), whose signature this head

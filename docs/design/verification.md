@@ -34,10 +34,10 @@ flowchart LR
 A CLI has no daemon, so each run is the whole story. What ships today is one JSON line per run in `.rco/events.jsonl`, a file beside the store, not a table in it:
 
 - `rco update` creates `.rco/events.jsonl` and writes its first line.
-- Every later run appends one line, `pack` and `check` included, once `.rco/` exists.
+- Every later run appends one line, `map` and `diff` included, once `.rco/` exists.
 - `--help` and `--version` add no line.
-- A `pack` or `check` in a tree with no `.rco/` writes nothing.
-- `rco pack` and `rco check` never create a store, so no `rco.db` appears from either.
+- A `map` or `diff` in a tree with no `.rco/` writes nothing.
+- `rco map` and `rco diff` never create a store, so no `rco.db` appears from either.
 - Each line holds `cmd`, `exit`, `store` (the pointer sha at the end of the run), `head`, `ms`, `ts`, `run`, `v` and, for `pack`, `for`; the [events log](output-contract.md#events-log) section lists every key, including `for_cut` and a null `cmd` on a usage error.
 - There is no `events` table in the SQLite store.
 - The log shows that a command ran, not that the protocol ran when it should have: it holds no pointer before the run, and nothing yet compares it with the protocol's allowed order.

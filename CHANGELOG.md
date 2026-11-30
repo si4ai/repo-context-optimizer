@@ -117,6 +117,10 @@
 
 ### fixed
 
+- The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
+  as usage errors. The events ledger probes `map` and `diff` instead of
+  `pack` and `check` (card 1398)
+
 - `rco pack --for` no longer skips or over-trims the outline at a small
   budget: when half the imported tokens is under 128, it packs at the
   minimum budget of 128 instead of a one-line no-op, owner Forest lines
