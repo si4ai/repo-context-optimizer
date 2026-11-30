@@ -23,10 +23,10 @@ def walk(m):
             here = n.get("path") or file
             yield n, here
             yield from go(n.get("children") or [], here)
-    for t in m.get("trees") or []:
-        yield from go(t.get("nodes") or [], "")
-    for f in m.get("parts") or []:  # the --for files' own nodes
-        yield from go(f.get("nodes") or [], f.get("path") or "")
+    for t in m["trees"]:
+        yield from go(t["nodes"], "")
+    for f in m["parts"]:  # the --for files' own nodes
+        yield from go(f["nodes"], f["path"])
 
 
 def lookup(m, op, arg=None):

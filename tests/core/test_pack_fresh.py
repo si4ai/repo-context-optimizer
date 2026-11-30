@@ -1,6 +1,8 @@
 """Card 1315: the pack names the commit and source it came from and warns when the code moved on."""
 import json
 
+import pytest
+
 from rco import cli
 from rco.core import build, canon, fixture
 from rco.core.forest_model import pack_from_obj, pack_to_obj
@@ -118,8 +120,9 @@ def test_json_built_and_roundtrip(tmp_path):
     assert obj["built"] == {"source": "git", "head": shas[-1], "behind": 4,
                             "differs": ["pkg/core.py"]}
     assert pack_from_obj(json.loads(json.dumps(obj))) == p
-    old = {k: v for k, v in obj.items() if k != "built"}  # a pack written before 1315
-    assert pack_from_obj(old).built is None
+    old = {k: v for k, v in obj.items() if k != "built"}  # an older shape is refused
+    with pytest.raises(ValueError, match="missing keys"):
+        pack_from_obj(old)
 
 
 def test_exit_0_with_warning(tmp_path, capsys):

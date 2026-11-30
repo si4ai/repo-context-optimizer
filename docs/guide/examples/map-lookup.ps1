@@ -31,9 +31,7 @@ function Get-MapNodes($nodes, [string]$where) {
 }
 
 $pairs = @(foreach ($t in @($m.trees)) { if ($null -ne $t) { Get-MapNodes $t.nodes '' } })
-if ($m.psobject.properties['parts']) {
-    $pairs += @(foreach ($f in @($m.parts)) { if ($null -ne $f) { Get-MapNodes $f.nodes $f.path } })
-}
+$pairs += @(foreach ($f in @($m.parts)) { if ($null -ne $f) { Get-MapNodes $f.nodes $f.path } })
 $found = switch ($op) {
     'list' {
         if ($key -eq '') { $pairs }
