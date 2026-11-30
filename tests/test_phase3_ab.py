@@ -78,13 +78,13 @@ def test_prepare_writes_control_and_treatment_briefs(tmp_path):
     assert manifest["arms"] == ["control", "treatment"]
     control = (out / "control" / "brief.md").read_text()
     treatment = (out / "treatment" / "brief.md").read_text()
-    pack_md = (out / "treatment" / "pack.md").read_text()
-    pack_obj = json.loads((out / "treatment" / "pack.json").read_text())
+    map_md = (out / "treatment" / "map.md").read_text()
+    map_doc = json.loads((out / "treatment" / "map.json").read_text())
     assert "Add a --quiet flag to the CLI." in control
     assert "Add a --quiet flag to the CLI." in treatment
-    assert "# rco map" in pack_md and pack_md in treatment
+    assert "# rco map" in map_md and map_md in treatment
     assert "# rco map" not in control
-    assert pack_obj["schema"] == "rco.agentmap/1" and pack_obj["sha"] == sha
+    assert map_doc["schema"] == "rco.agentmap/1" and map_doc["sha"] == sha
     assert not (repo / ".rco").exists()
 
 
@@ -102,7 +102,7 @@ def test_prepare_is_byte_identical_across_runs(tmp_path):
             "manifest": (out / "manifest.json").read_bytes(),
             "control": (out / "control" / "brief.md").read_bytes(),
             "treatment": (out / "treatment" / "brief.md").read_bytes(),
-            "pack": (out / "treatment" / "pack.md").read_bytes(),
+            "pack": (out / "treatment" / "map.md").read_bytes(),
         })
     assert outs[0] == outs[1]
 

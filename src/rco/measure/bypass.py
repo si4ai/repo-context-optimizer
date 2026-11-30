@@ -129,7 +129,7 @@ def code_commits(repo: Path, base: str | None, days: int) -> list[Commit]:
 @dataclass(frozen=True)
 class BypassReport:
     window_s: int
-    pack_events: int
+    map_events: int
     bad_lines: int
     commits: tuple[Checked, ...]
     strict: bool = False
@@ -143,7 +143,7 @@ class BypassReport:
         return len(self.commits) - self.covered
 
     def to_obj(self) -> dict:
-        return {"schema": SCHEMA_BYPASS, "window_s": self.window_s, "pack_events": self.pack_events,
+        return {"schema": SCHEMA_BYPASS, "window_s": self.window_s, "map_events": self.map_events,
                 "bad_lines": self.bad_lines, "covered": self.covered,
                 "uncovered": self.uncovered,
                 "commits": [{"sha": c.sha, "files": c.files, "covered": c.covered, "run": c.run}
@@ -154,7 +154,7 @@ class BypassReport:
                  f"- code commits: {len(self.commits)} "
                  f"({self.covered} covered, {self.uncovered} uncovered)",
                  f"- window: {self.window_s // 60} min before each commit",
-                 f"- map runs read: {self.pack_events} ({self.bad_lines} unreadable lines)"]
+                 f"- map runs read: {self.map_events} ({self.bad_lines} unreadable lines)"]
         bare = [c.sha[:7] for c in self.commits if not c.covered]
         if bare:
             lines += ["", "Uncovered commits:", *[f"- {s}" for s in bare]]
@@ -166,7 +166,7 @@ class BypassReport:
 
 def bypass(repo: Path, events: list[Event], commits: list[Commit], window_s: int,
            bad_lines: int = 0, strict: bool = False) -> BypassReport:
-    packs = sorted((e for e in events if e.cmd == "map" and e.exit in (0, 1)),
+    maps = sorted((e for e in events if e.cmd == "map" and e.exit in (0, 1)),
                    key=lambda e: (e.ts, e.run))
     ancestor: dict[tuple[str, str], bool] = {}
 
@@ -180,7 +180,7 @@ def bypass(repo: Path, events: list[Event], commits: list[Commit], window_s: int
     for c in commits:
         run = None
         if c.parent:
-            for e in reversed(packs):  # the closest earlier run wins
+            for e in reversed(maps):  # the closest earlier run wins
                 if e.head and 0 <= c.ts - e.end <= window_s and below(e.head, c.parent):
                     run = e.run
                     break

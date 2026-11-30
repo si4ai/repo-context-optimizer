@@ -566,6 +566,6 @@ class PackReport:
 def event_fields(p: Pack) -> dict:
     """Map token fields for the events line (card 1351); no budget (card 1388)."""
     return {
-        "pack_tokens": int(p.used),
-        "pack_skipped": any(n in p.notes for n in NOOP_NOTES),
+        "map_tokens": int(p.used),
+        "map_skipped": any(n in p.notes for n in NOOP_NOTES),
     }

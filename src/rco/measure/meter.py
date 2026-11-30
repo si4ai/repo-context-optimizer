@@ -17,11 +17,11 @@ from typing import Iterable, Iterator, Mapping, Sequence
 
 from rco.core.contract import call_sites, changed_names, public_contract
 
-__all__ = ["arms", "call_site_in_pack", "call_sites", "changed_names", "interface_changed",
-           "map_object", "merge_graphs", "pack_is_skipped", "public_contract", "read_set", "reverse_graph"]
+__all__ = ["arms", "call_site_in_map", "call_sites", "changed_names", "interface_changed",
+           "map_object", "merge_graphs", "map_is_skipped", "public_contract", "read_set", "reverse_graph"]
 
 
-def arms(*, changed_tokens: int, imported_tokens: int, pack_tokens: int,
+def arms(*, changed_tokens: int, imported_tokens: int, map_tokens: int,
          skipped: bool, n_changed: int, n_imported: int,
          importer_tokens: int = 0, n_importers: int = 0) -> tuple[dict, dict]:
     """Return (without, with) file and token counts under the shared definition."""
@@ -29,12 +29,12 @@ def arms(*, changed_tokens: int, imported_tokens: int, pack_tokens: int,
                "tokens": changed_tokens + imported_tokens + importer_tokens}
     if skipped:
         with_ = {"files": without["files"], "tokens": without["tokens"],
-                 "pack_tokens": 0, "pack_skipped": True,
+                 "map_tokens": 0, "map_skipped": True,
                  "changed_tokens": changed_tokens}
         return without, with_
     return without, {"files": n_changed + 1,
-                     "tokens": pack_tokens + changed_tokens,
-                     "pack_tokens": pack_tokens, "pack_skipped": False,
+                     "tokens": map_tokens + changed_tokens,
+                     "map_tokens": map_tokens, "map_skipped": False,
                      "changed_tokens": changed_tokens}
 
 
@@ -49,7 +49,7 @@ def map_object(map_text: str) -> dict | None:
     return obj
 
 
-def pack_is_skipped(map_obj: Mapping | None) -> bool:
+def map_is_skipped(map_obj: Mapping | None) -> bool:
     """True when there is no map, or the map is a nothing-to-add note (its `notes`)."""
     if not map_obj:
         return True
@@ -118,7 +118,7 @@ def _nodes(nodes: Iterable[Mapping]) -> Iterator[Mapping]:
         yield from _nodes(n.get("children", ()))
 
 
-def call_site_in_pack(map_obj: Mapping | None, importer_path: str, name: str) -> bool:
+def call_site_in_map(map_obj: Mapping | None, importer_path: str, name: str) -> bool:
     """True when the map object holds that importer's use of the changed name.
 
     Read from the JSON object (card 1388), not matched in rendered text: a

@@ -51,12 +51,12 @@ def _check_fields(ev: dict) -> None:
         assert isinstance(ev["for_cut"], int) and ev["for_cut"] > 0
         assert ev["for"] is not None
         allowed = {*allowed, "for_cut"}
-    pack_keys = {"pack_tokens", "pack_skipped"}
-    if pack_keys & set(ev):
-        assert pack_keys <= set(ev)
-        assert isinstance(ev["pack_tokens"], int) and ev["pack_tokens"] >= 0
-        assert isinstance(ev["pack_skipped"], bool)
-        allowed = {*allowed, *pack_keys}
+    map_keys = {"map_tokens", "map_skipped"}
+    if map_keys & set(ev):
+        assert map_keys <= set(ev)
+        assert isinstance(ev["map_tokens"], int) and ev["map_tokens"] >= 0
+        assert isinstance(ev["map_skipped"], bool)
+        allowed = {*allowed, *map_keys}
     assert set(ev) == allowed
 
 
@@ -228,17 +228,17 @@ def test_usage_error_logs_null_cmd(tmp_path):
 
 
 def test_pack_fields_on_events_line(tmp_path):
-    """Card 1351: a map run records pack_tokens and pack_skipped (no budget, card 1388)."""
+    """Card 1351: a map run records map_tokens and map_skipped (no budget, card 1388)."""
     from rco.measure import events
     repo, _ = fixture.make_repo(tmp_path / "r", {"a.py": "print(1)\n"})
     (repo / ".rco").mkdir()
     t0 = __import__("time").monotonic()
-    events.record(repo, "map", 0, t0, pack={
-        "pack_tokens": 80, "pack_skipped": False,
+    events.record(repo, "map", 0, t0, fields={
+        "map_tokens": 80, "map_skipped": False,
     })
     rec = json.loads((repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
-    assert rec["pack_tokens"] == 80
-    assert rec["pack_skipped"] is False
+    assert rec["map_tokens"] == 80
+    assert rec["map_skipped"] is False
     assert rec["cmd"] == "map"
 
 
@@ -248,8 +248,8 @@ def test_pack_without_rco_dir_notes_on_stderr(tmp_path, capsys):
     repo, _ = fixture.make_repo(tmp_path / "r", {"a.py": "print(1)\n"})
     assert not (repo / ".rco").exists()
     t0 = __import__("time").monotonic()
-    events.record(repo, "map", 0, t0, pack={
-        "pack_tokens": 12, "pack_skipped": True,
+    events.record(repo, "map", 0, t0, fields={
+        "map_tokens": 12, "map_skipped": True,
     })
     err = capsys.readouterr().err
     assert "map tokens=12" in err
@@ -271,20 +271,20 @@ def test_cli_pack_writes_pack_fields(tmp_path):
     assert cli.main(["map", "--repo", str(repo), "--for", "pkg/b.py"]) == Exit.OK
     rec = json.loads((repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
     assert rec["cmd"] == "map"
-    assert "pack_tokens" in rec and rec["pack_tokens"] >= 0
-    assert "pack_skipped" in rec
+    assert "map_tokens" in rec and rec["map_tokens"] >= 0
+    assert "map_skipped" in rec
     assert not {"pack_budget", "pack_overrun"} & set(rec)
 
 
 def test_cli_map_pins_skipped(tmp_path):
-    """Card 1351 W1: pack_skipped and pack_tokens come from the map, not defaults."""
+    """Card 1351 W1: map_skipped and map_tokens come from the map, not defaults."""
     # skip: --for a file that imports nothing in the repo
     skip_repo, _ = fixture.make_repo(tmp_path / "skip", {"a.py": "print(1)\n"})
     (skip_repo / ".rco").mkdir()
     assert cli.main(["map", "--repo", str(skip_repo), "--for", "a.py"]) == Exit.OK
     rec = json.loads((skip_repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
     assert rec["cmd"] == "map"
-    assert rec["pack_skipped"] is True
+    assert rec["map_skipped"] is True
 
     repo, sha = fixture.make_repo(tmp_path / "real", {
         "pkg/__init__.py": "",
@@ -295,5 +295,5 @@ def test_cli_map_pins_skipped(tmp_path):
     out = tmp_path / "map.json"
     assert cli.main(["map", "--repo", str(repo), "--for", "pkg/b.py", "--out", str(out)]) == Exit.OK
     rec = json.loads((repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
-    assert rec["pack_skipped"] is False
-    assert rec["pack_tokens"] == json.loads(out.read_text())["used"] > 0
+    assert rec["map_skipped"] is False
+    assert rec["map_tokens"] == json.loads(out.read_text())["used"] > 0

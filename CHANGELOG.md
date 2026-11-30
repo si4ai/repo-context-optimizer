@@ -110,6 +110,10 @@
   `notes`, `built`, `calls` or `parts`, or a part without each of its keys,
   is an error, not a default. `--list`, `--search`, `--get` and the
   map-lookup scripts need `trees` and `parts` (cards 1388, 1390, 1391)
+- The map counters are named for the map: `map_tokens` and `map_skipped`
+  on the events line and in rco-metrics.json, `map_events` in
+  `rco metrics bypass`. The old `pack_*` names are gone, with no alias
+  (card 1388 follow-up)
 
 ### fixed
 

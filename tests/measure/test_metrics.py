@@ -55,7 +55,7 @@ def test_measure_counts_changed_files_plus_one_import_hop():
     assert got["with_rco"]["files"] == 2
     assert got["with_rco"]["bytes"] == len(pack.encode("utf-8")) + 20
     assert got["with_rco"]["tokens"] == metrics.estimate(pack) + metrics.estimate("B" * 20)
-    assert got["with_rco"]["pack_skipped"] is False
+    assert got["with_rco"]["map_skipped"] is False
     assert got["ratio_tokens"] == round(
         got["with_rco"]["tokens"] / got["without_rco"]["tokens"], 4)
 
@@ -68,7 +68,7 @@ def test_measure_skips_deleted_paths_and_null_ratio_when_without_is_zero():
     assert got["without_rco"]["tokens"] == 0
     assert got["without_rco"]["importer_files"] == 0
     assert got["with_rco"]["files"] == 0 and got["with_rco"]["tokens"] == 0
-    assert got["with_rco"]["pack_skipped"] is True
+    assert got["with_rco"]["map_skipped"] is True
     assert got["ratio_tokens"] is None
 
 
@@ -198,7 +198,7 @@ def test_measure_skipped_pack_is_a_tie():
     import json
     pack = json.dumps({"notes": [next(iter(NOOP_NOTES))]})
     got = metrics.measure(["pkg/b.py"], graph, blobs, pack, metrics.estimate)
-    assert got["with_rco"]["pack_skipped"] is True
+    assert got["with_rco"]["map_skipped"] is True
     assert got["with_rco"]["tokens"] == got["without_rco"]["tokens"]
     assert got["with_rco"]["files"] == got["without_rco"]["files"]
     assert got["with_rco"]["bytes"] == got["without_rco"]["bytes"]
@@ -218,9 +218,9 @@ def test_measure_counts_pack_plus_changed_files(tmp_path):
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    pack_text = map_json(pack(repo, head, ["pkg/b.py"], as_if_head=True, base=parent)).decode()
+    map_text = map_json(pack(repo, head, ["pkg/b.py"], as_if_head=True, base=parent)).decode()
     name, count = metrics.counter()
-    doc = metrics.write_metrics(repo, parent, head, 1, pack_text, count, name)
+    doc = metrics.write_metrics(repo, parent, head, 1, map_text, count, name)
     assert doc["without_rco"]["files"] >= 2  # b.py plus the import hop
     assert "pack_budget" not in doc
 

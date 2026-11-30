@@ -2,7 +2,7 @@
 from rco.core import fixture
 from rco.core.forest_model import pack_from_obj, pack_to_obj
 from rco.core.pack import pack, pack_markdown
-from rco.measure.meter import call_site_in_pack
+from rco.measure.meter import call_site_in_map
 
 V1 = "def add(a: int, b: int) -> int:\n    return a + b\n"
 V2 = "def add(a: int, b: int, c: int = 0) -> int:\n    return a + b + c\n"
@@ -39,7 +39,7 @@ def test_signature_change_puts_the_call_site_in_the_pack(tmp_path):
     text = pack_markdown(p, "pkg/lib.py")
     assert "## Call sites" in text
     assert "- app/use.py:1: from pkg.lib import add" in text
-    assert call_site_in_pack(pack_to_obj(p), "app/use.py", "add")
+    assert call_site_in_map(pack_to_obj(p), "app/use.py", "add")
     assert pack_from_obj(pack_to_obj(p)) == p
 
 
