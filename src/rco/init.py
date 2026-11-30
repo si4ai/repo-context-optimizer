@@ -12,7 +12,7 @@ Writes, only where nothing is there yet:
   from `rco baseline --pr` and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
   the background after every pull or merge, and always exits 0. An existing
-  hook rco wrote (it carries HOOK_MARK) with the old `rco update` run line
+  hook rco wrote (it carries HOOK_MARK) with the old update run line
   gets that one line rewritten; any other hook is left alone.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
   agent instruction file, telling an agent to run `rco map --for` before it
@@ -324,7 +324,8 @@ _HOOK_RUN = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
 
 def _refresh_hook(hook: Path, rel: str) -> Step:
     """An existing post-merge hook. Only rco's own hook (it carries HOOK_MARK) is changed, and
-    only its old run line: an older init's `rco update` line would now do nothing."""
+    only its old run line: the update command an older init ran is gone, so that line would
+    do nothing."""
     text = hook.read_text(encoding="utf-8", errors="replace")
     if HOOK_MARK not in text:
         return Step(rel, "kept", "another post-merge hook exists; add `rco map --preload` to it by hand")
