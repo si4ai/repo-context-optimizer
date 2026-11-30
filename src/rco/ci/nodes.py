@@ -78,6 +78,8 @@ def _uses(node: ast.AST) -> set[str]:
             out.add(n.attr)
         elif isinstance(n, ast.arg):
             out.add(n.arg)  # a fixture is asked for by argument name
+        elif isinstance(n, ast.keyword) and n.arg:
+            out.add(n.arg)
         elif isinstance(n, ast.alias):
             out.update(n.name.split("."))
             if n.asname:
