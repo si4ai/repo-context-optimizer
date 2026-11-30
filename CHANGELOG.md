@@ -136,6 +136,11 @@
   worktree snapshot, so a mid-change pack outlines the code the agent is
   editing; a pack of an older SHA is unchanged. Prose from the store is
   still attached for unchanged modules (card 1382)
+- `rco map --list`, `--search` and `--get` say where each node is: a
+  result carries its file as `path` (a nested node takes its nearest
+  ancestor's) next to `line_begin` / `line_end`, so an agent opens it with
+  no grep; the map itself is unchanged, and the example scripts return the
+  same lists (card 1409)
 
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises

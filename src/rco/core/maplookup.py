@@ -3,8 +3,9 @@
 The map is an object to look up, not text to grep. Each lookup walks
 trees[].nodes[] and their children depth first, in map order, and
 returns a flat list of the node objects as they are in the map (then
-parts[].nodes[], the --for files' own nodes, card 1390): no copy
-with new fields and no text lines. get always returns a list, because
+parts[].nodes[], the --for files' own nodes, card 1390), each with its
+file as `path` when the node has none (its nearest ancestor's, card
+1409), so a result says where to open it; no text lines. get always returns a list, because
 names collide. The scripts in docs/guide/examples/map-lookup.* do the
 same three on the JSON with no rco code.
 """
@@ -16,7 +17,8 @@ from dataclasses import dataclass
 
 from rco.core.output import Exit, UsageError
 
-__all__ = ["LookupReport", "Query", "answer", "get", "list_nodes", "name_regex", "query", "search", "walk"]
+__all__ = ["LookupReport", "Query", "answer", "get", "list_nodes", "located", "name_regex", "query",
+           "search", "walk"]
 
 
 def walk(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
@@ -32,9 +34,20 @@ def walk(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
         yield from go(f["nodes"], f["path"])
 
 
+def _at(n: dict, file: str) -> dict:
+    """The node, with its file as `path` when it has none (card 1409); the map is not changed."""
+    return n if n.get("path") or not file else {**n, "path": file}
+
+
+def located(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
+    """walk, with each node carrying its file as `path`."""
+    for n, f in walk(map_obj):
+        yield _at(n, f), f
+
+
 def list_nodes(map_obj: Mapping, key: str | None = None) -> list[dict]:
     """Every node; key filters by kind when some node has that kind, else by file or directory."""
-    pairs = list(walk(map_obj))
+    pairs = list(located(map_obj))
     if not key:
         return [n for n, _ in pairs]
     if any(n.get("kind") == key for n, _ in pairs):
@@ -65,12 +78,12 @@ def _matches(n: Mapping, rx) -> bool:
 def search(map_obj: Mapping, pattern: str) -> list[dict]:
     """Every node whose name or module matches the regex (re.search)."""
     rx = name_regex(pattern)
-    return [n for n, _ in walk(map_obj) if _matches(n, rx)]
+    return [n for n, _ in located(map_obj) if _matches(n, rx)]
 
 
 def get(map_obj: Mapping, name: str) -> list[dict]:
     """Every node with exactly this name or module; always a list."""
-    return [n for n, _ in walk(map_obj) if n.get("name") == name or _module(n) == name]
+    return [n for n, _ in located(map_obj) if n.get("name") == name or _module(n) == name]
 
 
 @dataclass(frozen=True)
