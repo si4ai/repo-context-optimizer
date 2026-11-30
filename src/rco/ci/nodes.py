@@ -15,7 +15,13 @@ This module narrows each selected Python test file to its test functions:
    identifier-shaped strings (`monkeypatch.setattr(m, "fn")`). A unit that
    uses a tainted name taints the names it binds, until nothing changes. The
    match is by name, not by type, so it can select too much, never too little
-   for code that names what it calls.
+   for code that names what it calls. A method is matched only as an attribute
+   (`x.run`, not a bare `run`), and it taints its class only when something
+   that does not name it runs it: a dunder, or a base from outside the repo
+   (`argparse`, `ast`). An import uses the names it takes, not its module path.
+   A dropped in-repo import reaches past its file only through an importer
+   that takes the name from it. A deleted or renamed test file seeds nothing:
+   no code imports a test.
 3. Tests. pytest's default collection: `test*` functions, `test*` methods of
    `Test*` classes (or of any class whose bases name `TestCase`). A test whose
    own uses (body, decorators, fixtures by argument name) hit a tainted name is
@@ -81,7 +87,11 @@ class Module:
 def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
     """Names a unit uses. A name the unit itself assigns is local, not a use (a
     `global` or `nonlocal` one stays). outside: aliases of modules outside the repo
-    (`pytest`, `json`); an attribute of one (`pytest.fixture`, `json.get`) is theirs."""
+    (`pytest`, `json`); an attribute of one (`pytest.fixture`, `json.get`) is theirs.
+
+    A bare name is `name`; an attribute is `.name`. A method is reached only as an
+    attribute (`self.run`, `cmd.run`): a bare `run` is the module's own (a helper, an
+    import), never a method. A string or a keyword may be either, so it is both."""
     out: set[str] = set()
     stores: set[str] = set()
     shared: set[str] = set()
@@ -92,24 +102,32 @@ def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
             shared.update(n.names)
         elif isinstance(n, ast.Attribute):
             if not (isinstance(n.value, ast.Name) and n.value.id in outside):
-                out.add(n.attr)
+                out.add("." + n.attr)
         elif isinstance(n, ast.arg):
             stores.add(n.arg)  # a parameter is local; a fixture request is Unit.requests
         elif isinstance(n, ast.keyword) and n.arg:
-            out.add(n.arg)
-        elif isinstance(n, ast.alias):
-            out.update(n.name.split("."))
-            if n.asname:
-                out.add(n.asname)
-        elif isinstance(n, ast.ImportFrom) and n.module:
-            out.update(n.module.split("."))
+            out |= {n.arg, "." + n.arg}
+        elif isinstance(n, ast.ImportFrom):
+            # the names it takes from the module, not the module path: `from rco.core
+            # import redact` uses `redact`; a name that happens to be `rco` or `core`
+            # elsewhere is not what it imports. `import a.b` binds a module, and a
+            # change inside it reaches its users through the attributes they name.
+            out.update(a.name for a in n.names if a.name != "*")
+            out.update(a.asname for a in n.names if a.asname)
         elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _IDENT.fullmatch(n.value):
-            out.add(n.value)
+            out |= {n.value, "." + n.value}
     return (out - (stores - shared)) | (out & shared)
 
 
 def _uses(node: ast.AST) -> set[str]:
-    return _uses_in(node)
+    """Every name node uses, bare or as an attribute (`pytest.fixture` is `fixture`)."""
+    return {n.lstrip(".") for n in _uses_in(node)}
+
+
+def _reach(binds: Iterable[str]) -> set[str]:
+    """The uses that reach what binds bind: a module-level `f` is reached as `f` and
+    as `mod.f`; a method `.m` only as an attribute."""
+    return {u for b in binds for u in ((b,) if b.startswith(".") else (b, "." + b))}
 
 
 def _requests(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
@@ -248,6 +266,39 @@ def _outside(tree: ast.Module, roots: frozenset[str] | None) -> frozenset[str]:
     return frozenset(out)
 
 
+# Bases that call no method of a subclass by a name the subclass's users never write.
+_STRUCTURAL = frozenset({"typing", "typing_extensions", "abc", "enum", "dataclasses", "collections.abc"})
+
+
+def _implicit(name: str) -> bool:
+    """A dunder or sunder method: Python or a base runs it (`Box()` runs `__init__`,
+    `Enum` runs `_missing_`) where the caller names only the class."""
+    return len(name) > 2 and name.startswith("_") and name.endswith("_")
+
+
+def _hosted(cls: ast.ClassDef, tree: ast.Module, roots: frozenset[str] | None) -> bool:
+    """Whether a base from outside the repo may call the class's methods by convention
+    (`ast.NodeTransformer` runs `visit_Expr`, `argparse.ArgumentParser` runs `error`).
+    A base imported from typing, abc, enum or dataclasses is structural; a builtin
+    (`object`, `Exception`) or an in-repo base runs no method of its own accord.
+    roots None treats every imported base as a host."""
+    imported: dict[str, str] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Import):
+            imported |= {a.asname or a.name.split(".")[0]: a.name for a in stmt.names}
+        elif isinstance(stmt, ast.ImportFrom) and not stmt.level and stmt.module:
+            imported |= {a.asname or a.name: stmt.module for a in stmt.names}
+    for b in (*cls.bases, *(k.value for k in cls.keywords)):
+        while isinstance(b, (ast.Attribute, ast.Subscript, ast.Call)):
+            b = b.value if not isinstance(b, ast.Call) else b.func
+        mod = imported.get(b.id) if isinstance(b, ast.Name) else None
+        if mod is None or mod in _STRUCTURAL:
+            continue
+        if roots is None or mod.split(".")[0] not in roots:
+            return True
+    return False
+
+
 def parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
     """A module cut into units, or None when it does not parse. roots: see change."""
     try:
@@ -267,10 +318,13 @@ def parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
             own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, [], stmt.decorator_list,
                                getattr(stmt, "type_params", []))
             _add(units, f"class:{stmt.name}", [stmt.name], own, outside=out)
+            hosted = _hosted(stmt, tree, roots)
             for m in stmt.body:
                 if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    # a method binds its own name and, once tainted, its class
-                    _add(units, f"def:{stmt.name}.{m.name}", [m.name, stmt.name], m, _is_fixture(m), out)
+                    # a method binds its own name; its callers name it. It binds its class
+                    # too only when code that does not name it calls it (see _implicit)
+                    binds = ["." + m.name, *([stmt.name] if hosted or _implicit(m.name) else [])]
+                    _add(units, f"def:{stmt.name}.{m.name}", binds, m, _is_fixture(m), out)
                 else:
                     _add(units, f"class:{stmt.name}", [stmt.name], m, outside=out)
         elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
@@ -297,6 +351,7 @@ class Change:
     names: frozenset[str]  # symbols bound by changed units
     fixtures: bool  # a changed unit is an autouse fixture or a pytest_ hook
     opaque: bool  # the change cannot be cut into names
+    reexports: frozenset[str] = frozenset()  # of names: bound by a changed in-repo import only
 
 
 def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None = None) -> Change:
@@ -312,6 +367,7 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
     if a is None or b is None:
         return Change(frozenset(), False, True)
     names: set[str] = set()
+    imported: set[str] = set()
     fixtures = False
     opaque = False
     for key in a.units.keys() | b.units.keys():
@@ -331,29 +387,64 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
                             names |= v.binds
                             fixtures = fixtures or v.fixture
                 continue
+            if u.module is not None:
+                imported |= u.binds
+                for m in (a, b):  # its users in this file changed with it
+                    for v in m.units.values():
+                        if v.module is None and v.uses & _reach(u.binds):
+                            names |= v.binds
+                            fixtures = fixtures or v.fixture
             names |= u.binds
             fixtures = fixtures or u.fixture
-    return Change(frozenset(names), fixtures, opaque)
+    own = {n for m in (a, b) for u in m.units.values() if u.module is None for n in u.binds}
+    return Change(frozenset(names), fixtures, opaque, frozenset(imported - own))
+
+
+def _dotted(path: str) -> str:
+    """The module a repo .py file is imported as (src/ layout too; a package's __init__)."""
+    parts = path.removesuffix(".py").split("/")
+    if parts[0] in ("src", "lib") and len(parts) > 1:
+        parts = parts[1:]
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _takes(text: bytes, path: str, name: str) -> bool:
+    """Whether a file may take name from the module at path: `from mod import name`
+    or `*` (a relative import counts: it is not resolved), or `x.name` (any
+    attribute: the match is by name)."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return True
+    mod = _dotted(path)
+    for n in ast.walk(tree):
+        if (isinstance(n, ast.ImportFrom) and (n.level or n.module == mod)
+                and any(a.name in (name, "*") for a in n.names)):
+            return True
+        if isinstance(n, ast.Attribute) and n.attr == name:
+            return True
+    return False
 
 
 def fixture_names(modules: Iterable[Module]) -> set[str]:
-    return {n for m in modules for u in m.units.values() if u.provides for n in u.binds}
+    return {n.lstrip(".") for m in modules for u in m.units.values() if u.provides for n in u.binds}
 
 
 def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | None = None) -> set[str]:
     """Every name whose unit reaches a seed name, to a fixed point: through what it
     uses, or a fixture it asks for by argument name (fixtures: every fixture name;
     default, the fixtures defined in modules)."""
-    tainted = set(seed)
+    tainted = _reach(seed)
     modules = list(modules)
     fx = fixture_names(modules) if fixtures is None else fixtures
-    units = [u for m in modules for u in m.units.values() if u.binds]
+    units = [(u, _reach(u.binds)) for m in modules for u in m.units.values() if u.binds]
     grew = True
     while grew:
         grew = False
-        for u in units:
-            if not u.binds <= tainted and (u.uses & tainted or u.requests & tainted & fx):
-                tainted |= u.binds
+        asked = {t.lstrip(".") for t in tainted} & fx  # a fixture, method or not, is asked for by name
+        for u, reach in units:
+            if not reach <= tainted and (u.uses & tainted or u.requests & asked):
+                tainted |= reach
                 grew = True
     return tainted
 
@@ -396,11 +487,11 @@ def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] 
             rest = [m for m in stmt.body if m not in tests]
             own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, rest, stmt.decorator_list,
                                getattr(stmt, "type_params", []))
-            if _uses(own) & tainted or {m.name for m in rest if hasattr(m, "name")} & tainted:
+            if _uses(own) & tainted or {"." + m.name for m in rest if hasattr(m, "name")} & tainted:
                 out.append(f"{path}::{stmt.name}")
                 continue
             out += [f"{path}::{stmt.name}::{m.name}" for m in tests
-                    if _uses(m) & tainted or m.name in tainted]
+                    if _uses(m) & tainted or "." + m.name in tainted]
     return out, None
 
 
@@ -453,12 +544,21 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     fixture_files: set[str] = set()
     roots = frozenset(_root(q) for src in (base_src, head_src) for q in src if q.endswith(".py"))
     tests_set = set(tests)
+    from rco.ci.affected import is_test
     for p in py:
+        if p not in head_src and is_test(p):
+            continue  # a deleted (or renamed) test file: no code imports a test, its names reach nothing
         c = change(base_src.get(p), head_src.get(p), roots)
+        # a name only imported (`from rco.core.output import UsageError` dropped) is
+        # still the module's it came from; it reaches past this file only through an
+        # importer that takes it from here
+        kept = c.names - {n for n in c.reexports
+                          if not any(_takes(src[i], p, n) for i in rev.get(p, ())
+                                     for src in (base_src, head_src) if i in src)}
         if p in tests_set and p in head_src and (m := parse(head_src[p])) is not None:
-            local[p] = taint(c.names, [parse(head_src[p], roots) or m])
+            local[p] = taint(kept, [parse(head_src[p], roots) or m])
         else:
-            names |= c.names
+            names |= kept
         if c.opaque:
             opaque.add(p)
             if p.rsplit("/", 1)[-1] == "conftest.py":
@@ -536,7 +636,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 m = conftest_mods.setdefault(c, parse(head_src[c], roots))
                 # the unit's own reach, not its name: every conftest has a pytest_configure
                 if m is not None and any((u.fixture or "pytestmark" in u.binds)
-                                         and (u.uses & tainted or u.requests & tainted & fx)
+                                         and (u.uses & tainted
+                                              or u.requests & {x.lstrip(".") for x in tainted} & fx)
                                          for u in m.units.values()):
                     reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
                     break
