@@ -26,10 +26,10 @@ def walk(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
             here = n.get("path") or file
             yield n, here
             yield from go(n.get("children") or (), here)
-    for t in map_obj.get("trees") or ():
-        yield from go(t.get("nodes") or (), "")
-    for f in map_obj.get("parts") or ():  # the --for files' own nodes (card 1390)
-        yield from go(f.get("nodes") or (), f.get("path") or "")
+    for t in map_obj["trees"]:
+        yield from go(t["nodes"], "")
+    for f in map_obj["parts"]:  # the --for files' own nodes (card 1390)
+        yield from go(f["nodes"], f["path"])
 
 
 def list_nodes(map_obj: Mapping, key: str | None = None) -> list[dict]:

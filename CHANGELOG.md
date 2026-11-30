@@ -106,6 +106,10 @@
   prints one test path per line, and exit codes do not change. The
   `rco init` CI job asks for markdown where it writes the job summary
   (card 1394)
+- No older shapes are read: a map JSON (`rco.agentmap/1`) without
+  `notes`, `built`, `calls` or `parts`, or a part without each of its keys,
+  is an error, not a default. `--list`, `--search`, `--get` and the
+  map-lookup scripts need `trees` and `parts` (cards 1388, 1390, 1391)
 
 ### fixed
 
