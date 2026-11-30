@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from ci.ci_gate import EXPECTED, SELF_WORKFLOW, evaluate, pending, wait_and_evaluate
+from ci.ci_gate import EXPECTED, SELF_WORKFLOW, evaluate, latest_runs, pending, wait_and_evaluate
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
@@ -113,3 +113,14 @@ def test_wait_fails_when_pytest_is_red_even_if_others_are_green():
     assert rc == 1
     # The self workflow is not one of the expected workflows.
     assert SELF_WORKFLOW not in EXPECTED
+
+
+def test_a_run_superseded_by_a_newer_run_of_the_same_workflow_is_ignored():
+    # editing a PR body cancels the pr_text run in flight and starts another
+    old = {"id": 7, "name": "pr_text", "event": "pull_request", "created_at": "2026-11-30T16:20:00Z",
+           "conclusion": "cancelled"}
+    new = {"id": 9, "name": "pr_text", "event": "pull_request", "created_at": "2026-11-30T16:21:00Z",
+           "conclusion": "success"}
+    ci = {"id": 8, "name": "CI", "event": "pull_request", "created_at": "2026-11-30T16:20:00Z"}
+    push = {"id": 5, "name": "CI", "event": "push", "created_at": "2026-11-30T16:19:00Z"}
+    assert latest_runs([old, ci, new, push]) == [ci, new, push]
