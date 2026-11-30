@@ -238,19 +238,19 @@ def _events(work: Path):
 def events_update_creates(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        if (w / ".rco").exists(): return ("FAIL", ".rco exists before update")
-        p = rco("update")
+        if (w / ".rco").exists(): return ("FAIL", ".rco exists before map --preload")
+        p = rco("map", "--preload")
         ev = _events(w)
-        if p.returncode != 0 or len(ev) != 1: return ("FAIL", f"update exit {p.returncode}, {len(ev)} lines: {p.stderr[-200:]}")
+        if p.returncode != 0 or len(ev) != 1: return ("FAIL", f"map --preload exit {p.returncode}, {len(ev)} lines: {p.stderr[-200:]}")
         e = ev[0]
-        ok = e.get("cmd") == "update" and e.get("exit") == 0 and e.get("store") == head
-        return ("PASS", "update created .rco/events.jsonl: cmd=update exit=0 store=HEAD") if ok else ("FAIL", f"first line {e}")
+        ok = e.get("cmd") == "map" and e.get("exit") == 0 and e.get("store") == head
+        return ("PASS", "map --preload created .rco/events.jsonl: cmd=map exit=0 store=HEAD") if ok else ("FAIL", f"first line {e}")
 
 
 def events_runs_append(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update")
+        rco("map", "--preload")
         rco("map", "--for", "pkg/mod.py")
         after_map = _events(w)
         rco("diff", "HEAD", "HEAD")
@@ -259,7 +259,7 @@ def events_runs_append(t: Path):
         optional = {"for_cut"}
         map_keys = {"map_tokens", "map_skipped"}  # card 1388: no budget fields
         probs = []
-        if [e.get("cmd") for e in after_map] != ["update", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_map]}")
+        if [e.get("cmd") for e in after_map] != ["map", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_map]}")
         elif after_map[1].get("for") != ["pkg/mod.py"] or after_map[1].get("exit") != 0: probs.append(f"map line {after_map[1]}")
         if len(after_diff) != 3 or after_diff[-1].get("cmd") != "diff": probs.append(f"diff did not append: {len(after_diff)} lines")
         for e in after_diff:
@@ -273,13 +273,13 @@ def events_runs_append(t: Path):
                     probs.append(f"map line missing {sorted(map_keys - keys)}")
             elif keys & map_keys:
                 probs.append(f"{e.get('cmd')} line has pack keys")
-        return ("PASS", "update, map, diff each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
+        return ("PASS", "map --preload, map, diff each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
 
 
 def events_help_version_add_no_line(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update")
+        rco("map", "--preload")
         before = _events(w)
         p_help = rco("--help")
         p_ver = rco("--version")
@@ -313,9 +313,9 @@ def no_events_table(t: Path):
     import sqlite3
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update"); rco("map", "--for", "pkg/mod.py")
+        rco("map", "--preload"); rco("map", "--for", "pkg/mod.py")
         db = w / ".rco/rco.db"
-        if not db.is_file(): return ("FAIL", "no rco.db after update")
+        if not db.is_file(): return ("FAIL", "no rco.db after map --preload")
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
             tables = sorted(r[0] for r in con.execute("select name from sqlite_master where type='table'"))

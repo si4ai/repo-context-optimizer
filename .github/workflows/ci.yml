@@ -321,7 +321,7 @@ jobs:
         run: |
           set -u
           code=0
-          PYTHONPATH=src python -m rco update --name "${{ github.ref_name }}" || code=$?
+          PYTHONPATH=src python -m rco map --preload --name "${{ github.ref_name }}" || code=$?
           case "$code" in
             0|1) exit 0 ;;
             *) exit "$code" ;;

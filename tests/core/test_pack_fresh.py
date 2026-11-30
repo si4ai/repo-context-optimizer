@@ -98,7 +98,7 @@ def test_warning_caps_names(tmp_path):
 
 def test_rco_dir_is_not_a_change(tmp_path):
     repo, shas = make_history(tmp_path / "r")
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.OK  # creates .rco/
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.OK  # creates .rco/
     assert pack(repo, shas[-1], FOR, fit_to_imports=False).built.differs == ()
 
 

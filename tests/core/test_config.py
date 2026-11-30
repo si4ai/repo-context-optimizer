@@ -29,7 +29,7 @@ def test_default_store_and_read_only_commands(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
     assert config.open_store(repo, create=False) is None
     assert not (repo / ".rco").exists()  # read-only commands never create a store
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.OK
     assert (repo / DB_RELPATH).exists()
     assert config.open_store(repo / "pkg", create=False) is not None  # from a subdirectory too
     assert fixture.git(repo, "status", "--porcelain", "--untracked-files=all") == ""
@@ -38,7 +38,7 @@ def test_default_store_and_read_only_commands(tmp_path, capsys):
 def test_store_path_from_rco_toml(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
     (repo / "rco.toml").write_text('[store]\npath = "cache/rco/rco.db"\n')
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.OK
     assert (repo / "cache/rco/rco.db").exists() and not (repo / ".rco").exists()
     assert cli.main(["map", "--repo", str(repo)]) == Exit.OK  # prose read from that store
     assert "A." in capsys.readouterr().out
@@ -48,14 +48,14 @@ def test_unshipped_and_unknown_backends_are_usage_errors(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
     for name, msg in (("mill", "not shipped"), ("nope", "no backend 'nope'")):
         (repo / "rco.toml").write_text(f'backend = "{name}"\n')
-        assert cli.main(["update", "--repo", str(repo)]) == Exit.USAGE
+        assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.USAGE
         assert msg in capsys.readouterr().err
 
 
 def test_rco_toml_usage_error_keeps_the_rco_prefix(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
     (repo / "rco.toml").write_text('backend = "mill"\n')
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.USAGE
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.USAGE
     assert capsys.readouterr().err.startswith("rco: rco.toml: backend 'mill' needs ")
 
 
@@ -80,7 +80,7 @@ def test_entry_point_adapter(tmp_path, monkeypatch, capsys):
     monkeypatch.syspath_prepend(str(site))
     repo, sha = _repo(tmp_path)
     (repo / "rco.toml").write_text('backend = "fake"\n[store]\nurl = "memory://"\n')
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.OK
     mod = sys.modules["rco_fake_backend"]
     assert mod.CALLS == [("r", {"url": "memory://"})]
     assert isinstance(mod.STORE, MemoryStore) and mod.STORE.get_pointer("main") == sha
@@ -100,11 +100,11 @@ def test_reserved_backend_name_blocks_until_unreserved(tmp_path, monkeypatch, ca
     repo, sha = _repo(tmp_path)
     (repo / "rco.toml").write_text('backend = "mill"\n')
     assert "mill" in config.NOT_SHIPPED
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.USAGE  # still reserved
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.USAGE  # still reserved
     assert "not shipped" in capsys.readouterr().err
     assert "rco_fake_mill" not in sys.modules
     monkeypatch.delitem(config.NOT_SHIPPED, "mill")  # the shipping change drops the name
-    assert cli.main(["update", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == Exit.OK
     assert sys.modules["rco_fake_mill"].STORE.get_pointer("main") == sha
 
 
@@ -134,13 +134,13 @@ def test_a_store_restored_from_a_ci_cache_is_reused(tmp_path, capsys):
 
     repo, s1 = fixture.make_repo(tmp_path / "r", {"a/x.py": "def f():\n    pass\n",
                                                    "b/y.py": "def g():\n    pass\n"})
-    assert cli.main(["update", "--repo", str(repo), "--name", "main"]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(repo), "--name", "main"]) == Exit.OK
     s2 = fixture.commit(repo, {"b/y.py": "def g(x):\n    pass\n"})
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
     shutil.copytree(repo / ".rco", clone / ".rco")  # actions/cache restore
     capsys.readouterr()
-    assert cli.main(["update", "--repo", str(clone), "--name", "main", "--format", "json"]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(clone), "--name", "main", "--format", "json"]) == Exit.OK
     res = json.loads(capsys.readouterr().out)
     assert res["swapped"] and res["old"] == s1 and res["new"] == s2
     assert res["extracted"] == ["b"]  # module a came from the cache

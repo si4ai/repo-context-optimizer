@@ -110,7 +110,7 @@ def test_metrics_workflow_writes_and_uploads_the_artifact():
             assert len(sha) == 40, line
     # default contract steps are still present
     assert "python -m rco.notice_report || code=$?" in a
-    assert "rco update --name" in a
+    assert "rco map --preload --name" in a
 
 
 def test_init_metrics_flag_writes_the_opt_in_workflow(tmp_path, capsys):
@@ -342,7 +342,7 @@ def test_aider_and_cursor_cases(tmp_path):
     assert got[CURSOR_ENV] == ("wrote", "")
     env = json.loads((repo / CURSOR_ENV).read_text())
     from rco import __version__
-    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco update"}
+    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco map --preload"}
     got = _agents(repo)
     assert got[CURSOR_ENV] == ("kept", f"exists; install line: {cursor_install_line()}")
 

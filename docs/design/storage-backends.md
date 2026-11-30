@@ -29,7 +29,7 @@ The mill and MCP backends are design only and not shipped. There is no `[mill]` 
 - **label** holds pointers such as `rco/main` or `rco/0.8.11`. A new label needs `mill create label` (Admin) on limited trust.
 - **Staleness** is a score, `stale Forests outstanding`, and optionally one rollup card per repo. Not a card per module. Cards start only when a human asks.
 - **mail** may carry a contract-diff notice. Mapping a PR to a desk requires a per-desk GitHub identity, which is not available while desks share one account. Letters are batched, one per affected PR, and addressed; every wake costs tokens.
-- **tw** is the mill's recorded command runner. From a desk's sitting `mill connect DESK`, `tw rco update` records the run: start, finished, and failed.
+- **tw** is the mill's recorded command runner. From a desk's sitting `mill connect DESK`, `tw rco map --preload` records the run: start, finished, and failed.
 - **score** also tracks LLM tokens rco itself spends (when prose is on) and stale Forests outstanding. Tokens and reads before the first useful action are not produced by rco; see Metrics.
 
 Shipped today: `sqlite`, plus adapters. `mill` and `mcp` are not built yet; naming either one is a usage error (exit 2) that says so. The settings come from `rco.toml` at the top of the working tree, because they describe this checkout, not a commit. The `[[module]]` rules in the same file are read from git at each SHA, so a setting can never change a commit's Tree or Forest.
@@ -46,7 +46,7 @@ If the file is missing, the defaults apply. If it is not valid TOML, rco notes t
 
 ## A store cached across CI runs
 
-A CI job starts with an empty `.rco/`, so every `rco update` would extract every module. Cache the directory instead. Trees are keyed by ModuleHash, so a restored store only extracts the modules that changed, and a stale cache can only cost time, never correctness. Use one pointer per branch:
+A CI job starts with an empty `.rco/`, so every `rco map --preload` would extract every module. Cache the directory instead. Trees are keyed by ModuleHash, so a restored store only extracts the modules that changed, and a stale cache can only cost time, never correctness. Use one pointer per branch:
 
 ```yaml
 - uses: actions/cache@v4   # pin to a full SHA
@@ -56,7 +56,7 @@ A CI job starts with an empty `.rco/`, so every `rco update` would extract every
     restore-keys: |
       rco-${{ github.ref_name }}-
       rco-${{ github.event.repository.default_branch }}-
-- run: rco update --name "${{ github.ref_name }}"
+- run: rco map --preload --name "${{ github.ref_name }}"
 ```
 
-The database is a single file once `rco update` exits, because SQLite checkpoints its WAL on close.
+The database is a single file once `rco map --preload` exits, because SQLite checkpoints its WAL on close.

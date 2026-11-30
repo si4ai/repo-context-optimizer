@@ -141,7 +141,7 @@ class Pack:
 
 @dataclass(frozen=True, slots=True)
 class UpdateResult:
-    """What one `rco update` did. A refused swap is not an error (exit 0)."""
+    """What one `rco map --preload` did. A refused swap is not an error (exit 0)."""
 
     name: str  # pointer name
     old: str | None  # pointer value read at start

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Sequence
 
 from rco import __version__
-from rco.commands import map as map_cmd, reports, tree, update
+from rco.commands import map as map_cmd, reports, tree
 from rco.commands.common import Spec, take_event
 from rco.core.output import Exit, UsageError
 
@@ -27,11 +27,14 @@ class _Parser(argparse.ArgumentParser):
 # `rco --help`. A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "diff": reports.DIFF, "affected": reports.AFFECTED,
-    "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "map": map_cmd.MAP,
+    "init": reports.INIT, "live": reports.LIVE, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
     "forest": reports.FOREST,
     "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
 }
+# a folded or renamed command -> the command that does its work now; the old name is a usage
+# error that names the new one (no alias).
+RENAMED: dict[str, str] = {"update": "rco map --preload"}
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -81,12 +84,19 @@ def _repo_from_argv(argv: Sequence[str] | None) -> Path:
     return Path(".")
 
 
+def _refuse_renamed(argv: Sequence[str] | None) -> None:
+    av = list(argv) if argv is not None else sys.argv[1:]
+    if av and av[0] in RENAMED:
+        raise UsageError(f"`rco {av[0]}` is gone; use `{RENAMED[av[0]]}`")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     t0 = time.monotonic()
     start_wall = time.time()
     args = None
     code = int(Exit.INTERNAL)
     try:
+        _refuse_renamed(argv)
         args = make_parser().parse_args(argv)
         code = int(run(args))
     except UsageError as e:

@@ -106,7 +106,7 @@ def test_cli_update_twice_equals_once(tmp_path):
     repo, shas = make_history(tmp_path / "r")
     publish(repo, shas[1])
     for i in (1, 2):
-        p = rco(repo, "update")
+        p = rco(repo, "map", "--preload")
         assert p.returncode == 0, f"run {i}: {p.stderr.decode()}"
     assert dump(repo) == reference(tmp_path, shas), "two CLI updates differ from one clean run"
     healthy(repo, "after two CLI updates")
@@ -119,7 +119,7 @@ def test_kill_then_rerun(tmp_path, point):
     publish(repo, shas[1])
     code = die_at(repo, point, shas[4])
     assert code == -signal.SIGKILL, f"killed at {point}: child exited {code}, not by SIGKILL"
-    p = rco(repo, "update")
+    p = rco(repo, "map", "--preload")
     assert p.returncode == 0, f"rerun after a kill at {point}: {p.stderr.decode()}"
     assert dump(repo) == reference(tmp_path, shas), \
         f"killed at {point}, then rco update: store differs from a clean single run"
@@ -129,13 +129,13 @@ def test_kill_then_rerun(tmp_path, point):
 def test_concurrent_updates(tmp_path):
     repo, shas = make_history(tmp_path / "r")
     publish(repo, shas[1])
-    procs = [subprocess.Popen([sys.executable, "-m", "rco", "update", sha, "--repo", str(repo)],
+    procs = [subprocess.Popen([sys.executable, "-m", "rco", "map", "--preload", sha, "--repo", str(repo)],
                               env=ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
              for sha in (shas[2], "HEAD", "HEAD")]
     outs = [p.communicate(timeout=120) for p in procs]
     for p, (_, err) in zip(procs, outs):
         assert p.returncode == 0, f"concurrent rco update exited {p.returncode}: {err.decode()}"
-    p = rco(repo, "update")
+    p = rco(repo, "map", "--preload")
     assert p.returncode == 0, f"update after the race: {p.stderr.decode()}"
     s = SqliteStore(_db(repo))
     ref = SqliteStore(tmp_path / "ref2.db")

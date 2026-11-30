@@ -62,6 +62,15 @@ def test_old_command_names_are_usage_errors(capsys):
         capsys.readouterr()
 
 
+def test_update_is_a_usage_error_naming_map_preload(tmp_path, capsys):
+    # card 1403: the update command folded into `rco map --preload`; no alias.
+    for argv in (["update"], ["update", "HEAD", "--name", "main"], ["update", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco map --preload" in err and "rco update" in err, (argv, err)
+    assert not (tmp_path / ".rco").exists()
+
+
 def test_missing_branches_name_the_command(capsys):
     # argparse required-arg errors should name the subcommand.
     assert cli.main(["merge-check"]) == Exit.USAGE

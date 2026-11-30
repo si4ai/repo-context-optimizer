@@ -138,7 +138,7 @@ def test_cli_preload_clear_and_lazy_map(hist, capsys):
 
 def test_cli_preload_rows_equal_update_rows(hist, tmp_path, capsys):
     repo, shas = hist
-    assert _cli(capsys, "update", "--repo", str(repo), shas[2])[0] == Exit.OK
+    assert _cli(capsys, "map", "--preload", "--repo", str(repo), shas[2])[0] == Exit.OK
     via_update = SqliteStore(repo / ".rco" / "rco.db").dump()
     (repo / ".rco" / "rco.db").unlink()
     for p in (repo / ".rco").glob("rco.db-*"):

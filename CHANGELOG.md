@@ -174,6 +174,13 @@
 
 ### changed
 
+- `rco update` is a usage error naming `rco map --preload`, which does the
+  same work. `rco init` writes `rco map --preload` in the post-merge hook,
+  the push job and the Cursor install line; this repo's update_store job,
+  the agent block, the cloud-agents guide and the Validator README checks
+  use it too. A post-merge hook written by an older `rco init` still calls
+  the old name and does nothing: rerun `rco init --remove-hooks` then
+  `rco init --hooks` (card 1403)
 - `rco pin`, `rco drift`, `rco check` and `rco contract` are usage errors,
   with no aliases. `rco diff` is unchanged. `src/rco/ci/pin.py`, the
   `check` command, the `pins/` folder and `docs/design/pin-contract.md`
