@@ -1,0 +1,7 @@
+EV reader starts map at sha3
+EV merge sha1, job 0->1 queued
+EV reader finds sha3 not indexed: builds from git
+EV reader saves Tree m0/c1 (lazy fill)
+EV reader saves Tree m1/c2 (lazy fill)
+EV reader writes index for sha3
+EV reader moves pointer to sha3 (was sha0)
