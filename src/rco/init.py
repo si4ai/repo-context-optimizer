@@ -8,8 +8,8 @@ Writes, only where nothing is there yet:
   cross-PR notice (`python -m rco.notice_report`, which ships in the
   wheel); on a push to the default branch, `rco update` with the store
   cached across runs. It fails only on exit 2 or 3, never on findings.
-  With `--metrics`, the pull-request job also maps the changed files,
-  writes rco-metrics.json, and uploads the rco-report artifact.
+  With `--metrics`, the pull-request job also writes rco-metrics.json
+  from `rco baseline --pr` and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco update --name <branch>` in
   the background after every pull or merge, and always exits 0.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
@@ -105,25 +105,14 @@ def _metrics_steps() -> str:
       - name: Token metrics
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         env:
+          GH_TOKEN: ${{{{ github.token }}}}
           PR_NUMBER: ${{{{ github.event.pull_request.number }}}}
           PR_BASE: ${{{{ github.event.pull_request.base.sha }}}}
           PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
         run: |
           set -u
           mkdir -p rco-report
-          base=$(git merge-base "$PR_BASE" "$PR_HEAD")
-          git diff --name-only -z --no-renames "$base" "$PR_HEAD" --diff-filter=d > rco-report/changed.z
-          if [ -s rco-report/changed.z ]; then
-            # Exit 1 is findings (stale prose), not an error; xargs would fold it
-            # into 123.
-            mapfile -d '' changed < rco-report/changed.z
-            code=0
-            rco map "$PR_HEAD" --out rco-report/map.json --for "${{changed[@]}}" || code=$?
-            if [ "$code" -gt 1 ]; then exit "$code"; fi
-          else
-            : > rco-report/map.json
-          fi
-          rco metrics measure --base "$base" --head "$PR_HEAD" --pr "$PR_NUMBER" --map rco-report/map.json --out rco-report/rco-metrics.json --format json
+          rco baseline --pr "$PR_NUMBER" --out rco-report/rco-metrics.json
           rco metrics check rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}

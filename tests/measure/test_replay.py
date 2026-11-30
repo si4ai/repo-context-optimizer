@@ -124,36 +124,34 @@ def test_no_saving_wording(tmp_path):
     assert "in 1 of 1 commits" in md
 
 
-def _run_json(repo, capsys):
-    assert cli.main(["replay", "--repo", str(repo), "--format", "json"]) == Exit.OK
-    return json.loads(capsys.readouterr().out)
+def _run_obj(repo):
+    name, count = metrics.counter()
+    return replay(repo, 10, 50, count, name)
 
 
-def test_estimate_label_without_tiktoken(tmp_path, capsys, monkeypatch):
+def test_estimate_label_without_tiktoken(tmp_path, monkeypatch):
     repo, _ = _history(tmp_path)
     monkeypatch.setitem(sys.modules, "tiktoken", None)  # import fails
-    o = _run_json(repo, capsys)
+    o = _run_obj(repo).to_obj()
     assert o["tokenizer_is_estimate"] is True and o["tokenizer"] == "chars/4 (estimate)"
     assert any("chars/4 (estimate)" in a and INSTALL_HINT in a for a in o["assumptions"])
-    assert cli.main(["replay", "--repo", str(repo)]) == Exit.OK
-    assert "chars/4 estimate" in capsys.readouterr().out
+    assert "chars/4 estimate" in _run_obj(repo).to_markdown()
 
 
-def test_estimate_label_absent_with_tiktoken(tmp_path, capsys, monkeypatch):
+def test_estimate_label_absent_with_tiktoken(tmp_path, monkeypatch):
     repo, _ = _history(tmp_path)
     stub = types.ModuleType("tiktoken")
     enc = types.SimpleNamespace(encode=lambda s, disallowed_special=(): s.split())
     stub.get_encoding = lambda name: enc
     monkeypatch.setitem(sys.modules, "tiktoken", stub)
-    o = _run_json(repo, capsys)
+    o = _run_obj(repo).to_obj()
     assert o["tokenizer_is_estimate"] is False and o["tokenizer"] == metrics.TOKENIZER
-    assert cli.main(["replay", "--repo", str(repo)]) == Exit.OK
-    assert "chars/4" not in capsys.readouterr().out
+    assert "chars/4" not in _run_obj(repo).to_markdown()
 
 
 def test_writes_nothing(tmp_path, capsys):
     repo, _ = _history(tmp_path)
-    _run_json(repo, capsys)
+    _run_obj(repo)
     assert not (repo / ".rco").exists()
     assert fixture.git(repo, "status", "--porcelain", "--untracked-files=all") == ""
 
@@ -172,20 +170,17 @@ def test_skips_counted(tmp_path):
 def test_no_code_commits_exit_2(tmp_path):
     repo, _ = fixture.make_repo(tmp_path / "docs", {"README.md": "# a\n"})
     fixture.commit(repo, {"README.md": "# b\n"}, "docs")
-    assert cli.main(["replay", "--repo", str(repo)]) == Exit.USAGE
     with pytest.raises(UsageError):
         replay(repo, 10, 50, metrics.estimate)
     root_only, _ = fixture.make_repo(tmp_path / "root", {"a.py": "X = 1\n"})
-    assert cli.main(["replay", "--repo", str(root_only)]) == Exit.USAGE
+    with pytest.raises(UsageError):
+        replay(root_only, 10, 50, metrics.estimate)
 
 
-def test_json_byte_identical_twice(tmp_path, capsys, monkeypatch):
+def test_json_byte_identical_twice(tmp_path, monkeypatch):
     repo, _ = _history(tmp_path)
     monkeypatch.setitem(sys.modules, "tiktoken", None)
-    outs = []
-    for _ in range(2):
-        assert cli.main(["replay", "--repo", str(repo), "--format", "json"]) == Exit.OK
-        outs.append(capsys.readouterr().out)
+    outs = [json.dumps(_run_obj(repo).to_obj(), sort_keys=True) for _ in range(2)]
     assert outs[0] == outs[1]
 
 
@@ -200,12 +195,8 @@ def test_assumptions_always_printed(tmp_path):
     assert "tool calls" not in md.split(HEADING_METHOD)[0]  # never labelled tool calls
 
 
-def test_cli_subprocess_runs_from_a_clone(tmp_path):
+def test_library_report_still_renders(tmp_path):
     repo, _ = _history(tmp_path)
-    import os
-    from pathlib import Path
-    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")}
-    p = subprocess.run([sys.executable, "-m", "rco", "replay", "--repo", str(repo)],
-                       capture_output=True, env=env)
-    assert p.returncode == 0, p.stderr
-    assert b"# rco replay" in p.stdout and HEADING_METHOD.encode() in p.stdout
+    rep = replay(repo, 10, 50, metrics.estimate)
+    assert b"rco.replay/1" in json.dumps(rep.to_obj()).encode() or rep.to_obj()["schema"] == "rco.replay/1"
+    assert HEADING_METHOD.encode() in rep.to_markdown().encode()

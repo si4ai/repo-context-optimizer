@@ -28,8 +28,8 @@ def _exists(name: str) -> bool:
 
 
 # Docs wait for card 1393: architecture.md still names triage/notice/plan; CLI has merge-check.
-_DOCS_OLD = frozenset({"triage", "notice", "plan"})
-_DOCS_NEW = frozenset({"merge-check"})
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
+_DOCS_NEW = frozenset({"merge-check", "baseline"})
 
 
 def test_every_command_has_a_row(capsys):

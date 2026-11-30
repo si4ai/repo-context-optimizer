@@ -94,19 +94,16 @@ def test_default_workflow_does_not_upload_metrics():
 
 def test_metrics_workflow_writes_and_uploads_the_artifact():
     a = workflow_text("main", metrics=True)
-    assert "rco map" in a and "rco pack" not in a
-    assert "rco metrics measure" in a
+    assert "rco baseline --pr" in a and "rco pack" not in a
+    assert "rco metrics measure" not in a
     assert "rco metrics check" in a
-    assert "--out rco-report/rco-metrics.json --format json" in a
+    assert "--out rco-report/rco-metrics.json" in a
     assert "name: rco-report" in a
     assert "path: rco-report/" in a
     assert "if-no-files-found: error" in a
-    # map findings must not fail the job
-    assert "xargs -0 rco map" not in a
-    assert '"$code" -gt 1' in a
-    # the warning is emitted by rco metrics measure, not inline python
     assert "python3 -c" not in a
-    assert "rco metrics measure" in a
+    assert 'GH_TOKEN: ${{ github.token }}' in a
+    assert "PR_NUMBER" in a and "PR_BASE" in a and "PR_HEAD" in a
     for line in a.splitlines():
         if "uses:" in line:
             sha = line.split("@")[1].split()[0]
@@ -163,9 +160,9 @@ def test_init_workflows_parse_as_yaml():
         runs = [s.get("run", "") for s in steps if isinstance(s, dict)]
         assert any("rco diff" in r and "rco affected" in r for r in runs)
         if metrics:
-            assert any("rco map" in r for r in runs)
-            assert any("rco metrics measure" in r for r in runs)
+            assert any("rco baseline --pr" in r for r in runs)
             assert any("rco metrics check" in r for r in runs)
+            assert all("rco metrics measure" not in r for r in runs)
             assert all("python3 -c" not in r for r in runs)
         else:
             assert all("rco metrics" not in r for r in runs)

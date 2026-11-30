@@ -127,7 +127,7 @@ def test_map_without_store_writes_nothing(tmp_path):
 
 
 @pytest.mark.parametrize("argv", [["pack"], ["outline"], ["map", "--budget", "200"],
-                                  ["replay", "--budget", "200"],
+                                  ["baseline", "--budget", "200"],
                                   ["metrics", "measure", "--base", "HEAD", "--head", "HEAD",
                                    "--pr", "1", "--budget", "200"]])
 def test_pack_outline_and_budget_are_usage_errors(tmp_path, capsys, argv):

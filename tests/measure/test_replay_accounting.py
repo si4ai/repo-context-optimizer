@@ -85,9 +85,8 @@ def test_since_selects_commits_from_midnight(tmp_path):
 
 def test_cli_since_and_json_fields(tmp_path, capsys):
     repo, root, u, s, h = _history(tmp_path)
-    assert cli.main(["replay", "--repo", str(repo), "--since", "2026-02-01",
-                     "--format", "json"]) == Exit.OK
-    o = json.loads(capsys.readouterr().out)
+    name, count = metrics.counter()
+    o = replay(repo, None, 50, count, name, since="2026-02-01").to_obj()
     assert [c["sha"] for c in o["commits"]] == [h, s, u]
     for c in o["commits"]:
         assert {"changed_tokens", "pack_tokens", "pack_skipped"} <= set(c["with"])
