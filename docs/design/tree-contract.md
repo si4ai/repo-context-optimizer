@@ -688,6 +688,9 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
   `tests` or `none`), `by_path` (changed path to the code files that name
   its file name) and `docs` (changed docs no code file names, which select
   nothing). Test config and infra set `run_all` even when they are code.
+- Applied (card 1410): `rco tests` adds `nodes`, `whole` and `scans`
+  (changed path to the Python files that walk or glob its directory). A
+  comment, a docstring or a fixture tree a file writes does not name a file.
 - Applied: `rco init` reports `rco.init/1` (`steps`: `path`, `action` in
   wrote, kept, removed or absent, `detail`) and always exits 0. It never
   overwrites a file; `--remove-hooks` deletes only a hook carrying rco's

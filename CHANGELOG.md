@@ -13,6 +13,15 @@
   `pytest $(rco tests --list)` and `rco tests --list --out FILE` then
   `pytest @FILE` run exactly them; run-all lists every test file, and a
   docs-only change prints an empty line (card 1410)
+- `rco tests` selects every test that walks or globs the directory a
+  changed file lies in (`SRC.rglob("*.py")`, `os.walk(ROOT / "src")`), read
+  off the AST from `__file__`, `Path()` and `os.path`, and the JSON adds
+  `scans`. A new module no longer skips the test that checks every module
+  (card 1410)
+- `rco tests` precision: a comment or docstring that names a file is not a
+  read, and in a file that builds no path inside the repo neither is a dict
+  key or `tmp_path / name` (a fixture tree it writes). A docs-only change
+  on release/0.1.9 went from 105 test files (654 nodes) to 14 (45) (card 1410)
 - `rco pack --for` adds a Call sites section: the first use, in each file
   that imports a --for file, of every public name of that file whose
   contract changed. On a working tree the change is measured against
