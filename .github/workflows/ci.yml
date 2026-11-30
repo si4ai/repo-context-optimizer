@@ -206,9 +206,10 @@ jobs:
 
   # cross-PR contract notice (README roadmap, Phase 5): lists other
   # open PR heads and reports which of them use a contract this head
-  # changes. a visible hint, never a block: rco notice always exits 0.
-  # a usage error or crash (2/3) fails the job. skipped in the merge
-  # queue. path-selected: runs when src/ changes.
+  # changes. a visible hint, never a block: the notice library call
+  # always exits 0 (`rco notice` is gone). a usage error or crash (2/3)
+  # fails the job. skipped in the merge queue. path-selected: runs when
+  # src/ changes.
   notice_report:
     needs: select
     if: needs.select.outputs.notice_report == 'true' && github.event_name != 'merge_group'
