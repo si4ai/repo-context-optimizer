@@ -57,6 +57,26 @@ def test_hook_install_keep_and_remove_only_touches_ours(tmp_path, capsys):
     assert cli.main(["init", "--repo", str(repo), "--hooks", "--remove-hooks"]) == Exit.USAGE
 
 
+def test_hooks_rewrites_the_old_update_line_in_rcos_own_hook_only(tmp_path, capsys):
+    # card 1403: a hook from an older `rco init --hooks` ran `rco update`, now a usage error.
+    from rco.init import HOOK_TEXT
+    repo, _ = _repo(tmp_path)
+    hook = repo / ".git" / "hooks" / "post-merge"
+    old_run = '(rco update --name "$branch" >/dev/null 2>&1 &)'
+    new_run = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
+    assert new_run in HOOK_TEXT
+    old = HOOK_TEXT.replace(new_run, old_run) + "echo added by hand\n"
+    hook.write_text(old, newline="\n")
+    rep = init(repo, False, False, hooks=True)
+    assert [(s.action, s.detail) for s in rep.steps] == [("updated", "rco's hook now runs `rco map --preload`")]
+    assert hook.read_text() == HOOK_TEXT + "echo added by hand\n"  # only the run line changed
+    assert [s.action for s in init(repo, False, False, hooks=True).steps] == ["kept"]  # idempotent
+    foreign = "#!/bin/sh\n" + old_run + "\n"  # the same line, but no rco marker: not ours
+    hook.write_text(foreign, newline="\n")
+    assert init(repo, False, False, hooks=True).steps[0].action == "kept"
+    assert hook.read_text() == foreign
+
+
 @pytest.mark.skipif(shutil.which("sh") is None, reason="no sh to run the hook")
 def test_hook_exits_0_without_rco_on_path(tmp_path):
     repo, sha = _repo(tmp_path)

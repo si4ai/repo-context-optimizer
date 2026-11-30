@@ -11,7 +11,9 @@ Writes, only where nothing is there yet:
   With `--metrics`, the pull-request job also writes rco-metrics.json
   from `rco baseline --pr` and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
-  the background after every pull or merge, and always exits 0.
+  the background after every pull or merge, and always exits 0. An existing
+  hook rco wrote (it carries HOOK_MARK) with the old `rco update` run line
+  gets that one line rewritten; any other hook is left alone.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
   agent instruction file, telling an agent to run `rco map --for` before it
   reads code. AGENTS.md is created if missing; CLAUDE.md, GEMINI.md and
@@ -315,6 +317,23 @@ def _size_warning(top: Path, step: Step) -> Step:
     return Step(step.path, step.action, f"{step.detail}; {warn}" if step.detail else warn)
 
 
+# the run line an older `rco init --hooks` wrote (before card 1403), and its current form
+_OLD_HOOK_RUN = '(rco update --name "$branch" >/dev/null 2>&1 &)'
+_HOOK_RUN = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
+
+
+def _refresh_hook(hook: Path, rel: str) -> Step:
+    """An existing post-merge hook. Only rco's own hook (it carries HOOK_MARK) is changed, and
+    only its old run line: an older init's `rco update` line would now do nothing."""
+    text = hook.read_text(encoding="utf-8", errors="replace")
+    if HOOK_MARK not in text:
+        return Step(rel, "kept", "another post-merge hook exists; add `rco map --preload` to it by hand")
+    if _OLD_HOOK_RUN not in text:
+        return Step(rel, "kept", "already rco's")
+    hook.write_bytes(hook.read_bytes().replace(_OLD_HOOK_RUN.encode(), _HOOK_RUN.encode()))
+    return Step(rel, "updated", "rco's hook now runs `rco map --preload`")
+
+
 def cursor_install_line() -> str:
     return f"pip install repo-context-optimizer=={__version__} && rco map --preload"
 
@@ -367,9 +386,7 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
     hook = hooks_dir(repo, top) / "post-merge"
     if hooks:
         if hook.exists():
-            mine = HOOK_MARK in hook.read_text(encoding="utf-8", errors="replace")
-            steps.append(Step(_rel(hook, top), "kept", "already rco's" if mine else
-                              "another post-merge hook exists; add `rco map --preload` to it by hand"))
+            steps.append(_refresh_hook(hook, _rel(hook, top)))
         else:
             hook.parent.mkdir(parents=True, exist_ok=True)
             hook.write_text(HOOK_TEXT, encoding="utf-8", newline="\n")
