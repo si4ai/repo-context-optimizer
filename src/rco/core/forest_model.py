@@ -12,14 +12,13 @@ from rco.core.model import Tree
 
 SCHEMA_FOREST = "rco.forest/1"
 SCHEMA_FORESTHASH = "rco.foresthash/1"
-SCHEMA_PACK = "rco.pack/1"
+SCHEMA_PACK = "rco.agentmap/1"  # rco map (card 1388); rco.map/1 stays the full Map of rco tree
 SCHEMA_UPDATE = "rco.update/1"
 
 # Mined prose has no model; its fingerprint uses these fixed values.
 MINED_PROMPT_VERSION = "mined/1"
 MINED_MODEL_ID = ""
 PROSE_CAP = 300  # characters, every prose source
-DEFAULT_BUDGET = 12000  # tokens (o200k, or characters / 3.5); interim, see README
 DEFAULT_POINTER = "main"
 
 _FOREST_KEYS = frozenset({"schema", "sha", "notes", "modules"})
@@ -27,8 +26,8 @@ _ENTRY_KEYS = frozenset({"id", "layer", "depends_on", "used_by", "entry_points",
                          "owns", "tree_hash", "prose"})
 _OWNS_KEYS = frozenset({"commands", "tables", "routes"})
 _PROSE_KEYS = frozenset({"text", "source", "tree_hash", "prompt_version", "model_id"})
-_PACK_KEYS = frozenset({"schema", "sha", "budget", "used", "forest", "trees", "hop",
-                        "trimmed", "stale", "notes", "built", "calls"})
+_PACK_KEYS = frozenset({"schema", "sha", "used", "forest", "trees", "stale", "notes",
+                        "built", "calls"})
 _CALL_KEYS = frozenset({"path", "line", "name", "text"})
 _BUILT_KEYS = frozenset({"source", "head", "behind", "differs"})
 
@@ -81,14 +80,6 @@ class Forest:
 
 
 @dataclass(frozen=True, slots=True)
-class HopLine:
-    """A module shown as its name and one line."""
-
-    id: str
-    line: str
-
-
-@dataclass(frozen=True, slots=True)
 class CallSite:
     """The first use of a changed public name of a --for file in a file that imports it (card 1360)."""
 
@@ -119,12 +110,9 @@ class BuiltFrom:
 @dataclass(frozen=True, slots=True)
 class Pack:
     sha: str
-    budget: int  # estimated tokens
-    used: int  # estimated tokens of the rendered markdown
+    used: int  # estimated tokens of the JSON `rco map` emits (card 1388)
     forest: tuple[ForestEntry, ...]
     trees: tuple[Tree, ...]  # with --for: one Tree per imported file, nearest first (card 1340)
-    hop: tuple[HopLine, ...]  # one import hop out, name and one line
-    trimmed: tuple[str, ...]  # every module or node cut for budget, in cut order
     stale: tuple[str, ...]  # module ids whose prose TreeHash != current TreeHash
     notes: tuple[str, ...] = ()
     built: BuiltFrom | None = None
@@ -168,7 +156,7 @@ _enc_failed = False
 
 
 def estimate_tokens(text: str) -> int:
-    """Tokens of pack text (card 1343): o200k_base when tiktoken is installed,
+    """Tokens of map text (card 1343): o200k_base when tiktoken is installed,
     otherwise characters / 3.5, rounded up (a conservative stand-in)."""
     global _enc, _enc_failed
     if _enc is None and not _enc_failed:
@@ -288,12 +276,9 @@ def pack_to_obj(p: Pack) -> dict:
     return {
         "schema": SCHEMA_PACK,
         "sha": p.sha,
-        "budget": p.budget,
         "used": p.used,
         "forest": [entry_to_obj(e) for e in p.forest],
         "trees": [tree_to_obj(t) for t in p.trees],
-        "hop": [{"id": h.id, "line": h.line} for h in p.hop],
-        "trimmed": list(p.trimmed),
         "stale": list(p.stale),
         "notes": list(p.notes),
         "built": None if p.built is None else {
@@ -309,11 +294,9 @@ def pack_from_obj(o: object) -> Pack:
     if o.get("schema") != SCHEMA_PACK:
         raise ValueError(f"pack: schema must be {SCHEMA_PACK}")
     return Pack(
-        sha=str(o["sha"]), budget=int(o["budget"]), used=int(o["used"]),
+        sha=str(o["sha"]), used=int(o["used"]),
         forest=tuple(entry_from_obj(e) for e in o["forest"]),
         trees=tuple(tree_from_obj(t) for t in o["trees"]),
-        hop=tuple(HopLine(str(h["id"]), str(h["line"])) for h in o["hop"]),
-        trimmed=tuple(str(x) for x in o["trimmed"]),
         stale=tuple(str(x) for x in o["stale"]),
         notes=tuple(str(x) for x in o.get("notes", [])),
         built=_built_from_obj(o.get("built")),

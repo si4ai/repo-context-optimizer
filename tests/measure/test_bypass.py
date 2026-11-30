@@ -1,4 +1,4 @@
-"""rco metrics bypass (card 1317): code commits with no pack run before them."""
+"""rco metrics bypass (card 1317): code commits with no map run before them."""
 from __future__ import annotations
 
 import json
@@ -23,7 +23,7 @@ def _ts(t: int) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
-def _ev(run: str, t: int, head: str | None, cmd: str = "pack", exit_code: int = 0,
+def _ev(run: str, t: int, head: str | None, cmd: str = "map", exit_code: int = 0,
         ms: int = 5) -> dict:
     return {"v": 1, "run": run, "ts": _ts(t), "cmd": cmd, "exit": exit_code, "store": None,
             "head": head, "ms": ms, "for": ["pkg/core.py"]}
@@ -154,7 +154,7 @@ def test_markdown_names_uncovered_and_says_what_it_does_not_check(tmp_path, caps
                      "--window-min", "30"]) == Exit.OK
     text = capsys.readouterr().out
     assert c[:7] in text and b[:7] not in text
-    assert "pack ran before the commit; reading it is not checked" in text
+    assert "map ran before the commit; reading it is not checked" in text
 
 
 def test_root_commit_is_uncovered_and_default_events_path(tmp_path):

@@ -184,6 +184,17 @@
   the frozen model and output contract are re-taken at their new paths.
   Output is byte-identical on the same replay and per-file checks as step 1
   (#120, card 1372)
+- `rco pack` is renamed `rco map`, with no alias: `rco pack` and `rco
+  outline` are usage errors. `rco map` prints JSON by default (schema
+  `rco.agentmap/1`); `--format markdown` renders the same object. Without
+  `--for`, the map holds every Tree at the commit as stored. The token
+  budget is gone: no `--budget` on map, `rco replay` or `rco metrics
+  measure`, no cuts, no hop or trimmed lines, no budget header or footer,
+  and no `budget`, `pack_budget` or `pack_overrun` fields. `used`, replay
+  and `rco metrics measure` count the JSON the map emits, not markdown;
+  `rco metrics measure --pack FILE` is now `--map FILE` and reads that
+  JSON. The `rco init` agent block and the `--metrics` job say `rco map`.
+  Numbers measured earlier with a 12000 budget stay as measured (card 1388)
 - Source layout, step 3 of 3 (card 1372): each command is a `Spec` in
   `rco/commands/` (its name, help, its own arguments and its run, side by
   side); `rco/cli.py` only parses and routes through one `ROUTES` table.

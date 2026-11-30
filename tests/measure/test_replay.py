@@ -18,7 +18,7 @@ from rco.measure.replay import HEADING_METHOD, INSTALL_HINT, pack_text_at, repla
 CORE_A = "def run(x: int) -> int:\n    return x\n"
 CORE_B = "from pkg.util import helper\n\n\ndef run(x: int) -> int:\n    return helper(x)\n"
 # B's import (util) is large; D's import (pkg/core.py) is small, but pack
-# still outlines it at the minimum budget instead of skipping
+# still outlines it instead of skipping
 UTIL = "def helper(x: int) -> int:\n    return x * 2\n\n\n" + "".join(
     f"def h{i}(x: int) -> int:\n    y = x * {i} + 1\n    z = y - x // 3\n"
     f"    total = sum(range(z % 7))\n    extra = [k * total for k in range(y % 5)]\n"
@@ -45,12 +45,12 @@ def _est(*texts):
 
 def test_numbers_are_exact(tmp_path):
     repo, (a, b, c, d) = _history(tmp_path)
-    rep = replay(repo, 10, 12000, 50, metrics.estimate).to_obj()
+    rep = replay(repo, 10, 50, metrics.estimate).to_obj()
     assert [x["sha"] for x in rep["commits"]] == [d, b]  # C is docs only; A is the root
     assert rep["skipped"] == 1 and rep["head"] == d
-    pack_b = metrics.estimate(pack_text_at(repo, b, ["pkg/core.py"], 12000))
-    pack_d = metrics.estimate(pack_text_at(repo, d, ["app.py"], 12000))
-    assert "nothing to add" not in pack_text_at(repo, d, ["app.py"], 12000)
+    pack_b = metrics.estimate(pack_text_at(repo, b, ["pkg/core.py"]))
+    pack_d = metrics.estimate(pack_text_at(repo, d, ["app.py"]))
+    assert "nothing to add" not in pack_text_at(repo, d, ["app.py"])
     want_d = {"sha": d, "changed": 1,
               "without": {"files": 2, "tokens": _est(APP_D) + _est(CORE_B),  # app.py + pkg/core.py
                           "imported_files": 1, "imported_tokens": _est(CORE_B),
@@ -85,7 +85,7 @@ def test_numbers_are_exact(tmp_path):
 def test_with_side_counts_changed_files_not_pack_alone(tmp_path):
     """metrics.measure's with side is the pack alone; replay adds the files being edited."""
     repo, (a, b, c, d) = _history(tmp_path)
-    for row in replay(repo, 10, 12000, 50, metrics.estimate).to_obj()["commits"]:
+    for row in replay(repo, 10, 50, metrics.estimate).to_obj()["commits"]:
         w = row["with"]
         if w["pack_skipped"]:
             assert w["tokens"] == row["without"]["tokens"] and w["pack_tokens"] == 0
@@ -100,7 +100,7 @@ def test_pack_bigger_than_reads_reported(tmp_path):
     # a pack that costs more than the one small file it replaces
     e = fixture.commit(repo, {"pkg/core.py": CORE_B + "\n\ndef more() -> int:\n    return 1\n",
                               "pkg/util.py": UTIL[:600]}, "e")
-    rep = replay(repo, 1, 12000, 50, metrics.estimate)
+    rep = replay(repo, 1, 50, metrics.estimate)
     o = rep.to_obj()
     row = o["commits"][0]
     assert row["sha"] == e
@@ -159,12 +159,12 @@ def test_writes_nothing(tmp_path, capsys):
 
 def test_skips_counted(tmp_path):
     repo, (a, b, c, d) = _history(tmp_path)
-    o = replay(repo, 10, 12000, 50, metrics.estimate).to_obj()
+    o = replay(repo, 10, 50, metrics.estimate).to_obj()
     assert o["skipped"] == 1  # the root commit
     big = fixture.commit(repo, {f"pkg/m{i}.py": f"X = {i}\n" for i in range(4)}, "big")
-    o = replay(repo, 10, 12000, 3, metrics.estimate).to_obj()
+    o = replay(repo, 10, 3, metrics.estimate).to_obj()
     assert o["skipped"] == 2 and big not in [x["sha"] for x in o["commits"]]
-    o = replay(repo, 1, 12000, 50, metrics.estimate).to_obj()  # --last caps commits considered
+    o = replay(repo, 1, 50, metrics.estimate).to_obj()  # --last caps commits considered
     assert [x["sha"] for x in o["commits"]] == [big] and o["skipped"] == 0
 
 
@@ -173,7 +173,7 @@ def test_no_code_commits_exit_2(tmp_path):
     fixture.commit(repo, {"README.md": "# b\n"}, "docs")
     assert cli.main(["replay", "--repo", str(repo)]) == Exit.USAGE
     with pytest.raises(UsageError):
-        replay(repo, 10, 12000, 50, metrics.estimate)
+        replay(repo, 10, 50, metrics.estimate)
     root_only, _ = fixture.make_repo(tmp_path / "root", {"a.py": "X = 1\n"})
     assert cli.main(["replay", "--repo", str(root_only)]) == Exit.USAGE
 
@@ -190,7 +190,7 @@ def test_json_byte_identical_twice(tmp_path, capsys, monkeypatch):
 
 def test_assumptions_always_printed(tmp_path):
     repo, _ = _history(tmp_path)
-    rep = replay(repo, 10, 12000, 50, metrics.estimate)
+    rep = replay(repo, 10, 50, metrics.estimate)
     md = rep.to_markdown()
     assert HEADING_METHOD in md
     for a in rep.to_obj()["assumptions"]:

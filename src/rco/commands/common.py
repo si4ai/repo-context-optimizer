@@ -19,7 +19,7 @@ class _Run(Protocol):
 
 @dataclass(frozen=True)
 class Spec:
-    """One command: its name ("pack", "metrics measure"), its help line, the parser of its own
+    """One command: its name ("map", "metrics measure"), its help line, the parser of its own
     arguments (built with its own `prog` and add_help=False, so rco.cli can take it as a parent)
     and its run. A command's arguments sit beside its run, and rco.cli only routes."""
 
@@ -40,6 +40,7 @@ class Command:
     name: str = ""
     help: str = ""
     shared: bool = True  # --repo, --format, --out; metrics check turns this off
+    default_format: str = "markdown"  # rco map sets json (card 1388)
 
     def add_arguments(self, p: argparse.ArgumentParser) -> None:
         """A subclass adds its own flags, before the shared ones so help order stays the same."""
@@ -49,8 +50,8 @@ class Command:
         if not self.shared:
             return
         p.add_argument("--repo", default=".", help="git repository (default: .)")
-        p.add_argument("--format", choices=("markdown", "json"), default="markdown",
-                       help="output format (default: markdown)")
+        p.add_argument("--format", choices=("markdown", "json"), default=self.default_format,
+                       help=f"output format (default: {self.default_format})")
         p.add_argument("--out", type=Path, default=None, help="write the report to FILE")
 
     def parser(self) -> argparse.ArgumentParser:

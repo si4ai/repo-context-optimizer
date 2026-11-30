@@ -7,9 +7,9 @@ atomic, so lines from runs at the same instant may interleave there.
 
 The file is written only when .rco/ already exists at the top of the working
 tree (the first `rco update` creates it), so read-only commands in a fresh
-clone still write nothing in the tree. A pack run still prints pack token,
-budget, skipped and overrun as one stderr note when `.rco/` is missing
-(card 1351). A log failure never changes the exit code: any failure is one
+clone still write nothing in the tree. A map run still prints its token
+and skipped fields as one stderr note when `.rco/` is missing (cards 1351,
+1388). A log failure never changes the exit code: any failure is one
 note on stderr.
 """
 from __future__ import annotations
@@ -137,11 +137,10 @@ def line_for(cmd: str | None, exit_code: int, t0: float, start_wall: float,
 
 
 def _pack_note(pack: Mapping[str, object]) -> str:
-    """One stderr summary of pack fields when no events file is written."""
+    """One stderr summary of map fields when no events file is written."""
     skipped = pack.get("pack_skipped")
-    return (f"pack tokens={pack.get('pack_tokens')} budget={pack.get('pack_budget')} "
-            f"skipped={'true' if skipped else 'false'} "
-            f"overrun={pack.get('pack_overrun')}")
+    return (f"map tokens={pack.get('pack_tokens')} "
+            f"skipped={'true' if skipped else 'false'}")
 
 
 def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: float | None = None,
@@ -150,7 +149,7 @@ def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: f
     """One line for this run when .rco/ exists; never raises, never changes the exit.
 
     Pack fields (card 1351) are included when provided. If `.rco/` is missing,
-    a pack run still prints those fields as one stderr note and does not
+    a map run still prints those fields as one stderr note and does not
     create `.rco/` or write inside the work tree.
     """
     try:

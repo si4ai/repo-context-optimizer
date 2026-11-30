@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""phase 3 cold-agent A/B harness for rco pack (README roadmap, phase 3).
+"""phase 3 cold-agent A/B harness for rco map (README roadmap, phase 3).
 
 prepares control and treatment briefs, and scores mill cold-test kit logs.
 this tool never launches agents. The A/B that counts waits until phase 2's
 forest is in a released install (see docs/baseline/phase3-ab.md).
 
   python3 tools/phase3_ab.py prepare --repo REPO [--sha SHA] [--for FILE ...]
-      [--budget N] --task-file PATH --out DIR
+      --task-file PATH --out DIR
   python3 tools/phase3_ab.py score --control LOG [LOG ...]
       --treatment LOG [LOG ...] [--first-useful REGEX] [--out FILE]
 
@@ -26,7 +26,7 @@ from pathlib import Path, PurePosixPath
 import phase0_baseline as p0
 from rco import __version__
 from rco.core import gitread
-from rco.core.forest_model import DEFAULT_BUDGET, pack_to_obj
+from rco.core.forest_model import pack_to_obj
 from rco.core.output import UsageError
 from rco.core.pack import PackReport, pack, pack_markdown
 
@@ -36,10 +36,10 @@ _TOKENS = re.compile(r"^TOKENS\s+(?P<kv>.*)$")
 
 CONTROL_INSTRUCTIONS = (
     "You are a cold agent. Read this task, then explore the repository as needed. "
-    "No rco pack is provided in this arm. Open raw files only as you need them."
+    "No rco map is provided in this arm. Open raw files only as you need them."
 )
 TREATMENT_INSTRUCTIONS = (
-    "You are a cold agent. Read this task, then read the rco pack below. "
+    "You are a cold agent. Read this task, then read the rco map below. "
     "Open raw files only on demand."
 )
 
@@ -69,7 +69,7 @@ def _resolve_sha(repo: Path, sha: str) -> str:
     return gitread.resolve(repo, sha)
 
 
-def cmd_prepare(repo: Path, sha: str, for_paths: list[str], budget: int,
+def cmd_prepare(repo: Path, sha: str, for_paths: list[str],
                 task_file: Path, out: Path) -> dict:
     if not task_file.is_file():
         raise UsageError(f"--task-file not found: {task_file}")
@@ -77,21 +77,19 @@ def cmd_prepare(repo: Path, sha: str, for_paths: list[str], budget: int,
     if not task.strip():
         raise UsageError("--task-file is empty")
     sha = _resolve_sha(repo, sha)
-    p = pack(repo, sha, for_paths or None, budget)
+    p = pack(repo, sha, for_paths or None)
     pack_md = pack_markdown(p, " ".join(for_paths))
     pack_obj = pack_to_obj(p)
     manifest = {
         "schema": SCHEMA,
         "cmd": "prepare",
         "sha": sha,
-        "budget": budget,
         "used": p.used,
         "for": list(for_paths),
         "rco_version": __version__,
         "arms": ["control", "treatment"],
         "notes": list(p.notes),
         "stale": list(p.stale),
-        "trimmed": list(p.trimmed),
         "pack_exit": PackReport(p).exit_code(),
     }
     (out / "control").mkdir(parents=True, exist_ok=True)
@@ -283,7 +281,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repo", required=True)
     p.add_argument("--sha", default="HEAD")
     p.add_argument("--for", dest="for_paths", nargs="+", default=[])
-    p.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
     p.add_argument("--task-file", required=True)
     p.add_argument("--out", required=True)
 
@@ -302,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "prepare":
             cmd_prepare(Path(args.repo), args.sha, list(args.for_paths),
-                        args.budget, Path(args.task_file), Path(args.out))
+                        Path(args.task_file), Path(args.out))
             return 0
         cmd_score(list(args.control), list(args.treatment),
                   args.first_useful, Path(args.out) if args.out else None)

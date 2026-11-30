@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Sequence
 
 from rco import __version__
-from rco.commands import check, metrics_measure, pack, reports, tree, update
+from rco.commands import check, map as map_cmd, metrics_measure, reports, tree, update
 from rco.commands.common import Spec, take_event
 from rco.core.output import Exit, UsageError
 
@@ -27,7 +27,7 @@ class _Parser(argparse.ArgumentParser):
 # `rco --help`. A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "check": check.CHECK, "diff": reports.DIFF, "affected": reports.AFFECTED,
-    "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "pack": pack.PACK,
+    "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "map": map_cmd.MAP,
     "replay": reports.REPLAY, "triage": reports.TRIAGE, "notice": reports.NOTICE,
     "plan": reports.PLAN, "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
     "metrics summary": reports.SUMMARY, "metrics measure": metrics_measure.MEASURE,
@@ -107,7 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         from rco.measure import events
         if args is not None:
             repo = Path(getattr(args, "repo", "."))
-            for_paths = (getattr(args, "for_paths", None) or []) if args.cmd == "pack" else None
+            for_paths = (getattr(args, "for_paths", None) or []) if args.cmd == "map" else None
         else:
             repo = _repo_from_argv(argv)
             for_paths = None

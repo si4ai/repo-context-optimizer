@@ -37,9 +37,11 @@ expect 1 "$rco" diff HEAD~1 HEAD   # a signature changed
 expect 0 "$rco" diff HEAD HEAD
 expect 2 "$rco" no-such-command
 # Phase 2 commands, once the wheel has them
-if "$rco" pack --help > /dev/null 2>&1; then
-  expect 0 "$rco" pack
-  expect 0 "$rco" pack --for pkg/core.py --budget 200
+if "$rco" map --help > /dev/null 2>&1; then
+  expect 0 "$rco" map
+  grep -q '"schema":"rco.agentmap/1"' out.txt
+  expect 0 "$rco" map --for pkg/core.py
+  expect 2 "$rco" pack
 fi
 # rco replay, once the wheel has it: two commits, the second changes code
 if "$rco" replay --help > /dev/null 2>&1; then

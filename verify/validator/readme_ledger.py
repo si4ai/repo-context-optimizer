@@ -251,16 +251,16 @@ def events_runs_append(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
         rco("update")
-        rco("pack", "--for", "pkg/mod.py")
+        rco("map", "--for", "pkg/mod.py")
         after_pack = _events(w)
         rco("check", "forest")
         after_check = _events(w)
         required = {"v", "run", "ts", "cmd", "exit", "store", "head", "ms", "for"}
         optional = {"for_cut"}
-        pack_keys = {"pack_tokens", "pack_budget", "pack_skipped", "pack_overrun"}
+        pack_keys = {"pack_tokens", "pack_skipped"}  # card 1388: no budget fields
         probs = []
-        if [e.get("cmd") for e in after_pack] != ["update", "pack"]: probs.append(f"after pack: {[e.get('cmd') for e in after_pack]}")
-        elif after_pack[1].get("for") != ["pkg/mod.py"] or after_pack[1].get("exit") != 0: probs.append(f"pack line {after_pack[1]}")
+        if [e.get("cmd") for e in after_pack] != ["update", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_pack]}")
+        elif after_pack[1].get("for") != ["pkg/mod.py"] or after_pack[1].get("exit") != 0: probs.append(f"map line {after_pack[1]}")
         if len(after_check) != 3 or after_check[-1].get("cmd") != "check": probs.append(f"check did not append: {len(after_check)} lines")
         for e in after_check:
             keys = set(e)
@@ -268,12 +268,12 @@ def events_runs_append(t: Path):
             extra = keys - required - optional - pack_keys
             if missing or extra:
                 probs.append(f"line cmd={e.get('cmd')} keys {sorted(keys)}")
-            elif e.get("cmd") == "pack":
+            elif e.get("cmd") == "map":
                 if not pack_keys <= keys:
-                    probs.append(f"pack line missing {sorted(pack_keys - keys)}")
+                    probs.append(f"map line missing {sorted(pack_keys - keys)}")
             elif keys & pack_keys:
                 probs.append(f"{e.get('cmd')} line has pack keys")
-        return ("PASS", "update, pack, check each append one line; pack lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
+        return ("PASS", "update, map, check each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
 
 
 def events_help_version_add_no_line(t: Path):
@@ -294,25 +294,25 @@ def events_help_version_add_no_line(t: Path):
 def events_not_written_without_rco_dir(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        p1 = rco("pack", "--for", "pkg/mod.py"); rco("check", "forest")
-        if p1.returncode != 0: return ("FAIL", f"pack exit {p1.returncode}")
-        return ("PASS", "pack and check in a tree with no .rco/ left no .rco/") if not (w / ".rco").exists() else ("FAIL", f".rco appeared: {sorted(x.name for x in (w / '.rco').iterdir())}")
+        p1 = rco("map", "--for", "pkg/mod.py"); rco("check", "forest")
+        if p1.returncode != 0: return ("FAIL", f"map exit {p1.returncode}")
+        return ("PASS", "map and check in a tree with no .rco/ left no .rco/") if not (w / ".rco").exists() else ("FAIL", f".rco appeared: {sorted(x.name for x in (w / '.rco').iterdir())}")
 
 
 def readonly_commands_create_no_store(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
         (w / ".rco").mkdir()
-        rco("pack", "--for", "pkg/mod.py"); rco("check", "forest")
+        rco("map", "--for", "pkg/mod.py"); rco("check", "forest")
         dbs = sorted(x.name for x in (w / ".rco").iterdir() if x.name.startswith("rco.db"))
-        return ("PASS", "pack and check beside an empty .rco/ created no rco.db") if not dbs else ("FAIL", f"store files appeared: {dbs}")
+        return ("PASS", "map and check beside an empty .rco/ created no rco.db") if not dbs else ("FAIL", f"store files appeared: {dbs}")
 
 
 def no_events_table(t: Path):
     import sqlite3
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update"); rco("pack", "--for", "pkg/mod.py")
+        rco("update"); rco("map", "--for", "pkg/mod.py")
         db = w / ".rco/rco.db"
         if not db.is_file(): return ("FAIL", "no rco.db after update")
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)

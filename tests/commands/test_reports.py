@@ -4,7 +4,7 @@ import pytest
 from rco import cli
 from rco.ci import affected, live, pin, plan, triage
 from rco.core import build, canon, diff, fixture, forest
-from rco.core.forest_model import DEFAULT_BUDGET, Forest
+from rco.core.forest_model import Forest
 from rco.core.output import Exit, UsageError
 from rco.measure import bypass, metrics, replay
 
@@ -82,7 +82,7 @@ def test_forest_of_a_repo_with_no_commit(tmp_path, via_cli, direct):
 def test_replay_is_measure_replay(repo, via_cli, direct):
     root, _, _ = repo
     name, count = metrics.counter()
-    want = replay.replay(root, 10, DEFAULT_BUDGET, 50, count, name, since=None)
+    want = replay.replay(root, 10, 50, count, name, since=None)
     assert via_cli("replay", "--repo", str(root)) == direct(want)
 
 
@@ -161,7 +161,7 @@ def test_check_window_refuses(base, days, window):
 def test_bypass_is_measure_bypass(repo, tmp_path, via_cli, direct):
     root, base, _ = repo
     (root / ".rco").mkdir()
-    assert cli.main(["pack", "--repo", str(root)]) == Exit.OK  # writes one events line
+    assert cli.main(["map", "--repo", str(root)]) == Exit.OK  # writes one events line
     ev = root / ".rco" / "events.jsonl"
     found, bad = bypass.read_events(ev)
     want = bypass.bypass(root, found, bypass.code_commits(root, base, 14), 240 * 60, bad, False)

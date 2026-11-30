@@ -41,7 +41,7 @@ def test_guide_rco_commands_exist():
     sub = next(a for a in cli.make_parser()._actions if hasattr(a, "choices") and a.choices)
     names = set(sub.choices)
     used = set(re.findall(r"(?:`|&& |^)rco ([a-z]+)", GUIDE.read_text(encoding="utf-8"), re.M))
-    assert {"update", "pack"} <= used
+    assert {"update", "map"} <= used and "pack" not in used
     assert used <= names, used - names
     assert "agents" in sub.choices["init"].format_help()
 

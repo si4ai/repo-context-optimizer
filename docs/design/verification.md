@@ -27,7 +27,7 @@ flowchart LR
 
    None of these shows that a commit was followed by `rco update`, or that an agent loaded the pack before editing. A run can pass all four and the protocol can still be skipped in practice.
 
-When `--budget` trims a pack, the pack names what it trimmed.
+`rco map` has no size cap and cuts nothing (card 1388).
 
 ### How the events are checked against the protocol (divergence)
 
