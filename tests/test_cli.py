@@ -20,30 +20,17 @@ def test_help_names_positionals_and_requires_branches(capsys):
     diff = capsys.readouterr().out
     assert "base commit" in diff and "head commit" in diff
 
-    assert cli.main(["plan", "--help"]) == 0
-    plan = capsys.readouterr().out
-    # two BRANCH positionals, so the first is required
-    assert "BRANCH BRANCH" in plan
-    assert "usage: rco plan" in plan
-    # not the old all-optional form as the only branch marker
-    assert "[BRANCH ...]" not in plan.split("options:")[0] or "BRANCH BRANCH" in plan
-
-    assert cli.main(["triage", "--help"]) == 0
-    tri = capsys.readouterr().out
-    usage = tri.split("options:")[0]
-    assert "BRANCH" in usage and "[BRANCH ...]" not in usage.replace("BRANCH [BRANCH ...]", "")
+    assert cli.main(["merge-check", "--help"]) == 0
+    mc = capsys.readouterr().out
+    assert "usage: rco merge-check" in mc
+    usage = mc.split("options:")[0]
     # nargs=+ shows BRANCH [BRANCH ...] (first required), not [BRANCH ...] alone
     assert "BRANCH [BRANCH ...]" in usage or "BRANCH BRANCH" in usage
-
-    assert cli.main(["notice", "--help"]) == 0
-    note = capsys.readouterr().out
-    usage = note.split("options:")[0]
-    assert "BRANCH [BRANCH ...]" in usage or "BRANCH BRANCH" in usage
-    assert usage.count("[BRANCH ...]") == 0 or "BRANCH [BRANCH ...]" in usage
+    assert "--order" in mc and "--onto" in mc and "--base" in mc and "--head" in mc
 
 
-def test_plan_triage_notice_progress_uses_the_command_name(tmp_path, capsys):
-    repo, base = fixture.make_repo(tmp_path / "r", {
+def test_merge_check_progress_uses_the_command_name(tmp_path, capsys):
+    repo, _base = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/a.py": "def run() -> int:\n    return 1\n",
         "pkg/b.py": "from pkg.a import run\n\n\ndef main() -> int:\n    return run()\n",
@@ -53,30 +40,34 @@ def test_plan_triage_notice_progress_uses_the_command_name(tmp_path, capsys):
     fixture.git(repo, "switch", "-q", "main")
     fixture.commit(repo, {"pkg/a.py": "def run(x: int = 0) -> int:\n    return x\n"})
 
-    assert cli.main(["plan", "main", "other", "--repo", str(repo)]) in (0, 1)
+    assert cli.main(["merge-check", "--order", "main", "other", "--repo", str(repo)]) in (0, 1)
     err = capsys.readouterr().err
-    assert "rco plan:" in err
+    assert "rco merge-check:" in err
     assert "rco diff:" not in err
+    assert "rco plan:" not in err
 
-    assert cli.main(["triage", "other", "--onto", "main", "--repo", str(repo)]) in (0, 1)
+    assert cli.main(["merge-check", "other", "--onto", "main", "--repo", str(repo)]) in (0, 1)
     err = capsys.readouterr().err
-    assert "rco triage:" in err
+    assert "rco merge-check:" in err
     assert "rco diff:" not in err
+    assert "rco triage:" not in err
 
-    assert cli.main(["notice", "other", "--base", base, "--head", "main", "--repo", str(repo)]) == 0
-    err = capsys.readouterr().err
-    assert "rco notice:" in err
-    assert "rco diff:" not in err
+
+def test_old_command_names_are_usage_errors(capsys):
+    for cmd in ("triage", "notice", "plan"):
+        assert cli.main([cmd, "main"]) == Exit.USAGE
+        err = capsys.readouterr().err
+        assert "invalid choice" in err and cmd in err
+        assert cli.main([cmd, "--help"]) == Exit.USAGE
+        capsys.readouterr()
 
 
 def test_missing_branches_name_the_command(capsys):
     # argparse required-arg errors should name the subcommand.
-    for cmd in ("triage", "notice", "plan"):
-        assert cli.main([cmd]) == Exit.USAGE
-        err = capsys.readouterr().err
-        assert err.startswith(f"rco {cmd}:"), err
-        assert "the following arguments are required: BRANCH" in err
-
+    assert cli.main(["merge-check"]) == Exit.USAGE
+    err = capsys.readouterr().err
+    assert err.startswith("rco merge-check:"), err
+    assert "the following arguments are required: BRANCH" in err
 
 
 def test_pack_summary_matches_the_for_pack(capsys):

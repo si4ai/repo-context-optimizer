@@ -12,11 +12,10 @@ Reads the event from the environment, as a GitHub Actions step sets it:
 On a pull request, BASE is the merge-base of the base tip and the head,
 so later base commits are never counted as this PR's changes. It lists
 the other open PRs into the same base branch with `gh api`, fetches each
-head as the local ref pr-N, checks the fetched SHA, and runs `rco notice`
-with the same interpreter. A run with no usable base or no other open PR
+head as the local ref pr-N, checks the fetched SHA, and writes the notice
+report (library call; always exit 0). A run with no usable base or no other open PR
 writes a short note and exits 0. A failed listing or fetch exits 3, so a
-dead lister never looks like a quiet repo. Otherwise the exit code is
-`rco notice`'s, which is always 0: a visible hint, never a block.
+dead lister never looks like a quiet repo. A visible hint, never a block.
 """
 from __future__ import annotations
 
@@ -25,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Sequence
 
 from rco.notice_heads import PrHead, fetch_spec, load_pulls, other_heads
@@ -100,13 +100,14 @@ def run(env: dict[str, str]) -> int:
         return _note(QUIET)
     for h in heads:
         _fetch(h)
-    # notice names the local refs pr-N, never a login or a desk
-    p = subprocess.run([sys.executable, "-m", "rco", "notice", "--base", base, "--head", head,
-                        *[h.label for h in heads]], capture_output=True, text=True)
-    sys.stderr.write(p.stderr)
-    print(p.stdout, end="")
-    _summary(p.stdout)
-    return p.returncode
+    # notice names the local refs pr-N, never a login or a desk.
+    # Call the library (not `rco notice`: that CLI name is gone, card 1397).
+    from rco.ci import triage
+    rep = triage.notice(Path("."), base, head, [h.label for h in heads])
+    md = rep.to_markdown()
+    print(md, end="")
+    _summary(md)
+    return int(rep.exit_code())
 
 
 def main(argv: Sequence[str] | None = None) -> int:

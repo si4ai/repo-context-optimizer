@@ -151,7 +151,7 @@ def test_the_shared_flags_parse_the_same_in_every_command():
 
 
 def _required(name: str) -> list[str]:
-    return {"check": [], "plan": ["a", "b"], "triage": ["a"], "notice": ["a"], "pin": ["--for", "x"],
+    return {"check": [], "merge-check": ["a"], "pin": ["--for", "x"],
             "drift": ["p"], "metrics summary": ["p"],
             "metrics measure": ["--base", "a", "--head", "b", "--pr", "1"]}.get(name, [])
 

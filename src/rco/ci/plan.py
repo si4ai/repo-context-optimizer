@@ -179,11 +179,11 @@ def _hashes(m) -> dict[str, str]:
     return {t.module: canon.tree_hash(t) for t in m.trees}
 
 
-def _side(repo: Path, branch: str, base: str, base_entries) -> _Head:
+def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco plan") -> _Head:
     sha = gitread.resolve(repo, branch)
     entries = gitread.ls_tree(repo, sha)
     changed = tuple(diff.changed_paths(base_entries, entries))
-    changes = tuple(c for c in diff.diff(repo, base, sha, progress="rco plan").changes
+    changes = tuple(c for c in diff.diff(repo, base, sha, progress=progress).changes
                     if c.op != "doc")
     bmap = build.build_map(repo, base, list(changed)) if changed else None
     before = _hashes(bmap) if bmap else {}
@@ -240,7 +240,8 @@ def _loc_key(u: tuple[str, str]) -> tuple[str, str, int]:
 _PY = frozenset(k.value for k in diff._PY_KINDS)
 
 
-def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
+def plan(repo: Path, branches: Sequence[str], base: str | None = None,
+         progress: str = "rco plan") -> Plan:
     if len(branches) < 2 or len(set(branches)) != len(branches):
         raise UsageError("plan needs two or more distinct BRANCHes")
     t0 = time.perf_counter()
@@ -271,7 +272,7 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
     def head(branch: str, base_sha: str) -> _Head:
         key = (branch, base_sha)
         if key not in cache:
-            cache[key] = _side(repo, branch, base_sha, entries_at(base_sha))
+            cache[key] = _side(repo, branch, base_sha, entries_at(base_sha), progress)
         return cache[key]
 
     heads = [head(b, common) for b in branches]
@@ -292,7 +293,7 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
                   for i in range(max(layer.values()) + 1))
     notes = tuple(c.replace("cycle:", "cycle (each uses the other; merge together or split):")
                   for c in cycles)
-    print(f"rco plan: {len(names)} branches, "
+    print(f"{progress}: {len(names)} branches, "
           f"{sum(not p.clean for p in pairs)} pairs with findings "
           f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Plan(common, tuple(h.side for h in heads), tuple(pairs), order, notes)

@@ -28,8 +28,8 @@ class _Parser(argparse.ArgumentParser):
 ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "check": check.CHECK, "diff": reports.DIFF, "affected": reports.AFFECTED,
     "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "map": map_cmd.MAP,
-    "replay": reports.REPLAY, "triage": reports.TRIAGE, "notice": reports.NOTICE,
-    "plan": reports.PLAN, "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
+    "replay": reports.REPLAY, "merge-check": reports.MERGE_CHECK,
+    "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
     "metrics summary": reports.SUMMARY, "metrics measure": metrics_measure.MEASURE,
     "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
 }
