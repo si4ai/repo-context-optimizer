@@ -498,7 +498,9 @@ def test_every_rco_command_init_writes_is_a_registered_command(tmp_path, capsys)
 
 
 def test_init_source_names_no_old_command():
+    from rco.init import _OLD_HOOK_RUN  # the old hook line init rewrites, kept on purpose
     text = (Path(__file__).resolve().parents[1] / "src" / "rco" / "init.py").read_text(encoding="utf-8")
+    text = text.replace(_OLD_HOOK_RUN, "")
     for word in ("rco pack", "rco affected", "rco drift", "pins/", "notice", "metrics measure",
                  "rco update", "rco live"):
         assert word not in text, word
