@@ -589,6 +589,7 @@ values
 vec
 verb
 verbs
+verify
 version
 via
 view
