@@ -1089,3 +1089,4 @@ caught
 speed
 within
 reason
+spin  # the SPIN model checker (verify/spin)
