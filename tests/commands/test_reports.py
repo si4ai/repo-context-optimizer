@@ -2,8 +2,8 @@
 import pytest
 
 from rco import cli
-from rco.ci import affected, live, pin, plan, triage
-from rco.core import build, canon, diff, fixture, forest
+from rco.ci import affected, live, plan, triage
+from rco.core import build, diff, fixture, forest
 from rco.core.forest_model import Forest
 from rco.core.output import Exit, UsageError
 from rco.measure import baseline, bypass, metrics
@@ -86,22 +86,23 @@ def test_baseline_is_measure_baseline(repo, via_cli, direct):
     assert via_cli("baseline", "--repo", str(root)) == direct(want)
 
 
-# --- pin: rco pin routes the --for files to ci.pin.
+# --- pin, drift, check and contract: usage errors (card 1398); no aliases.
 
 
-def test_pin_is_make_pin(repo, via_cli, direct):
-    root, _, head = repo
-    assert via_cli("pin", "--repo", str(root), "--for", "pkg/a.py") == direct(pin.make_pin(root, head, ["pkg/a.py"]))
-
-
-# --- drift: rco drift routes the pin files to ci.pin.drift.
-
-
-def test_drift_after_a_change_is_pin_drift(repo, tmp_path, via_cli, direct):
-    root, base, head = repo
-    f = tmp_path / "a.json"
-    f.write_bytes(canon.canonical_json(pin.make_pin(root, base, ["pkg/a.py"]).to_obj()))
-    assert via_cli("drift", str(f), "--repo", str(root)) == direct(pin.drift(root, [f], head))
+def test_pin_drift_check_and_contract_are_usage_errors(repo, capsys):
+    root, _, _ = repo
+    cases = (
+        ["pin", "--repo", str(root), "--for", "pkg/a.py"],
+        ["drift", "x.json", "--repo", str(root)],
+        ["check", "--repo", str(root)],
+        ["check", "--selftest"],
+        ["contract", "--repo", str(root), "--for", "pkg/a.py"],
+        ["contract", "--check"],
+    )
+    for argv in cases:
+        assert cli.main(argv) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "invalid choice" in err, (argv, err)
 
 
 # --- merge-check: default routes to ci.triage.merge_check; --order to ci.plan.

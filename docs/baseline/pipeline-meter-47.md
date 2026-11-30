@@ -16,7 +16,7 @@ python tools/recompute_pipeline_meter.py \
 
 `DIR` is a directory of fetched `rco-report` artifacts (each child has
 `rco-metrics.json` and `pack.md`). The clone must contain those base and
-head commits. This does not bump the-mill's rco pin.
+head commits. This does not bump the-mill's pin of rco.
 
 ## Summary
 

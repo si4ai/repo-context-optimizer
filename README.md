@@ -75,8 +75,6 @@ Code computes everything: Trees (the signatures of each file), the import graph 
 | `rco triage` | Gives a clean or structural hint per branch; never rebases |
 | `rco notice` | Lists other branches that use this PR's changes |
 | `rco plan` | Builds a merge plan across branches; never merges |
-| `rco pin` | Pins files' contract |
-| `rco drift` | Reports drift from the pins; never blocks |
 | `rco metrics` | Token-efficiency numbers per pull request, and commits with no pack before them |
 
 Options, exit codes and examples are in [docs/commands.md](docs/commands.md).

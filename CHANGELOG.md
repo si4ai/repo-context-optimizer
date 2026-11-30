@@ -141,6 +141,13 @@
 
 ### changed
 
+- `rco pin`, `rco drift`, `rco check` and `rco contract` are usage errors,
+  with no aliases. `rco diff` is unchanged. `src/rco/ci/pin.py`, the
+  `check` command, the `pins/` folder and `docs/design/pin-contract.md`
+  are gone. `rco init` no longer runs a drift step. The planted-drift
+  self-test stays in `rco.ci.check`, which `rco live` and the forest
+  still use for findings (card 1398)
+
 - README rewritten as a product page: what rco saves and where it costs
   more, a 30-second start, a command table, a languages summary and how
   rco is built. The spec sections moved, text unchanged apart from heading

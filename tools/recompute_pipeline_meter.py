@@ -90,7 +90,7 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
         "",
         "`DIR` is a directory of fetched `rco-report` artifacts (each child has",
         "`rco-metrics.json` and `map.json`). The clone must contain those base and",
-        "head commits. This does not bump the-mill's rco pin.",
+        "head commits. This does not bump the-mill's pin of rco.",
         "",
         "## Summary",
         "",

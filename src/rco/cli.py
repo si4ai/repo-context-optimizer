@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Sequence
 
 from rco import __version__
-from rco.commands import check, map as map_cmd, reports, tree, update
+from rco.commands import map as map_cmd, reports, tree, update
 from rco.commands.common import Spec, take_event
 from rco.core.output import Exit, UsageError
 
@@ -26,10 +26,10 @@ class _Parser(argparse.ArgumentParser):
 # the dispatch table: command (or "metrics SUBCOMMAND") -> its Spec; the order is the order of
 # `rco --help`. A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
-    "tree": tree.TREE, "check": check.CHECK, "diff": reports.DIFF, "affected": reports.AFFECTED,
+    "tree": tree.TREE, "diff": reports.DIFF, "affected": reports.AFFECTED,
     "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
-    "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
+    "forest": reports.FOREST,
     "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
 }
 

@@ -89,12 +89,11 @@ def test_bad_override_is_a_note_not_an_error(tmp_path, capsys):
     assert cli.main(["tree", "--repo", str(repo)]) == Exit.OK
 
 
-def test_check_edges_hold_for_non_python_edges(tmp_path, capsys):
+def test_check_edges_hold_for_non_python_edges(tmp_path):
+    from rco.ci.check import check as check_map
+    from rco.core.forest import build_forest
     repo, sha = fixture.make_repo(tmp_path / "poly", POLY)
-    out = tmp_path / "forest.json"
-    assert cli.main(["forest", "--repo", str(repo), "--format", "json", "--out", str(out)]) == 0
-    capsys.readouterr()
-    assert cli.main(["check", "--repo", str(repo), str(out), sha]) == Exit.OK
+    assert check_map(repo, sha, claimed_forest=build_forest(repo, sha)).exit_code() is Exit.OK
 
 
 def test_update_equals_full_rebuild_when_the_layout_changes(tmp_path):
