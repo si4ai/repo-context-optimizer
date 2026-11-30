@@ -5,7 +5,7 @@ import sys
 
 from rco import cli
 from rco.ci.affected import affected
-from rco.ci.nodes import change, parse, select_nodes, taint
+from rco.ci.nodes import Scan, change, parse, select_nodes, taint, tree_scans
 from rco.core import fixture
 from rco.core.output import Exit
 
@@ -302,3 +302,68 @@ def test_other():
     n = select_nodes(["tests/test_new.py"], ["tests/test_new.py", "tests/test_other.py"],
                      ["tests/test_new.py"], {"tests/test_other.py": other}, head, {})
     assert n.nodes == ("tests/test_new.py::test_plain", "tests/test_new.py::test_root")
+
+
+def test_tree_scans_read_repo_paths_off_the_ast():
+    """card 1410: the directories a file walks, from __file__, Path() and os.path,
+    through module-level and local names; a path from a parameter is not the repo's."""
+    text = b"""import glob
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "pkg"
+PKGS = [p for p in (SRC / "lang").iterdir()]
+
+
+def test_walk():
+    here = os.path.dirname(os.path.abspath(__file__))
+    for _ in os.walk(os.path.join(here, "data")):
+        pass
+
+
+def test_glob():
+    assert glob.glob("docs/**/*.md")
+
+
+def test_tmp(tmp_path):
+    assert not list(tmp_path.rglob("*.py"))
+    root = tmp_path
+    assert not list(root.glob("*.md"))
+
+
+def test_methods():
+    assert list(SRC.rglob("*.py"))
+"""
+    assert sorted(tree_scans("tests/test_x.py", text), key=lambda s: s.key) == [
+        Scan("assign:PKGS", "src/pkg/lang", "*"),
+        Scan("def:test_glob", "docs", "*.md"),
+        Scan("def:test_methods", "src/pkg", "*.py"),
+        Scan("def:test_walk", "tests/data", "*"),
+    ]
+    # an imported in-repo package's __file__ (md2xarticle's architecture test)
+    pkg = b"import pkg\nfrom pathlib import Path\n\nPKG = Path(pkg.__file__).parent\n\n\n" \
+          b"def test_layers():\n    assert list(PKG.rglob(\"*.py\"))\n"
+    assert tree_scans("tests/test_arch.py", pkg, ["src/pkg/__init__.py"]) == [
+        Scan("def:test_layers", "src/pkg", "*.py")]
+    assert tree_scans("tests/test_arch.py", pkg) == []
+
+
+def test_a_scan_selects_only_the_tests_that_walk():
+    """card 1410: a new module runs the scanning test of a test file, not its others."""
+    t = b"""from pathlib import Path
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+
+
+def test_scan():
+    assert all(p.read_text() for p in SRC.rglob("*.py"))
+
+
+def test_other():
+    assert True
+"""
+    head = {"tests/test_x.py": t, "src/new.py": b"X = 1\n"}
+    n = select_nodes(["src/new.py"], ["tests/test_x.py"], ["src/new.py", "tests/test_x.py"],
+                     {}, head, {}, {}, {"src/new.py": ("tests/test_x.py",)})
+    assert n.nodes == ("tests/test_x.py::test_scan",) and n.whole == ()
