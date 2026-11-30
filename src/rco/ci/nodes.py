@@ -62,6 +62,8 @@ class Unit:
     dump: str = ""
     fixture: bool = False
     module: str | None = None  # an import: the module it names ("" when relative)
+    requests: set[str] = field(default_factory=set)  # argument names: fixtures it may ask for
+    provides: bool = False  # a pytest fixture (any @fixture), asked for by its name
 
 
 @dataclass(slots=True)
@@ -70,15 +72,23 @@ class Module:
     opaque: bool  # module-level code that is not a def, class, import or assignment
 
 
-def _uses(node: ast.AST) -> set[str]:
+def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
+    """Names a unit uses. A name the unit itself assigns is local, not a use (a
+    `global` or `nonlocal` one stays). outside: aliases of modules outside the repo
+    (`pytest`, `json`); an attribute of one (`pytest.fixture`, `json.get`) is theirs."""
     out: set[str] = set()
+    stores: set[str] = set()
+    shared: set[str] = set()
     for n in ast.walk(node):
         if isinstance(n, ast.Name):
-            out.add(n.id)
+            (stores if isinstance(n.ctx, ast.Store) else out).add(n.id)
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            shared.update(n.names)
         elif isinstance(n, ast.Attribute):
-            out.add(n.attr)
+            if not (isinstance(n.value, ast.Name) and n.value.id in outside):
+                out.add(n.attr)
         elif isinstance(n, ast.arg):
-            out.add(n.arg)  # a fixture is asked for by argument name
+            stores.add(n.arg)  # a parameter is local; a fixture request is Unit.requests
         elif isinstance(n, ast.keyword) and n.arg:
             out.add(n.arg)
         elif isinstance(n, ast.alias):
@@ -89,7 +99,21 @@ def _uses(node: ast.AST) -> set[str]:
             out.update(n.module.split("."))
         elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _IDENT.fullmatch(n.value):
             out.add(n.value)
-    return out
+    return (out - (stores - shared)) | (out & shared)
+
+
+def _uses(node: ast.AST) -> set[str]:
+    return _uses_in(node)
+
+
+def _requests(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    a = fn.args
+    return {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs)}
+
+
+# hooks that only report: they cannot change what a test does
+_REPORT_HOOKS = ("pytest_terminal_summary", "pytest_sessionfinish", "pytest_unconfigure",
+                 "pytest_report_", "pytest_addoption", "pytest_warning_recorded")
 
 
 def _is_fixture(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
@@ -99,7 +123,7 @@ def _is_fixture(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     string), and that name is one of the test's uses.
     """
     if fn.name.startswith("pytest_"):
-        return True
+        return not fn.name.startswith(_REPORT_HOOKS)
     return any("fixture" in (u := _uses(d)) and "autouse" in u for d in fn.decorator_list)
 
 
@@ -127,21 +151,40 @@ def _targets(stmt: ast.stmt) -> list[str] | None:
 
 
 def _add(units: dict[str, Unit], key: str, binds: Iterable[str], node: ast.AST,
-         fixture: bool = False) -> None:
+         fixture: bool = False, outside: frozenset[str] = frozenset()) -> None:
     u = units.get(key)
     if u is None:
         u = units[key] = Unit(key, frozenset(binds), fixture=fixture)
-    u.uses |= _uses(node)
+    u.uses |= _uses_in(node, outside)
     u.dump += ast.dump(node)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        u.requests |= _requests(node)
+        u.provides = u.provides or any("fixture" in _uses(d) for d in node.decorator_list)
     u.fixture = u.fixture or fixture
 
 
-def parse(text: bytes) -> Module | None:
-    """A module cut into units, or None when it does not parse."""
+def _outside(tree: ast.Module, roots: frozenset[str] | None) -> frozenset[str]:
+    """Top-level import aliases of modules outside the repo (none when roots is None)."""
+    if roots is None:
+        return frozenset()
+    out: set[str] = set()
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Import):
+            out |= {a.asname or a.name.split(".")[0] for a in stmt.names
+                    if a.name.split(".")[0] not in roots}
+        elif isinstance(stmt, ast.ImportFrom) and not stmt.level and stmt.module \
+                and stmt.module.split(".")[0] not in roots:
+            out |= {a.asname or a.name for a in stmt.names}
+    return frozenset(out)
+
+
+def parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
+    """A module cut into units, or None when it does not parse. roots: see change."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return None
+    out = _outside(tree, roots)
     units: dict[str, Unit] = {}
     opaque = False
     body = tree.body
@@ -149,17 +192,17 @@ def parse(text: bytes) -> Module | None:
         body = body[1:]  # the module docstring
     for stmt in body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            _add(units, f"def:{stmt.name}", [stmt.name], stmt, _is_fixture(stmt))
+            _add(units, f"def:{stmt.name}", [stmt.name], stmt, _is_fixture(stmt), out)
         elif isinstance(stmt, ast.ClassDef):
             own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, [], stmt.decorator_list,
                                getattr(stmt, "type_params", []))
-            _add(units, f"class:{stmt.name}", [stmt.name], own)
+            _add(units, f"class:{stmt.name}", [stmt.name], own, outside=out)
             for m in stmt.body:
                 if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     # a method binds its own name and, once tainted, its class
-                    _add(units, f"def:{stmt.name}.{m.name}", [m.name, stmt.name], m, _is_fixture(m))
+                    _add(units, f"def:{stmt.name}.{m.name}", [m.name, stmt.name], m, _is_fixture(m), out)
                 else:
-                    _add(units, f"class:{stmt.name}", [stmt.name], m)
+                    _add(units, f"class:{stmt.name}", [stmt.name], m, outside=out)
         elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
             for a in stmt.names:
                 bound = a.asname or a.name.split(".")[0]
@@ -170,12 +213,12 @@ def parse(text: bytes) -> Module | None:
                     "" if isinstance(stmt, ast.ImportFrom) and stmt.level else
                     (stmt.module if isinstance(stmt, ast.ImportFrom) else a.name) or "")
         elif (names := _targets(stmt)) is not None:
-            _add(units, "assign:" + ",".join(names), names, stmt)
+            _add(units, "assign:" + ",".join(names), names, stmt, outside=out)
         elif _main_guard(stmt) or isinstance(stmt, ast.Pass):
             continue  # a script entry point: tests import the module, they do not run it
         else:
             opaque = True
-            _add(units, "module", [], stmt)
+            _add(units, "module", [], stmt, outside=out)
     return Module(units, opaque)
 
 
@@ -194,8 +237,8 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
     it; an in-repo or relative import may be re-exported, so its name is changed.
     None treats every import as in-repo.
     """
-    a = parse(base) if base is not None else Module({}, False)
-    b = parse(head) if head is not None else Module({}, False)
+    a = parse(base, roots) if base is not None else Module({}, False)
+    b = parse(head, roots) if head is not None else Module({}, False)
     if a is None or b is None:
         return Change(frozenset(), False, True)
     names: set[str] = set()
@@ -223,15 +266,23 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
     return Change(frozenset(names), fixtures, opaque)
 
 
-def taint(seed: Iterable[str], modules: Iterable[Module]) -> set[str]:
-    """Every name whose unit reaches a seed name through uses, to a fixed point."""
+def fixture_names(modules: Iterable[Module]) -> set[str]:
+    return {n for m in modules for u in m.units.values() if u.provides for n in u.binds}
+
+
+def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | None = None) -> set[str]:
+    """Every name whose unit reaches a seed name, to a fixed point: through what it
+    uses, or a fixture it asks for by argument name (fixtures: every fixture name;
+    default, the fixtures defined in modules)."""
     tainted = set(seed)
+    modules = list(modules)
+    fx = fixture_names(modules) if fixtures is None else fixtures
     units = [u for m in modules for u in m.units.values() if u.binds]
     grew = True
     while grew:
         grew = False
         for u in units:
-            if not u.binds <= tainted and u.uses & tainted:
+            if not u.binds <= tainted and (u.uses & tainted or u.requests & tainted & fx):
                 tainted |= u.binds
                 grew = True
     return tainted
@@ -243,7 +294,8 @@ def _test_class(c: ast.ClassDef) -> bool:
     return any("TestCase" in _uses(b) for b in c.bases)
 
 
-def pick_tests(path: str, text: bytes, tainted: set[str]) -> tuple[list[str], str | None]:
+def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] | None = None,
+               fixtures: set[str] | None = None) -> tuple[list[str], str | None]:
     """(node IDs in one test file that use a tainted name, or a whole-file reason)."""
     if _DYNAMIC.search(text):
         return [path], "imports by a computed name"
@@ -253,6 +305,16 @@ def pick_tests(path: str, text: bytes, tainted: set[str]) -> tuple[list[str], st
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return [path], "does not parse"
+    out_mods = _outside(tree, roots)
+    own = parse(text, roots)
+    fx = (fixtures or set()) | (fixture_names([own]) if own is not None else set())
+
+    def _uses(node: ast.AST) -> set[str]:
+        got = _uses_in(node, out_mods)
+        for f in ast.walk(node):
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                got |= _requests(f) & fx
+        return got
     out: list[str] = []
     for stmt in tree.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -322,7 +384,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     for p in py:
         c = change(base_src.get(p), head_src.get(p), roots)
         if p in tests_set and p in head_src and (m := parse(head_src[p])) is not None:
-            local[p] = taint(c.names, [m])
+            local[p] = taint(c.names, [parse(head_src[p], roots) or m])
         else:
             names |= c.names
         if c.opaque:
@@ -338,7 +400,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     for p in changed:
         name = p.rsplit("/", 1)[-1]
         for r in by_path.get(p, ()):
-            m = parse(head_src[r]) if r.endswith(".py") and r in head_src else None
+            m = parse(head_src[r], roots) if r.endswith(".py") and r in head_src else None
             if m is None:
                 readers.add(r)
                 continue
@@ -353,8 +415,14 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     start = (opaque - read) | readers | {i for p in read for i in rev.get(p, ())}
     blind = _closure(start, rev)
     modules = [m for p in files if p.endswith(".py") and p in head_src
-               and (m := parse(head_src[p])) is not None]
-    tainted = taint(names, modules)
+               and (m := parse(head_src[p], roots)) is not None]
+    confs = {c: parse(head_src[c], roots) for t in tests for c in _ancestor_conftests(t)
+             if c in head_src}
+    fx = fixture_names([*modules, *(m for m in confs.values() if m is not None)])
+    for p in local:
+        m = parse(head_src[p], roots)
+        local[p] = taint(local[p], [m], fx | fixture_names([m])) if m is not None else local[p]
+    tainted = taint(names, [*modules, *(m for m in confs.values() if m is not None)], fx)
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, Module | None] = {}
@@ -372,13 +440,13 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             for c in _ancestor_conftests(t) + [t]:
                 if c != t and c not in head_src:
                     continue
-                m = conftest_mods.setdefault(c, parse(head_src[c]))
+                m = conftest_mods.setdefault(c, parse(head_src[c], roots))
                 if m is not None and any(u.binds & tainted and (u.fixture or "pytestmark" in u.binds)
                                          for u in m.units.values()):
                     reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
                     break
         if reason is None:
-            picked, reason = pick_tests(t, head_src[t], tainted | local.get(t, set()))
+            picked, reason = pick_tests(t, head_src[t], tainted | local.get(t, set()), roots, fx)
             if reason is None:
                 out += picked
                 continue

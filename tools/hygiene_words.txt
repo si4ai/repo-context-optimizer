@@ -1112,3 +1112,5 @@ narrow
 nodes
 reach
 whole
+global
+nonlocal
