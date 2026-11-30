@@ -27,14 +27,14 @@ class _Parser(argparse.ArgumentParser):
 # `rco --help`. A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "diff": reports.DIFF, "affected": reports.AFFECTED,
-    "init": reports.INIT, "live": reports.LIVE, "map": map_cmd.MAP,
+    "init": reports.INIT, "verify": reports.VERIFY, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
     "forest": reports.FOREST,
     "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
 }
 # a folded or renamed command -> the command that does its work now; the old name is a usage
 # error that names the new one (no alias).
-RENAMED: dict[str, str] = {"update": "rco map --preload"}
+RENAMED: dict[str, str] = {"update": "rco map --preload", "live": "rco verify"}
 
 
 def make_parser() -> argparse.ArgumentParser:

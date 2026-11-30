@@ -93,8 +93,8 @@ class InitCmd(Command):
         return emit(rep, args.format, args.out)
 
 
-class Live(ReportCommand):
-    name = "live"
+class Verify(ReportCommand):
+    name = "verify"
     help = "check the map against captured real outputs"
 
     def add_arguments(self, lv: argparse.ArgumentParser) -> None:
@@ -221,7 +221,7 @@ class CheckFile(Command):
 DIFF = Diff().spec()
 AFFECTED = Affected().spec()
 INIT = InitCmd().spec()
-LIVE = Live().spec()
+VERIFY = Verify().spec()
 BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()

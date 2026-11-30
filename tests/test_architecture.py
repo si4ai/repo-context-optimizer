@@ -30,8 +30,9 @@ def _exists(name: str) -> bool:
 # Docs wait for card 1393: architecture.md still names triage/notice/plan/replay
 # and the check, pin and drift rows; CLI has merge-check and baseline.
 # replay.py and pin.py are gone (card 1398).
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "check", "pin", "drift", "update"})
-_DOCS_NEW = frozenset({"merge-check", "baseline"})
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "check", "pin", "drift", "update",
+                       "live"})
+_DOCS_NEW = frozenset({"merge-check", "baseline", "verify"})
 _MODULES_OLD = frozenset({"replay", "pin"})
 
 

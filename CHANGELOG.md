@@ -174,6 +174,10 @@
 
 ### changed
 
+- `rco live` is renamed `rco verify`, with the same flags and behavior;
+  `rco live` is a usage error naming `rco verify`, with no alias. The JSON
+  report schema follows the command: `rco.verify/1` (was `rco.live/1`). The
+  module stays `rco.ci.live` (card 1402)
 - `rco update` is a usage error naming `rco map --preload`, which does the
   same work. `rco init` writes `rco map --preload` in the post-merge hook,
   the push job and the Cursor install line; this repo's update_store job,
