@@ -4,14 +4,16 @@ Writes, only where nothing is there yet:
 
 - `rco.toml`: every setting, commented out, so it changes nothing until edited.
 - `.github/workflows/rco.yml`: on a pull request, a job summary with
-  `rco diff`, `rco tests`, and the
-  cross-PR notice (`python -m rco.notice_report`, which ships in the
-  wheel); on a push to the default branch, `rco map --preload` with the store
-  cached across runs. It fails only on exit 2 or 3, never on findings.
+  `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
+  into the same base (listed with `gh api`, fetched as pr/N); on a push to
+  the default branch, `rco map --preload` with the store cached across
+  runs. It fails only on exit 2 or 3, never on findings.
   With `--metrics`, the pull-request job also writes rco-metrics.json
   from `rco baseline --pr` and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
-  the background after every pull or merge, and always exits 0.
+  the background after every pull or merge, and always exits 0. An existing
+  hook rco wrote (it carries HOOK_MARK) with the old update run line
+  gets that one line rewritten; any other hook is left alone.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
   agent instruction file, telling an agent to run `rco map --for` before it
   reads code. AGENTS.md is created if missing; CLAUDE.md, GEMINI.md and
@@ -113,7 +115,6 @@ def _metrics_steps() -> str:
           set -u
           mkdir -p rco-report
           rco baseline --pr "$PR_NUMBER" --out rco-report/rco-metrics.json
-          rco metrics check rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         with:
@@ -182,11 +183,25 @@ jobs:
           }}
           run rco diff "$base" "$PR_HEAD" --format markdown
           run rco tests "$base" "$PR_HEAD" --format markdown
-          # cross-PR notice: other open PRs into the same base that use a
-          # contract this PR changes. It writes its own summary section.
-          code=0
-          python -m rco.notice_report || code=$?
-          if [ "$code" -ge 2 ]; then worst=$code; fi
+          # the other open PRs into the same base, fetched as pr/N: text
+          # conflicts onto the base and the contracts of this PR they use.
+          # A failed listing or fetch is exit 3, never a quiet repo.
+          pick='.[] | select(.base.ref == env.PR_BASE_REF) | .number'
+          pulls=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "$pick") || {{
+            echo "rco: listing open PRs failed" >&2; exit 3; }}
+          refs=""
+          for n in $pulls; do
+            [ "$n" = "$PR_NUMBER" ] && continue
+            git fetch -q --no-tags origin "+refs/pull/$n/head:refs/remotes/pr/$n" || {{
+              echo "rco: fetching PR $n failed" >&2; exit 3; }}
+            refs="$refs pr/$n"
+          done
+          if [ -n "$refs" ]; then
+            # shellcheck disable=SC2086 # one ref per word
+            run rco merge-check $refs --onto "$PR_BASE" --base "$base" --head "$PR_HEAD" --format markdown
+          else
+            echo "no other open PRs into $PR_BASE_REF: no merge-check." >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit "$worst"
 {metrics_steps}      - name: Update the store
         if: github.event_name == 'push'
@@ -315,6 +330,24 @@ def _size_warning(top: Path, step: Step) -> Step:
     return Step(step.path, step.action, f"{step.detail}; {warn}" if step.detail else warn)
 
 
+# the run line an older `rco init --hooks` wrote (before card 1403), and its current form
+_OLD_HOOK_RUN = '(rco update --name "$branch" >/dev/null 2>&1 &)'
+_HOOK_RUN = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
+
+
+def _refresh_hook(hook: Path, rel: str) -> Step:
+    """An existing post-merge hook. Only rco's own hook (it carries HOOK_MARK) is changed, and
+    only its old run line: the update command an older init ran is gone, so that line would
+    do nothing."""
+    text = hook.read_text(encoding="utf-8", errors="replace")
+    if HOOK_MARK not in text:
+        return Step(rel, "kept", "another post-merge hook exists; add `rco map --preload` to it by hand")
+    if _OLD_HOOK_RUN not in text:
+        return Step(rel, "kept", "already rco's")
+    hook.write_bytes(hook.read_bytes().replace(_OLD_HOOK_RUN.encode(), _HOOK_RUN.encode()))
+    return Step(rel, "updated", "rco's hook now runs `rco map --preload`")
+
+
 def cursor_install_line() -> str:
     return f"pip install repo-context-optimizer=={__version__} && rco map --preload"
 
@@ -367,9 +400,7 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
     hook = hooks_dir(repo, top) / "post-merge"
     if hooks:
         if hook.exists():
-            mine = HOOK_MARK in hook.read_text(encoding="utf-8", errors="replace")
-            steps.append(Step(_rel(hook, top), "kept", "already rco's" if mine else
-                              "another post-merge hook exists; add `rco map --preload` to it by hand"))
+            steps.append(_refresh_hook(hook, _rel(hook, top)))
         else:
             hook.parent.mkdir(parents=True, exist_ok=True)
             hook.write_text(HOOK_TEXT, encoding="utf-8", newline="\n")

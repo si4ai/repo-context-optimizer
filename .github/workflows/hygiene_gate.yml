@@ -15,6 +15,31 @@ permissions:
   contents: read
 
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      copy_matches_shared: ${{ steps.select.outputs.copy_matches_shared }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Select test jobs
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: python ci/test_select.py --from-env
+
+  # Always-on: this gate verifies the PR text and the diff, including
+  # documentation, so a docs-only change still runs it.
   hygiene:
     permissions:
       contents: read
@@ -25,7 +50,10 @@ jobs:
   # tools/check_hygiene.py here is the pre-commit copy of the shared
   # check the job above runs. Fail when it drifts from the shared file at
   # the same pin, so pre-commit and CI give the same answer.
+  # Path-selected: runs when the copy or the pin file changes.
   copy_matches_shared:
+    needs: select
+    if: needs.select.outputs.copy_matches_shared == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

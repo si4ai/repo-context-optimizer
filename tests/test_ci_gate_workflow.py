@@ -64,6 +64,30 @@ def test_pending_waits_for_every_expected_workflow():
     assert "job pytest=in_progress" in pending("pull_request", runs, jobs)
 
 
+def test_pending_push_and_merge_group_do_not_wait_for_pr_text():
+    """pr_text.yml has no push or merge_group trigger, so the gate must
+    not wait for it there. Waiting for it on merge_group is what stuck
+    #170 in main's merge queue.
+    """
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED if n != "pr_text"]
+    assert pending("merge_group", runs, []) == []
+    assert pending("push", runs, []) == []
+    assert "missing workflow pr_text" in pending("pull_request", runs, [])
+
+
+def test_pending_push_and_merge_group_still_wait_for_core_workflows():
+    """The skip is only pr_text. Clearing expected in that branch
+    (`expected = []`) would stop waiting for CI, hygiene_gate and
+    Validator checks on push and merge_group.
+    """
+    for event in ("push", "merge_group"):
+        reasons = pending(event, [], [])
+        assert "missing workflow CI" in reasons
+        assert "missing workflow hygiene_gate" in reasons
+        assert "missing workflow Validator checks" in reasons
+        assert "missing workflow pr_text" not in reasons
+
+
 def test_wait_fails_when_pytest_is_red_even_if_others_are_green():
     expected_runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
     jobs = [

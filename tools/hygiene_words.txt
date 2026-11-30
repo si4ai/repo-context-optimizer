@@ -87,6 +87,7 @@ clamp
 class
 clean
 clear
+clearing
 client
 clip
 clone
@@ -1114,3 +1115,7 @@ reach
 whole
 global
 nonlocal
+append
+unlisted
+selected
+coming
