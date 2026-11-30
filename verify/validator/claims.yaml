@@ -16,7 +16,7 @@
 - {id: R12, kind: rule, quote: "Queue the prose rewrite after the pointer write,", probe: spin_gate}
 - {id: R13, kind: rule, quote: "running the same update twice equals running it once", probe: spin_gate}
 - {id: R14, kind: now, quote: "Rebased history and a lossy store are not modelled yet.", probe: spin_limits_match}
-- {id: R15, kind: now, quote: "A hidden-code report (`tools/check_hidden_code.py`) runs on every PR and push.", probe: hidden_code_every_event}
+- {id: R15, kind: now, quote: "A hidden-code report (`tools/check_hidden_code.py`) is path-selected from `ci/test-select.toml` and runs on a PR or push when a file it scans has changed.", probe: hidden_code_every_event}
 - {id: R16, kind: now, quote: "It exits 0 on findings; a crash fails the job.", probe: hidden_code_exit}
 - {id: R17, kind: now, quote: "The recipe for pointing the same process at a user repository is in", probe: setup_doc_present}
 - {id: R18, kind: now, quote: "MIT. See [LICENSE](LICENSE).", probe: license_mit}
