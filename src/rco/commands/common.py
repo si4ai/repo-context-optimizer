@@ -19,7 +19,7 @@ class _Run(Protocol):
 
 @dataclass(frozen=True)
 class Spec:
-    """One command: its name ("map", "metrics measure"), its help line, the parser of its own
+    """One command: its name ("map", "baseline"), its help line, the parser of its own
     arguments (built with its own `prog` and add_help=False, so rco.cli can take it as a parent)
     and its run. A command's arguments sit beside its run, and rco.cli only routes."""
 
@@ -39,7 +39,7 @@ class Command:
 
     name: str = ""
     help: str = ""
-    shared: bool = True  # --repo, --format, --out; metrics check turns this off
+    shared: bool = True  # --repo, --format, --out
     default_format: str = "json"  # every command defaults to JSON (card 1394)
 
     def add_arguments(self, p: argparse.ArgumentParser) -> None:

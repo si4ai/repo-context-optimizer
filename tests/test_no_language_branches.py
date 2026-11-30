@@ -23,7 +23,6 @@ PACKAGES = {p.name for p in (SRC / "lang").iterdir() if (p / "__init__.py").is_f
 IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang.fn_words} | PACKAGES
 EXTS = {e for lang in LANGUAGES for e in (*lang.exts, *lang.nocase_exts)}
 EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times, reason)
-    ("measure/bypass.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
     ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
     ("prose/derive.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
