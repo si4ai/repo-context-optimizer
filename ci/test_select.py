@@ -3,7 +3,7 @@
 Reads ci/test-select.toml. Each [[rule]] has paths (globs) and jobs.
 A changed file runs the union of jobs from every rule it matches.
 A file that matches nothing runs nothing. "**" is zero or more
-directories. Job names other than pytest and spin are an error.
+directories. Job names other than those in KNOWN_JOBS are an error.
 """
 
 from __future__ import annotations
@@ -19,7 +19,19 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - py3.11+ is required
     tomllib = None  # type: ignore
 
-KNOWN_JOBS = ("pytest", "spin")
+# Path-selected PR jobs. spin and readme_ledger are not here: they
+# run only during Validator's Pass, via workflow_dispatch.
+KNOWN_JOBS = (
+    "pytest",
+    "package",
+    "config_tamper",
+    "hidden_code_report",
+    "notice_report",
+    "diff_affected_report",
+    "copy_matches_shared",
+)
+
+ZERO_SHA = "0" * 40
 
 
 class MapError(Exception):
@@ -125,31 +137,71 @@ def select_jobs(paths: list[str], rules: list[tuple[list[str], list[str]]]) -> s
     return chosen
 
 
-def write_output(jobs: list[str], chosen: set[str], dest: str) -> None:
-    """Append job=true|false lines. One line per job named in the map."""
+def write_output(chosen: set[str], dest: str) -> None:
+    """Append job=true|false lines. One line per known job."""
     with open(dest, "a", encoding="utf-8", newline="\n") as handle:
-        for job in jobs:
+        for job in KNOWN_JOBS:
             handle.write("%s=%s\n" % (job, "true" if job in chosen else "false"))
 
 
+def range_from_env(env: dict[str, str] | None = None) -> tuple[str, str] | None:
+    """Return (base, head) from GitHub event env, or None when there is no range.
+
+    workflow_dispatch has no commit range. A zero base (first push of a
+    branch) is returned as-is so the caller can select every known job.
+    """
+    env = os.environ if env is None else env
+    event = env.get("EVENT_NAME", "")
+    if event == "pull_request":
+        return env.get("PR_BASE", ""), env.get("PR_HEAD", "")
+    if event == "merge_group":
+        return env.get("MQ_BASE", ""), env.get("MQ_HEAD", "")
+    if event == "push":
+        return env.get("PUSH_BEFORE", ""), env.get("PUSH_AFTER", "")
+    return None
+
+
 def run(base: str, head: str, map_path: Path) -> int:
-    rules, jobs = load_map(map_path)
-    chosen = select_jobs(changed_paths(base, head), rules)
+    rules, _jobs = load_map(map_path)
+    if base == ZERO_SHA:
+        chosen = set(KNOWN_JOBS)
+    else:
+        chosen = select_jobs(changed_paths(base, head), rules)
     for job in sorted(chosen):
         print(job)
     output = os.environ.get("GITHUB_OUTPUT", "")
     if output:
-        write_output(jobs, chosen, output)
+        write_output(chosen, output)
     return 0
+
+
+def run_from_env(map_path: Path, env: dict[str, str] | None = None) -> int:
+    """Select from EVENT_NAME and the matching sha env vars."""
+    env = os.environ if env is None else env
+    pair = range_from_env(env)
+    if pair is None:
+        output = env.get("GITHUB_OUTPUT") or os.environ.get("GITHUB_OUTPUT", "")
+        if output:
+            write_output(set(), output)
+        return 0
+    base, head = pair
+    if not base or not head:
+        raise MapError("base and head sha are required for this event")
+    return run(base, head, map_path)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="select CI jobs from changed paths")
-    parser.add_argument("--base", required=True)
-    parser.add_argument("--head", required=True)
+    parser.add_argument("--base")
+    parser.add_argument("--head")
+    parser.add_argument("--from-env", action="store_true")
     parser.add_argument("--map", default="ci/test-select.toml")
     args = parser.parse_args(argv)
     try:
+        if args.from_env:
+            return run_from_env(Path(args.map))
+        if not args.base or not args.head:
+            parser.error("pass --base and --head, or --from-env")
         return run(args.base, args.head, Path(args.map))
     except MapError as exc:
         print("test_select: %s" % exc, file=sys.stderr)
