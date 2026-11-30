@@ -184,7 +184,7 @@ def _map_jobs(t: Path):
 
 
 def _select_outputs(t: Path):
-    """Union of select-job outputs in every workflow that runs ci/test_select.py.
+    """All select-job outputs in every workflow that runs ci/test_select.py.
 
     The map's jobs live in more than one workflow: pytest and the reports
     in ci.yml, config_tamper in validator.yml, copy_matches_shared in
