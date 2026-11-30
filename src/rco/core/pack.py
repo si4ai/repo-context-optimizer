@@ -3,7 +3,8 @@
 The map is the repo Forest and, with --for, the signatures of the files the
 --for files import (one hop in the file import graph, across module
 boundaries, including same-folder imports; card 1340). The --for files' own
-outlines are left out: the agent opens those files anyway to edit them.
+nodes are in parts, not trees (card 1390): their outline, and with a base the
+nodes that changed, so the agent looks them up instead of reading the file.
 Imported files are ranked by distance from the --for files: files more --for
 files import come first, then files whose directory is nearer, then by path.
 Raw files are fetched on demand. With --for, the Forest holds only the owning
@@ -29,9 +30,9 @@ from typing import Sequence
 
 from rco.core import build, canon, forest, gitread, imports, memo, modules
 from rco.core.contract import call_sites, changed_names, first_use
-from rco.core.forest_model import (BuiltFrom, CallSite, ForestEntry, Pack, ProseSource,
+from rco.core.forest_model import (BuiltFrom, CallSite, FilePart, ForestEntry, Pack, ProseSource,
                                    estimate_tokens, is_stale, pack_to_obj)
-from rco.core.model import Kind, Map, Node, Tree
+from rco.core.model import Kind, Map, Node, SourceFile, Tree
 from rco.core.output import Exit
 from rco.prose import derived_prose
 from rco.prose.derive import call_index, with_derived_docs
@@ -42,7 +43,7 @@ from rco.store import NodeKind, Store
 LINE_CAP = 100
 WARN_NAMES = 10  # names shown on the "changed since this map" line
 NOOP_NOTE = ("nothing to add for these files: they import no other file in the repo; "
-             "read them directly")
+             "look up their parts")
 NOOP_NOTES = (NOOP_NOTE,)
 
 
@@ -275,6 +276,58 @@ def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
     return calls
 
 
+def _node_table(nodes: Sequence[Node]) -> dict[tuple[str, ...], dict]:
+    """Each node by its names from the top node down; the value is its object without children."""
+    out: dict[tuple[str, ...], dict] = {}
+
+    def go(ns: Sequence[Node], above: tuple[str, ...]) -> None:
+        for n in ns:
+            key = (*above, n.name)
+            o = canon.node_to_obj(n)
+            o.pop("children", None)
+            out.setdefault(key, o)
+            go(n.children, key)
+    go(nodes, ())
+    return out
+
+
+def _parts(repo: Path, base: str | None, fps: Sequence[str], m: Map,
+           code: dict[str, bytes]) -> list[FilePart]:
+    """The --for files' outlined nodes, and the ones that changed against base (card 1390).
+
+    The nodes are the file's nodes in the map's Trees (stored or built). With
+    a base, changed and removed compare the file's nodes at base with its
+    nodes now, extracted the same way. A --for path that is not a file at the
+    SHA has no part.
+    """
+    stored: dict[str, list[Node]] = {}
+    for t in m.trees:
+        for n in t.nodes:
+            if n.path in fps:
+                stored.setdefault(n.path, []).append(n)
+    base_ents: dict[str, str] = {}
+    if base is not None:
+        base_ents = {e.path: e.blob for e in gitread.ls_tree(repo, base)
+                     if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
+    have = [p for p in fps if p in base_ents]
+    raw = gitread.read_blobs(repo, [base_ents[p] for p in have]) if have else {}
+    out: list[FilePart] = []
+    for p in fps:
+        if p not in stored and p not in code:
+            continue
+        nodes = tuple(stored.get(p, ()))
+        if base is None:
+            out.append(FilePart(p, None, nodes))
+            continue
+        now = _node_table(build._file_nodes(SourceFile(p, "", code[p]), False)) if p in code else {}
+        then = (_node_table(build._file_nodes(SourceFile(p, base_ents[p], raw[base_ents[p]]), False))
+                if p in base_ents else {})
+        changed = tuple(k for k in now if then.get(k) != now[k])
+        removed = tuple(k for k in then if k not in now)
+        out.append(FilePart(p, base, nodes, changed, removed))
+    return out
+
+
 def pack_markdown(p: Pack, for_label: str = "") -> str:
     """The same object as markdown (`rco map --format markdown`); nothing is counted here."""
     noop = next((n for n in NOOP_NOTES if n in p.notes), None)
@@ -283,14 +336,14 @@ def pack_markdown(p: Pack, for_label: str = "") -> str:
         # "working tree included" names line still follows when it applies
         extra = [x for x in built_lines(p)
                  if x.startswith("# warning:") or x.startswith("# working tree included:")]
-        return "\n".join([f"# rco map  (SHA={p.sha[:7]}): {noop}", *extra]) + "\n"
+        return "\n".join([f"# rco map  (SHA={p.sha[:7]}): {noop}", *extra, *_part_lines(p)]) + "\n"
     flagged = _name_flags(p.notes)
     out = [f"# rco map  (SHA={p.sha[:7]})"]
     out += built_lines(p, named=bool(p.trees) or bool(for_label))
     out += ["", "## Forest"]
     out += [forest_line(e, flagged.get(e.id, "")) for e in p.forest]
     if p.trees:
-        out += ["", f"## Trees (files imported by --for {for_label}; the --for files are not outlined)"
+        out += ["", f"## Trees (files imported by --for {for_label}; the --for files are under Own files)"
                 if for_label else "## Trees"]
         prev = None
         for t in p.trees:
@@ -303,7 +356,26 @@ def pack_markdown(p: Pack, for_label: str = "") -> str:
         out += ["", "## Call sites (changed public names of the --for files, "
                 "first use in each file that imports them)"]
         out += [call_line(c) for c in p.calls]
+    out += _part_lines(p)
     return "\n".join(out) + "\n"
+
+
+def _part_lines(p: Pack) -> list[str]:
+    """The --for files' parts (card 1390): what changed against base, then the outline."""
+    if not p.parts:
+        return []
+    out = ["", "## Own files (`parts`: the --for files' nodes; look these up instead of reading the file)"]
+    for f in p.parts:
+        if f.changed is None:
+            out.append(f"### {f.path}  (no base: the outline)")
+        else:
+            out.append(f"### {f.path}  (against {f.base[:7]}: "
+                       f"changed {', '.join('.'.join(k) for k in f.changed) or 'none'}"
+                       + (f"; removed {', '.join('.'.join(k) for k in f.removed)}" if f.removed else "")
+                       + ")")
+        for n in f.nodes:
+            out += _tree_lines(n)
+    return out
 
 
 def map_json(p: Pack) -> bytes:
@@ -415,6 +487,7 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         built = _built(repo, sha, source, owners if for_paths else None)
     trees: list[Tree] = []
     calls: list[CallSite] = []
+    parts: list[FilePart] = []
     if base is None and live:
         base = requested
     if for_paths:
@@ -430,10 +503,11 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
                   if p in code]
         if base is not None and owners:
             calls = _call_sites(repo, base, fps, paths, sources)
+        parts = _parts(repo, base, fps, m, code)
         if fit_to_imports and owners and not ranked and not calls:
-            # card 1341: nothing in the repo to outline; any map would cost more
-            # than reading the --for files alone
-            return _noop_pack(sha, (*notes, NOOP_NOTE), built)
+            # card 1341: nothing in the repo to outline; the map is the note and
+            # the --for files' own parts (card 1390)
+            return _noop_pack(sha, (*notes, NOOP_NOTE), built, parts)
         rank = {p: i for i, p in enumerate(ranked)}
         per_file: dict[str, list[tuple[Tree, Node]]] = {}
         for t in m.trees:
@@ -460,12 +534,13 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         entries = [e for e in entries if e.id in keep]
     stale = tuple(sorted(e.id for e in entries if is_stale(e.prose, e.tree_hash)))
     return _measure(Pack(sha, 0, tuple(entries), tuple(trees), stale, tuple(sorted(notes)),
-                         built, tuple(calls)))
+                         built, tuple(calls), tuple(parts)))
 
 
-def _noop_pack(sha: str, notes: Sequence[str], built: BuiltFrom | None) -> Pack:
-    """The short map for --for files with nothing worth outlining (exit 0)."""
-    return _measure(Pack(sha, 0, (), (), (), tuple(sorted(notes)), built))
+def _noop_pack(sha: str, notes: Sequence[str], built: BuiltFrom | None,
+               parts: Sequence[FilePart] = ()) -> Pack:
+    """The short map for --for files with nothing else worth outlining (exit 0)."""
+    return _measure(Pack(sha, 0, (), (), (), tuple(sorted(notes)), built, (), tuple(parts)))
 
 
 def empty_pack() -> Pack:
