@@ -53,7 +53,7 @@ rco map --for src/cli.py        # what an agent looks up before editing src/cli.
 rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
 
-**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run reran 932 tests (about 5 min) that its pull request had already passed; with `--passed` that run selects none. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
+**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (196 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
 
 ## Commands
 

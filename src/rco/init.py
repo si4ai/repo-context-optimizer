@@ -240,6 +240,7 @@ name: rco-tests
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 jobs:
   tests:
@@ -273,7 +274,14 @@ jobs:
           heads="$(git rev-parse HEAD) $(git rev-parse -q --verify HEAD^1 || true)"
           case "$EVENT_NAME" in
             pull_request) heads="$heads $PR_HEAD" ;;
-            merge_group) heads="$heads ${{MQ_HEAD_REF##*-}}" ;;
+            merge_group)
+              # the PR head: the queue commit's second parent (merge method),
+              # or the PR number in gh-readonly-queue/<base>/pr-<n>-<base sha>
+              heads="$heads $(git rev-parse -q --verify HEAD^2 || true)"
+              pr=$(printf '%s\n' "$MQ_HEAD_REF" | sed -n 's|.*/pr-\([0-9][0-9]*\)-[0-9a-f]*$|\1|p')
+              if [ -n "$pr" ]; then
+                heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha 2>/dev/null || true)"
+              fi ;;
             push) heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
                     --jq '.[].head.sha' 2>/dev/null || true)" ;;
           esac

@@ -22,8 +22,12 @@ the shipped languages.
   the git tree, so squash, rebase and merge commits, the merge queue and
   the push after a merge all reuse a pass. `rco init --ci-tests` writes
   `.github/workflows/rco-tests.yml` that does it; this repo's pytest job
-  does the same. PR #190's merge-queue run reran 932 tests (about 5
-  min) its pull request already passed
+  does the same. PR #190's merge-queue run ran 934 tests in 4m45s after
+  its pull request had passed them; with that record, `--passed` selects
+  48 test files (196 test IDs) there, as the base had moved 6 files. In
+  the queue the lookup finds the PR head from the queue commit's second
+  parent or the PR number in the queue branch name (`pull-requests:
+  read`).
 - `rco tests` selects test functions: the JSON report adds `nodes`, the
   pytest node IDs (`path::test_fn`, `path::Class::test_fn`) whose code
   reaches a changed function, class, import or module-level name, and
@@ -167,6 +171,11 @@ the shipped languages.
 
 ### fixed
 
+- `rco tests`: a selected test file that no test function reached (a
+  changed class attribute, a module-level `pytestmark`) runs whole. It is
+  in `nodes` and `whole` and in `--list`, which is never empty when
+  `select` is "tests", so a job that runs `pytest $(rco tests --list)`
+  cannot pass on zero tests.
 - `rco map` after `rco map --preload` reads the module edges from the store
   instead of parsing every file's imports again, which was most of a map built
   from the store. `--preload` stores them (and a map that fills the store

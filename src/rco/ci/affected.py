@@ -326,11 +326,24 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
                            dict(s.by_path), dict(s.scans))
+        sel = _cover_tests(sel, s.tests)
     print(f"rco tests: {counted(len(changed), 'changed file')}, "
           f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
                     all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green)
+
+
+def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
+    """Every selected test file runs: one no node reached (a class attribute,
+    a module-level pytestmark) runs whole, so `--list` never drops it and a
+    job never goes green on zero tests for a change it was told to test."""
+    seen = {n.split("::", 1)[0] for n in sel.nodes}
+    missing = [t for t in tests if t not in seen]
+    if not missing:
+        return sel
+    why = "selected, but no test function in it reached the change"
+    return Nodes((*sel.nodes, *missing), (*sel.whole, *((t, why) for t in missing)))
 
 
 @dataclass(frozen=True)

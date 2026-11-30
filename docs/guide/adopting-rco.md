@@ -57,7 +57,7 @@ It is keyed on the git tree, not on how the change landed:
 
 | How a change lands | Run that reuses the pass | Why it matches |
 |---|---|---|
-| merge queue, any method | the `merge_group` run | the queue commit has the tree the PR tested when the base did not move |
+| merge queue, any method | the `merge_group` run | the queue commit has the tree the PR tested when the base did not move; the lookup finds the PR head from the queue commit's second parent or the PR number in `gh-readonly-queue/<base>/pr-<n>-<base sha>` |
 | squash | the push to the default branch | the squash commit's tree is the PR's tested merge tree |
 | rebase | the push to the default branch | the last rebased commit's tree is the same |
 | merge commit | the push to the default branch | the merge commit's tree is the same |
@@ -66,13 +66,13 @@ It is keyed on the git tree, not on how the change landed:
 How it works:
 
 1. After the tests pass, the job saves `rco tests --record` as the name of a small artifact: `rco-passed-<tree>-<parent>-<parent>`. On a pull request the commit tested is GitHub's merge commit, which no branch keeps; its two parents let a later run rebuild that tree with `git merge-tree`.
-2. Each run reads the records of earlier green runs of the same workflow on its own sha, its first parent, the PR head (on a pull request; in the queue, from the queue branch name, only as a hint) and, on a push, the PRs the pushed commit came from.
+2. Each run reads the records of earlier green runs of the same workflow on its own sha, its first parent, the PR head (on a pull request; in the queue, the queue commit's second parent and the head of the PR numbered in the queue branch name, which needs `pull-requests: read`) and, on a push, the PRs the pushed commit came from.
 3. It runs `rco tests BASE HEAD --passed RECORD...`. rco skips when a record's tree is the tree of `HEAD`, otherwise diffs from the nearest record whose tree it has or can rebuild exactly, otherwise uses `BASE`. A record rco cannot use never skips anything.
 
 Copy the steps into an existing workflow instead if you prefer; keep the record step last, so only a green run records. Notes:
 
 - Save a record only after the tests passed on that tree; rco cannot check that.
-- The lookup needs `actions: read` and the `gh` CLI. A failed lookup only means fewer records, so the usual selection runs.
+- The lookup needs `actions: read`, `pull-requests: read` (the PR head in the queue) and the `gh` CLI. A failed lookup only means fewer records, so the usual selection runs.
 - On a private repository the checkout drops its token, so fetching the PR head for a rebuild fails; a tree that already passed still skips, and anything else runs the usual selection.
 - A merge queue that requires this job gets a passing check when it selects no test.
 
@@ -183,7 +183,7 @@ Every approach uses the same rule for pull requests: base = `git merge-base <PR 
 | trunk + squash (GitHub flow) | DF TS MC | DF before..after (one squash commit), PL `--name main`, MC open PRs `--onto main` | n/a | per-commit history is gone; fine for rco, which compares trees |
 | trunk + merge commits | same | same; before..after spans the merge | n/a | none for rco |
 | trunk + rebase merge | same | same; before..after spans the rebased commits | n/a | PR-time SHAs never reach main; cite main SHAs in notes |
-| Merge queue (any method) | same | push after the queue lands | merge_group: base_sha..head_sha. Skip rco jobs there, or run them if required. Tests: `rco init --ci-tests` reuses the PR's pass ([CI once per tree](#ci-that-runs-only-the-tests-that-matter-once-per-tree)) | a required job that skips blocks the queue |
+| Merge queue (any method) | same | push after the queue lands | merge_group: base_sha..head_sha. Skip rco jobs there, or run them if required. Tests: `rco init --ci-tests` skips when the queue commit has the PR's tested tree, else runs only the tests for what moved since (PR #190's queue run: 48 test files, 196 test IDs, where it ran 934 tests) ([CI once per tree](#ci-that-runs-only-the-tests-that-matter-once-per-tree)) | a required job that skips blocks the queue |
 | Branch folding (release branches) | feature PR into `release/X`: base = merge-base with `release/X`. Release PR into main: DF = whole release | push to `release/X`: PL `--name release-X`, MC feature PRs `--onto release/X`. Push to main: PL `--name main` | as above | default base is main; always pass the release branch base explicitly |
 | Git flow | feature PRs into `develop`; release and hotfix PRs into main | PL per branch (`develop`, `main`); after a hotfix, MC `develop --onto main` | as above | same base caveat as folding |
 | maintenance lines with backports | backport PR into `maint/X`: base = merge-base with `maint/X` | PL `--name maint-X` | as above | each line keeps its own pointer |
