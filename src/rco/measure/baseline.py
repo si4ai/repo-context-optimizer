@@ -18,9 +18,10 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 from urllib.parse import urlparse
 
 from rco import __version__
@@ -30,7 +31,18 @@ from rco.core.diff import changed_paths
 from rco.core.forest_model import pack_to_obj
 from rco.core.output import Exit, UsageError, timed
 from rco.measure.metrics import _regular
-from rco.measure.replay import _DATE_ONLY, _median, _no_scope
+
+_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _median(xs: list[int]) -> float | int:
+    m = statistics.median(xs)
+    return int(m) if float(m).is_integer() else m
+
+
+@contextmanager
+def _no_scope() -> Iterator[None]:
+    yield
 
 SCHEMA = "rco.baseline/1"
 METHOD_RCO = "rco"

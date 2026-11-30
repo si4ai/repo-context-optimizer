@@ -114,7 +114,6 @@ class Live(ReportCommand):
 
 class BaselineCmd(ReportCommand):
     name = "baseline"
-    default_format = "json"  # card 1396: this command's output is JSON; not card 1394
     help = "per-commit token estimate of outlined changed parts, or --grep for grep+ctags"
 
     def add_arguments(self, rp: argparse.ArgumentParser) -> None:

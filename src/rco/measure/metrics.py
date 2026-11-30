@@ -164,24 +164,16 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
 def check(doc: object) -> list[str]:
     """A list of missing or wrong-typed fields; empty when the file is usable.
 
-    Accepts `rco.baseline/1` (card 1396: `rco baseline --pr`) and the older
-    integer schema 1 documents already written by `metrics measure`.
+    `metrics check` accepts only `rco.baseline/1` (card 1396). There is no
+    schema-1 compatibility path.
     """
     if not isinstance(doc, dict):
         return ["not a JSON object"]
-    if doc.get("schema") == "rco.baseline/1":
-        return _check_baseline(doc)
-    bad = [f"missing {k}" for k in FIELDS if k not in doc]
-    for side in ("without_rco", "with_rco"):
-        s = doc.get(side)
-        if isinstance(s, dict):
-            bad += [f"{side}.{k} not an int" for k in SIDE_FIELDS
-                    if not isinstance(s.get(k), int)]
-        elif side in doc:
-            bad.append(f"{side} not an object")
-    if doc.get("schema") != SCHEMA and "schema" in doc:
-        bad.append(f"schema {doc.get('schema')!r} != {SCHEMA}")
-    return bad
+    if doc.get("schema") != "rco.baseline/1":
+        if "schema" not in doc:
+            return ["missing schema"]
+        return [f"schema {doc.get('schema')!r} != 'rco.baseline/1'"]
+    return _check_baseline(doc)
 
 
 def _check_baseline(doc: dict) -> list[str]:
@@ -216,6 +208,21 @@ def _check_baseline(doc: dict) -> list[str]:
     return bad
 
 
+def _check_schema1(doc: dict) -> list[str]:
+    """Fields of a schema-1 metrics document (used by summarize, not `metrics check`)."""
+    bad = [f"missing {k}" for k in FIELDS if k not in doc]
+    for side in ("without_rco", "with_rco"):
+        s = doc.get(side)
+        if isinstance(s, dict):
+            bad += [f"{side}.{k} not an int" for k in SIDE_FIELDS
+                    if not isinstance(s.get(k), int)]
+        elif side in doc:
+            bad.append(f"{side} not an object")
+    if doc.get("schema") != SCHEMA and "schema" in doc:
+        bad.append(f"schema {doc.get('schema')!r} != {SCHEMA}")
+    return bad
+
+
 def load_file(path: Path) -> dict:
     """A usable schema-1 document, or UsageError."""
     try:
@@ -228,7 +235,7 @@ def load_file(path: Path) -> dict:
         doc = json.loads(text)
     except ValueError as e:
         raise UsageError(f"unreadable metrics {path}: not JSON: {e}") from None
-    bad = check(doc)
+    bad = _check_schema1(doc)
     if bad:
         raise UsageError(f"unreadable metrics {path}: {bad[0]}")
     return doc

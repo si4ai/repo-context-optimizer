@@ -2,7 +2,6 @@
 from rco import cli
 from rco.core import fixture, imports
 from rco.measure import metrics
-from rco.measure import replay as replay_mod
 from rco.lang.csharp.extract import CSharpExtractor
 from rco.lang.engine import scan
 from rco.measure.meter import changed_names, interface_changed, read_set
@@ -132,7 +131,7 @@ def test_read_set_adds_csharp_importers_only_when_the_signature_changed():
     assert importers == []
 
 
-def test_measure_and_replay_agree_on_a_csharp_signature_change(tmp_path):
+def test_measure_counts_a_signature_change_on_a_csharp_signature_change(tmp_path):
     repo, _base = fixture.make_repo(tmp_path / "r", {"s/p/A.cs": LIB_V1, "s/q/B.cs": USE,
                                                      "s/q/Other.cs": "namespace Q { public class Other {} }\n"})
     fixture.commit(repo, {"s/p/A.cs": LIB_SIG})
@@ -143,11 +142,8 @@ def test_measure_and_replay_agree_on_a_csharp_signature_change(tmp_path):
                      "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
-    one = replay_mod.replay(repo, last=1, max_files=200, count=count,
-                            tokenizer=name).to_obj()["commits"][0]
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["without_rco"]["importer_files"] == one["without"]["importer_files"] == 1
-    assert one["coverage"]["call_sites"] >= 1
+    assert doc["without_rco"]["importer_files"] == 1
+    assert doc["without_rco"]["tokens"] > 0
 
 
 def test_verbatim_quotes_are_doubled_not_ended_and_w2_strings_are_masked():

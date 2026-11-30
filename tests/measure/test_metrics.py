@@ -151,15 +151,18 @@ def test_summary_empty_dir_is_usage(tmp_path, capsys):
         metrics.summarize([tmp_path])
 
 
-def test_check_and_schema_1_round_trip(tmp_path, capsys):
+def test_check_accepts_baseline_json_only(tmp_path, capsys):
+    # a schema-1 file is no longer accepted (card 1396: no compatibility path)
     p = _write(tmp_path / "rco-metrics.json", _doc(498, 0.1486))
-    assert metrics.check(json.loads(p.read_text())) == []
-    assert cli.main(["metrics", "check", str(p)]) == Exit.OK
+    assert metrics.check(json.loads(p.read_text()))
+    assert cli.main(["metrics", "check", str(p)]) == Exit.FINDINGS
+    capsys.readouterr()
     assert cli.main(["metrics", "check", str(tmp_path / "missing.json")]) == Exit.FINDINGS
+    capsys.readouterr()
     p.write_text('{"schema": 2}\n')
     assert cli.main(["metrics", "check", str(p)]) == Exit.FINDINGS
     err = capsys.readouterr().err
-    assert "missing" in err or "schema" in err
+    assert "schema" in err
 
 
 def test_baseline_pr_writes_baseline_json_that_check_accepts(tmp_path, capsys, monkeypatch):
@@ -202,9 +205,9 @@ def test_measure_skipped_pack_is_a_tie():
     assert got["ratio_tokens"] == 1.0
 
 
-def test_measure_and_replay_agree_on_a_fixture_commit(tmp_path):
-    """Card 1351: both meters use with = pack plus changed files."""
-    from rco.measure import replay as replay_mod
+def test_measure_counts_pack_plus_changed_files(tmp_path):
+    """Card 1351: measure uses with = pack plus changed files."""
+    from rco.core.pack import map_json, pack
     repo, _base = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/a.py": "X = 1\n" + ("# pad\n" * 20),
@@ -215,17 +218,11 @@ def test_measure_and_replay_agree_on_a_fixture_commit(tmp_path):
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    # replay maps the commit against its parent (cards 1360, 1390), so measure gets that map
-    pack_text = replay_mod.pack_text_at(repo, head, ["pkg/b.py"], base=parent)
+    pack_text = map_json(pack(repo, head, ["pkg/b.py"], as_if_head=True, base=parent)).decode()
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack_text, count, name)
-    recs = replay_mod.replay(repo, last=1, max_files=200,
-                             count=count, tokenizer=name)
-    one = recs.to_obj()["commits"][0]
-    assert one["sha"] == head
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["with_rco"]["tokens"] == one["with"]["tokens"]
-    assert doc["with_rco"]["pack_skipped"] == one["with"]["pack_skipped"]
+    assert doc["without_rco"]["files"] >= 2  # b.py plus the import hop
+    assert "pack_budget" not in doc
 
 
 def test_measure_has_no_budget_fields():

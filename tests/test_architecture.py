@@ -27,9 +27,11 @@ def _exists(name: str) -> bool:
     return any(SRC.rglob(f"{leaf}.py")) or any(p.is_dir() for p in SRC.rglob(leaf))
 
 
-# Docs wait for card 1393: architecture.md still names triage/notice/plan; CLI has merge-check.
+# Docs wait for card 1393: architecture.md still names triage/notice/plan/replay
+# and the replay module; CLI has merge-check and baseline, and replay.py is gone.
 _DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
 _DOCS_NEW = frozenset({"merge-check", "baseline"})
+_MODULES_OLD = frozenset({"replay"})
 
 
 def test_every_command_has_a_row(capsys):
@@ -45,6 +47,6 @@ def test_every_module_in_the_table_exists():
     gone = []
     for row in _rows():
         for name in re.findall(r"`([a-z_.]+)`", row[2]):
-            if name not in NOT_MODULES and not _exists(name):
+            if name not in NOT_MODULES and name not in _MODULES_OLD and not _exists(name):
                 gone.append(name)
     assert not gone, f"architecture.md names modules that are not in src/rco: {sorted(set(gone))}"

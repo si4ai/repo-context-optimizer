@@ -10,7 +10,6 @@ from rco.core.render import _lines
 from rco.lang.engine import ruby_blocks, scan
 from rco.lang.ruby.extract import RubyExtractor
 from rco.measure import metrics
-from rco.measure import replay as replay_mod
 from rco.measure.meter import changed_names, interface_changed, read_set
 
 # lib/rubocop/cop/style/parallel_assignment.rb (cut down)
@@ -250,7 +249,7 @@ def test_read_set_adds_ruby_importers_only_when_the_signature_changed():
     assert importers == []
 
 
-def test_measure_and_replay_agree_on_a_ruby_signature_change(tmp_path):
+def test_measure_counts_a_signature_change_on_a_ruby_signature_change(tmp_path):
     repo, _base = fixture.make_repo(tmp_path / "r", {"lib/p/a.rb": LIB_V1, "lib/q/b.rb": USE,
                                                      "lib/q/other.rb": "module Q\n  class Other\n  end\nend\n"})
     fixture.commit(repo, {"lib/p/a.rb": LIB_SIG})
@@ -260,11 +259,8 @@ def test_measure_and_replay_agree_on_a_ruby_signature_change(tmp_path):
     assert cli.main(["map", head, "--repo", str(repo), "--for", "lib/p/a.rb", "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
-    one = replay_mod.replay(repo, last=1, max_files=200, count=count,
-                            tokenizer=name).to_obj()["commits"][0]
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["without_rco"]["importer_files"] == one["without"]["importer_files"] == 1
-    assert one["coverage"]["call_sites"] >= 1
+    assert doc["without_rco"]["importer_files"] == 1
+    assert doc["without_rco"]["tokens"] > 0
 
 
 def test_an_unparsed_file_still_shows_by_path():

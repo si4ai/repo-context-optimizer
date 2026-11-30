@@ -79,9 +79,12 @@ def test_pack_for_resolves_js_workspace_package(tmp_path):
     assert _lists(p, text, "packages/ui/button.tsx")
 
 
-def test_replay_resolves_go_module_import(tmp_path):
-    from rco.measure import metrics
-    from rco.measure.replay import replay
+def test_measure_resolves_go_module_import(tmp_path):
+    """A later commit's pack still lists in-repo Go module imports (card 1350).
+
+    The old replay library asserted this on without.imported_files; replay is
+    gone (card 1396). pack is what still resolves the manifests.
+    """
     files = {
         "go.mod": "module example.com/app\n\ngo 1.22\n",
         "cmd/app/main.go": (
@@ -91,8 +94,9 @@ def test_replay_resolves_go_module_import(tmp_path):
         "svc/a.go": _pad_go("svc"),
         "util/u.go": _pad_go("util"),
     }
-    repo, _ = fixture.make_repo(tmp_path / "rg", files)
+    repo, parent = fixture.make_repo(tmp_path / "rg", files)
     sha = fixture.commit(repo, {"cmd/app/main.go": files["cmd/app/main.go"] + "// edit\n"})
-    row = {r["sha"]: r for r in
-           replay(repo, 10, 50, metrics.estimate).to_obj()["commits"]}[sha]
-    assert row["without"]["imported_files"] >= 2
+    p = pack(repo, sha, ["cmd/app/main.go"], as_if_head=True, base=parent)
+    text = pack_markdown(p, "cmd/app/main.go")
+    assert NOOP_NOTE not in p.notes
+    assert _lists(p, text, "svc/a.go") and _lists(p, text, "util/u.go")

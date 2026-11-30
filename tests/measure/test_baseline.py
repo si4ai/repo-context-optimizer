@@ -1,9 +1,10 @@
 """Card 1396: `rco baseline` returns JSON per commit over only the committed files."""
 import json
+from shutil import which
 
 from rco import __version__, cli
 from rco.core import fixture
-from rco.core.output import Exit
+from rco.core.output import Exit, UsageError
 from rco.measure import baseline, metrics
 from rco.measure.baseline import SCHEMA
 
@@ -64,8 +65,10 @@ def test_json_per_commit_only_changed_files_not_the_full_file(tmp_path, capsys):
             assert CORE_MARK not in parts
 
 
-def test_grep_uses_the_same_commits_and_shape(tmp_path, capsys):
+def test_grep_uses_the_same_commits_and_shape(tmp_path, capsys, monkeypatch):
     repo, a, b, c = _repo(tmp_path)
+    # CI images may lack ctags; the shape test stubs the grep+ctags text
+    monkeypatch.setattr(baseline, "_grep_text", lambda repo, sha, changed: "tag main\n")
     assert cli.main(["baseline", "--repo", str(repo), "--last", "2"]) == Exit.OK
     rco = json.loads(capsys.readouterr().out)
     assert cli.main(["baseline", "--repo", str(repo), "--last", "2", "--grep"]) == Exit.OK
@@ -81,6 +84,24 @@ def test_grep_uses_the_same_commits_and_shape(tmp_path, capsys):
     assert set(grep["summary"]) == set(rco["summary"])
     # a with-versus-without story is not printed
     assert "without" not in json.dumps(grep) and "saved_pct" not in json.dumps(rco)
+
+
+def test_grep_is_usage_when_ctags_is_missing(tmp_path, capsys, monkeypatch):
+    repo, *_ = _repo(tmp_path)
+    def _missing():
+        raise UsageError(baseline.INSTALL_CTAGS)
+    monkeypatch.setattr(baseline, "_ctags_bin", _missing)
+    assert cli.main(["baseline", "--repo", str(repo), "--last", "1", "--grep"]) == Exit.USAGE
+    assert "ctags" in capsys.readouterr().err
+
+
+def test_grep_runs_ctags_when_installed(tmp_path, capsys):
+    if not which("ctags"):
+        return
+    repo, *_ = _repo(tmp_path)
+    assert cli.main(["baseline", "--repo", str(repo), "--last", "1", "--grep"]) == Exit.OK
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["method"] == "grep" and doc["commits"][0]["tokens"] >= 0
 
 
 def test_default_is_json_and_replay_is_gone(tmp_path, capsys):
