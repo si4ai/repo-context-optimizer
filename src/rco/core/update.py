@@ -23,7 +23,7 @@ update twice equals running it once (content-addressed writes).
 from __future__ import annotations
 
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -123,8 +123,8 @@ def fill(repo: Path, store: Store, sha: str) -> tuple[str, ...]:
     sha the store lacks, then its index. Never moves a pointer (P10). When a clear
     removed a Tree meanwhile, the index is skipped (P12); the next read refills."""
     sha = gitread.resolve(repo, sha)
-    if _complete(store, sha):
-        return ()
+    if store.list_by_sha(sha):
+        return ()  # indexed means complete: index writes check Trees, a clear drops both (P12)
     plan = _plan(repo, sha)
     extracted: list[str] = []
     trees = _store_trees(repo, store, plan, sorted(plan.mods, key=lambda m: m.id),
@@ -255,4 +255,50 @@ class ClearReport:
 
     def exit_code(self) -> Exit:
         return Exit.OK
+
+
+def store_for_map(repo: Path, sha: str) -> Store | None:
+    """The store `rco map` reads, lazily filled for sha (card 1403). Never created:
+    None when the repo has none. A cache that cannot be written leaves the map
+    as built, with a note on stderr."""
+    import sqlite3
+
+    from rco.core.config import open_store
+    from rco.core.output import note
+    from rco.store import StoreConflict
+    store = open_store(repo, create=False)
+    if store is not None:
+        try:
+            fill(repo, store, sha)
+        except (StoreConflict, OSError, sqlite3.Error) as e:
+            note(f"store not filled: {e}")
+    return store
+
+
+def map_store(repo: Path, sha: str, preload: bool, clear: bool, name: str | None,
+              lookup: bool = False):
+    """`rco map --clear` and/or `--preload` (card 1403): clear first, then publish
+    sha as `rco update` does (create the store, move the pointer, drain prose)."""
+    from rco.core.config import open_store
+    from rco.core.output import UsageError
+    if not (preload or clear):
+        raise UsageError("--name goes with --preload or --clear")
+    if lookup:
+        raise UsageError("--preload and --clear take no --for, --list, --search or --get")
+    cleared = False
+    if clear:
+        store = open_store(repo, create=False)
+        if store is not None:
+            store.clear(name)
+            cleared = True
+        if not preload:
+            return ClearReport(cleared, name)
+    from rco.prose import drain_queue
+    pointer = name or DEFAULT_POINTER
+    store = open_store(repo, create=True)
+    res = update(repo, store, sha, pointer)
+    drain_queue(repo, store, pointer)  # mined prose: queue is not a separate CLI step
+    if cleared:
+        res = replace(res, notes=("cleared first", *res.notes))
+    return UpdateReport(res)
 
