@@ -36,3 +36,17 @@ def test_line_ranges_round_trip_and_are_omitted_from_tree_hash():
     assert canon.tree_hash(ta) == canon.tree_hash(tb)
     bare = Node(Kind.FUNCTION, "f", sig="()")
     assert canon.tree_hash(Tree("m", "sha256:0", (("python", "2"),), (bare,))) == canon.tree_hash(ta)
+
+
+def test_module_round_trips_and_is_part_of_tree_hash():
+    a = Node(Kind.FUNCTION, "f", sig="()", module="pkg.a")
+    b = Node(Kind.FUNCTION, "f", sig="()", module="other")
+    ta = Tree("m", "sha256:0", (("python", "3"),), (a,))
+    tb = Tree("m", "sha256:0", (("python", "3"),), (b,))
+    oa = canon.node_to_obj(a)
+    assert oa["module"] == "pkg.a"
+    assert canon.node_from_obj(oa) == a
+    assert canon.tree_hash(ta) != canon.tree_hash(tb)
+    bare = Node(Kind.FUNCTION, "f", sig="()")
+    assert "module" not in canon.node_to_obj(bare)
+    assert canon.tree_hash(Tree("m", "sha256:0", (("python", "3"),), (bare,))) != canon.tree_hash(ta)

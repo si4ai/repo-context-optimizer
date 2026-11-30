@@ -43,7 +43,8 @@ from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
 from rco.lang.python.entries import PYPROJECT, entry_points as python_entry_points
-from rco.lang.python.extract import PythonExtractor, module_name
+from rco.lang.python.extract import PythonExtractor
+from rco.core.module_name import module_name
 from rco.lang.python.routes import RoutesExtractor
 from rco.lang.ruby.edges import MANIFEST_SUFFIXES as RUBY_MANIFEST_SUFFIXES
 from rco.lang.ruby.edges import MANIFESTS as RUBY_MANIFESTS

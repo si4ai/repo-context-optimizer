@@ -29,6 +29,6 @@ exec jq -c --arg op "$op" --arg arg "$arg" '
       else ($arg | rtrimstr("/") + "/") as $d
         | [$all[] | select(.f == $arg or (.f | startswith($d))) | .n]
       end
-    elif $op == "search" then [$all[] | select((.n.name // "") | test($arg)) | .n]
-    else [$all[] | select(.n.name == $arg) | .n]
+    elif $op == "search" then [$all[] | select(((.n.name // "") | test($arg)) or ((.n.module // "") != "" and (.n.module | test($arg)))) | .n]
+    else [$all[] | select(.n.name == $arg or ((.n.module // "") != "" and .n.module == $arg)) | .n]
     end'

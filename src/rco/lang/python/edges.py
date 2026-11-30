@@ -12,7 +12,7 @@ import warnings
 from typing import Mapping, Sequence
 
 from rco.lang.facts import RepoFacts
-from rco.lang.python.extract import module_name
+from rco.core.module_name import module_name
 
 
 def _dotted_index(paths: Sequence[str]) -> dict[str, str]:

@@ -88,6 +88,10 @@
   (`*.csproj`, `*.sln`, `*.props`, `build.gradle(.kts)`, `pom.xml` and the
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
+- Nodes carry an optional `module` (the path as a dotted name, or a first
+  comment line `module: name`). `rco map --search` and `--get` also match
+  that field, and the node objects include `line_begin` / `line_end`
+  (card 1392)
 - `rco map --list [KIND|PATH]`, `--search REGEX` and `--get NAME` look
   nodes up in the map and print a JSON list of the node objects as they
   are in its Trees, walking `trees[].nodes[]` and their children. `--get`

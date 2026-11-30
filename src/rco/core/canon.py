@@ -10,7 +10,7 @@ SCHEMA_TREE = "rco.tree/1"
 SCHEMA_MAP = "rco.map/1"
 SCHEMA_MODULEHASH = "rco.modulehash/1"
 
-_NODE_KEYS = frozenset({"kind", "name", "path", "sig", "doc", "attrs", "children", "line_begin", "line_end"})
+_NODE_KEYS = frozenset({"kind", "name", "path", "sig", "doc", "attrs", "children", "line_begin", "line_end", "module"})
 _TREE_KEYS = frozenset({"schema", "module", "module_hash", "extractors", "nodes", "tree_hash"})
 _MAP_KEYS = frozenset({"schema", "sha", "notes", "modules"})
 
@@ -40,6 +40,8 @@ def node_to_obj(n: Node) -> dict:
         o["line_begin"] = n.line_begin
     if n.line_end is not None:
         o["line_end"] = n.line_end
+    if n.module:
+        o["module"] = n.module
     return o
 
 
@@ -67,7 +69,8 @@ def tree_hash(t: Tree) -> str:
     module_hash moves on any file edit; TreeHash must move only when the
     contract does (README incremental update: "TreeHash changed? no,
     internal change"). line_begin / line_end shift when a body grows or
-    a definition is moved down, so they are omitted (card 1392).
+    a definition is moved down, so they are omitted (card 1392). A node's
+    module is identity (path default or a `module:` header), so it stays.
     """
     obj = tree_to_obj(t)
     del obj["module_hash"]
@@ -117,6 +120,7 @@ def node_from_obj(o: dict) -> Node:
         children=tuple(node_from_obj(c) for c in o.get("children", [])),
         line_begin=_opt_line(o, "line_begin"),
         line_end=_opt_line(o, "line_end"),
+        module=str(o["module"]) if o.get("module") else "",
     )
 
 

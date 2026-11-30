@@ -15,6 +15,7 @@ import re
 
 from rco.lang.engine import Scan, header_doc
 from rco.core.model import Kind, Node, SourceFile
+from rco.core.module_name import file_module, stamp_module
 
 VALUE_MAX = 80
 
@@ -43,8 +44,9 @@ def _value(s: Scan, a: int, b: int, bare: bool = False) -> str:
 def _container(src: SourceFile, lang: str, s: Scan, kids: list[Node],
                attrs: list[tuple[str, str]] | None = None) -> list[Node]:
     a = [("lang", lang)] + list(attrs or [])
-    return [Node(Kind.SRCMODULE, src.path, src.path, doc=header_doc(s),
-                 attrs=tuple(sorted(a)), children=tuple(kids))]
+    mod = file_module(src.path, header_doc(s))
+    return stamp_module([Node(Kind.SRCMODULE, src.path, src.path, doc=header_doc(s),
+                 attrs=tuple(sorted(a)), children=tuple(kids))], mod)
 
 
 def _merge(nodes: list[Node]) -> list[Node]:

@@ -103,7 +103,9 @@ def _script_runs(argv_of, repo, capsys, tmp_path):
     for op, flag in ((["list"], ["--list"]), (["list", "function"], ["--list", "function"]),
                      (["list", "pkg/b.py"], ["--list", "pkg/b.py"]),
                      (["search", "^(to_|help)"], ["--search", "^(to_|help)"]),
-                     (["get", "run"], ["--get", "run"]), (["get", "none"], ["--get", "none"])):
+                     (["search", r"^pkg\.a$"], ["--search", r"^pkg\.a$"]),
+                     (["get", "run"], ["--get", "run"]), (["get", "none"], ["--get", "none"]),
+                     (["get", "pkg.a"], ["--get", "pkg.a"])):
         argv, stdin = argv_of(op, full)
         proc = subprocess.run(argv, input=stdin, capture_output=True, text=True, check=True)
         assert json.loads(proc.stdout) == _map(capsys, repo, *flag), op
@@ -150,3 +152,15 @@ def test_scripts_walk_the_for_files_parts(repo, capsys, tmp_path):
         proc = subprocess.run([PWSH, "-NoLogo", "-NoProfile", "-File", str(EXAMPLES / "map-lookup.ps1"),
                                "get", "helper", str(full)], capture_output=True, text=True, check=True)
         assert json.loads(proc.stdout) == want
+
+
+def test_search_and_get_match_module_and_return_line_ranges(repo, capsys):
+    """Card 1392: a module name finds every node in it, with line ranges."""
+    got = _map(capsys, repo, "--get", "pkg.a")
+    assert got and all(n.get("module") == "pkg.a" for n in got)
+    assert {n["name"] for n in got} == {"pkg.a", "run", "helper"}
+    assert all(n.get("line_begin") and n.get("line_end") for n in got)
+    searched = _map(capsys, repo, "--search", r"^pkg\.a$")
+    assert searched == got
+    # name search is unchanged when the regex is not a module name
+    assert sorted(n["name"] for n in _map(capsys, repo, "--search", "^(to_|help)")) == ["helper", "to_obj"]

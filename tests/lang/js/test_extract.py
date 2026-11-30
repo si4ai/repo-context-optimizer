@@ -84,3 +84,16 @@ def test_js_nested_template_literals_keep_later_functions():
            "function third() {}\n")
     flat = _flat(_nodes(JsExtractor(), "a.js", src))
     assert {"first", "second", "third"} <= set(flat)
+
+
+def test_js_nodes_default_module_to_the_path_name():
+    flat = _flat(_nodes(JsExtractor(), "web/api.ts", _fix("web/api.ts")))
+    assert flat["web/api.ts"].module == "web.api"
+    assert flat["getJob"].module == "web.api"
+
+
+def test_js_module_header_overrides_the_path_name():
+    src = "// module: custom.js\nexport function f(a) { return a; }\n"
+    [top] = _nodes(JsExtractor(), "web/a.js", src)
+    assert top.module == "custom.js"
+    assert top.children[0].module == "custom.js"

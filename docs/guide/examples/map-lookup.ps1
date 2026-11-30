@@ -42,7 +42,7 @@ $found = switch ($op) {
             $pairs | Where-Object { $_.where -ceq $key -or $_.where.StartsWith($d, [stringcomparison]::ordinal) }
         }
     }
-    'search' { $pairs | Where-Object { $_.node.name -cmatch $key } }
-    'get' { $pairs | Where-Object { $_.node.name -ceq $key } }
+    'search' { $pairs | Where-Object { $_.node.name -cmatch $key -or ($_.node.module -and $_.node.module -cmatch $key) } }
+    'get' { $pairs | Where-Object { $_.node.name -ceq $key -or ($_.node.module -and $_.node.module -ceq $key) } }
 }
 ConvertTo-Json -InputObject @($found | ForEach-Object { $_.node }) -depth 100 -compress

@@ -51,6 +51,7 @@ class Node:
     children: tuple["Node", ...] = ()
     line_begin: int | None = None  # 1-based; omitted from TreeHash
     line_end: int | None = None    # inclusive; omitted from TreeHash
+    module: str = ""               # membership; path default or `module:` header
 
     def shape(self) -> tuple[str, tuple[tuple[str, str], ...]]:
         """The contract shape: a change here is a contract change."""

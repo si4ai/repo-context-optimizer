@@ -1,5 +1,6 @@
 """Python extractor: shapes per the contract table, purity, parse errors."""
-from rco.lang.python.extract import PythonExtractor, module_name
+from rco.lang.python.extract import PythonExtractor
+from rco.core.module_name import module_name
 from rco.core.model import Kind, Node, SourceFile
 
 EX = PythonExtractor()
@@ -63,7 +64,7 @@ def test_async_decorators_constants_fields_exports():
 def test_parse_error_is_a_file_node_not_an_exception():
     (n,) = EX.extract(SourceFile("pkg/bad.py", "0" * 40, b"def (:\n"))
     assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),),
-                     line_begin=1, line_end=1)
+                     line_begin=1, line_end=1, module="pkg.bad")
 
 
 def test_pure_same_input_same_output():
@@ -97,7 +98,7 @@ def _deep_file_is_parse_node(src: str):
     (n,) = EX.extract(SourceFile("pkg/deep.py", "0" * 40, src.encode()))
     end = src.count("\n") + (0 if src.endswith("\n") else 1)
     assert n == Node(Kind.FILE, "deep.py", "pkg/deep.py", attrs=(("error", "parse"),),
-                     line_begin=1, line_end=end)
+                     line_begin=1, line_end=end, module="pkg.deep")
 
 
 def test_deep_annotation_is_a_file_node_not_recursion_error():
@@ -111,3 +112,29 @@ def test_deep_unary_in_signature_is_a_file_node():
 def test_deep_decorator_and_base_are_file_nodes():
     _deep_file_is_parse_node("@" + "a." * 1000 + "b\ndef f(): pass\n")
     _deep_file_is_parse_node("class C(" + "a." * 1000 + "b): pass\n")
+
+
+def test_nodes_default_module_to_the_path_name():
+    n = _one("def f():\n    pass\n", "src/pkg/m.py")
+    assert n.module == "pkg.m"
+    assert _child(n, "f").module == "pkg.m"
+    assert n.name == "pkg.m"
+
+
+def test_module_header_overrides_the_path_name():
+    n = _one("# module: custom.name\ndef f():\n    pass\n", "pkg/m.py")
+    assert n.module == "custom.name"
+    assert _child(n, "f").module == "custom.name"
+    assert n.name == "pkg.m"  # the pymodule node's name stays the path
+
+
+def test_module_header_after_a_shebang_still_counts():
+    n = _one("#!/usr/bin/env python3\n# module: custom.name\ndef f():\n    pass\n")
+    assert n.module == "custom.name"
+
+
+def test_a_later_comment_is_not_a_module_header():
+    n = _one('"""doc"""\n# module: custom.name\ndef f():\n    pass\n')
+    assert n.module == "pkg.m"
+    n = _one("def f():\n    # module: custom.name\n    pass\n")
+    assert n.module == "pkg.m"

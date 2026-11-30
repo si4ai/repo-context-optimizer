@@ -149,9 +149,10 @@ def test_no_line_numbers_in_nodes():
 
 def test_parse_error_is_a_file_node_not_an_exception():
     (n,) = _fixture("broken.sql")
-    assert n == Node(Kind.FILE, "broken.sql", "db/broken.sql", attrs=(("error", "parse"),))
+    assert n == Node(Kind.FILE, "broken.sql", "db/broken.sql", attrs=(("error", "parse"),),
+                     module="db.broken")
     assert _nodes("CREATE TABLE t (a INT, b INT;\n") == [
-        Node(Kind.FILE, "s.sql", "db/s.sql", attrs=(("error", "parse"),))]
+        Node(Kind.FILE, "s.sql", "db/s.sql", attrs=(("error", "parse"),), module="db.s")]
 
 
 def test_never_raises_on_truncated_or_random_input():

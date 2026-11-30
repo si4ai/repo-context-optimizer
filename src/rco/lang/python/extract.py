@@ -16,6 +16,7 @@ from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import is_public
+from rco.core.module_name import file_module, leading_comment, module_name, stamp_module
 
 DEFAULT_MAX = 40   # a default longer than this, or not a literal, becomes ...
 VALUE_MAX = 80     # same for constant and field values
@@ -35,15 +36,6 @@ def _text_span(text: str) -> tuple[int | None, int | None]:
         return None, None
     end = text.count("\n") + (0 if text.endswith("\n") else 1)
     return 1, end
-
-
-def module_name(path: str) -> str:
-    parts = list(PurePosixPath(path).with_suffix("").parts)
-    if parts and parts[0] == "src":
-        parts = parts[1:]
-    if parts and parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts) or "."
 
 
 def first_doc_line(node) -> str:
@@ -159,7 +151,7 @@ def _members(stmts: list[ast.stmt], in_class: bool) -> list[Node]:
 
 class PythonExtractor:
     name: ClassVar[str] = "python"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")
@@ -167,14 +159,15 @@ class PythonExtractor:
     def extract(self, src: SourceFile) -> list[Node]:
         text = src.data.decode("utf-8-sig", errors="replace")
         begin, end = _text_span(text)
+        mod = file_module(src.path, leading_comment(text))
         try:
             tree = ast.parse(text, filename=src.path)
             end = getattr(tree, "end_lineno", None) or end
-            return [Node(Kind.PYMODULE, module_name(src.path), src.path,
+            return stamp_module([Node(Kind.PYMODULE, module_name(src.path), src.path,
                          doc=first_doc_line(tree),
                          children=tuple(_members(tree.body, in_class=False)),
-                         line_begin=begin, line_end=end)]
+                         line_begin=begin, line_end=end)], mod)
         except (SyntaxError, ValueError, RecursionError, MemoryError):
-            return [Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
+            return stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
                          attrs=(("error", "parse"),),
-                         line_begin=begin, line_end=end)]
+                         line_begin=begin, line_end=end)], mod)

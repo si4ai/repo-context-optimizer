@@ -51,15 +51,26 @@ def name_regex(pattern: str) -> re.Pattern:
         raise UsageError(f"--search {pattern!r}: {e}") from None
 
 
+def _module(n: Mapping) -> str:
+    return n["module"] if n.get("module") else ""
+
+
+def _matches(n: Mapping, rx) -> bool:
+    if rx.search(n.get("name") or ""):
+        return True
+    mod = _module(n)
+    return bool(mod) and rx.search(mod) is not None
+
+
 def search(map_obj: Mapping, pattern: str) -> list[dict]:
-    """Every node whose name matches the regex (re.search)."""
+    """Every node whose name or module matches the regex (re.search)."""
     rx = name_regex(pattern)
-    return [n for n, _ in walk(map_obj) if rx.search(n.get("name", ""))]
+    return [n for n, _ in walk(map_obj) if _matches(n, rx)]
 
 
 def get(map_obj: Mapping, name: str) -> list[dict]:
-    """Every node with exactly this name; always a list."""
-    return [n for n, _ in walk(map_obj) if n.get("name") == name]
+    """Every node with exactly this name or module; always a list."""
+    return [n for n, _ in walk(map_obj) if n.get("name") == name or _module(n) == name]
 
 
 @dataclass(frozen=True)
