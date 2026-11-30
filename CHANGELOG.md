@@ -24,7 +24,7 @@ the shipped languages.
   `.github/workflows/rco-tests.yml` that does it; this repo's pytest job
   does the same. PR #190's merge-queue run ran 934 tests in 4m45s after
   its pull request had passed them; with that record, `--passed` selects
-  48 test files (196 test IDs) there, as the base had moved 6 files. In
+  48 test files (197 test IDs) there, as the base had moved 6 files. In
   the queue the lookup finds the PR head from the queue commit's second
   parent or the PR number in the queue branch name (`pull-requests:
   read`).

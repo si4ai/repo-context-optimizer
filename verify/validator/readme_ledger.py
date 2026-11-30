@@ -125,11 +125,19 @@ def hidden_code_every_event(t: Path):
     probs = []
     if "pull_request" not in on: probs.append("no pull_request trigger")
     if "push" not in on: probs.append("no push trigger")
-    if "if" in job: probs.append(f"job has if: {job['if']}")
-    if "needs" in job: probs.append(f"job needs {job['needs']} (could be skipped)")
-    push = (on.get("push") or {}).get("branches")
-    note = f"; note: push trigger is limited to {push}, so 'every push' means pushes to those branches" if push else ""
-    return ("PASS" if not probs else "FAIL", ("unconditional job on pull_request, push, merge_group" if not probs else str(probs)) + note)
+    needs = job.get("needs")
+    if needs != "select" and needs != ["select"]:
+        probs.append(f"job needs {needs!r}, want select")
+    cond = str(job.get("if") or "")
+    if "needs.select.outputs.hidden_code_report == 'true'" not in cond:
+        probs.append(f"job if is {cond!r}, want path-selected on hidden_code_report")
+    toml_jobs = _map_jobs(t)
+    if "hidden_code_report" not in toml_jobs:
+        probs.append("ci/test-select.toml does not select hidden_code_report")
+    return (
+        "PASS" if not probs else "FAIL",
+        ("path-selected from ci/test-select.toml on pull_request and push" if not probs else str(probs)),
+    )
 
 
 def hidden_code_exit(t: Path):
@@ -167,17 +175,38 @@ def no_generated_committed(t: Path):
     return ("PASS", "no .rco/, Tree/Forest JSON or sqlite files tracked") if not hits else ("FAIL", str(hits[:5]))
 
 
+def _map_jobs(t: Path):
+    import tomllib
+    jobs = set()
+    for r in tomllib.loads((t / "ci/test-select.toml").read_text()).get("rule", []):
+        jobs |= set(r.get("jobs", []))
+    return jobs
+
+
+def _select_outputs(t: Path):
+    """Union of select-job outputs in every workflow that runs ci/test_select.py.
+
+    The map's jobs live in more than one workflow: pytest and the reports
+    in ci.yml, config_tamper in validator.yml, copy_matches_shared in
+    hygiene_gate.yml.
+    """
+    out = set()
+    for p in sorted((t / ".github/workflows").glob("*.yml")):
+        wf = yaml.safe_load(p.read_text()) or {}
+        sel = (wf.get("jobs") or {}).get("select") or {}
+        if "ci/test_select.py" not in json.dumps(sel):
+            continue
+        out |= set(sel.get("outputs") or {})
+    return out
+
+
 def ci_green_and_selects(t: Path):
     ci = _ci(t)
     sel = json.dumps(ci["jobs"].get("select", {}))
-    toml_jobs = set()
-    import tomllib
-    for r in tomllib.loads((t / "ci/test-select.toml").read_text()).get("rule", []):
-        toml_jobs |= set(r.get("jobs", []))
-    # Compare the map to the select job's declared outputs, not to every
-    # job gated on those outputs. package is gated on outputs.pytest on
-    # purpose and is kept out of ci/test-select.toml.
-    select_outputs = set((ci["jobs"].get("select") or {}).get("outputs") or {})
+    toml_jobs = _map_jobs(t)
+    # Compare the map to the union of select outputs across workflows,
+    # not to ci.yml alone and not to every job gated on those outputs.
+    select_outputs = _select_outputs(t)
     probs = []
     if "ci/test_select.py" not in sel: probs.append("select job does not run ci/test_select.py")
     if toml_jobs != select_outputs: probs.append(f"map jobs {sorted(toml_jobs)} != select outputs {sorted(select_outputs)}")

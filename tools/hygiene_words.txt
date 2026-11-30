@@ -525,6 +525,7 @@ stub
 such
 summary
 sunday
+supersedes
 swagger
 sym
 sync
@@ -1036,6 +1037,7 @@ restack
 swift
 # card 1386 (readme product page)
 acceptance
+adopters
 adopting
 baselines
 builds
