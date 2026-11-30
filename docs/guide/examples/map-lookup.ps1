@@ -50,6 +50,7 @@ $found = switch ($op) {
 $out = @($found | ForEach-Object {
     $n = $_.node
     if (($n.psobject.properties['path'] -and $n.path) -or $_.where -eq '') { $n }
+    # Add-Member is the cmdlet; mid-line Member is an ordinary word
     else { $c = $n.psobject.Copy(); $c | Add-Member -NotePropertyName path -NotePropertyValue $_.where -Force; $c }
 })
 ConvertTo-Json -InputObject $out -depth 100 -compress
