@@ -95,6 +95,12 @@
   `map-lookup.ps1` and `map-lookup.sh` (jq) in docs/guide/examples do the
   same three on the JSON with no rco code. The agent block says the map is
   JSON to look up, not text to grep (card 1391)
+- JSON is the default output of every command, not only `rco map`;
+  `--format markdown` renders the same report. `rco affected --list` still
+  prints one test path per line, and exit codes do not change. The
+  `rco init` CI job and this repo's CI ask for markdown where they write
+  the job summary, and `python -m rco.notice_report` asks `rco notice` for
+  markdown (card 1394)
 
 ### fixed
 

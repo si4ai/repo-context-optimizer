@@ -102,7 +102,8 @@ def run(env: dict[str, str]) -> int:
         _fetch(h)
     # notice names the local refs pr-N, never a login or a desk
     p = subprocess.run([sys.executable, "-m", "rco", "notice", "--base", base, "--head", head,
-                        *[h.label for h in heads]], capture_output=True, text=True)
+                        "--format", "markdown", *[h.label for h in heads]],
+                       capture_output=True, text=True)
     sys.stderr.write(p.stderr)
     print(p.stdout, end="")
     _summary(p.stdout)

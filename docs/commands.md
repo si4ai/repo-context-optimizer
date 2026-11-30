@@ -4,7 +4,7 @@
 
 ## `rco map [SHA] [--for FILES] [--list [KIND|PATH] | --search REGEX | --get NAME]`
 
-- Output is JSON by default (schema `rco.agentmap/1`); `--format markdown` renders the same object. The other commands keep markdown as their default.
+- Output is JSON (schema `rco.agentmap/1`), like every command's (card 1394); `--format markdown` renders the same object.
 - `SHA` defaults to `HEAD`. A repository with no commits still yields an empty map and exit 0.
 - `--for` is optional. If omitted, the map is the whole-repo Forest plus every Tree at the commit as stored (`trees`, the same Tree JSON `rco update` writes and `rco tree` prints). If present, the map is the Forest entries of the modules that own those paths and of their one-hop modules (depends on and used by), and the signatures of the files the `--for` files import (one hop in the file import graph, across module boundaries). The `--for` files' own outlines are left out, since the agent opens those files to edit them. Imported files are ranked nearest first (imported by more `--for` files, then nearer by directory, then by path). A `--for` path that matches no module is a warning on stderr; the command still exits 0.
 - When the `--for` files import no other file in the repo and have no call sites, the map is one note, `nothing to add for these files: they import no other file in the repo; read them directly`, and exits 0.

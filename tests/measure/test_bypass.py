@@ -151,7 +151,7 @@ def test_markdown_names_uncovered_and_says_what_it_does_not_check(tmp_path, caps
     repo, a, b, c, _ = _history(tmp_path)
     ev = _events(tmp_path / "e.jsonl", [_ev("run-a", T0 + 10, a)])
     assert cli.main(["metrics", "bypass", "--repo", str(repo), "--base", a, "--events", str(ev),
-                     "--window-min", "30"]) == Exit.OK
+                     "--window-min", "30", "--format", "markdown"]) == Exit.OK
     text = capsys.readouterr().out
     assert c[:7] in text and b[:7] not in text
     assert "map ran before the commit; reading it is not checked" in text

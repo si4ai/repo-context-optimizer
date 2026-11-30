@@ -52,7 +52,8 @@ class Affected(ReportCommand):
         a.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                        help="changed paths no test reads (repeatable)")
         a.add_argument("--list", dest="as_list", action="store_true",
-                       help="print only test paths, one per line (every test when run_all)")
+                       help="print only test paths, one per line (every test when run_all); "
+                            "plain text whatever --format says")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
@@ -61,6 +62,10 @@ class Affected(ReportCommand):
         ignore = (*config.load(repo).affected_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore)
         return affected.AffectedReport(res, args.as_list)
+
+    def run(self, args: argparse.Namespace) -> Exit:
+        # card 1394: --list stays one path per line for `pytest $(rco affected --list)`
+        return emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
 
 
 class InitCmd(Command):

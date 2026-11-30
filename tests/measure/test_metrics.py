@@ -81,7 +81,7 @@ def test_summary_mean_median_totals_and_best_worst(tmp_path, capsys):
         _write(tmp_path / "c" / "rco-metrics.json",
                _doc(501, 0.40, without_bytes=400, with_bytes=300, head="h3" + "0" * 38)),
     ]
-    assert cli.main(["metrics", "summary", str(tmp_path)]) == Exit.OK
+    assert cli.main(["metrics", "summary", str(tmp_path), "--format", "markdown"]) == Exit.OK
     out = capsys.readouterr().out
     assert "- count: 3\n" in out
     assert "- mean ratio: 0.2333\n" in out

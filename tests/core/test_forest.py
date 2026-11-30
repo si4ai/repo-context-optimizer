@@ -95,5 +95,5 @@ def test_cli_forest(repo, capsys):
     assert cli.main(["forest", sha, "--repo", str(r), "--format", "json"]) == Exit.OK
     out = capsys.readouterr().out
     assert forest_from_obj(__import__("json").loads(out)).sha == sha
-    assert cli.main(["forest", "--repo", str(r)]) == Exit.OK
+    assert cli.main(["forest", "--repo", str(r), "--format", "markdown"]) == Exit.OK
     assert "src/app/core (layer 1)" in capsys.readouterr().out

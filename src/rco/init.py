@@ -190,9 +190,9 @@ jobs:
             "$@" >> "$GITHUB_STEP_SUMMARY" || code=$?
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }}
-          run rco diff "$base" "$PR_HEAD"
-          run rco affected "$base" "$PR_HEAD"
-          if [ -d pins ]; then run rco drift pins --at "$PR_HEAD"; fi
+          run rco diff "$base" "$PR_HEAD" --format markdown
+          run rco affected "$base" "$PR_HEAD" --format markdown
+          if [ -d pins ]; then run rco drift pins --at "$PR_HEAD" --format markdown; fi
           # cross-PR notice: other open PRs into the same base that use a
           # contract this PR changes. It writes its own summary section.
           code=0
