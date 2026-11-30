@@ -8,6 +8,7 @@ from typing import Sequence
 from rco import extract
 from rco.core import canon, gitread, modules, redact
 from rco.core.model import Kind, Map, Module, Node, SourceFile, Tree, node_sort_key
+from rco.core.module_name import module_name
 
 
 def _sorted(n: Node) -> Node:
@@ -19,7 +20,8 @@ def _sorted(n: Node) -> Node:
 
 
 def file_node(path: str, attrs: tuple[tuple[str, str], ...] = ()) -> Node:
-    return Node(Kind.FILE, PurePosixPath(path).name, path, attrs=attrs)
+    return Node(Kind.FILE, PurePosixPath(path).name, path, attrs=attrs,
+                module=module_name(path))
 
 
 def nodes_for(src: SourceFile, link: bool = False) -> list[Node]:

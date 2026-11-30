@@ -99,6 +99,8 @@ class Node:
     doc: str = ""             # first docstring or comment line; informational, redacted
     attrs: tuple[tuple[str, str], ...] = ()   # shape extras, sorted by key, unique keys
     children: tuple[Node, ...] = ()           # sorted with node_sort_key
+    line_begin: int | None = None             # 1-based start; omitted from TreeHash
+    line_end: int | None = None               # inclusive end; omitted from TreeHash
 
 @dataclass(frozen=True, slots=True)
 class SourceFile:
@@ -126,9 +128,11 @@ class Map:
     notes: tuple[str, ...] = ()   # e.g. "skipped submodule vendor/x"; sorted
 ```
 
-No node carries line numbers, timestamps or absolute paths. Line numbers
-belong to the caller index of `rco diff` (step 6), which is not part of any
-Tree.
+Nodes may carry `line_begin` / `line_end` (1-based, inclusive) so an agent
+can open only that range (card 1392). They are omitted from TreeHash, so a
+body-only edit still keeps the same TreeHash. Nodes still carry no
+timestamps or absolute paths. The caller index of `rco diff` (step 6) is
+separate and is not part of any Tree.
 
 ### Ordering
 
@@ -180,7 +184,7 @@ def canonical_json(obj) -> bytes:
                       ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 def sha256_tag(b: bytes) -> str:      # "sha256:" + hexdigest
-def tree_hash(t: Tree) -> str:        # sha256_tag(canonical_json(tree_to_obj(t) minus "module_hash"))
+def tree_hash(t: Tree) -> str:        # sha256 of tree_to_obj minus module_hash and line ranges
 def module_hash(module: Module, blobs: dict[str, str],
                 extractors: tuple[tuple[str, str], ...]) -> str:
     return sha256_tag(canonical_json({
@@ -189,8 +193,9 @@ def module_hash(module: Module, blobs: dict[str, str],
         "extractors": [list(e) for e in extractors]}))
 ```
 
-TreeHash leaves out `module_hash`, so an edit to a function body moves
-ModuleHash but not TreeHash; only a contract change moves TreeHash.
+TreeHash leaves out `module_hash` and `line_begin` / `line_end`, so an
+edit to a function body moves ModuleHash (and may move the line range)
+but not TreeHash; only a contract change moves TreeHash.
 
 In JSON, `attrs` becomes an object and `extractors` a list of
 `[name, version]` pairs. The commit SHA appears only in the Map, never in
@@ -283,7 +288,9 @@ Rules every extractor follows. Tests enforce them:
    Several extractors can claim the same file (`.py` is claimed by
    python, routes and cli). Their nodes are concatenated, and duplicate
    FILE error nodes collapse into one.
-3. **No line numbers and no positions** anywhere in a Node.
+3. **Line ranges are optional on a Node** (`line_begin` / `line_end`,
+   from the language's source positions; Python uses `ast.lineno` /
+   `end_lineno`). They are informational and are omitted from TreeHash.
 4. **Top-level nodes set `path`; children leave it as `""`.**
 5. Strings come out raw. `build.py` applies `redact.redact_node`
    centrally, after extraction and before hashing. Extractors never redact.
@@ -479,8 +486,8 @@ the PR says why.
 - Change a signature and see a different TreeHash.
 - Run the same contract at two different commit SHAs and get identical
   TreeHash and ModuleHash.
-- Check that no key or value in a Map holds a line number. The test pattern
-  `"line"` must not appear in any node key.
+- Python nodes in a Map carry `line_begin` / `line_end`. No other key
+  contains `"line"`. TreeHash still ignores those fields.
 
 ## Amendments after the freeze
 
@@ -695,3 +702,11 @@ Applied in 0.1.2 (check against real outputs):
   SQL extractor (tables, views, column names), OpenAPI or Swagger JSON
   paths and methods (path parameters normalized), and a `--help` text's
   long flags for one COMMAND node.
+
+Applied in card 1392 (modules are nodes; line ranges):
+
+- Applied: `Node` gains optional `line_begin` / `line_end` (1-based,
+  inclusive). The Python extractor (version 2) fills them from `ast`
+  `lineno` / `end_lineno`. Schema stays `rco.tree/1`; the keys are
+  omitted when unset. TreeHash leaves them out, so a body-only edit
+  still keeps the same TreeHash. Other extractors may add ranges later.

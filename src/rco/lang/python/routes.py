@@ -38,6 +38,7 @@ from typing import ClassVar, Iterator
 
 from rco.lang.python.extract import first_doc_line
 from rco.core.model import Kind, Node, SourceFile
+from rco.core.module_name import file_module, leading_comment, stamp_module
 
 VERBS = ("get", "post", "put", "patch", "delete", "head", "options", "trace")
 _ANY = "ANY"
@@ -276,15 +277,16 @@ def routes(path: str, tree: ast.Module) -> list[Node]:
 
 class RoutesExtractor:
     name: ClassVar[str] = "routes"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")
 
     def extract(self, src: SourceFile) -> list[Node]:
-        error = [Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
-                      attrs=(("error", "parse"),))]
         text = src.data.decode("utf-8-sig", errors="replace")
+        mod = file_module(src.path, leading_comment(text))
+        error = stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
+                      attrs=(("error", "parse"),))], mod)
         if not _QUOTED_SLASH.search(text):
             return []       # no string literal starts with "/", so no route
         try:
@@ -292,6 +294,6 @@ class RoutesExtractor:
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             return error
         try:
-            return routes(src.path, tree)
+            return stamp_module(routes(src.path, tree), mod)
         except RecursionError:
             return error

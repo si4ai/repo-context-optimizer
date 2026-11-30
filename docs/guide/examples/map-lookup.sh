@@ -6,7 +6,8 @@
 #        sh map-lookup.sh search REGEX < map.json
 #        sh map-lookup.sh get NAME < map.json
 #
-# Prints a JSON list of the map's node objects, the same list as
+# Prints a JSON list of the map's node objects, each with its file as
+# "path" when it has none, the same list as
 # `rco map --list`, `--search` or `--get`. Nodes are walked depth first
 # over trees[].nodes[], then parts[].nodes[], and their children. get is always a list: names
 # collide.
@@ -20,7 +21,8 @@ case "$op" in
 esac
 exec jq -c --arg op "$op" --arg arg "$arg" '
   def nodes($file): ((.path // "") | if . == "" then $file else . end) as $here
-    | {n: ., f: $here}, ((.children // [])[] | nodes($here));
+    | {n: (if (.path // "") == "" and $here != "" then . + {path: $here} else . end), f: $here},
+      ((.children // [])[] | nodes($here));
   [(.trees[] | .nodes[] | nodes("")),
    (.parts[] | .path as $p | .nodes[] | nodes($p))] as $all
   | if $op == "list" then
@@ -29,6 +31,6 @@ exec jq -c --arg op "$op" --arg arg "$arg" '
       else ($arg | rtrimstr("/") + "/") as $d
         | [$all[] | select(.f == $arg or (.f | startswith($d))) | .n]
       end
-    elif $op == "search" then [$all[] | select((.n.name // "") | test($arg)) | .n]
-    else [$all[] | select(.n.name == $arg) | .n]
+    elif $op == "search" then [$all[] | select(((.n.name // "") | test($arg)) or ((.n.module // "") != "" and (.n.module | test($arg)))) | .n]
+    else [$all[] | select(.n.name == $arg or ((.n.module // "") != "" and .n.module == $arg)) | .n]
     end'

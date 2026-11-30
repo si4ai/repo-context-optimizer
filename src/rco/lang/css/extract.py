@@ -93,7 +93,7 @@ def _block(s: Scan, lo: int, hi: int, out: list[Node], top: bool) -> None:
 
 class CssExtractor:
     name: ClassVar[str] = "css"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(CSS_EXT)

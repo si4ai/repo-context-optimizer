@@ -25,6 +25,7 @@ from pathlib import PurePosixPath
 from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
+from rco.core.module_name import file_module, leading_comment, stamp_module
 
 SIG_KEYS = ("action", "choices", "metavar", "nargs", "required", "type")
 DEFAULT_MAX = 40      # a default longer than this, or not a literal, becomes ...
@@ -987,7 +988,7 @@ class _Interp:
 
 class CliExtractor:
     name: ClassVar[str] = "cli"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")
@@ -995,9 +996,10 @@ class CliExtractor:
     def extract(self, src: SourceFile) -> list[Node]:
         if b"ArgumentParser" not in src.data:
             return []
-        error = [Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
-                      attrs=(("error", "parse"),))]
         text = src.data.decode("utf-8-sig", errors="replace")
+        mod = file_module(src.path, leading_comment(text))
+        error = stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
+                      attrs=(("error", "parse"),))], mod)
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -1005,6 +1007,6 @@ class CliExtractor:
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             return error
         try:
-            return _Interp(src.path, tree).run()
+            return stamp_module(_Interp(src.path, tree).run(), mod)
         except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)
             return error

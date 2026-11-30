@@ -58,6 +58,7 @@ briefs
 build
 builder
 bump
+bumping
 but
 by
 bytes
@@ -567,7 +568,9 @@ type
 typed
 typical
 under
+understands
 unit
+unblocked
 unreleased
 until
 unplanned
@@ -1093,3 +1096,4 @@ caught
 speed
 within
 reason
+spin  # the SPIN model checker (verify/spin)

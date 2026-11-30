@@ -34,9 +34,9 @@ class MapCommand(Command):
                        metavar="KIND|PATH",
                        help="list the map's nodes as a JSON list; a kind or a path filters it")
         k.add_argument("--search", default=None, metavar="REGEX",
-                       help="list the nodes whose name matches REGEX")
+                       help="list the nodes whose name or module matches REGEX")
         k.add_argument("--get", default=None, metavar="NAME",
-                       help="list the nodes named NAME (always a list: names collide)")
+                       help="list the nodes with this name or module (always a list: names collide)")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import maplookup, pack, update
