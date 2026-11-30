@@ -131,6 +131,11 @@
   sibling file (a script-style `import helper` beside the importer, or
   `import sibling` inside a package) is outlined the same way a dotted
   package import is (card 1385)
+- `rco live --help-text "CMD=FILE"` reads the flags of every map node named
+  CMD, so a command named in a dispatch table and defined in a Command
+  class (flags from `add_arguments` and the base class) no longer reports
+  each real flag as missing; `rco map` against a fresh `rco map --help`
+  reports nothing (card 1408)
 - `rco pack` on the current HEAD includes uncommitted working-tree edits
   (tracked changes plus untracked files that are not ignored) via a
   worktree snapshot, so a mid-change pack outlines the code the agent is
