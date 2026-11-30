@@ -1,0 +1,31 @@
+variant        prop expect got     states  detail
+code019        P1   PASS   PASS    442818  
+code019        P2   PASS   PASS    442818  
+code019        P4   PASS   PASS    127549  
+code019        P9   PASS   PASS    442818  
+code019        P10  PASS   PASS    447687  
+code019        P11  FAIL   FAIL         6  trail: results/code019-P11/trail-events.txt (3 events)
+code019        P12  PASS   PASS    442818  
+design_noclear P1   PASS   PASS   1024522  
+design_noclear P2   PASS   PASS   1024522  
+design_noclear P4   PASS   PASS    309718  
+design_noclear P9   PASS   PASS   1024522  
+design_noclear P10  PASS   PASS   1034145  
+design_noclear P11  PASS   PASS   1113233  
+design_noclear P12  PASS   PASS   1024522  
+design         P1   PASS   PASS   5882161  
+design         P2   PASS   PASS   5882161  
+design         P9   PASS   PASS   5882161  
+design         P10  PASS   PASS   5939092  
+design         P12  PASS   PASS   5882161  
+clear_on_019   P2   FAIL   FAIL    414585  trail: results/clear_on_019-P2/trail-events.txt (7 events)
+clear_on_019   P9   PASS   PASS   8591404  
+clear_on_019   P10  PASS   PASS   8678671  
+clear_on_019   P12  FAIL   FAIL    363652  trail: results/clear_on_019-P12/trail-events.txt (6 events)
+mut_partial    P9   FAIL   FAIL   1431009  trail: results/mut_partial-P9/trail-events.txt (7 events)
+mut_lazyptr    P10  FAIL   FAIL        20  trail: results/mut_lazyptr-P10/trail-events.txt (7 events)
+mut_lazyorder  P12  FAIL   FAIL        11  trail: results/mut_lazyorder-P12/trail-events.txt (3 events)
+mut_clearsplit P2   FAIL   FAIL         5  trail: results/mut_clearsplit-P2/trail-events.txt (3 events)
+spin version: 6.5.1
+checks: 27, seconds: 77; exit 0
+every check matches its expectation: 20 PASS, 7 FAIL
