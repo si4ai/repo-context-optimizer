@@ -1,7 +1,7 @@
 """Public contracts, changed names and their call sites in importers (cards 1359 and 1360).
 
 `rco replay` and `rco metrics measure` (through rco.measure.meter) and
-`rco pack` share these, so the pack's call-site lines and the replay's
+`rco map` share these, so the map's call-site lines and the replay's
 call-site coverage use one definition of a changed public name.
 """
 from __future__ import annotations

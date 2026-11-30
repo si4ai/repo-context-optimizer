@@ -97,7 +97,7 @@ def test_cli_update_drains_mined_prose(tmp_path, capsys):
     repo, sha = fixture.make_repo(tmp_path / "r", files)
     assert cli.main(["update", "--repo", str(repo)]) == 0
     capsys.readouterr()
-    assert cli.main(["pack", "--repo", str(repo), "--format", "json"]) == 0
+    assert cli.main(["map", "--repo", str(repo), "--format", "json"]) == 0
     p = json.loads(capsys.readouterr().out)
     forest = {e["id"]: e for e in p["forest"]}
     prose = forest["pkg"].get("prose") or {}

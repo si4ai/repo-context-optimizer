@@ -36,10 +36,10 @@ _TOKENS = re.compile(r"^TOKENS\s+(?P<kv>.*)$")
 
 CONTROL_INSTRUCTIONS = (
     "You are a cold agent. Read this task, then explore the repository as needed. "
-    "No rco pack is provided in this arm. Open raw files only as you need them."
+    "No rco map is provided in this arm. Open raw files only as you need them."
 )
 TREATMENT_INSTRUCTIONS = (
-    "You are a cold agent. Read this task, then read the rco pack below. "
+    "You are a cold agent. Read this task, then read the rco map below. "
     "Open raw files only on demand."
 )
 

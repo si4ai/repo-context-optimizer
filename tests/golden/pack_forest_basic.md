@@ -1,4 +1,4 @@
-# rco pack  (SHA=46ac956, budget=12000 estimated tokens)
+# rco map  (SHA=46ac956)
 # built from 46ac956 (git); HEAD 46ac956; current; working tree matches
 
 ## Forest
@@ -9,5 +9,3 @@
 ### src/app/core
 module app.core.engine
   def run() -> int  # Run. Returns int. Calls helpers.py:clamp. Called by cli.py:main.
-
-# budget used: ~169 / 12000 estimated tokens

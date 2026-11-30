@@ -32,7 +32,7 @@ def _history(tmp_path):
 
 
 def _rows(repo, **kw):
-    return {r["sha"]: r for r in replay(repo, kw.pop("last", 10), 12000, 50,
+    return {r["sha"]: r for r in replay(repo, kw.pop("last", 10), 50,
                                         metrics.estimate, **kw).to_obj()["commits"]}
 
 
@@ -69,9 +69,10 @@ def test_no_replay_only_freshness_warning(tmp_path):
     # used to add "N files differ" and a "# warning: changed since" line
     from rco.measure.replay import pack_text_at
     repo, root, u, s, h = _history(tmp_path)
-    text = pack_text_at(repo, u, ["app/user.py"], 12000)
-    assert "# warning:" not in text
-    assert f"# built from {u[:7]} (git); HEAD {u[:7]}; current; working tree matches" in text
+    text = pack_text_at(repo, u, ["app/user.py"])
+    import json
+    built = json.loads(text)["built"]
+    assert built == {"source": "git", "head": u, "behind": 0, "differs": []}
     assert _rows(repo)[u]["with"]["pack_tokens"] == metrics.estimate(text)
 
 
@@ -100,9 +101,9 @@ def test_memo_gives_the_same_rows(tmp_path):
     from rco.core import memo
     repo, root, u, s, h = _history(tmp_path)
     with memo.scope():
-        cached = replay(repo, 10, 12000, 50, metrics.estimate).to_obj()
+        cached = replay(repo, 10, 50, metrics.estimate).to_obj()
     assert memo.active() is False
-    assert replay(repo, 10, 12000, 50, metrics.estimate, use_memo=False).to_obj() == cached
+    assert replay(repo, 10, 50, metrics.estimate, use_memo=False).to_obj() == cached
 
 
 def test_since_bare_date_means_midnight_not_now(tmp_path, monkeypatch):
@@ -115,7 +116,7 @@ def test_since_bare_date_means_midnight_not_now(tmp_path, monkeypatch):
 
 
 def test_tiny_import_still_packs(tmp_path):
-    # a small imported file is outlined at the minimum budget, not skipped
+    # a small imported file is outlined, not skipped
     tiny = "def g() -> int:\n    return 1\n"
     a1 = "from pkg.b import g\n\n\ndef a() -> int:\n    return g()\n"
     a2 = "from pkg.b import g\n\n\ndef a() -> int:\n    return g() + 1\n"

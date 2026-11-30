@@ -183,7 +183,7 @@ def test_new_cache_dirs_are_private(tmp_path):
 
 def _pack_out(capsys, repo, sha):
     from rco import cli
-    assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+    assert cli.main(["map", sha, "--repo", str(repo)]) == 0
     return capsys.readouterr()
 
 
@@ -300,7 +300,7 @@ def test_a_write_lock_held_too_long_runs_without_the_cache(tmp_path, monkeypatch
     from rco import cli
     from rco.store import facts
     repo, sha = _small_repo(tmp_path)
-    assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+    assert cli.main(["map", sha, "--repo", str(repo)]) == 0
     want = capsys.readouterr().out
     db = tmp_path / "locked.db"
     FactsStore(db).close()
@@ -309,7 +309,7 @@ def test_a_write_lock_held_too_long_runs_without_the_cache(tmp_path, monkeypatch
                         lambda: FactsStore(facts.default_path(), timeout=0.3))
     holder = _hold(db, "lock", 5)
     try:
-        assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+        assert cli.main(["map", sha, "--repo", str(repo)]) == 0
         got = capsys.readouterr()
     finally:
         assert holder.wait(timeout=30) == 0

@@ -66,14 +66,13 @@ def test_prepare_writes_control_and_treatment_briefs(tmp_path):
     task = _write(tmp_path / "task.md", "Add a --quiet flag to the CLI.\n")
     assert ab.main([
         "prepare", "--repo", str(repo), "--sha", sha, "--for", "src/app/cli.py",
-        "--budget", "8000", "--task-file", str(task), "--out", str(out),
+        "--task-file", str(task), "--out", str(out),
     ]) == 0
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["schema"] == "rco.phase3_ab/1"
     assert manifest["cmd"] == "prepare"
     assert manifest["sha"] == sha
-    assert manifest["budget"] == 8000
-    assert manifest["used"] <= 8000
+    assert "budget" not in manifest and manifest["used"] > 0
     assert manifest["for"] == ["src/app/cli.py"]
     assert manifest["rco_version"] == RCO_VERSION
     assert manifest["arms"] == ["control", "treatment"]
@@ -83,9 +82,9 @@ def test_prepare_writes_control_and_treatment_briefs(tmp_path):
     pack_obj = json.loads((out / "treatment" / "pack.json").read_text())
     assert "Add a --quiet flag to the CLI." in control
     assert "Add a --quiet flag to the CLI." in treatment
-    assert "# rco pack" in pack_md and pack_md in treatment
-    assert "# rco pack" not in control
-    assert pack_obj["schema"] == "rco.pack/1" and pack_obj["sha"] == sha
+    assert "# rco map" in pack_md and pack_md in treatment
+    assert "# rco map" not in control
+    assert pack_obj["schema"] == "rco.agentmap/1" and pack_obj["sha"] == sha
     assert not (repo / ".rco").exists()
 
 

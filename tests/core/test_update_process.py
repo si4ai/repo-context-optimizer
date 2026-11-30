@@ -95,11 +95,11 @@ def healthy(repo: Path, why: str) -> None:
         assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok", why
     finally:
         con.close()
-    p = rco(repo, "pack", "--format", "json")
-    assert p.returncode == 0, f"{why}: rco pack exited {p.returncode}: {p.stderr.decode()}"
+    p = rco(repo, "map")
+    assert p.returncode == 0, f"{why}: rco map exited {p.returncode}: {p.stderr.decode()}"
     obj = json.loads(p.stdout)
     assert obj["stale"] == [], f"{why}: stale modules {obj['stale']}"
-    assert not any("built from git" in n for n in obj["notes"]), f"{why}: pack not from the store"
+    assert not any("built from git" in n for n in obj["notes"]), f"{why}: map not from the store"
 
 
 def test_cli_update_twice_equals_once(tmp_path):

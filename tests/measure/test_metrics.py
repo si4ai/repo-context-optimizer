@@ -44,7 +44,7 @@ def test_measure_counts_changed_files_plus_one_import_hop():
     changed = ["pkg/b.py"]
     graph = {"pkg/b.py": ("pkg/a.py",), "pkg/a.py": ()}
     blobs = {"pkg/a.py": b"A" * 40, "pkg/b.py": b"B" * 20, "pkg/c.py": b"C" * 8}
-    pack = "pack-text"
+    pack = '{"notes": [], "trees": []}'
     got = metrics.measure(changed, graph, blobs, pack, metrics.estimate)
     assert got["changed_files"] == 1
     assert got["without_rco"]["files"] == 2
@@ -177,14 +177,14 @@ def test_measure_cli_writes_schema_1(tmp_path, capsys):
         "pkg/b.py": "from pkg.a import X\n\n\ndef run() -> int:\n    return X + 1\n",
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "pack.md"
-    assert cli.main(["pack", head, "--repo", str(repo), "--for", "pkg/b.py",
+    pack = tmp_path / "map.json"
+    assert cli.main(["map", head, "--repo", str(repo), "--for", "pkg/b.py",
                      "--out", str(pack)]) == Exit.OK
     capsys.readouterr()
     out = tmp_path / "rco-metrics.json"
     assert cli.main([
         "metrics", "measure", "--repo", str(repo), "--base", base, "--head", head,
-        "--pr", "498", "--pack", str(pack), "--out", str(out), "--format", "json",
+        "--pr", "498", "--map", str(pack), "--out", str(out), "--format", "json",
     ]) == Exit.OK
     capsys.readouterr()
     doc = json.loads(out.read_text())
@@ -207,114 +207,12 @@ def test_measure_cli_writes_schema_1(tmp_path, capsys):
     assert doc["ratio_tokens"] is not None
 
 
-def test_pack_footer_and_overrun_field():
-    used, budget = metrics.pack_footer(
-        "# rco pack  (SHA=abc1234, budget=8000 estimated tokens)\n\n"
-        "# budget used: ~8008 / 8000 estimated tokens\n"
-    )
-    assert (used, budget) == (8008, 8000)
-    assert metrics.pack_footer("") == (None, None)
-    assert metrics.pack_footer("not a pack") == (None, None)
-
-
-def test_measure_records_pack_overrun_and_check_stays_optional(tmp_path, capsys, monkeypatch):
-    # CI sets these, which would emit a workflow warning from this pack footer
-    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    repo, base = fixture.make_repo(tmp_path / "r", {
-        "pkg/__init__.py": "",
-        "pkg/a.py": "X = 1\n",
-    })
-    fixture.commit(repo, {"pkg/a.py": "X = 2\n"})
-    head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "pack.md"
-    pack.write_text(
-        "# rco pack  (SHA=abc1234, budget=8000 estimated tokens)\n\n"
-        "hello\n\n"
-        "# budget used: ~8008 / 8000 estimated tokens\n",
-        encoding="utf-8",
-    )
-    out = tmp_path / "rco-metrics.json"
-    assert cli.main([
-        "metrics", "measure", "--repo", str(repo), "--base", base, "--head", head,
-        "--pr", "81", "--pack", str(pack), "--out", str(out), "--format", "json",
-    ]) == Exit.OK
-    err = capsys.readouterr()
-    doc = json.loads(out.read_text())
-    assert metrics.check(doc) == []
-    assert doc["pack_budget"] == 8000
-    assert doc["pack_used"] == 8008
-    assert doc["pack_overrun"] == 8
-    assert "over the budget of 8000" in err.err
-    # no CI env in this test: the GitHub warning stays off
-    assert "::warning title=rco pack budget::" not in err.err
-    # older files without pack_overrun still check out
-    old = {k: doc[k] for k in doc if k not in ("pack_overrun", "pack_used")}
-    assert metrics.check(old) == []
-
-
-def test_measure_writes_job_summary_and_warns_on_overrun(tmp_path, capsys, monkeypatch):
-    repo, base = fixture.make_repo(tmp_path / "r", {
-        "pkg/__init__.py": "",
-        "pkg/a.py": "X = 1\n",
-    })
-    fixture.commit(repo, {"pkg/a.py": "X = 2\n"})
-    head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "pack.md"
-    pack.write_text(
-        "# rco pack  (SHA=abc1234, budget=8000 estimated tokens)\n\n"
-        "hello\n\n"
-        "# budget used: ~8008 / 8000 estimated tokens\n",
-        encoding="utf-8",
-    )
-    summary = tmp_path / "summary.md"
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    out = tmp_path / "rco-metrics.json"
-    assert cli.main([
-        "metrics", "measure", "--repo", str(repo), "--base", base, "--head", head,
-        "--pr", "81", "--pack", str(pack), "--out", str(out), "--format", "json",
-    ]) == Exit.OK
-    err = capsys.readouterr()
-    line = "# budget used: ~8008 / 8000 estimated tokens"
-    assert line in summary.read_text(encoding="utf-8")
-    assert f"::warning title=rco pack budget::{line}" in err.err
-
-
-def test_measure_summary_has_no_warning_when_under_budget(tmp_path, capsys, monkeypatch):
-    repo, base = fixture.make_repo(tmp_path / "r", {
-        "pkg/__init__.py": "",
-        "pkg/a.py": "X = 1\n",
-    })
-    fixture.commit(repo, {"pkg/a.py": "X = 2\n"})
-    head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "pack.md"
-    pack.write_text(
-        "# rco pack  (SHA=abc1234, budget=8000 estimated tokens)\n\n"
-        "hello\n\n"
-        "# budget used: ~100 / 8000 estimated tokens\n",
-        encoding="utf-8",
-    )
-    summary = tmp_path / "summary.md"
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    out = tmp_path / "rco-metrics.json"
-    assert cli.main([
-        "metrics", "measure", "--repo", str(repo), "--base", base, "--head", head,
-        "--pr", "81", "--pack", str(pack), "--out", str(out), "--format", "json",
-    ]) == Exit.OK
-    err = capsys.readouterr()
-    line = "# budget used: ~100 / 8000 estimated tokens"
-    assert line in summary.read_text(encoding="utf-8")
-    assert "::warning title=rco pack budget::" not in err.err
-    assert "over the budget" not in err.err
-
-
 def test_measure_skipped_pack_is_a_tie():
     graph = {"pkg/a.py": [], "pkg/b.py": ["pkg/a.py"]}
     blobs = {"pkg/a.py": b"A" * 40, "pkg/b.py": b"B" * 20}
     from rco.core.pack import NOOP_NOTES
-    pack = next(iter(NOOP_NOTES))
+    import json
+    pack = json.dumps({"notes": [next(iter(NOOP_NOTES))]})
     got = metrics.measure(["pkg/b.py"], graph, blobs, pack, metrics.estimate)
     assert got["with_rco"]["pack_skipped"] is True
     assert got["with_rco"]["tokens"] == got["without_rco"]["tokens"]
@@ -335,19 +233,25 @@ def test_measure_and_replay_agree_on_a_fixture_commit(tmp_path):
         "pkg/b.py": "from pkg.a import X\n\n\ndef run() -> int:\n    return X + 1\n",
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "pack.md"
-    assert cli.main(["pack", head, "--repo", str(repo), "--for", "pkg/b.py",
+    pack = tmp_path / "map.json"
+    assert cli.main(["map", head, "--repo", str(repo), "--for", "pkg/b.py",
                      "--out", str(pack)]) == Exit.OK
     pack_text = pack.read_text()
     name, count = metrics.counter()
     # last=1 would include the initial commit too? last is count of code commits.
     # Use since=base of the second commit's parent.
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    doc = metrics.write_metrics(repo, parent, head, 1, pack_text, 12000, count, name)
-    recs = replay_mod.replay(repo, last=1, budget=12000, max_files=200,
+    doc = metrics.write_metrics(repo, parent, head, 1, pack_text, count, name)
+    recs = replay_mod.replay(repo, last=1, max_files=200,
                              count=count, tokenizer=name)
     one = recs.to_obj()["commits"][0]
     assert one["sha"] == head
     assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
     assert doc["with_rco"]["tokens"] == one["with"]["tokens"]
     assert doc["with_rco"]["pack_skipped"] == one["with"]["pack_skipped"]
+
+
+def test_measure_has_no_budget_fields():
+    # card 1388: no pack_budget, pack_overrun or pack_used
+    from rco.measure import metrics as m
+    assert not hasattr(m, "pack_footer") and not hasattr(m, "announce_pack_budget")

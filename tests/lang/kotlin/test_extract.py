@@ -143,12 +143,12 @@ def test_measure_and_replay_agree_on_a_kotlin_signature_change(tmp_path):
     fixture.commit(repo, {"s/p/A.kt": LIB_SIG})
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    pack = tmp_path / "pack.md"
-    assert cli.main(["pack", head, "--repo", str(repo), "--for", "s/p/A.kt",
+    pack = tmp_path / "map.json"
+    assert cli.main(["map", head, "--repo", str(repo), "--for", "s/p/A.kt",
                      "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
-    doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), 12000, count, name)
-    one = replay_mod.replay(repo, last=1, budget=12000, max_files=200, count=count,
+    doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
+    one = replay_mod.replay(repo, last=1, max_files=200, count=count,
                             tokenizer=name).to_obj()["commits"][0]
     assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
     assert doc["without_rco"]["importer_files"] == one["without"]["importer_files"] == 1

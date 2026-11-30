@@ -94,15 +94,15 @@ def test_default_workflow_does_not_upload_metrics():
 
 def test_metrics_workflow_writes_and_uploads_the_artifact():
     a = workflow_text("main", metrics=True)
-    assert "rco pack" in a
+    assert "rco map" in a and "rco pack" not in a
     assert "rco metrics measure" in a
     assert "rco metrics check" in a
     assert "--out rco-report/rco-metrics.json --format json" in a
     assert "name: rco-report" in a
     assert "path: rco-report/" in a
     assert "if-no-files-found: error" in a
-    # an overrun or pack findings must not fail the job
-    assert "xargs -0 rco pack" not in a
+    # map findings must not fail the job
+    assert "xargs -0 rco map" not in a
     assert '"$code" -gt 1' in a
     # the warning is emitted by rco metrics measure, not inline python
     assert "python3 -c" not in a
@@ -163,13 +163,13 @@ def test_init_workflows_parse_as_yaml():
         runs = [s.get("run", "") for s in steps if isinstance(s, dict)]
         assert any("rco diff" in r and "rco affected" in r for r in runs)
         if metrics:
-            assert any("rco pack" in r for r in runs)
+            assert any("rco map" in r for r in runs)
             assert any("rco metrics measure" in r for r in runs)
             assert any("rco metrics check" in r for r in runs)
             assert all("python3 -c" not in r for r in runs)
         else:
             assert all("rco metrics" not in r for r in runs)
-            assert all("rco pack" not in r for r in runs)
+            assert all("rco map" not in r for r in runs)
         if lint:
             proc = subprocess.run(
                 [lint, "-"], input=text, text=True, capture_output=True)
@@ -255,8 +255,9 @@ def test_init_without_agents_omits_token_fields(tmp_path):
     assert "agents block:" not in rep.to_markdown()
 
 
-def test_agents_block_reruns_pack_after_compaction():
-    assert "- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files." in AGENT_BLOCK
+def test_agents_block_reruns_map_after_compaction():
+    assert "- After a compaction, rerun `rco map --for FILE...` instead of rereading the files." in AGENT_BLOCK
+    assert "rco pack" not in AGENT_BLOCK and "budget" not in AGENT_BLOCK
 
 
 def test_agents_creates_agents_md_only(tmp_path):

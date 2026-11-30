@@ -38,7 +38,7 @@ def test_commands_doc_names_landed_diff_and_output_contract():
     shipped = text.split("# Commands", 1)[1].split("\n## ", 1)[0]
     assert "rco diff" in shipped and "have landed" in shipped
     assert "output contract" in shipped.lower()
-    assert "rco pack" in shipped and "rco update" in shipped and "have landed" in shipped
+    assert "rco map" in shipped and "rco update" in shipped and "have landed" in shipped
     assert "rco triage" in shipped and "rco notice" in shipped and "have landed" in shipped
     assert "not implemented yet" not in shipped
 

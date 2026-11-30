@@ -6,7 +6,7 @@ import json
 from rco import cli
 from rco.core import build, canon, fixture, gitread
 from rco.core.output import Exit
-from rco.core.pack import MIN_BUDGET, pack
+from rco.core.pack import pack
 from rco.store import MemoryStore
 from rco.core.update import update
 from rco.prose import flags as prose_flags
@@ -35,9 +35,9 @@ def test_small_python_repo_pack_and_diff(tmp_path, capsys):
     b = fixture.commit(repo, {
         "pkg/core.py": "def run(x: int, y: int = 0) -> int:\n    return x + y\n",
     }, "change sig")
-    assert cli.main(["pack", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo)]) == Exit.OK
     capsys.readouterr()
-    assert cli.main(["pack", "--repo", str(repo), "--for", "pkg/core.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/core.py"]) == Exit.OK
     capsys.readouterr()
     assert cli.main(["diff", "--repo", str(repo), a, b]) == Exit.FINDINGS
     capsys.readouterr()
@@ -61,17 +61,17 @@ def test_polyglot_bundled_parsers_and_unknown_language_outline(tmp_path):
     assert "error" not in dict(paths["native/demo.zig"].attrs)
     names = {n.name for t in m.trees for _, n in walk(t)}
     assert {"main", "Main"} <= names
-    assert cli.main(["pack", "--repo", str(repo)]) == 0
+    assert cli.main(["map", "--repo", str(repo)]) == 0
 
 
-def test_large_layout_budget_and_incremental_extract(tmp_path):
+def test_large_layout_whole_map_and_incremental_extract(tmp_path):
     files = {f"m{i:02d}/__init__.py": f'"""module {i}."""\nVALUE = {i}\n' for i in range(24)}
     files["app/__init__.py"] = '"""app."""\n'
     files["app/core.py"] = "def run() -> int:\n    return 0\n"
     repo, a = fixture.make_repo(tmp_path / "large", files)
-    p = pack(repo, a, budget=MIN_BUDGET)
-    assert p.used <= MIN_BUDGET
-    assert p.trimmed  # a 24-module forest cannot all fit in the smallest budget
+    p = pack(repo, a)
+    assert len(p.trees) == 25  # card 1388: no budget, so no Tree is cut
+    assert not hasattr(p, "trimmed") and not hasattr(p, "budget")
     store = MemoryStore()
     first = update(repo, store, a)
     assert first.swapped and first.extracted
@@ -108,7 +108,7 @@ def test_empty_repo_empty_pack_exit_0(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / "empty", {})
     p = pack(repo, sha)
     assert p.forest == () and p.trees == () and p.stale == ()
-    assert cli.main(["pack", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo)]) == Exit.OK
 
 
 def test_name_in_tree_flags_in_pack_and_check(tmp_path, capsys):

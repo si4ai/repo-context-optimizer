@@ -448,9 +448,10 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         if trees:
             idx = call_index(m.trees, code, focus=trees)
             trees = [with_derived_docs(t, idx) for t in trees]
-    if not for_paths:
-        # card 1388: without --for, the map holds every Tree at sha as stored
-        # (select, then JSON), the same Trees `rco tree` prints
+    if not owners:
+        # card 1388: without --for (or when no module owns the --for paths), the
+        # map holds every Tree at sha as stored (select, then JSON), the same
+        # Trees `rco tree` prints
         trees = list(m.trees)
     if owners:
         # card 1342: with --for, the Forest is the owners and their one-hop
