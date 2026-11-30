@@ -10,7 +10,7 @@ flowchart TB
 
     subgraph CMD["commands/: one Spec per command"]
         direction LR
-        CSPEC["pack, check, tree, update,<br/>metrics_measure, reports"]
+        CSPEC["map, check, tree, update,<br/>metrics_measure, reports"]
     end
 
     subgraph WORK["What the commands call"]
@@ -84,7 +84,7 @@ The shared base is four small modules in `core/` every layer may use:
 | `init` | Sets up `rco.toml`, the CI job, hooks and agent files | `init`, `config`, `forest_model` (token estimate) |
 | `live` | Checks the map against captured real outputs | `live` (which uses `check` and the `sql` extractor), `build` |
 | `update` | Publishes a commit to the store | `update` (which uses `build`, `extract`, `modules`, `store`), then `prose` drains its queue |
-| `pack` | Builds the module map for an agent | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`) |
+| `map` | Builds the module map for an agent, as JSON | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`) |
 | `replay` | Estimates rco's saving on recent commits | `replay` (which uses `pack`, `affected`, `diff`, `imports`, `edges`, `metrics`, `memo`) |
 | `triage` | Gives a clean or structural hint per branch | `triage` (which uses `build`, `diff`, `refs`) |
 | `notice` | Lists other branches using this PR's changes | `triage` (same dependencies) |
@@ -93,7 +93,7 @@ The shared base is four small modules in `core/` every layer may use:
 | `pin` | Pins files' contract | `pin` (which uses `build`, `diff`, `modules`, `render`) |
 | `drift` | Reports drift from the pins | `pin` |
 | `metrics` `summary`, `measure`, `check` | Token-efficiency metrics per PR | `metrics` (which uses `meter`, `imports`, `diff`, `registry`) |
-| `metrics` `bypass` | Lists code commits with no pack run before them | `bypass` (which uses `affected`, `update`; it reads the events file that `events` writes) |
+| `metrics` `bypass` | Lists code commits with no map run before them | `bypass` (which uses `affected`, `update`; it reads the events file that `events` writes) |
 
 `tests/test_architecture.py` fails if a command is missing from this table, or if a module named in the last column no longer exists under `src/rco`, so the page cannot quietly go stale. `tests/test_layout_mirror.py` checks that every module under `src/rco` has its test file in the mirrored folder under `tests/`.
 

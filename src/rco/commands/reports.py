@@ -3,7 +3,7 @@
 Each command is a Command or ReportCommand (rco.commands.common) with its
 own flags and a short run or report; the work is in rco.core, rco.ci,
 rco.measure or rco.init. A command with logic of its own has its own file
-(pack, check, tree, update, metrics_measure).
+(map, check, tree, update, metrics_measure).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from rco.commands.common import Command, ReportCommand, repo_of, resolve_sha
 from rco.core import gitread
-from rco.core.forest_model import DEFAULT_BUDGET, Forest
+from rco.core.forest_model import Forest
 from rco.core.output import Exit, UsageError, emit
 
 
@@ -75,7 +75,7 @@ class InitCmd(Command):
         i.add_argument("--metrics", action="store_true",
                        help="also write and upload rco-metrics.json on pull requests")
         i.add_argument("--agents", action="store_true",
-                       help="write the rco pack pointer into agent instruction files")
+                       help="write the rco map pointer into agent instruction files")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco import init
@@ -116,8 +116,6 @@ class ReplayCmd(ReportCommand):
                         help="code commits to replay (default: 10, or all with --since)")
         rp.add_argument("--since", default=None, metavar="DATE",
                         help="only commits since DATE (YYYY-MM-DD means midnight local time)")
-        rp.add_argument("--budget", type=int, default=DEFAULT_BUDGET,
-                        help=f"pack budget, o200k or characters / 3.5 (default: {DEFAULT_BUDGET})")
         rp.add_argument("--max-files", type=int, default=50,
                         help="skip commits that change more code files than this (default: 50)")
 
@@ -125,7 +123,7 @@ class ReplayCmd(ReportCommand):
         from rco.measure import metrics, replay
         name, count = metrics.counter()
         last = args.last if args.last is not None or args.since else 10
-        return replay.replay(repo_of(args), last, args.budget, args.max_files, count, name,
+        return replay.replay(repo_of(args), last, args.max_files, count, name,
                              since=args.since)
 
 
@@ -238,14 +236,14 @@ class Summary(Command):
 
 class BypassCmd(Command):
     name = "metrics bypass"
-    help = "code commits with no rco pack run before them"
+    help = "code commits with no rco map run before them"
 
     def add_arguments(self, bp: argparse.ArgumentParser) -> None:
         bp.add_argument("--base", default=None, help="check BASE..HEAD (default: the last --days days)")
         bp.add_argument("--days", type=int, default=None,
                         help="look back this many days when no --base (default: 14)")
         bp.add_argument("--window-min", type=int, default=240,
-                        help="a pack run covers a commit made within this many minutes after it (default: 240)")
+                        help="a map run covers a commit made within this many minutes after it (default: 240)")
         bp.add_argument("--events", type=Path, default=None, help="events file (default: .rco/events.jsonl)")
         bp.add_argument("--strict", action="store_true", help="exit 1 when any code commit is uncovered")
 

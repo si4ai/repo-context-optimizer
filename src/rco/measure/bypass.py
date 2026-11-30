@@ -1,11 +1,11 @@
-"""rco metrics bypass (card 1317): code commits with no `rco pack` run before them.
+"""rco metrics bypass (card 1317): code commits with no `rco map` run before them.
 
-The events file (card 1314) says when each `rco pack` ran and at which HEAD;
-git says when each code commit was made. A commit is covered when a pack run
+The events file (card 1314) says when each `rco map` ran and at which HEAD;
+git says when each code commit was made. A commit is covered when a map run
 finished with exit 0 or 1, at a HEAD that is the commit's parent or an
 ancestor of it, and finished (start plus duration) no later than the commit and
 at most the window before it.
-That shows a pack RAN before the commit, not that the agent read it.
+That shows a map RAN before the commit, not that the agent read it.
 
 The report holds counts and ids, never a clock reading, so the same events
 and history give the same bytes.
@@ -23,7 +23,7 @@ from rco.core import gitread, update
 from rco.core.output import Exit, UsageError
 
 SCHEMA_BYPASS = "rco.bypass/1"
-NOT_READ = "pack ran before the commit; reading it is not checked"
+NOT_READ = "map ran before the commit; reading it is not checked"
 
 
 @dataclass(frozen=True)
@@ -154,7 +154,7 @@ class BypassReport:
                  f"- code commits: {len(self.commits)} "
                  f"({self.covered} covered, {self.uncovered} uncovered)",
                  f"- window: {self.window_s // 60} min before each commit",
-                 f"- pack runs read: {self.pack_events} ({self.bad_lines} unreadable lines)"]
+                 f"- map runs read: {self.pack_events} ({self.bad_lines} unreadable lines)"]
         bare = [c.sha[:7] for c in self.commits if not c.covered]
         if bare:
             lines += ["", "Uncovered commits:", *[f"- {s}" for s in bare]]
@@ -166,7 +166,7 @@ class BypassReport:
 
 def bypass(repo: Path, events: list[Event], commits: list[Commit], window_s: int,
            bad_lines: int = 0, strict: bool = False) -> BypassReport:
-    packs = sorted((e for e in events if e.cmd == "pack" and e.exit in (0, 1)),
+    packs = sorted((e for e in events if e.cmd == "map" and e.exit in (0, 1)),
                    key=lambda e: (e.ts, e.run))
     ancestor: dict[tuple[str, str], bool] = {}
 
@@ -185,7 +185,7 @@ def bypass(repo: Path, events: list[Event], commits: list[Commit], window_s: int
                     run = e.run
                     break
         checked.append(Checked(c.sha, len(c.files), run is not None, run))
-    return BypassReport(window_s, sum(1 for e in events if e.cmd == "pack"), bad_lines, tuple(checked), strict)
+    return BypassReport(window_s, sum(1 for e in events if e.cmd == "map"), bad_lines, tuple(checked), strict)
 
 
 def check_window(base: str | None, days: int | None, window_min: int) -> None:

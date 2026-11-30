@@ -1,7 +1,7 @@
 """rco.commands stays thin and rco.cli only routes (cards 1372, 1379).
 
 A command is a Command or ReportCommand subclass (rco.commands.common) plus a
-Spec. The ones with logic of their own have a file each (pack, check, tree,
+Spec. The ones with logic of their own have a file each (map, check, tree,
 update, metrics_measure); the rest sit in reports.py. A run (or a
 ReportCommand.report) has no loop, comprehension, try, with, lambda, class
 or nested function (async ones count), at most MAX_IFS branches and at most

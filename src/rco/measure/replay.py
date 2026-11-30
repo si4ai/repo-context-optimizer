@@ -6,16 +6,16 @@ agent would read for that edit:
 
 - without rco: the changed code files plus the in-repo files they import,
   one hop, plus importers when a public signature changed (meter.read_set). A lower bound: real agents also search.
-- with rco: the `rco pack --for CHANGED` text PLUS the changed files, since
-  the agent still opens them to edit. The pack outlines only the files the
-  changed files import, so each changed file is counted once. When pack
+- with rco: the `rco map --for CHANGED` JSON PLUS the changed files, since
+  the agent still opens them to edit. The map outlines only the files the
+  changed files import, so each changed file is counted once. When the map
   skips (nothing worth outlining), the agent sends nothing and reads the
   changed files only: a tie. metrics.measure uses the same definition (cards 1351 and 1359).
 
-Files and the pack are read at the commit itself, as `rco metrics measure`
-reads the head of a pull request. The pack is built from git (no store), so
+Files and the map are read at the commit itself, as `rco metrics measure`
+reads the head of a pull request. The map is built from git (no store), so
 replay needs no `rco update` and writes nothing. This is an estimate, not a
-measurement of an agent: the pack is aimed at exactly the files the commit
+measurement of an agent: the map is aimed at exactly the files the commit
 changed (an oracle), and "file reads" stand in for tool calls.
 
 For speed (card 1344), per-file work (extracted nodes, import statements) is
@@ -56,17 +56,17 @@ def assumptions(tokenizer: str, is_estimate: bool) -> list[str]:
         "each commit's diff stands in for the agent's first useful edit",
         "without rco: the changed code files plus the files they import, one hop "
         "(a lower bound: real agents also search)",
-        "with rco: the rco pack for the changed files plus the changed files, "
-        "which the agent still opens to edit; the pack outlines only the files "
+        "with rco: the rco map JSON for the changed files plus the changed files, "
+        "which the agent still opens to edit; the map outlines only the files "
         "they import, so each changed file is counted once",
-        "the pack's call-site lines compare the changed files with the commit's parent",
-        "when the pack skips (nothing worth outlining), nothing is sent: "
+        "the map's call sites compare the changed files with the commit's parent",
+        "when the map skips (nothing worth outlining), nothing is sent: "
         "with rco equals without rco for that commit",
-        "oracle: the pack targets exactly the files the commit changed; "
+        "oracle: the map targets exactly the files the commit changed; "
         "a real agent must guess them",
-        "file reads stand in for tool calls (with rco: 1 pack call plus the changed files)",
-        "files and pack are read at the commit itself, built from git with no store; "
-        "the pack header reads as if that commit were HEAD with a clean working tree",
+        "file reads stand in for tool calls (with rco: 1 map call plus the changed files)",
+        "files and map are read at the commit itself, built from git with no store; "
+        "the map's built fields read as if that commit were HEAD with a clean working tree",
         tok,
     ]
 
@@ -159,20 +159,21 @@ def _median(xs: list[int]) -> float | int:
     return int(m) if float(m).is_integer() else m
 
 
-def _pack_at(repo: Path, sha: str, changed: list[str], budget: int, base: str | None = None):
-    from rco.core.pack import NOOP_NOTES, pack, pack_markdown
-    p = pack(repo, sha, changed, budget, as_if_head=True, base=base)
+def _pack_at(repo: Path, sha: str, changed: list[str], base: str | None = None):
+    """The map, the JSON `rco map` emits for it (what replay counts; card 1388), and skipped."""
+    from rco.core.pack import NOOP_NOTES, map_json, pack
+    p = pack(repo, sha, changed, as_if_head=True, base=base)
     skipped = any(n in p.notes for n in NOOP_NOTES)
-    return p, pack_markdown(p, " ".join(changed)), skipped
+    return p, map_json(p).decode("utf-8"), skipped
 
 
-def pack_text_at(repo: Path, sha: str, changed: list[str], budget: int,
+def pack_text_at(repo: Path, sha: str, changed: list[str],
                  base: str | None = None) -> str:
-    """The pack text replay counts for these changed files at sha (base: the commit's parent)."""
-    return _pack_at(repo, sha, changed, budget, base)[1]
+    """The map JSON replay counts for these changed files at sha (base: the commit's parent)."""
+    return _pack_at(repo, sha, changed, base)[1]
 
 
-def _one(repo: Path, sha: str, parent: str, budget: int,
+def _one(repo: Path, sha: str, parent: str,
          count: Callable[[str], int]) -> dict | None:
     head_entries = gitread.ls_tree(repo, sha)
     tree = _regular(head_entries)
@@ -242,7 +243,9 @@ def _one(repo: Path, sha: str, parent: str, budget: int,
 
     changed_tokens, imported_tokens = count(text(changed)), count(text(imported))
     importer_tokens = count(text(importers))
-    p, pack_text, skipped = _pack_at(repo, sha, changed, budget, parent)  # card 1360
+    p, pack_text, skipped = _pack_at(repo, sha, changed, parent)  # card 1360
+    from rco.core.forest_model import pack_to_obj
+    map_obj = pack_to_obj(p)
     in_pack = {n.path for t in p.trees for n in t.nodes}
     pack_tokens = 0 if skipped else count(pack_text)
     without, with_ = arms(
@@ -261,7 +264,7 @@ def _one(repo: Path, sha: str, parent: str, budget: int,
                 called |= set(names.get(src, ()))
         for n in call_sites(blobs[imp].decode("utf-8", "replace"), called):
             sites += 1
-            if call_site_in_pack(pack_text, imp, n):
+            if call_site_in_pack(map_obj, imp, n):
                 sites_in += 1
     return {"sha": sha, "changed": len(changed),
             "without": {**without, "imported_files": len(imported),
@@ -282,7 +285,7 @@ def _no_scope() -> Iterator[None]:
     yield
 
 
-def replay(repo: Path, last: int | None, budget: int, max_files: int,
+def replay(repo: Path, last: int | None, max_files: int,
            count: Callable[[str], int], tokenizer: str = "estimate chars/4",
            since: str | None = None, use_memo: bool = True) -> ReplayReport:
     if last is None and not since:
@@ -304,7 +307,7 @@ def replay(repo: Path, last: int | None, budget: int, max_files: int,
             if n_changed > max_files:
                 skipped += 1
                 continue
-            row = _one(repo, sha, parent, budget, count)
+            row = _one(repo, sha, parent, count)
             if row is None:
                 skipped += 1
                 continue

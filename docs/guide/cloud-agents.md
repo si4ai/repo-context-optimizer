@@ -2,7 +2,7 @@
 
 A cloud agent starts from a fresh checkout every time: no `.rco/` store, no
 installed tools, and only the files you committed. This guide says what to
-commit so that such an agent can run `rco pack --for FILE...` before it reads
+commit so that such an agent can run `rco map --for FILE...` before it reads
 code.
 
 **Measured benefit: unmeasured.** Nothing here claims a saving. The method
@@ -30,12 +30,12 @@ release changes it, rerun `rco init --agents` and the block is replaced
 
 ```markdown
 <!-- rco:begin (rco init --agents) -->
-## rco: read the pack before the code
+## rco: look up the map before the code
 - Run `rco update` once per checkout.
-- Before you read code, run `rco pack --for FILE...` for the files you will touch.
-- Read the pack first; open a raw file only when the pack does not answer.
-- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
-- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
+- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Look up what you need in that JSON; open a raw file only when the map does not answer.
+- If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 <!-- rco:end -->
 ```
 
@@ -82,8 +82,8 @@ overrides it, and not on self-hosted machines. The file takes `install`,
 ## Freshness
 
 An agent that starts from a Build may hold a store older than the commit it
-checked out. The pack's second line says whether it is `current`, how many
-commits behind it is, and which files changed since; the block tells the
+checked out. The map's `built` fields say how many commits behind HEAD it
+is (`behind`) and which files changed since (`differs`); the block tells the
 agent to run `rco update` and read those files directly.
 
 ## Not covered

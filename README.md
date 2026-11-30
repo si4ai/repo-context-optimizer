@@ -8,12 +8,12 @@ pip install repo-context-optimizer   # installs the `rco` command
 
 ### If you are an agent
 
-## rco: read the pack before the code
+## rco: look up the map before the code
 - Run `rco update` once per checkout.
-- Before you read code, run `rco pack --for FILE...` for the files you will touch.
-- Read the pack first; open a raw file only when the pack does not answer.
-- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
-- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
+- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Look up what you need in that JSON; open a raw file only when the map does not answer.
+- If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 
 ## What it saves, and where it loses
 
@@ -36,11 +36,11 @@ pip install "repo-context-optimizer[tokens]"   # tiktoken adds real token counts
 cd your-repo
 
 rco replay                      # does it help on your repo? replays your last 10 code commits
-rco pack --for src/cli.py       # what an agent reads before editing src/cli.py
-rco init --agents               # point AGENTS.md and similar files at `rco pack`
+rco map --for src/cli.py        # what an agent looks up before editing src/cli.py
+rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
 
-`rco replay` needs no setup and no agent, and it says so plainly when rco does not win. `rco pack --for` prints the modules that contain those files, the signatures of the files they import (one hop), and a one-line mention of their neighbors, within a token budget (12000 by default). When your files import nothing worth outlining, it says to read them directly.
+`rco replay` needs no setup and no agent, and it says so plainly when rco does not win. `rco map --for` prints JSON: the modules that contain those files and their neighbors, and the signatures of the files they import (one hop). When your files import nothing worth outlining, it says to read them directly.
 
 ## How it works
 
@@ -53,7 +53,7 @@ flowchart TB
     E --> F["Shared base<br/>gitread, canon, model, output"]
 ```
 
-Code computes everything: Trees (the signatures of each file), the import graph and the Forest (how modules fit together). A pack is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
+Code computes everything: Trees (the signatures of each file), the import graph and the Forest (how modules fit together). The map is built from those. The full layer diagram and the module behind each command are in [docs/architecture.md](docs/architecture.md).
 
 **Terms.** A *contract* is the public signatures and types rco extracts from a file (a Tree). The *owning module* is the module that contains a file. *One hop* means the in-repo files a file imports, or the files that import it, and not their imports in turn. *W/T/L* is the count of commits where rco used fewer tokens than reading the files (win), the same number (tie), or more (loss). A *clean* hint from `rco triage` means no changed file and no changed contract is used; a *structural* hint names the contract that changed and the files that need an update. Triage never rebases.
 
@@ -61,7 +61,7 @@ Code computes everything: Trees (the signatures of each file), the import graph 
 
 | Command | What it does |
 |---|---|
-| `rco pack` | Module map and imported-file signatures for an agent, within a token budget |
+| `rco map` | Module map and imported-file signatures for an agent, as JSON |
 | `rco replay` | Estimates rco's saving on your last code commits |
 | `rco tree` | Prints the contract Trees of a commit |
 | `rco forest` | Prints how the modules fit together |

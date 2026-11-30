@@ -8,12 +8,12 @@ Writes, only where nothing is there yet:
   cross-PR notice (`python -m rco.notice_report`, which ships in the
   wheel); on a push to the default branch, `rco update` with the store
   cached across runs. It fails only on exit 2 or 3, never on findings.
-  With `--metrics`, the pull-request job also packs the changed files,
+  With `--metrics`, the pull-request job also maps the changed files,
   writes rco-metrics.json, and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco update --name <branch>` in
   the background after every pull or merge, and always exits 0.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
-  agent instruction file, telling an agent to run `rco pack --for` before it
+  agent instruction file, telling an agent to run `rco map --for` before it
   reads code. AGENTS.md is created if missing; CLAUDE.md, GEMINI.md and
   .github/copilot-instructions.md get the block only if they exist. This is
   the one place init edits a file that exists: only between the markers,
@@ -49,12 +49,12 @@ AGENT_BEGIN = "<!-- rco:begin (rco init --agents) -->"
 AGENT_END = "<!-- rco:end -->"
 # No version in the block, so it stays byte-stable across rco releases.
 AGENT_BLOCK = """\
-## rco: read the pack before the code
+## rco: look up the map before the code
 - Run `rco update` once per checkout.
-- Before you read code, run `rco pack --for FILE...` for the files you will touch.
-- Read the pack first; open a raw file only when the pack does not answer.
-- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
-- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
+- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Look up what you need in that JSON; open a raw file only when the map does not answer.
+- If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 """
 AGENTS_FILE = "AGENTS.md"
 CLAUDE_IMPORT = "@AGENTS.md\n"  # an agent that reads CLAUDE.md skips AGENTS.md
@@ -114,15 +114,15 @@ def _metrics_steps() -> str:
           git diff --name-only -z --no-renames "$base" "$PR_HEAD" --diff-filter=d > rco-report/changed.z
           if [ -s rco-report/changed.z ]; then
             # Exit 1 is findings (stale prose), not an error; xargs would fold it
-            # into 123. An over-budget pack exits 0; rco metrics measure reports it.
+            # into 123.
             mapfile -d '' changed < rco-report/changed.z
             code=0
-            rco pack "$PR_HEAD" --out rco-report/pack.md --for "${{changed[@]}}" || code=$?
+            rco map "$PR_HEAD" --out rco-report/map.json --for "${{changed[@]}}" || code=$?
             if [ "$code" -gt 1 ]; then exit "$code"; fi
           else
-            : > rco-report/pack.md
+            : > rco-report/map.json
           fi
-          rco metrics measure --base "$base" --head "$PR_HEAD" --pr "$PR_NUMBER" --pack rco-report/pack.md --out rco-report/rco-metrics.json --format json
+          rco metrics measure --base "$base" --head "$PR_HEAD" --pr "$PR_NUMBER" --map rco-report/map.json --out rco-report/rco-metrics.json --format json
           rco metrics check rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
