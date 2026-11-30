@@ -48,7 +48,7 @@ def _api(url: str, token: str) -> dict | list:
         url,
         headers={
             "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
+            "accept": "application/vnd.github+json",
             "User-Agent": "rco-ci-gate",
         },
     )
@@ -97,7 +97,7 @@ def collect(repo: str, sha: str, token: str) -> tuple[list[dict], list[dict]]:
 
 
 def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
-    """Reasons the gate should keep waiting."""
+    """Why the gate should keep waiting."""
     reasons = []
     have = {(run.get("name") or "") for run in runs}
     expected = list(EXPECTED)
@@ -109,7 +109,7 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
     for run in runs:
         name = run.get("name") or ""
         if name not in EXPECTED and name != SELF_WORKFLOW:
-            # Ignore unexpected workflows (release, dependabot, etc.)
+            # unexpected workflows (release, dependabot, and the like)
             # unless they are still running; then wait so we don't
             # miss a red job that started late.
             if run.get("status") not in ("completed",):
