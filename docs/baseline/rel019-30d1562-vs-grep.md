@@ -1,8 +1,6 @@
 # rco vs grep, git and ctags at `30d1562390e3`: appendix, output size per command, not task cost
 
-**This page measures what one command prints, not what a task costs.** An agent reads rco's JSON object only for the fields it needs, while it reads grep output top to bottom and often searches again, so a smaller output here does not mean a cheaper task. The README's proof is tokens to finish a task; this page is kept for its right-or-wrong checks and timings. Since this run, #189, #190 and #191 changed `merge-check`, `map --preload` and `rco tests`; their rows are not remeasured here.
-
-![Output size per command, not task cost: tokens printed, rco vs grep, log scale](../img/rco-vs-grep-tokens.svg)
+**This page measures what one command prints, not what a task costs.** An agent reads rco's JSON object only for the fields it needs, while it reads grep output top to bottom and often searches again, so a smaller output here does not mean a cheaper task. The README's proof is tokens to finish a task; this page is kept for its right-or-wrong checks and timings. Since this run, #189, #190 and #191 changed `merge-check`, `map --preload` and `rco tests`; the rerun at `c58e3710f9a3`, with task cost and the output-size chart, is [rel019-c58e371-task-cost.md](rel019-c58e371-task-cost.md).
 
 Grep or git was faster on every row (0.002 to 1.1 s, against rco's 0.2 to 26 s cold and 0.2 to 15 s warm) and printed fewer tokens on most. rco printed less on finding a name (`map --search`), and was the only sequence right on contract changes grep misses (`diff`) and on drift in a schema dump (`verify --schema`); `baseline` is a job grep has no sequence for.
 

@@ -22,15 +22,25 @@ Two things set rco apart from grep, ctags and other search tools:
 
 An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
 
-> **Task-cost results go here.** A re-measure by tokens to complete a task, run with `rco baseline --grep`, is in progress. Until it lands, this section gives no task-cost figure.
+Five tasks on rco's own tree at release/0.1.9 `c58e3710f9a3`, tiktoken `cl100k_base`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task uses plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task needs is a judgement recorded per task. Every step, the method and its limits: [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
+
+| task | tokens rco | tokens grep / git | right? |
+|---|---|---|---|
+| T1 find `build_map` and open it to change its signature | 444 | 447 | both; reading the function body (383) is most of each |
+| T2 which tests to run for a commit | 2,781 | 14 | both include the failing test file; rco is a safe superset (172 test IDs in 47 files), grep names 2 files |
+| T3 can a PR merge onto release (#193; #143) | 16; 56 | 25; 72 | both; rco reads only `onto.clean` and `onto.conflicts` |
+| T4 contract changes of a commit | 509 | 122 but wrong (misses two added fields); 961 to complete | rco on the first read |
+| T5 merge order of two open PRs | 142 | 182 | both |
+
+rco cost less on T3, T5 and T4 (against a complete grep answer), about the same on T1, and far more on T2. What rco prints is often much more than what the task uses (T5: 142 used of 4,448 printed): the map offers more, and the agent reads the fields it needs. `rco baseline --grep` cannot measure task cost today: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files (tiktoken `o200k_base`), with no import neighbors, callers, field-selective reads, follow-up reads or multi-step tasks.
 
 Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
 
 - **Saved 45% to 65% of tokens on our own repos** since 1 Nov 2026 (win/tie/loss): md2xarticle `e0eee6f` 45.2% (18 commits, 13/5/0), this repo 62.5% (149, 121/20/8), the-mill `f6daf98` 64.8% (298, 205/88/5). **rco lost on 13 commits**, all after the same-folder import change, where the map followed those imports and cost more than reading the files.
 - **grep and ctags saved more on the same commits.** Where rco sent a map, % saved for rco / aider's map at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0, the-mill (210) 71.1 / 71.2 / 71.5 / 73.5. ctags and grep there borrowed rco's import graph and changed-name list, so a compact outline, not rco alone, is what saves the tokens.
-- **Not measured yet: tokens to finish a task, and whether the agent does it better.** That is the re-measure above.
+- **Not measured: a live agent's tokens to finish a task, and whether it does the task better.** The task table above is a model of an agent.
 
-What each command prints next to the grep, git or ctags sequence it replaces, with right-or-wrong checks and timings, is an appendix: [output size per command, not task cost](docs/baseline/rel019-30d1562-vs-grep.md). Grep often prints less per command; that is not what a task costs.
+What each command prints next to the grep, git or ctags sequence it replaces, with right-or-wrong checks and timings, is an appendix: [output size per command, not task cost](docs/baseline/rel019-c58e371-task-cost.md#appendix-output-size-not-task-cost). Grep often prints less per command; that is not what a task costs.
 
 ## 30-second start
 
