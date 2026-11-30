@@ -12,6 +12,18 @@ the shipped languages.
 
 ### added
 
+- CI never reruns tests on code that already passed. `rco tests --record`
+  prints `rco-passed-<tree>[-<parent>[-<parent>]]` for a commit; CI saves
+  it after the tests pass. `rco tests BASE HEAD --passed RECORD...`
+  selects nothing when a record's tree is HEAD's tree, otherwise only the
+  tests for the diff from the nearest green tree (a PR's tested merge
+  commit, which no branch keeps, is rebuilt from its parents with `git
+  merge-tree`), otherwise BASE..HEAD; the JSON adds `passed`. Keyed on
+  the git tree, so squash, rebase and merge commits, the merge queue and
+  the push after a merge all reuse a pass. `rco init --ci-tests` writes
+  `.github/workflows/rco-tests.yml` that does it; this repo's pytest job
+  does the same. PR #190's merge-queue run reran 932 tests (about 5
+  min) its pull request already passed
 - `rco tests` selects test functions: the JSON report adds `nodes`, the
   pytest node IDs (`path::test_fn`, `path::Class::test_fn`) whose code
   reaches a changed function, class, import or module-level name, and
