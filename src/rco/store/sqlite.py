@@ -119,8 +119,20 @@ class SqliteStore:
                 (sha,)).fetchall()
         return tuple(IndexRow(*r) for r in rows)
 
-    def set_pointer(self, name: str, old: str | None, new: str) -> bool:
+    @staticmethod
+    def _missing_trees(c: sqlite3.Connection, sha: str) -> bool:
+        """True when sha is not indexed or a Tree of its index is not stored."""
+        n, have = c.execute(
+            "SELECT COUNT(*), COUNT(node.key) FROM sha_index LEFT JOIN node "
+            "ON node.kind='tree' AND node.key=sha_index.module_hash WHERE sha_index.sha=?",
+            (sha,)).fetchone()
+        return n == 0 or have != n
+
+    def set_pointer(self, name: str, old: str | None, new: str, *,
+                    require_trees: bool = False) -> bool:
         with self._tx() as c:
+            if require_trees and self._missing_trees(c, new):
+                return False
             if old is None:
                 cur = c.execute("INSERT OR IGNORE INTO pointer(name, sha) VALUES (?,?)", (name, new))
             else:
@@ -136,19 +148,25 @@ class SqliteStore:
         row = self._one("SELECT sha FROM pointer WHERE name=?", (name,))
         return None if row is None else row[0]
 
-    def index_sha(self, sha: str, rows: tuple[IndexRow, ...]) -> None:
+    def index_sha(self, sha: str, rows: tuple[IndexRow, ...], *,
+                  require_trees: bool = False) -> bool:
         rows = tuple(sorted(rows))
         with self._tx() as c:
             have = tuple(IndexRow(*r) for r in c.execute(
                 "SELECT module, module_hash, tree_hash FROM sha_index WHERE sha=? ORDER BY module",
                 (sha,)).fetchall())
+            if have and have != rows:
+                raise StoreConflict(f"sha index {sha}: different rows")
+            if require_trees and any(
+                    c.execute("SELECT 1 FROM node WHERE kind='tree' AND key=?",
+                              (r.module_hash,)).fetchone() is None for r in rows):
+                return False
             if have:
-                if have != rows:
-                    raise StoreConflict(f"sha index {sha}: different rows")
-                return
+                return True
             c.executemany("INSERT INTO sha_index(sha, module, module_hash, tree_hash) "
                           "VALUES (?,?,?,?)", [(sha, r.module, r.module_hash, r.tree_hash)
                                                for r in rows])
+            return True
 
     def put_prose(self, module: str, prose: Prose) -> None:
         b = canonical_json(prose_to_obj(prose))
@@ -184,6 +202,16 @@ class SqliteStore:
     def dequeue(self, module: str, tree_hash: str) -> None:
         with self._tx() as c:
             c.execute("DELETE FROM queue WHERE module=? AND tree_hash=?", (module, tree_hash))
+
+    def clear(self, name: str | None = None) -> None:
+        with self._tx() as c:  # one transaction, pointers first (SPIN mut_clearsplit)
+            if name is None:
+                c.execute("DELETE FROM pointer")
+                c.execute("DELETE FROM notice")
+            else:
+                c.execute("DELETE FROM pointer WHERE name=?", (name,))
+            for t in ("node", "sha_index", "prose", "queue"):
+                c.execute(f"DELETE FROM {t}")
 
     # not in the protocol: a canonical dump for the idempotence property (P4)
     def dump(self) -> bytes:

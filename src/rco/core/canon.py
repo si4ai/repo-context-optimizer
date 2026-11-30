@@ -10,7 +10,7 @@ SCHEMA_TREE = "rco.tree/1"
 SCHEMA_MAP = "rco.map/1"
 SCHEMA_MODULEHASH = "rco.modulehash/1"
 
-_NODE_KEYS = frozenset({"kind", "name", "path", "sig", "doc", "attrs", "children"})
+_NODE_KEYS = frozenset({"kind", "name", "path", "sig", "doc", "attrs", "children", "line_begin", "line_end", "module"})
 _TREE_KEYS = frozenset({"schema", "module", "module_hash", "extractors", "nodes", "tree_hash"})
 _MAP_KEYS = frozenset({"schema", "sha", "notes", "modules"})
 
@@ -36,6 +36,12 @@ def node_to_obj(n: Node) -> dict:
         o["attrs"] = dict(n.attrs)
     if n.children:
         o["children"] = [node_to_obj(c) for c in n.children]
+    if n.line_begin is not None:
+        o["line_begin"] = n.line_begin
+    if n.line_end is not None:
+        o["line_end"] = n.line_end
+    if n.module:
+        o["module"] = n.module
     return o
 
 
@@ -49,15 +55,26 @@ def tree_to_obj(t: Tree) -> dict:
     }
 
 
+def _contract_node(o: dict) -> dict:
+    """Copy a node object without line ranges (informational, not contract)."""
+    out = {k: v for k, v in o.items() if k not in ("line_begin", "line_end")}
+    if "children" in out:
+        out["children"] = [_contract_node(c) for c in out["children"]]
+    return out
+
+
 def tree_hash(t: Tree) -> str:
-    """sha256 of the Tree's contract: everything but module_hash.
+    """sha256 of the Tree's contract: everything but module_hash and line ranges.
 
     module_hash moves on any file edit; TreeHash must move only when the
     contract does (README incremental update: "TreeHash changed? no,
-    internal change").
+    internal change"). line_begin / line_end shift when a body grows or
+    a definition is moved down, so they are omitted (card 1392). A node's
+    module is identity (path default or a `module:` header), so it stays.
     """
     obj = tree_to_obj(t)
     del obj["module_hash"]
+    obj["nodes"] = [_contract_node(n) for n in obj["nodes"]]
     return sha256_tag(canonical_json(obj))
 
 
@@ -101,7 +118,19 @@ def node_from_obj(o: dict) -> Node:
         doc=str(o.get("doc", "")),
         attrs=tuple(sorted((str(k), str(v)) for k, v in attrs.items())),
         children=tuple(node_from_obj(c) for c in o.get("children", [])),
+        line_begin=_opt_line(o, "line_begin"),
+        line_end=_opt_line(o, "line_end"),
+        module=str(o["module"]) if o.get("module") else "",
     )
+
+
+def _opt_line(o: dict, key: str) -> int | None:
+    if key not in o:
+        return None
+    v = o[key]
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        raise ValueError(f"node: {key} must be a positive int")
+    return v
 
 
 def tree_from_obj(o: dict) -> Tree:

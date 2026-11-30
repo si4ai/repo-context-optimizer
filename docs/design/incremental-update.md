@@ -17,7 +17,7 @@ flowchart TD
     I -->|no| D
     I -->|yes| J["publish pointer<br/>one atomic compare-and-swap"]
     J --> K[queue debounced prose rewrites]
-    J --> L[contract diff, rco triage hints,<br/>contract-change notices]
+    J --> L[contract diff, rco merge-check hints,<br/>contract-change notices]
 ```
 
 The same update in order, showing where the four SPIN rules sit:
@@ -25,7 +25,7 @@ The same update in order, showing where the four SPIN rules sit:
 ```mermaid
 sequenceDiagram
     participant M as merge
-    participant U as rco update
+    participant U as rco map --preload
     participant S as store
     participant P as pointer
     participant Q as prose queue
@@ -57,4 +57,4 @@ Properties, checked by the SPIN model in `verify/spin/` (see [Verification](veri
 - Idempotent and content-addressed: running the same update twice equals running it once. There is no hold: mill holds do not auto-expire, so a lock taken for regeneration could be left stuck.
 - The new SHA's pointer moves as soon as its Trees are complete. Forest prose catches up asynchronously. A stale Forest is shown as stale, not as if it were current.
 
-Triggers: a git `post-merge` hook, a CI job on push to the default branch, or a merge webhook. `rco init --hooks` installs the hook, and `rco init` writes the CI job. A webhook needs a server, which rco does not ship: point one at the same `rco update --name BRANCH` call.
+Triggers: a git `post-merge` hook, a CI job on push to the default branch, or a merge webhook. `rco init --hooks` installs the hook, and `rco init` writes the CI job. A webhook needs a server, which rco does not ship: point one at the same `rco map --preload --name BRANCH` call.

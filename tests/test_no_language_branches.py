@@ -195,7 +195,7 @@ def test_the_check_sees_each_kind_of_branch():
     ('SUFFIXES = (".py", ".psm1")\n', "x.py", [".py", ".psm1"]),
     ('kind = "sql"\n', "x.py", ["sql"]),
     ("import rco.lang.go.edges\n", "x.py", ["rco.lang.go.edges"]),
-    ("from rco.lang.python.extract import module_name\n", "x.py", ["rco.lang.python.extract"]),
+    ("from rco.lang.python.extract import first_doc_line\n", "x.py", ["rco.lang.python.extract"]),
     ("from rco.lang import java\n", "x.py", ["rco.lang.java"]),
     ("from rco.lang.common import is_public\nfrom rco.lang.spec import Language\n", "x.py", []),
     ('name = "golang"; ext = ".pyc"\n', "x.py", []),

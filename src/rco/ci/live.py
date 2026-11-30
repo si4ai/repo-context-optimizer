@@ -149,8 +149,11 @@ def compare_help(m: Map, command: str, text: str) -> list[Finding]:
     cmds = [(n, p) for n, p, _ in _nodes(m) if n.kind == Kind.COMMAND and n.name == command]
     if not cmds:
         raise UsageError(f"--help-text: no command {command!r} in the map")
-    n, path = cmds[0]
-    tree = {c.name for c in n.children if c.kind == Kind.FLAG and c.name.startswith("--")}
+    # one command can have several nodes: a dispatch table names it (no flags)
+    # and a Command class defines its flags in add_arguments (card 1408)
+    tree = {c.name for n, _ in cmds for c in n.children
+            if c.kind == Kind.FLAG and c.name.startswith("--")}
+    path = next((p for n, p in cmds if any(c.kind == Kind.FLAG for c in n.children)), cmds[0][1])
     live = set(_LONG_FLAG.findall(text))
     tree.discard("--help")
     live.discard("--help")

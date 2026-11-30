@@ -85,7 +85,7 @@ overrides it, and not on self-hosted machines. The file takes `install`,
 An agent that starts from a Build may hold a store older than the commit it
 checked out. The map's `built` fields say how many commits behind HEAD it
 is (`behind`) and which files changed since (`differs`); the block tells the
-agent to run `rco update` and read those files directly.
+agent to run `rco map --preload` and read those files directly.
 
 ## Not covered
 

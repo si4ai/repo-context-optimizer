@@ -8,3 +8,5 @@
 - [Baselines](baseline/): measurements and per-language replays, including the [`8730f35` comparison](baseline/main-8730f35-compare.md) and the previous [0.1.8 comparison](baseline/v0.1.8-compare.md).
 
 Older documents, code comments and cards say "the README" for sections that now live in `design/`. Concepts, Fingerprints, Incremental update, Output contract, Events log, Secrets, Storage backends, Metrics, Roadmap, Verification, Open questions, Merge planning, Prior art and Process are files in [design/](design/) with those names. "Just works" is [design/zero-config.md](design/zero-config.md). "Commands" is [commands.md](commands.md).
+
+rco 0.1.9 has nine commands: map, tree, forest, diff, tests, merge-check, baseline, verify and init. Measurements in [baseline/](baseline/) name the commands as they were when they ran: pack is now `rco map`, update is `rco map --preload`, replay is `rco baseline`, affected is `rco tests`, live is `rco verify`, triage, notice and plan are `rco merge-check` (plan is `--order`), and pin, drift, check, contract and metrics are gone.

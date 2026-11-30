@@ -1,19 +1,19 @@
 # Output contract
 
-Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco affected --list` prints one test path per line whatever `--format` says, and `rco metrics check` prints no report. Exit codes do not depend on the format.
+Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco tests --list` prints one test path per line whatever `--format` says. Exit codes do not depend on the format.
 
 Exit codes, so agents can script the commands:
 
 | Code | Meaning |
 |---|---|
 | 0 | Ok (clean pack, no contract findings, triage all clean). |
-| 1 | Findings (contract changed, Forest stale, or triage emitted a structural brief). `rco notice` never exits 1. |
+| 1 | Findings (contract changed, Forest stale, or triage emitted a structural brief). `rco merge-check` never exits 1. |
 | 2 | Usage error. |
 | 3 | Internal error. |
 
 ## Events log
 
-Once `.rco/` exists in the checkout (the first `rco update` creates it), every
+Once `.rco/` exists in the checkout (the first `rco map --preload` creates it), every
 rco run appends one JSON line to `.rco/events.jsonl`. Without `.rco/`, nothing
 is written in the tree, so read-only commands in a fresh clone still leave it
 untouched. A `rco map` run still prints `map_tokens` and `map_skipped` as

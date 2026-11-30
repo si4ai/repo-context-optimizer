@@ -107,3 +107,16 @@ def test_cli_exit_codes_and_determinism(repo_map, tmp_path, capsys):
     assert cli.main(["live", "--repo", str(repo), "--help-text", f"tool run={clean}"]) == Exit.OK
     assert cli.main(["live", "--repo", str(repo)]) == Exit.USAGE
     assert cli.main(["live", "--repo", str(repo), "--help-text", "nofile"]) == Exit.USAGE
+
+
+def test_help_reads_flags_of_a_command_class(capsys):
+    """Card 1408: rco's own `rco map` is named in cli.py's dispatch (no flags) and
+    defined in a Command subclass: --get comes from add_arguments, --format from
+    the base class. A fresh `rco map --help` has nothing missing or extra."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    m = build.build_map(root, "HEAD")
+    cli.main(["map", "--help"])
+    text = capsys.readouterr().out
+    assert "--get" in text and "--format" in text
+    assert compare_help(m, "rco map", text) == []

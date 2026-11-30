@@ -88,6 +88,10 @@
   (`*.csproj`, `*.sln`, `*.props`, `build.gradle(.kts)`, `pom.xml` and the
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
+- Nodes carry an optional `module` (the path as a dotted name, or a first
+  comment line `module: name`). `rco map --search` and `--get` also match
+  that field, and the node objects include `line_begin` / `line_end`
+  (card 1392)
 - `rco map --list [KIND|PATH]`, `--search REGEX` and `--get NAME` look
   nodes up in the map and print a JSON list of the node objects as they
   are in its Trees, walking `trees[].nodes[]` and their children. `--get`
@@ -117,29 +121,65 @@
 
 ### fixed
 
+- The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
+  as usage errors. The events ledger probes `map` and `diff` instead of
+  `pack` and `check` (card 1398)
+
 - `rco pack --for` no longer skips or over-trims the outline at a small
   budget: when half the imported tokens is under 128, it packs at the
   minimum budget of 128 instead of a one-line no-op, owner Forest lines
   are cut before imported signatures, and a tight budget cuts the last
   descendant of a tree node rather than the whole node, so the closest
   signatures still fit (card 1384)
+- `rco merge-check --onto` decides text conflicts with `git merge-tree
+  --write-tree`: a file both sides changed in different places no longer
+  fails the check, each branch lists the `conflicts` git reports, and the
+  output carries conflicted files and uses only, with a count in place of
+  the contract change lists (#148 onto release: 557 bytes, was 106,748)
+  (card 1407)
 - `rco pack --for` follows same-folder imports: an absolute import of a
   sibling file (a script-style `import helper` beside the importer, or
   `import sibling` inside a package) is outlined the same way a dotted
   package import is (card 1385)
+- `rco live --help-text "CMD=FILE"` reads the flags of every map node named
+  CMD, so a command named in a dispatch table and defined in a Command
+  class (flags from `add_arguments` and the base class) no longer reports
+  each real flag as missing; `rco map` against a fresh `rco map --help`
+  reports nothing (card 1408)
 - `rco pack` on the current HEAD includes uncommitted working-tree edits
   (tracked changes plus untracked files that are not ignored) via a
   worktree snapshot, so a mid-change pack outlines the code the agent is
   editing; a pack of an older SHA is unchanged. Prose from the store is
   still attached for unchanged modules (card 1382)
+- `rco map --list`, `--search` and `--get` say where each node is: a
+  result carries its file as `path` (a nested node takes its nearest
+  ancestor's) next to `line_begin` / `line_end`, so an agent opens it with
+  no grep; the map itself is unchanged, and the example scripts return the
+  same lists (card 1409)
 
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
+- `rco map` fills the store lazily: when a store exists and lacks a
+  commit's Trees, a plain read saves them and then the sha index, never a
+  pointer, and never creates a store. `rco map --preload [COMMIT] [--name]`
+  does the work of `rco update`, and `rco map --clear [--name]` empties the
+  store in one transaction. The index write and the pointer swap each check,
+  in the same transaction, that every Tree they name is stored, so a clear
+  racing a preload or a fill no longer leaves a pointer or index naming
+  deleted Trees, and a preload of an already published commit rebuilds lost
+  Trees (SPIN cells code019 P11, clear_on_019 P2 and P12; card 1403)
 - Python `importlib.import_module` calls that pass the module as
   `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
+
+- `rco pin`, `rco drift`, `rco check` and `rco contract` are usage errors,
+  with no aliases. `rco diff` is unchanged. `src/rco/ci/pin.py`, the
+  `check` command, the `pins/` folder and `docs/design/pin-contract.md`
+  are gone. `rco init` no longer runs a drift step. The planted-drift
+  self-test stays in `rco.ci.check`, which `rco live` and the forest
+  still use for findings (card 1398)
 
 - README rewritten as a product page: what rco saves and where it costs
   more, a 30-second start, a command table, a languages summary and how

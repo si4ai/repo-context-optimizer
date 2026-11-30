@@ -219,42 +219,6 @@ jobs:
           fi
           python3 tools/check_role_trailer.py --base "$base" --head "$head"
 
-  # pinned-contract drift report (README roadmap, Phase 4): re-extracts
-  # the files under pins/ and shows drift from the reviewed pins in the
-  # job summary plus a warning annotation. a visible check, never a block:
-  # exit 1 (drift) passes the job; a usage error or crash (2/3) fails it.
-  # skipped in the merge queue: the PR run already reported this head.
-  # kept out of ci/test-select.toml so it runs on every PR and push.
-  drift_report:
-    if: github.event_name != 'merge_group'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - run: |
-          set -uo pipefail
-          if [ ! -d pins ]; then
-            echo "no pins/ directory: no drift report."
-            exit 0
-          fi
-          # the step shell is bash -e: catch the exit code, or a drift (1)
-          # would end the step before it can become a warning.
-          code=0
-          PYTHONPATH=src python -m rco drift pins > drift.md || code=$?
-          cat drift.md
-          cat drift.md >> "$GITHUB_STEP_SUMMARY"
-          case "$code" in
-            0) exit 0 ;;
-            1) echo "::warning title=pinned contract drift::a pinned contract changed; see the job summary. re-pin if intended."
-               exit 0 ;;
-            *) exit "$code" ;;
-          esac
-
   # cross-PR contract notice (README roadmap, Phase 5): lists other
   # open PR heads and reports which of them use a contract this head
   # changes. a visible hint, never a block: rco notice always exits 0.
@@ -295,7 +259,7 @@ jobs:
   # usage error or crash (2/3) fails it. pull requests only, so it is
   # skipped in the merge queue and on push. kept out of
   # ci/test-select.toml so it is not product-gated. runs the tree
-  # under test, like drift_report and notice_report, not a published
+  # under test, like notice_report, not a published
   # wheel.
   diff_affected_report:
     if: github.event_name == 'pull_request'
@@ -326,8 +290,8 @@ jobs:
             cat "$out" >> "$GITHUB_STEP_SUMMARY"
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }
-          run diff.md diff "$base" "$PR_HEAD"
-          run affected.md affected "$base" "$PR_HEAD"
+          run diff.md diff "$base" "$PR_HEAD" --format markdown
+          run affected.md affected "$base" "$PR_HEAD" --format markdown
           exit "$worst"
 
   # after a push to main, refresh the cached rco store. skipped on

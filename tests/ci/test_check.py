@@ -1,11 +1,10 @@
-"""Map checker: findings, sorting, the six planted drifts, CLI exit codes."""
-import json
+"""Map checker: findings, sorting, and the six planted drifts (card 1398: no CLI)."""
 from pathlib import Path
 from dataclasses import replace
 
 from rco import cli
 from rco.ci import check
-from rco.core import build, canon, fixture
+from rco.core import build, fixture
 from rco.core.model import Kind, Node
 from rco.core.output import Exit
 
@@ -53,21 +52,17 @@ def test_findings_name_path_and_are_sorted(tmp_path):
     assert all(f.path or f.key == "map:sha" for f in found)
 
 
-def test_cli_check_exit_codes_and_byte_identical(tmp_path, capsysbinary):
+def test_check_exit_codes_and_byte_identical(tmp_path):
     repo, sha, m = _map(tmp_path)
-    mp = tmp_path / "map.json"
-    assert cli.main(["tree", sha, "--repo", str(repo), "--format", "json", "--out", str(mp)]) == 0
-    assert canon.map_from_obj(json.loads(mp.read_text())) == m
-    assert cli.main(["check", str(mp), "--repo", str(repo), "--format", "json"]) == 0
-    first = capsysbinary.readouterr().out
-    assert cli.main(["check", str(mp), "--repo", str(repo), "--format", "json"]) == 0
-    assert capsysbinary.readouterr().out == first
-    newer = fixture.commit(repo, {"pkg/core.py": "def run(argv: list[str], x: int) -> int:\n    return 0\n"})
-    assert cli.main(["check", str(mp), newer, "--repo", str(repo)]) == Exit.FINDINGS
+    first = check.check(repo, sha, m)
+    assert first.exit_code() is Exit.OK and first.to_obj() == check.check(repo, sha, m).to_obj()
+    fixture.commit(repo, {"pkg/core.py": "def run(argv: list[str], x: int) -> int:\n    return 0\n"})
+    newer = fixture.git(repo, "rev-parse", "HEAD").strip()
+    assert check.check(repo, newer, m).exit_code() is Exit.FINDINGS
 
 
-def test_cli_selftest_and_bad_map(tmp_path):
-    assert cli.main(["check", "--selftest"]) == Exit.OK
+def test_check_command_is_a_usage_error(tmp_path):
+    assert cli.main(["check", "--selftest"]) == Exit.USAGE
     bad = tmp_path / "bad.json"
     bad.write_text("{}")
     assert cli.main(["check", str(bad)]) == Exit.USAGE
@@ -86,10 +81,10 @@ def test_selftest_time_limit():
     assert time.perf_counter() - t0 < SELFTEST_LIMIT_S
 
 
-def test_check_reads_forest_edges(tmp_path, capsys):
-    """rco check accepts rco.forest/1 and reports edge findings on that graph."""
+def test_check_reads_forest_edges(tmp_path):
+    """The library accepts a Forest and reports edge findings on that graph."""
     from rco.core.forest import build_forest
-    from rco.core.forest_model import Forest, forest_to_obj
+    from rco.core.forest_model import Forest
 
     root = Path(__file__).resolve().parents[1] / "fixtures" / "forest_basic"
     files = {q.relative_to(root).as_posix(): q.read_bytes()
@@ -99,14 +94,11 @@ def test_check_reads_forest_edges(tmp_path, capsys):
     planted = Forest(actual.sha, tuple(
         replace(e, depends_on=()) if e.id == "src/app/core" else e for e in actual.entries),
         actual.notes)
-    claimed = tmp_path / "forest.json"
-    claimed.write_bytes(canon.canonical_json(forest_to_obj(planted)))
-    assert cli.main(["check", str(claimed), "--repo", str(repo), "--format", "json"]) == Exit.FINDINGS
-    out = json.loads(capsys.readouterr().out)
+    rep = check.check(repo, sha, claimed_forest=planted)
+    assert rep.exit_code() is Exit.FINDINGS
+    out = rep.to_obj()
     assert out["counts"]["edge"] >= 1
     assert any(f["status"] == "edge" and f["key"] == "edge:src/app/core->src/app/util"
                and f["detail"] == "in code, not in forest" for f in out["findings"])
-    good = tmp_path / "good.json"
-    good.write_bytes(canon.canonical_json(forest_to_obj(actual)))
-    assert cli.main(["check", str(good), "--repo", str(repo)]) == Exit.OK
+    assert check.check(repo, sha, claimed_forest=actual).exit_code() is Exit.OK
 

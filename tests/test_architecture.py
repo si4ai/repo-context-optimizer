@@ -29,9 +29,9 @@ def _exists(name: str) -> bool:
 
 # Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
 # card lands: tests (1400) and verify (1402) are not in the CLI yet; the rest are still in
-# the CLI until 1398, 1399, 1400, 1402 and 1403 remove them.
+# the CLI until 1399, 1400, 1402 and 1403 remove them.
 _PENDING_NEW = frozenset({"tests", "verify"})
-_PENDING_GONE = frozenset({"affected", "live", "update", "pin", "drift", "check", "metrics"})
+_PENDING_GONE = frozenset({"affected", "live", "update", "metrics"})
 
 
 def test_every_command_has_a_row(capsys):

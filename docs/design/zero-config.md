@@ -34,7 +34,7 @@ Zero config is the goal: the SQLite backend is the default, with no `rco.toml` r
 |---|---|
 | Small Python repo | Modules detected from the package layout; Trees extracted; `rco map` and `rco diff` run with the defaults above. |
 | Polyglot repo | Bundled parsers used where available; unknown languages fall back to a file outline, not an error. |
-| Large monorepo | `rco update` re-extracts only modules whose tree ids changed. Cost and hit rate are Phase 0 measurements. |
+| Large monorepo | `rco map --preload` re-extracts only modules whose tree ids changed. Cost and hit rate are Phase 0 measurements. |
 | Repo with submodules | Submodules are skipped, with a note in the output. |
 | LFS repo | LFS pointer files are treated as opaque: not fetched, not parsed as the real blob. |
 | Empty repo | Empty map and tree, exit 0, including a repo with no commits. |

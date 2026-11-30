@@ -6,7 +6,8 @@ usage: rco map > map.json
        python3 map-lookup.py search REGEX < map.json
        python3 map-lookup.py get NAME < map.json
 
-Prints a JSON list of the map's node objects, the same list as
+Prints a JSON list of the map's node objects, each with its file as
+"path" when it has none, the same list as
 `rco map --list`, `--search` or `--get`. Nodes are walked depth first
 over trees[].nodes[], then parts[].nodes[], and their children. get is always a list: names
 collide.
@@ -29,8 +30,16 @@ def walk(m):
         yield from go(f["nodes"], f["path"])
 
 
+def _matches(n, rx):
+    if rx.search(n.get("name") or ""):
+        return True
+    mod = n.get("module") or ""
+    return bool(mod) and rx.search(mod) is not None
+
+
 def lookup(m, op, arg=None):
-    pairs = list(walk(m))
+    # each node with its file as "path" when it has none (card 1409)
+    pairs = [(n if n.get("path") or not f else {**n, "path": f}, f) for n, f in walk(m)]
     if op == "list":
         if not arg:
             return [n for n, _ in pairs]
@@ -40,9 +49,9 @@ def lookup(m, op, arg=None):
         return [n for n, f in pairs if f == arg or f.startswith(d)]
     if op == "search":
         rx = re.compile(arg)
-        return [n for n, _ in pairs if rx.search(n.get("name", ""))]
+        return [n for n, _ in pairs if _matches(n, rx)]
     if op == "get":
-        return [n for n, _ in pairs if n.get("name") == arg]
+        return [n for n, _ in pairs if n.get("name") == arg or n.get("module") == arg]
     raise SystemExit(f"unknown operation {op!r}: use list, search or get")
 
 
