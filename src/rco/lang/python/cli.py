@@ -25,6 +25,7 @@ from pathlib import PurePosixPath
 from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
+from rco.core.module_name import file_module, leading_comment, stamp_module
 
 SIG_KEYS = ("action", "choices", "metavar", "nargs", "required", "type")
 DEFAULT_MAX = 40      # a default longer than this, or not a literal, becomes ...
@@ -310,16 +311,19 @@ class _Interp:
         if "add_shared" in methods:
             self.call_fn(_Fn(methods["add_shared"], self.module), [U, parser], {})
         elif shared is True:
-            self._default_shared(parser)
+            fmt = fields.get("default_format", "json")
+            self._default_shared(parser, fmt if isinstance(fmt, str) else "json")
 
-    def _default_shared(self, p: _P) -> None:
-        """The flags Command.add_shared adds; kept in lockstep by tests/lang/python/test_cli.py."""
+    def _default_shared(self, p: _P, fmt: str = "json") -> None:
+        """The flags Command.add_shared adds; kept in lockstep by tests/lang/python/test_cli.py.
+
+        fmt is the class's default_format (json for every command, card 1394)."""
         c = self.cmd(p.path)
         c.flags.append(Node(Kind.FLAG, "--repo", sig="",
                             doc="git repository (default: .)", attrs=(("default", "'.'"),)))
         c.flags.append(Node(Kind.FLAG, "--format", sig='choices=["markdown","json"]',
-                            doc="output format (default: markdown)",
-                            attrs=(("default", "'markdown'"),)))
+                            doc=f"output format (default: {fmt})",
+                            attrs=(("default", repr(fmt)),)))
         c.flags.append(Node(Kind.FLAG, "--out", sig="type=Path",
                             doc="write the report to FILE", attrs=(("default", "None"),)))
 
@@ -984,7 +988,7 @@ class _Interp:
 
 class CliExtractor:
     name: ClassVar[str] = "cli"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")
@@ -992,9 +996,10 @@ class CliExtractor:
     def extract(self, src: SourceFile) -> list[Node]:
         if b"ArgumentParser" not in src.data:
             return []
-        error = [Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
-                      attrs=(("error", "parse"),))]
         text = src.data.decode("utf-8-sig", errors="replace")
+        mod = file_module(src.path, leading_comment(text))
+        error = stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
+                      attrs=(("error", "parse"),))], mod)
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -1002,6 +1007,6 @@ class CliExtractor:
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             return error
         try:
-            return _Interp(src.path, tree).run()
+            return stamp_module(_Interp(src.path, tree).run(), mod)
         except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)
             return error

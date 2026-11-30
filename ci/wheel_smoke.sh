@@ -30,29 +30,27 @@ expect() {  # expect CODE CMD...
 
 expect 0 "$rco" --version
 expect 0 "$rco" tree
+grep -q '"schema":"rco.map/1"' out.txt   # JSON by default (card 1394)
+expect 0 "$rco" tree --format markdown
 grep -q 'def run' out.txt
-expect 0 "$rco" tree --format json
-expect 0 "$rco" check --selftest
+expect 2 "$rco" check --selftest
+expect 2 "$rco" pin
+expect 2 "$rco" drift
+expect 2 "$rco" contract
 expect 1 "$rco" diff HEAD~1 HEAD   # a signature changed
 expect 0 "$rco" diff HEAD HEAD
 expect 2 "$rco" no-such-command
 # Phase 2 commands, once the wheel has them
-if "$rco" pack --help > /dev/null 2>&1; then
-  expect 0 "$rco" pack
-  expect 0 "$rco" pack --for pkg/core.py --budget 200
+if "$rco" map --help > /dev/null 2>&1; then
+  expect 0 "$rco" map
+  grep -q '"schema":"rco.agentmap/1"' out.txt
+  expect 0 "$rco" map --for pkg/core.py
+  expect 2 "$rco" pack
 fi
-# rco replay, once the wheel has it: two commits, the second changes code
-if "$rco" replay --help > /dev/null 2>&1; then
-  expect 0 "$rco" replay
-  grep -q '(method and limits)' out.txt
-  expect 0 "$rco" replay --format json
-  grep -q '"schema":"rco.replay/1"' out.txt
-fi
-# Phase 4 commands, once the wheel has them; the pin lives outside the repo
-if "$rco" drift --help > /dev/null 2>&1; then
-  expect 0 "$rco" pin HEAD~1 --for pkg/core.py --format json --out "$work/core.pin.json"
-  expect 1 "$rco" drift "$work/core.pin.json"            # run() gained a parameter
-  expect 0 "$rco" drift "$work/core.pin.json" --at HEAD~1
+# rco baseline, once the wheel has it: two commits, the second changes code
+if "$rco" baseline --help > /dev/null 2>&1; then
+  expect 0 "$rco" baseline
+  grep -q '"schema":"rco.baseline/1"' out.txt
 fi
 # 0.1.6: the cross-PR notice runs from the wheel alone, with no RCO repo
 # tree: one other open PR (pr-7) uses run(), whose signature this head
@@ -81,12 +79,12 @@ grep -q '## pr-7' out.txt
 grep -q 'pkg/use.py' out.txt
 grep -q 'pkg/use.py' "$work/summary.md"
 test -z "$(git status --porcelain --untracked-files=all -- . ':!out.txt' ':!err.txt')"
-# rco init writes the workflow that runs that notice step from the wheel
+# rco init writes the workflow that runs merge-check on the other open PRs
 git init -q -b main "$work/fresh"
 cd "$work/fresh"
 printf 'def f():\n    pass\n' > a.py
 git add a.py && git commit -q -m one
 expect 0 "$rco" init
-grep -q 'python -m rco.notice_report' .github/workflows/rco.yml
+grep -q 'run rco merge-check' .github/workflows/rco.yml
 grep -q 'pull-requests: read' .github/workflows/rco.yml
 echo "smoke: passed"

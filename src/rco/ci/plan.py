@@ -1,12 +1,13 @@
-"""Simple merge planning (`rco plan BRANCH BRANCH...`, code MP).
+"""Simple merge planning (`rco merge-check --order BRANCH BRANCH...`, code MP).
 
 Deterministic, read-only, no LLM: nothing is merged, rebased or pushed.
-Each pair is compared against that pair's own merge-base, unless `--base`
-overrides every pair. Per branch the overview is still read against the
-common merge-base of all the branches (or `--base`). Per branch the plan
-reads, from git:
+Each branch's changes are read from its own merge-base with the target
+(`--onto`, default: the default branch), so target commits made between two
+branches' cut points never count as either branch's change (card 1406);
+`--base` overrides that base for every branch. Pairs compare those change
+sets. Per branch the plan reads, from git:
 
-- the changed files (BASE -> branch);
+- the changed files (merge-base with the target -> branch);
 - the contract changes (rco diff BASE branch: signatures, fields, flags,
   columns, routes; doc-only changes are left out);
 - the modules whose Tree changed (TreeHash differs), and the Forest of the
@@ -14,7 +15,9 @@ reads, from git:
 
 For each ordered pair (A, B) it reports what A changes that B uses:
 
-- files both changed (the places a textual merge can conflict);
+- text conflicts: the files `git merge-tree --write-tree` leaves conflicted
+  when the two heads merge (a file both changed in different places is no
+  conflict; those are listed as files both changed);
 - uses: lines in B's changed files that reference a symbol whose contract
   A changed or removed, resolved by rco.core.refs (qualified, every bundled
   language); a symbol A only added is not a use;
@@ -22,7 +25,7 @@ For each ordered pair (A, B) it reports what A changes that B uses:
   a module where A changed or removed a contract, when no use above
   explains it;
 - tests: test files that reach both A's and B's changed files through
-  in-repo imports at BASE, A or B (rco affected's graph); run them on the
+  in-repo imports at BASE, A or B (the rco tests graph); run them on the
   merged result.
 
 Merge order: B after A when B uses or depends on A's changes or is stacked
@@ -46,14 +49,14 @@ from rco.core import build, canon, diff, gitread, imports, refs
 from rco.core.forest import compute_forest, layers, map_modules
 from rco.core.output import Exit, UsageError, counted
 
-SCHEMA_PLAN = "rco.plan/1"
+SCHEMA_PLAN = "rco.merge-check.order/1"
 LIMITS = (
     "a function body changed under an unchanged contract is not a finding; "
     "it shows only through the shared tests",
     "references the index does not resolve are not seen: calls across languages, "
     "dynamic dispatch, run-time imports, positional constructor arguments",
-    "files changed on both sides may still merge cleanly; files changed on one side "
-    "only may still conflict in behavior",
+    "text conflicts are git merge-tree's; files changed on one side only may still "
+    "conflict in behavior",
     "a clean pair is no proof the merged result works: run the listed tests on it",
 )
 
@@ -80,6 +83,7 @@ class Pair:
     module_deps: tuple[tuple[str, str], ...]   # (B module, A module it depends on)
     tests: tuple[str, ...]
     contains: bool = False                     # B's history already has all of A (stacked)
+    conflicts: tuple[str, ...] = ()            # files git merge-tree leaves conflicted
 
     @property
     def depends(self) -> bool:
@@ -87,12 +91,13 @@ class Pair:
 
     @property
     def clean(self) -> bool:
-        return not (self.overlap or self.depends)
+        return not (self.conflicts or self.depends)
 
 
 @dataclass(frozen=True, slots=True)
 class Plan:
     base: str
+    onto: str | None   # the target each branch's merge-base is taken with; None with --base
     sides: tuple[Side, ...]
     pairs: tuple[Pair, ...]
     order: tuple[tuple[str, ...], ...]   # merge layers, first layer first
@@ -100,7 +105,7 @@ class Plan:
 
     def to_obj(self) -> dict:
         return {
-            "schema": SCHEMA_PLAN, "base": self.base,
+            "schema": SCHEMA_PLAN, "base": self.base, "onto": self.onto,
             "branches": [{"branch": s.branch, "sha": s.sha, "changed": list(s.changed),
                           "modules": list(s.modules), "touched": list(s.touched),
                           "breaking": list(s.breaking), "unseen": list(s.unseen),
@@ -109,7 +114,7 @@ class Plan:
                          for s in self.sides],
             "pairs": [{"first": p.first, "then": p.then, "base": p.base,
                        "clean": p.clean, "contains": p.contains,
-                       "overlap": list(p.overlap),
+                       "overlap": list(p.overlap), "conflicts": list(p.conflicts),
                        "uses": [{"symbol": q, "at": at} for q, at in p.uses],
                        "module_deps": [{"module": b, "depends_on": a} for b, a in p.module_deps],
                        "tests": list(p.tests)}
@@ -119,7 +124,8 @@ class Plan:
         }
 
     def to_markdown(self) -> str:
-        out = [f"# rco plan  (base={self.base[:12]}, plan only: nothing is merged or pushed)", ""]
+        onto = f", onto={self.onto[:12]}" if self.onto else ""
+        out = [f"# rco merge-check --order  (base={self.base[:12]}{onto}, plan only: nothing is merged or pushed)", ""]
         out += ["## Merge order", ""]
         out += [f"{i + 1}. {', '.join(f'`{b}`' for b in layer)}" for i, layer in enumerate(self.order)]
         out += [f"- {n}" for n in self.notes]
@@ -134,13 +140,15 @@ class Plan:
         shown: set[frozenset[str]] = set()  # tests are listed once per unordered pair
         for p in self.pairs:
             two = frozenset((p.first, p.then))
-            if p.clean and (not p.tests or two in shown):
+            if p.clean and not p.overlap and (not p.tests or two in shown):
                 continue
             out += ["", f"## `{p.then}` against `{p.first}`"
                     + (" (clean)" if p.clean else "")
                     + f"  (base={p.base[:12]})"]
             if p.contains:
                 out += ["", f"`{p.then}` is stacked on `{p.first}` (has all its commits)."]
+            if p.conflicts:
+                out += ["", "text conflicts (git merge-tree):"] + [f"- `{f}`" for f in p.conflicts]
             if p.overlap:
                 out += ["", "files changed on both:"] + [f"- `{f}`" for f in p.overlap]
             if p.uses:
@@ -179,11 +187,11 @@ def _hashes(m) -> dict[str, str]:
     return {t.module: canon.tree_hash(t) for t in m.trees}
 
 
-def _side(repo: Path, branch: str, base: str, base_entries) -> _Head:
+def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco merge-check") -> _Head:
     sha = gitread.resolve(repo, branch)
     entries = gitread.ls_tree(repo, sha)
     changed = tuple(diff.changed_paths(base_entries, entries))
-    changes = tuple(c for c in diff.diff(repo, base, sha, progress="rco plan").changes
+    changes = tuple(c for c in diff.diff(repo, base, sha, progress=progress).changes
                     if c.op != "doc")
     bmap = build.build_map(repo, base, list(changed)) if changed else None
     before = _hashes(bmap) if bmap else {}
@@ -207,7 +215,8 @@ def _side(repo: Path, branch: str, base: str, base_entries) -> _Head:
     return _Head(side, entries, sources, owner, deps, _graph(repo, entries))
 
 
-def _pair(repo: Path, a: _Head, b: _Head, base_graph, head_paths_ab, base: str) -> Pair:
+def _pair(repo: Path, a: _Head, b: _Head, base_graph, head_paths_ab, base: str,
+          conflicts: tuple[str, ...] = ()) -> Pair:
     A, B = a.side, b.side
     overlap = tuple(sorted(set(A.changed) & set(B.changed)))
     # a symbol A only added cannot break a use in B: B can name it only by
@@ -229,7 +238,7 @@ def _pair(repo: Path, a: _Head, b: _Head, base_graph, head_paths_ab, base: str) 
     tests = tuple(sorted(set(ta) & set(tb)))
     contains = A.sha != B.sha and gitread.merge_base(repo, A.sha, B.sha) == A.sha
     return Pair(A.branch, B.branch, base, overlap, tuple(sorted(uses, key=_loc_key)),
-                module_deps, tests, contains)
+                module_deps, tests, contains, conflicts)
 
 
 def _loc_key(u: tuple[str, str]) -> tuple[str, str, int]:
@@ -240,7 +249,8 @@ def _loc_key(u: tuple[str, str]) -> tuple[str, str, int]:
 _PY = frozenset(k.value for k in diff._PY_KINDS)
 
 
-def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
+def plan(repo: Path, branches: Sequence[str], base: str | None = None,
+         progress: str = "rco merge-check", onto: str | None = None) -> Plan:
     if len(branches) < 2 or len(set(branches)) != len(branches):
         raise UsageError("plan needs two or more distinct BRANCHes")
     t0 = time.perf_counter()
@@ -250,10 +260,14 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
         for s in shas[1:]:
             common = gitread.merge_base(repo, common, s)
         forced = None
+        target = gitread.resolve(repo, onto or gitread.default_branch(repo))
+        bases = [gitread.merge_base(repo, target, s) for s in shas]
     else:
         common = gitread.resolve(repo, base)
         forced = common
-    # overview sides stay against the common base (or --base)
+        target = None
+        bases = [forced] * len(shas)
+    # each branch's change set comes from its merge-base with the target (or --base)
     cache: dict[tuple[str, str], _Head] = {}
     trees: dict[str, tuple[gitread.Entry, ...]] = {}
     graphs: dict[str, Mapping[str, tuple[str, ...]]] = {}
@@ -271,20 +285,22 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
     def head(branch: str, base_sha: str) -> _Head:
         key = (branch, base_sha)
         if key not in cache:
-            cache[key] = _side(repo, branch, base_sha, entries_at(base_sha))
+            cache[key] = _side(repo, branch, base_sha, entries_at(base_sha), progress)
         return cache[key]
 
-    heads = [head(b, common) for b in branches]
-    base_graph = graph_at(common, entries_at(common))
+    heads = [head(b, bases[i]) for i, b in enumerate(branches)]
     pairs = []
+    text: dict[frozenset[int], tuple[str, ...]] = {}   # git's verdict, once per unordered pair
     for i, a in enumerate(heads):
         for j, b in enumerate(heads):
             if i == j:
                 continue
             pb = forced if forced is not None else gitread.merge_base(repo, shas[i], shas[j])
-            aa, bb = head(a.side.branch, pb), head(b.side.branch, pb)
-            paths = sorted({e.path for e in aa.entries} | {e.path for e in bb.entries})
-            pairs.append(_pair(repo, aa, bb, graph_at(pb, entries_at(pb)), paths, pb))
+            paths = sorted({e.path for e in a.entries} | {e.path for e in b.entries})
+            key = frozenset((i, j))
+            if key not in text:
+                text[key] = gitread.merge_conflicts(repo, shas[i], shas[j])
+            pairs.append(_pair(repo, a, b, graph_at(pb, entries_at(pb)), paths, pb, text[key]))
     names = [h.side.branch for h in heads]
     edges = {n: tuple(sorted({p.first for p in pairs if p.then == n and p.depends})) for n in names}
     layer, cycles = layers(names, edges)
@@ -292,7 +308,7 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None) -> Plan:
                   for i in range(max(layer.values()) + 1))
     notes = tuple(c.replace("cycle:", "cycle (each uses the other; merge together or split):")
                   for c in cycles)
-    print(f"rco plan: {len(names)} branches, "
+    print(f"{progress}: {len(names)} branches, "
           f"{sum(not p.clean for p in pairs)} pairs with findings "
           f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
-    return Plan(common, tuple(h.side for h in heads), tuple(pairs), order, notes)
+    return Plan(common, target, tuple(h.side for h in heads), tuple(pairs), order, notes)

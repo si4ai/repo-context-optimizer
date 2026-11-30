@@ -36,10 +36,9 @@ def test_commands_doc_names_landed_diff_and_output_contract():
     text = (Path(__file__).resolve().parents[1] / "docs" / "commands.md").read_text(encoding="utf-8")
     assert "Nothing below is implemented yet" not in text
     shipped = text.split("# Commands", 1)[1].split("\n## ", 1)[0]
-    assert "rco diff" in shipped and "have landed" in shipped
     assert "output contract" in shipped.lower()
-    assert "rco pack" in shipped and "rco update" in shipped and "have landed" in shipped
-    assert "rco triage" in shipped and "rco notice" in shipped and "have landed" in shipped
+    for name in ("map", "tree", "forest", "diff", "tests", "merge-check", "baseline", "verify", "init"):
+        assert f"`rco {name}`" in shipped, name
     assert "not implemented yet" not in shipped
 
 

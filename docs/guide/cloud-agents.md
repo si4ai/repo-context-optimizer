@@ -2,7 +2,7 @@
 
 A cloud agent starts from a fresh checkout every time: no `.rco/` store, no
 installed tools, and only the files you committed. This guide says what to
-commit so that such an agent can run `rco pack --for FILE...` before it reads
+commit so that such an agent can run `rco map --for FILE...` before it reads
 code.
 
 **Measured benefit: unmeasured.** Nothing here claims a saving. The method
@@ -30,12 +30,14 @@ release changes it, rerun `rco init --agents` and the block is replaced
 
 ```markdown
 <!-- rco:begin (rco init --agents) -->
-## rco: read the pack before the code
-- Run `rco update` once per checkout.
-- Before you read code, run `rco pack --for FILE...` for the files you will touch.
-- Read the pack first; open a raw file only when the pack does not answer.
-- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
-- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
+## rco: look up the map before the code
+- Run `rco map --preload` once per checkout.
+- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
+- The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
+- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
+- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 <!-- rco:end -->
 ```
 
@@ -58,21 +60,21 @@ Devin injects the first 16 KiB. `rco init --agents` warns when a file is over
 The install line is the same everywhere:
 
 ```sh
-pip install repo-context-optimizer==0.1.8 && rco update
+pip install repo-context-optimizer==0.1.9 && rco map --preload
 ```
 
-`rco update` builds the store at `.rco/rco.db`, which is local to the
+`rco map --preload` builds the store at `.rco/rco.db`, which is local to the
 checkout and never committed. rco adds `.rco/` to `.git/info/exclude`, so
 nothing needs to go in `.gitignore`.
 
 ### Cursor
 
 Cursor runs `install` once per Build, in the background, and it must be
-idempotent; `pip install` and `rco update` both are. Commit
+idempotent; `pip install` and `rco map --preload` both are. Commit
 [`examples/cursor-environment.json`](examples/cursor-environment.json):
 
 ```json
-{"install":"pip install repo-context-optimizer==0.1.8 && rco update"}
+{"install":"pip install repo-context-optimizer==0.1.9 && rco map --preload"}
 ```
 
 Cursor reads `.cursor/environment.json` only when no saved environment
@@ -82,9 +84,9 @@ overrides it, and not on self-hosted machines. The file takes `install`,
 ## Freshness
 
 An agent that starts from a Build may hold a store older than the commit it
-checked out. The pack's second line says whether it is `current`, how many
-commits behind it is, and which files changed since; the block tells the
-agent to run `rco update` and read those files directly.
+checked out. The map's `built` fields say how many commits behind HEAD it
+is (`behind`) and which files changed since (`differs`); the block tells the
+agent to run `rco map --preload` and read those files directly.
 
 ## Not covered
 

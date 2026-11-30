@@ -5,7 +5,7 @@ import tomllib
 from typing import Mapping, Sequence
 
 from rco.core.modules import dir_of
-from rco.lang.python.extract import module_name
+from rco.core.module_name import module_name
 
 PYPROJECT = "pyproject.toml"
 

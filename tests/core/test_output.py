@@ -109,21 +109,19 @@ def test_cli_exit_0_and_out_matches_stdout(tmp_path, capsysbinary):
     assert out.read_bytes() == stdout
     assert json.loads(stdout)["sha"] == sha
     assert cli.main(["tree", sha, "--repo", str(repo)]) == 0
+    assert capsysbinary.readouterr().out == stdout  # card 1394: JSON is the default
+    assert cli.main(["tree", sha, "--repo", str(repo), "--format", "markdown"]) == 0
     assert capsysbinary.readouterr().out.startswith(b"# rco tree")
 
 
 def test_cli_exit_1_on_findings_stdout_report_only(tmp_path, capsysbinary):
     repo, sha = _repo(tmp_path)
-    mp = tmp_path / "m.json"
-    cli.main(["tree", sha, "--repo", str(repo), "--format", "json", "--out", str(mp)])
-    obj = json.loads(mp.read_text())
-    obj["modules"][0]["module_hash"] = "sha256:" + "0" * 64
-    mp.write_text(json.dumps(obj))
+    newer = fixture.commit(repo, {"pkg/core.py": "def run(argv: list[str], x: int) -> int:\n    return 0\n"})
     capsysbinary.readouterr()
-    assert cli.main(["check", str(mp), "--repo", str(repo), "--format", "json"]) == Exit.FINDINGS
+    assert cli.main(["diff", sha, newer, "--repo", str(repo), "--format", "json"]) == Exit.FINDINGS
     cap = capsysbinary.readouterr()
-    assert json.loads(cap.out)["schema"] == "rco.check/1"     # stdout is only the report
-    assert b"findings in" in cap.err                          # the timing is on stderr
+    assert json.loads(cap.out)["schema"] == "rco.diff/1"      # stdout is only the report
+    assert cap.err.startswith(b"rco diff:") and b" in " in cap.err  # the timing is on stderr
 
 
 @pytest.mark.parametrize("argv", [

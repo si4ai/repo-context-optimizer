@@ -1,0 +1,3 @@
+EV reader starts map at sha3
+EV merge sha1, job 0->1 queued
+EV clear (split): Trees deleted

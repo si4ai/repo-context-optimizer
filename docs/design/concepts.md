@@ -6,7 +6,7 @@ flowchart LR
     M -->|parse, no LLM| T[Trees<br/>micro-contracts]
     T -->|import graph| F[Forest<br/>macro architecture]
     F -.->|optional, lazy| P[Forest prose]
-    T --> K[rco pack]
+    T --> K[rco map]
     F --> K
     P -.-> K
 ```
@@ -40,7 +40,7 @@ A Tree is a deterministic contract extracted from a module. It is never written 
 - **Code contracts:** language-native skeletons with function and method bodies stripped, via Python's `ast` module and bundled deterministic scanners for JavaScript and TypeScript, Go, Rust, Java, C#, Kotlin, PHP, Ruby, CSS, Swift, shell, and PowerShell (no tree-sitter or other dependency). Public classes and functions, signatures, type hints, the first docstring or comment line, constants, and `__all__` (or the language's equivalent: JS/TS exports, Go capitalized names, Rust `pub`, Java `public` and `protected`, C# `public`, `protected` and `protected internal`, Kotlin not `private` and not `internal`, PHP not `private`, Swift `open`, `public` and `package`).
 - **Non-code contracts,** which often matter more across a repo than signatures alone: CLI commands and flags, SQL schema tables and columns, HTTP routes, and message or event shapes.
 
-Output is canonical (sorted JSON, no line numbers), so identical input always yields byte-identical output. The Tree hash is the sha256 of that JSON.
+Output is canonical (sorted JSON), so identical input always yields byte-identical output. Nodes may include `line_begin` / `line_end`; the Tree hash is the sha256 of that JSON minus `module_hash` and those line ranges, so a body-only edit does not move TreeHash.
 
 ## Forest (macro architecture)
 

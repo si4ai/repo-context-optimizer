@@ -1,7 +1,7 @@
 """card 1359: without-rco counts importers of a changed public signature."""
 from rco.core import fixture
 from rco.measure import metrics
-from rco.measure.meter import (call_site_in_pack, call_sites, changed_names, interface_changed,
+from rco.measure.meter import (call_site_in_map, call_sites, changed_names, interface_changed,
                                merge_graphs, public_contract, read_set)
 
 
@@ -76,7 +76,7 @@ def test_measure_adds_importer_tokens_to_without_only():
     graph = {"pkg/use.py": ("pkg/lib.py",), "pkg/lib.py": ()}
     blobs = {"pkg/lib.py": LIB_SIG.encode(), "pkg/use.py": USE.encode()}
     base = {"pkg/lib.py": LIB_V1.encode(), "pkg/use.py": USE.encode()}
-    pack = "pack-text"
+    pack = '{"notes": [], "trees": []}'
     got = metrics.measure(changed, graph, blobs, pack, metrics.estimate,
                           base_blobs=base)
     assert got["without_rco"]["files"] == 2
@@ -99,16 +99,22 @@ def test_measure_adds_importer_tokens_to_without_only():
 def test_call_sites_and_pack_coverage():
     text = "from pkg.lib import add\n\n\ndef run() -> int:\n    return add(1, 2)\n"
     assert call_sites(text, ["add", "run", "missing"]) == ("add", "run")
-    # pack must mention both the importer and the name
-    pack = "pkg/use.py calls add with a new argument"
-    assert call_site_in_pack(pack, "pkg/use.py", "add")
-    assert not call_site_in_pack("add only", "pkg/use.py", "add")
-    assert not call_site_in_pack("pkg/use.py only", "pkg/use.py", "add")
+    # card 1388: read from the map JSON object, not matched in text
+    m = {"calls": [{"path": "pkg/use.py", "line": 3, "name": "add", "text": "add(1)"}]}
+    assert call_site_in_map(m, "pkg/use.py", "add")
+    assert not call_site_in_map({"calls": [{"path": "pkg/x.py", "name": "add"}]},
+                                 "pkg/use.py", "add")
+    assert not call_site_in_map({"calls": [{"path": "pkg/use.py", "name": "sub"}]},
+                                 "pkg/use.py", "add")
+    tree = {"trees": [{"nodes": [{"kind": "pymodule", "name": "pkg.use", "path": "pkg/use.py",
+                                  "children": [{"kind": "function", "name": "add"}]}]}]}
+    assert not call_site_in_map(tree, "pkg/use.py", "add")  # children carry no path
+    assert not call_site_in_map(None, "pkg/use.py", "add")
     names = changed_names("pkg/lib.py", LIB_V1.encode(), LIB_SIG.encode())
     assert "add" in names
 
 
-def test_measure_and_replay_agree_on_a_signature_change(tmp_path):
+def test_measure_counts_a_signature_change(tmp_path):
     repo, _base = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/lib.py": LIB_V1,
@@ -119,18 +125,8 @@ def test_measure_and_replay_agree_on_a_signature_change(tmp_path):
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
     name, count = metrics.counter()
-    from rco.measure import replay as replay_mod
-    # card 1360: replay's pack compares with the commit's parent, so measure gets that pack
-    pack_text = replay_mod.pack_text_at(repo, head, ["pkg/lib.py"], 12000, base=parent)
-    doc = metrics.write_metrics(repo, parent, head, 1, pack_text, 12000, count, name)
-    recs = replay_mod.replay(repo, last=1, budget=12000, max_files=200,
-                             count=count, tokenizer=name)
-    one = recs.to_obj()["commits"][0]
-    assert one["sha"] == head
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["with_rco"]["tokens"] == one["with"]["tokens"]
+    from rco.core.pack import map_json, pack
+    map_text = map_json(pack(repo, head, ["pkg/lib.py"], as_if_head=True, base=parent)).decode()
+    doc = metrics.write_metrics(repo, parent, head, 1, map_text, count, name)
     assert doc["without_rco"]["importer_files"] == 1
-    assert one["without"]["importer_files"] == 1
-    assert one["coverage"]["importers"] == 1
-    assert one["coverage"]["call_sites"] >= 1
-    assert one["coverage"]["call_sites_in_pack"] >= 0
+    assert doc["without_rco"]["tokens"] > 0

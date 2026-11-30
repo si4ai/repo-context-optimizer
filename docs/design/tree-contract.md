@@ -12,7 +12,7 @@ calls and zero network, and needs only the standard library plus git. The
 same SHA in always gives the same bytes out.
 
 Out of scope for Phase 1: the store (SQLite under `.rco/`), the pointer,
-`rco update`, the Forest, import edges, `rco pack`, and `rco triage`.
+`rco map --preload`, the Forest, import edges, `rco map`, and `rco merge-check`.
 Phase 1 computes every result on the fly from git.
 
 ## 1. Module layout
@@ -99,6 +99,8 @@ class Node:
     doc: str = ""             # first docstring or comment line; informational, redacted
     attrs: tuple[tuple[str, str], ...] = ()   # shape extras, sorted by key, unique keys
     children: tuple[Node, ...] = ()           # sorted with node_sort_key
+    line_begin: int | None = None             # 1-based start; omitted from TreeHash
+    line_end: int | None = None               # inclusive end; omitted from TreeHash
 
 @dataclass(frozen=True, slots=True)
 class SourceFile:
@@ -126,9 +128,11 @@ class Map:
     notes: tuple[str, ...] = ()   # e.g. "skipped submodule vendor/x"; sorted
 ```
 
-No node carries line numbers, timestamps or absolute paths. Line numbers
-belong to the caller index of `rco diff` (step 6), which is not part of any
-Tree.
+Nodes may carry `line_begin` / `line_end` (1-based, inclusive) so an agent
+can open only that range (card 1392). They are omitted from TreeHash, so a
+body-only edit still keeps the same TreeHash. Nodes still carry no
+timestamps or absolute paths. The caller index of `rco diff` (step 6) is
+separate and is not part of any Tree.
 
 ### Ordering
 
@@ -180,7 +184,7 @@ def canonical_json(obj) -> bytes:
                       ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 def sha256_tag(b: bytes) -> str:      # "sha256:" + hexdigest
-def tree_hash(t: Tree) -> str:        # sha256_tag(canonical_json(tree_to_obj(t) minus "module_hash"))
+def tree_hash(t: Tree) -> str:        # sha256 of tree_to_obj minus module_hash and line ranges
 def module_hash(module: Module, blobs: dict[str, str],
                 extractors: tuple[tuple[str, str], ...]) -> str:
     return sha256_tag(canonical_json({
@@ -189,8 +193,9 @@ def module_hash(module: Module, blobs: dict[str, str],
         "extractors": [list(e) for e in extractors]}))
 ```
 
-TreeHash leaves out `module_hash`, so an edit to a function body moves
-ModuleHash but not TreeHash; only a contract change moves TreeHash.
+TreeHash leaves out `module_hash` and `line_begin` / `line_end`, so an
+edit to a function body moves ModuleHash (and may move the line range)
+but not TreeHash; only a contract change moves TreeHash.
 
 In JSON, `attrs` becomes an object and `extractors` a list of
 `[name, version]` pairs. The commit SHA appears only in the Map, never in
@@ -283,7 +288,9 @@ Rules every extractor follows. Tests enforce them:
    Several extractors can claim the same file (`.py` is claimed by
    python, routes and cli). Their nodes are concatenated, and duplicate
    FILE error nodes collapse into one.
-3. **No line numbers and no positions** anywhere in a Node.
+3. **Line ranges are optional on a Node** (`line_begin` / `line_end`,
+   from the language's source positions; Python uses `ast.lineno` /
+   `end_lineno`). They are informational and are omitted from TreeHash.
 4. **Top-level nodes set `path`; children leave it as `""`.**
 5. Strings come out raw. `build.py` applies `redact.redact_node`
    centrally, after extraction and before hashing. Extractors never redact.
@@ -389,8 +396,6 @@ Phase 1 commands:
 | Command | Report | Exit 1 when |
 |---|---|---|
 | `rco tree [SHA] [--for PATHS...]` | the Map (`rco.map/1`) | never |
-| `rco check MAP or FOREST [SHA]` | `rco.check/1` | any finding |
-| `rco check --selftest` | planted-drift result (`rco.selftest/2`) | any planted drift missed |
 | `rco diff [BASE] [HEAD]` | `rco.diff/1` | any added, removed or changed shape |
 
 `SHA` defaults to `HEAD`. `rco diff` defaults follow the README:
@@ -413,7 +418,7 @@ compares the result with the given map. `extra` means the map claims a node
 the code does not have. `missing` means the code has a node the map lacks.
 `changed` means the key is the same but the shape differs. `stale` means
 the module hash or the SHA does not match. When the file is an
-`rco.forest/1`, `rco check` compares that Forest's edges with the Forest
+`rco.forest/1`, the checker (the `rco check` command was removed in 0.1.9, card 1398) compares that Forest's edges with the Forest
 computed from the code (`rco forest`) and reports `edge` findings. Findings are sorted by
 `(path, key, status)`. The self-test builds the map from
 `fixture.DRIFT_FILES` (a wheel-safe in-memory fixture in `src/rco/core/fixture.py`) and plants these errors: remove a flag, rename a
@@ -479,8 +484,8 @@ the PR says why.
 - Change a signature and see a different TreeHash.
 - Run the same contract at two different commit SHAs and get identical
   TreeHash and ModuleHash.
-- Check that no key or value in a Map holds a line number. The test pattern
-  `"line"` must not appear in any node key.
+- Python nodes in a Map carry `line_begin` / `line_end`. No other key
+  contains `"line"`. TreeHash still ignores those fields.
 
 ## Amendments after the freeze
 
@@ -674,13 +679,16 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
   commit object that `gitread.snapshot` writes for the index or the
   working tree, with fixed author, committer and dates; BASE defaults to
   HEAD. Readers still see only git objects (section 5).
-- Applied: `rco affected [BASE] [HEAD] [--staged|--worktree] [--ignore
+- Applied: `rco tests [BASE] [HEAD] [--staged|--worktree] [--ignore
   GLOB] [--list]` reports `rco.affected/1` (`base`, `head`, `changed`,
   `files`, `tests`, `run_all`, `reasons`) and always exits 0.
 - Applied (card 1235 step 1): `rco.affected/1` adds `select` (`all`,
   `tests` or `none`), `by_path` (changed path to the code files that name
   its file name) and `docs` (changed docs no code file names, which select
   nothing). Test config and infra set `run_all` even when they are code.
+- Applied (card 1410): `rco tests` adds `nodes`, `whole` and `scans`
+  (changed path to the Python files that walk or glob its directory). A
+  comment, a docstring or a fixture tree a file writes does not name a file.
 - Applied: `rco init` reports `rco.init/1` (`steps`: `path`, `action` in
   wrote, kept, removed or absent, `detail`) and always exits 0. It never
   overwrites a file; `--remove-hooks` deletes only a hook carrying rco's
@@ -688,10 +696,18 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
 
 Applied in 0.1.2 (check against real outputs):
 
-- Applied: `rco live [SHA] [--schema FILE] [--openapi FILE] [--help-text
+- Applied: `rco verify [SHA] [--schema FILE] [--openapi FILE] [--help-text
   CMD=FILE]` reports `rco.live/1` (`sha`, `sources`, `findings` with
   status `missing` or `extra`), exit 1 on any finding. It compares
   captured outputs and never runs repo code: a schema dump parsed by the
   SQL extractor (tables, views, column names), OpenAPI or Swagger JSON
   paths and methods (path parameters normalized), and a `--help` text's
   long flags for one COMMAND node.
+
+Applied in card 1392 (modules are nodes; line ranges):
+
+- Applied: `Node` gains optional `line_begin` / `line_end` (1-based,
+  inclusive). The Python extractor (version 2) fills them from `ast`
+  `lineno` / `end_lineno`. Schema stays `rco.tree/1`; the keys are
+  omitted when unset. TreeHash leaves them out, so a body-only edit
+  still keeps the same TreeHash. Other extractors may add ranges later.

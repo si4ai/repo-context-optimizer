@@ -31,15 +31,15 @@ def test_pack_is_byte_identical_at_1_and_4_workers(tmp_path, monkeypatch):
     repo, sha = fixture.make_repo(tmp_path / "r", files)
     monkeypatch.setenv("RCO_WORKERS", "1")
     monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "p1.db"))
-    a = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], budget=4000,
+    a = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], 
                                     fit_to_imports=False))
     monkeypatch.setenv("RCO_WORKERS", "4")
     monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "p4.db"))
-    b = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], budget=4000,
+    b = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], 
                                     fit_to_imports=False))
     assert a == b
     # warm, same store, still identical
-    c = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], budget=4000,
+    c = pack.pack_markdown(pack.pack(repo, sha, for_paths=["m00/a.py"], 
                                     fit_to_imports=False))
     assert a == c
 
@@ -54,6 +54,6 @@ def test_a_bad_rco_workers_is_a_usage_error(tmp_path, monkeypatch, capsys):
             coord.worker_count(50)
     repo, sha = fixture.make_repo(tmp_path / "r", {"a.py": "def f():\n    return 1\n"})
     monkeypatch.setenv("RCO_WORKERS", "abc")
-    assert cli.main(["pack", sha, "--repo", str(repo)]) == int(Exit.USAGE)
+    assert cli.main(["map", sha, "--repo", str(repo)]) == int(Exit.USAGE)
     err = capsys.readouterr().err
     assert "RCO_WORKERS" in err and "internal error" not in err

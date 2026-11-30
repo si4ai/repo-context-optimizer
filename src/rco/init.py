@@ -4,16 +4,27 @@ Writes, only where nothing is there yet:
 
 - `rco.toml`: every setting, commented out, so it changes nothing until edited.
 - `.github/workflows/rco.yml`: on a pull request, a job summary with
-  `rco diff`, `rco affected`, (when pins/ exists) `rco drift`, and the
-  cross-PR notice (`python -m rco.notice_report`, which ships in the
-  wheel); on a push to the default branch, `rco update` with the store
-  cached across runs. It fails only on exit 2 or 3, never on findings.
-  With `--metrics`, the pull-request job also packs the changed files,
-  writes rco-metrics.json, and uploads the rco-report artifact.
-- `--hooks`: a post-merge hook that runs `rco update --name <branch>` in
-  the background after every pull or merge, and always exits 0.
+  `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
+  into the same base (listed with `gh api`, fetched as pr/N); on a push to
+  the default branch, `rco map --preload` with the store cached across
+  runs. It fails only on exit 2 or 3, never on findings.
+  With `--metrics`, the pull-request job also writes rco-metrics.json
+  from `rco baseline --pr` and uploads the rco-report artifact.
+- `--ci-tests`: `.github/workflows/rco-tests.yml`, a pytest job for pull
+  requests, the merge queue and pushes to the default branch. It runs only
+  the tests `rco tests` selects, and never reruns tests on a tree that
+  already passed (`rco tests --passed`, rco.ci.passed): after the tests
+  pass it saves `rco tests --record` as an artifact name, and each run
+  reads the records of earlier green runs on its own sha, its first
+  parent, the PR head (from the queue ref) and the PRs that a pushed
+  commit came from. It works the same for squash, rebase and merge
+  commits, with or without a merge queue.
+- `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
+  the background after every pull or merge, and always exits 0. An existing
+  hook rco wrote (it carries HOOK_MARK) with the old update run line
+  gets that one line rewritten; any other hook is left alone.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
-  agent instruction file, telling an agent to run `rco pack --for` before it
+  agent instruction file, telling an agent to run `rco map --for` before it
   reads code. AGENTS.md is created if missing; CLAUDE.md, GEMINI.md and
   .github/copilot-instructions.md get the block only if they exist. This is
   the one place init edits a file that exists: only between the markers,
@@ -43,18 +54,21 @@ from rco.core.output import Exit, UsageError, write_atomic
 SCHEMA_INIT = "rco.init/1"
 HOOK_MARK = "# rco: post-merge hook (rco init --hooks)"
 WORKFLOW = ".github/workflows/rco.yml"
+TESTS_WORKFLOW = ".github/workflows/rco-tests.yml"
 CONFIG = "rco.toml"
 
 AGENT_BEGIN = "<!-- rco:begin (rco init --agents) -->"
 AGENT_END = "<!-- rco:end -->"
 # No version in the block, so it stays byte-stable across rco releases.
 AGENT_BLOCK = """\
-## rco: read the pack before the code
-- Run `rco update` once per checkout.
-- Before you read code, run `rco pack --for FILE...` for the files you will touch.
-- Read the pack first; open a raw file only when the pack does not answer.
-- If the pack's second line does not say `current`, run `rco update` and pack again; read any file on its `changed since this pack` line directly. If it says `working tree included`, the pack already has those uncommitted edits.
-- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files.
+## rco: look up the map before the code
+- Run `rco map --preload` once per checkout.
+- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
+- The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
+- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
+- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 """
 AGENTS_FILE = "AGENTS.md"
 CLAUDE_IMPORT = "@AGENTS.md\n"  # an agent that reads CLAUDE.md skips AGENTS.md
@@ -73,7 +87,7 @@ CONFIG_TEXT = """\
 # [store]
 # path = ".rco/rco.db"          # sqlite, relative to the working tree top
 
-# [affected]
+# [tests]
 # ignore = ["docs/**"]          # changed paths no test reads
 
 # Modules (read from git at each commit). The first matching rule wins;
@@ -89,7 +103,7 @@ HOOK_TEXT = f"""\
 # Keeps the local rco store current after a pull or merge. Never blocks git.
 command -v rco >/dev/null 2>&1 || exit 0
 branch=$(git symbolic-ref --short -q HEAD) || exit 0
-(rco update --name "$branch" >/dev/null 2>&1 &)
+(rco map --preload --name "$branch" >/dev/null 2>&1 &)
 exit 0
 """
 
@@ -104,26 +118,14 @@ def _metrics_steps() -> str:
       - name: Token metrics
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         env:
+          GH_TOKEN: ${{{{ github.token }}}}
           PR_NUMBER: ${{{{ github.event.pull_request.number }}}}
           PR_BASE: ${{{{ github.event.pull_request.base.sha }}}}
           PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
         run: |
           set -u
           mkdir -p rco-report
-          base=$(git merge-base "$PR_BASE" "$PR_HEAD")
-          git diff --name-only -z --no-renames "$base" "$PR_HEAD" --diff-filter=d > rco-report/changed.z
-          if [ -s rco-report/changed.z ]; then
-            # Exit 1 is findings (stale prose), not an error; xargs would fold it
-            # into 123. An over-budget pack exits 0; rco metrics measure reports it.
-            mapfile -d '' changed < rco-report/changed.z
-            code=0
-            rco pack "$PR_HEAD" --out rco-report/pack.md --for "${{changed[@]}}" || code=$?
-            if [ "$code" -gt 1 ]; then exit "$code"; fi
-          else
-            : > rco-report/pack.md
-          fi
-          rco metrics measure --base "$base" --head "$PR_HEAD" --pr "$PR_NUMBER" --pack rco-report/pack.md --out rco-report/rco-metrics.json --format json
-          rco metrics check rco-report/rco-metrics.json
+          rco baseline --pr "$PR_NUMBER" --out rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         with:
@@ -190,18 +192,146 @@ jobs:
             "$@" >> "$GITHUB_STEP_SUMMARY" || code=$?
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }}
-          run rco diff "$base" "$PR_HEAD"
-          run rco affected "$base" "$PR_HEAD"
-          if [ -d pins ]; then run rco drift pins --at "$PR_HEAD"; fi
-          # cross-PR notice: other open PRs into the same base that use a
-          # contract this PR changes. It writes its own summary section.
-          code=0
-          python -m rco.notice_report || code=$?
-          if [ "$code" -ge 2 ]; then worst=$code; fi
+          run rco diff "$base" "$PR_HEAD" --format markdown
+          run rco tests "$base" "$PR_HEAD" --format markdown
+          # the other open PRs into the same base, fetched as pr/N: text
+          # conflicts onto the base and the contracts of this PR they use.
+          # A failed listing or fetch is exit 3, never a quiet repo.
+          pick='.[] | select(.base.ref == env.PR_BASE_REF) | .number'
+          pulls=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "$pick") || {{
+            echo "rco: listing open PRs failed" >&2; exit 3; }}
+          refs=""
+          for n in $pulls; do
+            [ "$n" = "$PR_NUMBER" ] && continue
+            git fetch -q --no-tags origin "+refs/pull/$n/head:refs/remotes/pr/$n" || {{
+              echo "rco: fetching PR $n failed" >&2; exit 3; }}
+            refs="$refs pr/$n"
+          done
+          if [ -n "$refs" ]; then
+            # shellcheck disable=SC2086 # one ref per word
+            run rco merge-check $refs --onto "$PR_BASE" --base "$base" --head "$PR_HEAD" --format markdown
+          else
+            echo "no other open PRs into $PR_BASE_REF: no merge-check." >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit "$worst"
 {metrics_steps}      - name: Update the store
         if: github.event_name == 'push'
-        run: rco update --name "${{{{ github.ref_name }}}}"
+        run: rco map --preload --name "${{{{ github.ref_name }}}}"
+"""
+
+
+def tests_workflow_text(default_branch: str) -> str:
+    """The CI test job `rco init --ci-tests` writes (docs/guide/adopting-rco.md)."""
+    return rf"""# Written by rco init --ci-tests (rco {__version__}). Runs only the tests
+# `rco tests` selects, and never reruns tests on a tree that already passed:
+# same tree => no tests; changed since a green tree => only the tests for
+# that diff; no green record found => the usual selection. Keyed on the git
+# tree, so squash, rebase and merge commits, a merge queue, and the push
+# after a merge all work. Replace the pytest line for another runner.
+name: rco-tests
+
+"on":
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - {default_branch}
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: {_CHECKOUT}
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: {_PYTHON}
+        with:
+          python-version: "3.12"
+      - name: Install rco, pytest and the project
+        run: |
+          pip install "repo-context-optimizer=={__version__}" pytest
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ] || [ -f setup.py ]; then pip install -e .; fi
+      - name: Find trees already tested green
+        id: passed
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+          EVENT_NAME: ${{{{ github.event_name }}}}
+          PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
+          MQ_HEAD_REF: ${{{{ github.event.merge_group.head_ref }}}}
+        run: |
+          set -u
+          # candidates: this sha (a rerun, or the queue commit that became
+          # this push), its first parent, the PR head, the PRs a pushed
+          # commit came from. Any failure only means fewer records.
+          heads="$(git rev-parse HEAD) $(git rev-parse -q --verify HEAD^1 || true)"
+          case "$EVENT_NAME" in
+            pull_request) heads="$heads $PR_HEAD" ;;
+            merge_group)
+              # the PR head: the queue commit's second parent (merge method),
+              # or the PR number in gh-readonly-queue/<base>/pr-<n>-<base sha>
+              heads="$heads $(git rev-parse -q --verify HEAD^2 || true)"
+              pr=$(printf '%s\n' "$MQ_HEAD_REF" | sed -n 's|.*/pr-\([0-9][0-9]*\)-[0-9a-f]*$|\1|p')
+              if [ -n "$pr" ]; then
+                heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha 2>/dev/null || true)"
+              fi ;;
+            push) heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+                    --jq '.[].head.sha' 2>/dev/null || true)" ;;
+          esac
+          records=""
+          for h in $(printf '%s\n' $heads | sort -u); do
+            git fetch -q --no-tags origin "$h" 2>/dev/null || true
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/rco-tests.yml/runs?head_sha=$h&status=success&per_page=5" \
+              --jq '.workflow_runs[].id' 2>/dev/null) || continue
+            for id in $ids; do
+              records="$records $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" \
+                --jq '.artifacts[] | select(.expired | not) | .name | select(startswith("rco-passed-"))' \
+                2>/dev/null | tr '\n' ' ')"
+            done
+          done
+          echo "records=$records" >> "$GITHUB_OUTPUT"
+          echo "green records: ${{records:-none}}"
+      - name: Run the tests rco tests selects
+        env:
+          EVENT_NAME: ${{{{ github.event_name }}}}
+          PUSH_BEFORE: ${{{{ github.event.before }}}}
+          MQ_BASE: ${{{{ github.event.merge_group.base_sha }}}}
+          RECORDS: ${{{{ steps.passed.outputs.records }}}}
+        run: |
+          set -eu
+          base=$(git rev-parse -q --verify HEAD^1 || true)
+          case "$EVENT_NAME" in
+            merge_group) base="$MQ_BASE" ;;
+            push) if git cat-file -e "$PUSH_BEFORE^{{commit}}" 2>/dev/null; then base="$PUSH_BEFORE"; fi ;;
+          esac
+          if [ -z "$base" ]; then python -m pytest; exit; fi  # a root commit: every test
+          set -- tests "$base" HEAD
+          for r in $RECORDS; do set -- "$@" --passed "$r"; done
+          rco "$@" --format markdown >> "$GITHUB_STEP_SUMMARY"
+          selected=$(rco "$@" --list)
+          if [ -z "$(printf '%s' "$selected" | tr -d '[:space:]')" ]; then
+            echo "rco tests: no tests to run"
+          else
+            # shellcheck disable=SC2086 # one test node per word
+            python -m pytest $selected
+          fi
+      - name: Record the tree that passed
+        id: record
+        run: |
+          echo "name=$(rco tests --record --format markdown)" >> "$GITHUB_OUTPUT"
+          rco tests --record --format markdown > "$RUNNER_TEMP/rco-passed.txt"
+      - uses: {_UPLOAD}
+        with:
+          name: ${{{{ steps.record.outputs.name }}}}
+          path: ${{{{ runner.temp }}}}/rco-passed.txt
+          retention-days: 30
 """
 
 
@@ -326,8 +456,26 @@ def _size_warning(top: Path, step: Step) -> Step:
     return Step(step.path, step.action, f"{step.detail}; {warn}" if step.detail else warn)
 
 
+# the run line an older `rco init --hooks` wrote (before card 1403), and its current form
+_OLD_HOOK_RUN = '(rco update --name "$branch" >/dev/null 2>&1 &)'
+_HOOK_RUN = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
+
+
+def _refresh_hook(hook: Path, rel: str) -> Step:
+    """An existing post-merge hook. Only rco's own hook (it carries HOOK_MARK) is changed, and
+    only its old run line: the update command an older init ran is gone, so that line would
+    do nothing."""
+    text = hook.read_text(encoding="utf-8", errors="replace")
+    if HOOK_MARK not in text:
+        return Step(rel, "kept", "another post-merge hook exists; add `rco map --preload` to it by hand")
+    if _OLD_HOOK_RUN not in text:
+        return Step(rel, "kept", "already rco's")
+    hook.write_bytes(hook.read_bytes().replace(_OLD_HOOK_RUN.encode(), _HOOK_RUN.encode()))
+    return Step(rel, "updated", "rco's hook now runs `rco map --preload`")
+
+
 def cursor_install_line() -> str:
-    return f"pip install repo-context-optimizer=={__version__} && rco update"
+    return f"pip install repo-context-optimizer=={__version__} && rco map --preload"
 
 
 def _agent_steps(top: Path) -> list[Step]:
@@ -364,7 +512,7 @@ def _rel(p: Path, top: Path) -> str:
 
 def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
          remove_hooks: bool = False, metrics: bool = False,
-         agents: bool = False) -> InitReport:
+         agents: bool = False, ci_tests: bool = False) -> InitReport:
     top = worktree_top(repo)
     steps: list[Step] = []
     if config:
@@ -375,12 +523,16 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
         except UsageError:
             branch = "main"
         steps.append(_write_new(top, WORKFLOW, workflow_text(branch, metrics=metrics)))
+    if ci_tests:
+        try:
+            branch = gitread.default_branch(top).removeprefix("origin/")
+        except UsageError:
+            branch = "main"
+        steps.append(_write_new(top, TESTS_WORKFLOW, tests_workflow_text(branch)))
     hook = hooks_dir(repo, top) / "post-merge"
     if hooks:
         if hook.exists():
-            mine = HOOK_MARK in hook.read_text(encoding="utf-8", errors="replace")
-            steps.append(Step(_rel(hook, top), "kept", "already rco's" if mine else
-                              "another post-merge hook exists; add `rco update` to it by hand"))
+            steps.append(_refresh_hook(hook, _rel(hook, top)))
         else:
             hook.parent.mkdir(parents=True, exist_ok=True)
             hook.write_text(HOOK_TEXT, encoding="utf-8", newline="\n")

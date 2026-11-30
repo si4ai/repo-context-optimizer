@@ -357,7 +357,7 @@ def _merge(nodes: list[Node]) -> list[Node]:
 
 class SwiftExtractor:
     name: ClassVar[str] = "swift"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SWIFT_EXT)

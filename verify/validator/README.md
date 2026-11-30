@@ -2,10 +2,16 @@
 
 Validator's own checks on this repository. None reuse Builder's tests or
 Auditor's process checks (hygiene, role trailer, hidden code). They run in
-`.github/workflows/validator.yml`, a separate status context that is not a
-required check. They need Python 3.12+ with PyYAML; `spin_gate.py` also needs
-`spin` and `gcc`. Reports go to `--out` (default: `rco-validator` under the
-system temp dir), never into the checkout.
+`.github/workflows/validator.yml`. `config_tamper` is path-selected and may
+run on a card pull request when a watched config file changes.
+`readme_ledger` (which runs the SPIN gate first) is the automated part of
+Validator's Pass. It runs only once per fold: a pull request from
+`release/**` into `main`, or `workflow_dispatch`. It does not run on card
+pull requests or on pushes to a release branch, and it is not a required
+check on those branches. They need Python 3.12+ with PyYAML;
+`spin_gate.py` also needs `spin` and `gcc`. Reports go to `--out`
+(default: `rco-validator` under the system temp dir), never into the
+checkout.
 
 | check | command | exit 0 | exit 1 (finding) | exit 2 |
 |---|---|---|---|---|

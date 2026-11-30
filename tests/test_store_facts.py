@@ -183,7 +183,7 @@ def test_new_cache_dirs_are_private(tmp_path):
 
 def _pack_out(capsys, repo, sha):
     from rco import cli
-    assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+    assert cli.main(["map", sha, "--repo", str(repo)]) == 0
     return capsys.readouterr()
 
 
@@ -225,7 +225,7 @@ def test_an_unusable_cache_runs_without_it(tmp_path, monkeypatch, capsys, case):
     got = _pack_out(capsys, repo, sha)
     assert got.out == want_pack
     assert "facts cache" in got.err and "internal error" not in got.err
-    for cmd in (["tree", sha], ["replay", "--last", "1"]):
+    for cmd in (["tree", sha], ["baseline", "--last", "1"]):
         from rco import cli
         assert cli.main([*cmd, "--repo", str(repo)]) in (0, 2)
         assert "internal error" not in capsys.readouterr().err
@@ -300,7 +300,7 @@ def test_a_write_lock_held_too_long_runs_without_the_cache(tmp_path, monkeypatch
     from rco import cli
     from rco.store import facts
     repo, sha = _small_repo(tmp_path)
-    assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+    assert cli.main(["map", sha, "--repo", str(repo)]) == 0
     want = capsys.readouterr().out
     db = tmp_path / "locked.db"
     FactsStore(db).close()
@@ -309,7 +309,7 @@ def test_a_write_lock_held_too_long_runs_without_the_cache(tmp_path, monkeypatch
                         lambda: FactsStore(facts.default_path(), timeout=0.3))
     holder = _hold(db, "lock", 5)
     try:
-        assert cli.main(["pack", sha, "--repo", str(repo)]) == 0
+        assert cli.main(["map", sha, "--repo", str(repo)]) == 0
         got = capsys.readouterr()
     finally:
         assert holder.wait(timeout=30) == 0

@@ -1,0 +1,434 @@
+"""rco tests at function level: node IDs a change reaches, and when a file runs whole (card 1410)."""
+import json
+import subprocess
+import sys
+
+from rco import cli
+from rco.ci.affected import affected
+from rco.ci.nodes import Scan, change, parse, select_nodes, taint, tree_scans
+from rco.core import fixture
+from rco.core.output import Exit
+
+LIB = b"""import os
+
+LIMIT = 3
+
+
+def add(a, b):
+    return a + b
+
+
+def mul(a, b):
+    return a * b
+
+
+class Box:
+    size = 1
+
+    def grow(self):
+        return self.size + LIMIT
+
+    def shrink(self):
+        return self.size - 1
+"""
+
+TESTS = b"""from lib import Box, add, mul
+
+
+def test_add():
+    assert add(1, 2) == 3
+
+
+def test_mul():
+    assert mul(2, 3) == 6
+
+
+class TestBox:
+    def test_grow(self):
+        assert Box().grow() == 4
+
+    def test_shrink(self):
+        assert Box().shrink() == 0
+
+
+def helper():
+    return add(0, 0)
+
+
+def test_via_helper():
+    assert helper() == 0
+"""
+
+
+INDIRECT = b"""
+import pytest
+
+
+@pytest.mark.parametrize("x", [1], indirect=True)
+def test_i(x):
+    pass
+"""
+
+CONFTEST = b"""import pytest
+from lib import mul
+
+
+@pytest.fixture
+def m():
+    return mul(1, 1)
+"""
+
+
+USES_M = b"""
+
+def test_m(m):
+    assert m == 1
+"""
+
+RUNS_SCRIPT = b"""
+import subprocess
+
+subprocess.run(["sh", "ci/run.sh"])
+"""
+
+RUNS_IN_TEST = b"""
+
+def test_script():
+    import subprocess
+    subprocess.run(["sh", "ci/run.sh"])
+"""
+
+
+def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",)):
+    head = {"lib.py": head_lib, "tests/test_lib.py": tests, **(extra or {})}
+    base = {"lib.py": base_lib, "tests/test_lib.py": tests, **(extra or {})}
+    rev = {"lib.py": {"tests/test_lib.py"}}
+    return select_nodes(list(changed), ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py", *(extra or {})],
+                        base, head, rev)
+
+
+def test_change_cuts_units_and_ignores_moves_and_comments():
+    moved = LIB.replace(b"def add(a, b):\n    return a + b\n\n\n", b"") + \
+        b"\n\n# a comment\ndef add(a, b):\n    return a + b\n"
+    assert change(LIB, moved).names == frozenset()
+    c = change(LIB, LIB.replace(b"a * b", b"b * a"))
+    assert c.names == {"mul"} and not c.opaque and not c.fixtures
+    assert change(LIB, LIB.replace(b"LIMIT = 3", b"LIMIT = 4")).names == {"LIMIT"}
+    assert change(LIB, LIB + b"\nprint('x')\n").opaque  # module-level code with no name
+    assert change(LIB, b"def (").opaque  # does not parse
+    assert change(None, b"def new():\n    pass\n").names == {"new"}  # an added file
+    assert change(LIB, LIB + b"\nif __name__ == '__main__':\n    add(1, 2)\n").names == frozenset()
+
+
+def test_a_changed_function_selects_only_the_tests_that_reach_it():
+    n = _pick(LIB, LIB.replace(b"a * b", b"b * a"))
+    assert n.nodes == ("tests/test_lib.py::test_mul",) and n.whole == ()
+    n = _pick(LIB, LIB.replace(b"a + b", b"b + a"))
+    assert n.nodes == ("tests/test_lib.py::test_add", "tests/test_lib.py::test_via_helper")
+
+
+def test_a_method_selects_its_callers_and_a_constant_its_readers():
+    n = _pick(LIB, LIB.replace(b"self.size - 1", b"self.size - 2"))
+    # only a test that calls shrink can see it; building a Box does not run it
+    assert n.nodes == ("tests/test_lib.py::TestBox::test_shrink",)
+    # a dunder runs where the caller names only the class: every test that builds a Box
+    init = LIB.replace(b"    size = 1\n", b"    size = 1\n\n    def __init__(self):\n        self.size = 1\n")
+    n = _pick(init, init.replace(b"self.size = 1", b"self.size = 2"))
+    assert n.nodes == ("tests/test_lib.py::TestBox::test_grow", "tests/test_lib.py::TestBox::test_shrink")
+    n = _pick(LIB, LIB.replace(b"LIMIT = 3", b"LIMIT = 4"))
+    assert "tests/test_lib.py::TestBox::test_grow" in n.nodes
+    assert "tests/test_lib.py::test_add" not in n.nodes
+
+
+def test_a_changed_test_selects_itself():
+    t2 = TESTS.replace(b"mul(2, 3) == 6", b"mul(3, 2) == 6")
+    head = {"lib.py": LIB, "tests/test_lib.py": t2}
+    base = {"lib.py": LIB, "tests/test_lib.py": TESTS}
+    n = select_nodes(["tests/test_lib.py"], ["tests/test_lib.py"], ["tests/test_lib.py"], base, head, {})
+    assert n.nodes == ("tests/test_lib.py::test_mul",)
+
+
+def test_whole_file_fallbacks():
+    opaque = _pick(LIB, LIB + b"\nprint('x')\n")
+    assert opaque.nodes == ("tests/test_lib.py",)
+    assert opaque.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
+    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n")
+    assert dyn.whole == (("tests/test_lib.py", "imports by a computed name"),)
+    ind = _pick(LIB, LIB.replace(b"a * b", b"b * a"),
+                TESTS + INDIRECT)
+    assert ind.whole == (("tests/test_lib.py", "parametrize indirect="),)
+    conf = CONFTEST
+    # a plain fixture is matched by the argument that asks for it
+    fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + USES_M, extra={"tests/conftest.py": conf})
+    assert fx.nodes == ("tests/test_lib.py::test_m", "tests/test_lib.py::test_mul") and fx.whole == ()
+    # an autouse fixture runs for every test under it
+    auto = conf.replace(b"@pytest.fixture", b"@pytest.fixture(autouse=True)")
+    fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), extra={"tests/conftest.py": auto})
+    assert fx.whole == (("tests/test_lib.py",
+                         "autouse fixture, hook or pytestmark in tests/conftest.py reaches a change"),)
+    # a changed conftest.py with module-level code runs every test under it whole
+    n = select_nodes(["tests/conftest.py"], ["tests/test_lib.py"], ["tests/conftest.py"],
+                     {"tests/conftest.py": conf, "tests/test_lib.py": TESTS},
+                     {"tests/conftest.py": conf + b"\nsys.path.insert(0, 'x')\n", "tests/test_lib.py": TESTS},
+                     {})
+    assert n.whole == (("tests/test_lib.py", "a conftest.py over it changed in module-level code"),)
+    # a non-Python change the test runs by path from module-level code
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS + RUNS_SCRIPT}
+    n = select_nodes(["ci/run.sh"], ["tests/test_lib.py"], ["ci/run.sh", "tests/test_lib.py"],
+                     head, head, {}, {"ci/run.sh": ("tests/test_lib.py",)})
+    assert n.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
+    # the same script run inside one test selects that test
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS + RUNS_IN_TEST}
+    n = select_nodes(["ci/run.sh"], ["tests/test_lib.py"], ["ci/run.sh", "tests/test_lib.py"],
+                     head, head, {}, {"ci/run.sh": ("tests/test_lib.py",)})
+    assert n.nodes == ("tests/test_lib.py::test_script",) and n.whole == ()
+
+
+def test_taint_reaches_through_helpers_aliases_and_strings():
+    mods = [parse(b"from lib import add as plus\n\ndef h():\n    return plus(1, 1)\n"),
+            parse(b"def t(monkeypatch):\n    monkeypatch.setattr(m, 'h', None)\n")]
+    assert {"plus", "h", "t"} <= taint({"add"}, mods)
+
+
+REPO = {
+    "pyproject.toml": "[tool.pytest.ini_options]\npythonpath = ['.']\n",
+    "lib.py": LIB.decode(),
+    "tests/test_lib.py": TESTS.decode(),
+    "README.md": "x\n",
+}
+
+
+def test_cli_lists_node_ids_pytest_runs_and_a_planted_bug_is_caught(tmp_path, capsys):
+    """Self-test: the subset rco picks fails on a bug planted in the changed function."""
+    repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
+    s2 = fixture.commit(repo, {"lib.py": LIB.replace(b"a * b", b"a * b * 1").decode()})
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
+    nodes = capsys.readouterr().out.split()
+    assert nodes == ["tests/test_lib.py::test_mul"]
+    args = tmp_path / "nodes.txt"
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list", "--out", str(args)]) == Exit.OK
+    assert args.read_text().split() == nodes  # `pytest @nodes.txt`
+
+    def run(*a):
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *a],
+                              cwd=repo, capture_output=True, text=True)
+    ok = run(*nodes)
+    assert ok.returncode == 0 and "1 passed" in ok.stdout, ok.stdout
+    (repo / "lib.py").write_text(LIB.replace(b"a * b", b"a + b").decode())  # the planted bug
+    bad = run(*nodes)
+    assert bad.returncode == 1 and "1 failed" in bad.stdout, bad.stdout
+    full = run()
+    failed = {ln.split()[1] for ln in full.stdout.splitlines() if ln.startswith("FAILED")}
+    assert failed == {"tests/test_lib.py::test_mul"}  # the full suite fails nowhere else
+
+
+def test_docs_select_nothing_and_config_runs_everything_whole(tmp_path, capsys):
+    repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
+    s2 = fixture.commit(repo, {"README.md": "y\n"})
+    r = affected(repo, s1, s2)
+    assert r.select == "none" and r.nodes == ()
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
+    assert capsys.readouterr().out == "\n"
+    s3 = fixture.commit(repo, {"pyproject.toml": "[tool.pytest.ini_options]\naddopts = '-x'\n"})
+    assert cli.main(["tests", "--repo", str(repo), s2, s3]) == Exit.OK  # card 1394: JSON default
+    obj = json.loads(capsys.readouterr().out)
+    assert obj["select"] == "all" and obj["nodes"] == ["tests/test_lib.py"] and obj["whole"] == {}
+
+
+def test_a_file_read_by_path_selects_the_tests_that_reach_its_reader_units():
+    """card 1410: a word list read by one helper runs the tests of that helper only;
+    a reader that names it outside any unit, or a non-Python reader, runs whole."""
+    tool = b"""from pathlib import Path
+
+WORDS = Path(__file__).parent / "words.txt"
+
+
+def allowed(w):
+    return w in WORDS.read_text().split()
+
+
+def other(w):
+    return w.upper()
+"""
+    tests = b"""from tools.check import allowed, other
+
+
+def test_allowed():
+    assert allowed("x")
+
+
+def test_other():
+    assert other("x") == "X"
+"""
+    head = {"tools/check.py": tool, "tests/test_check.py": tests}
+    rev = {"tools/check.py": {"tests/test_check.py"}}
+    files = ["tools/check.py", "tests/test_check.py"]
+    n = select_nodes(["tools/words.txt"], ["tests/test_check.py"], files, head, head, rev,
+                     {"tools/words.txt": ("tools/check.py",)})
+    assert n.nodes == ("tests/test_check.py::test_allowed",) and n.whole == ()
+    bare = {**head, "tools/check.py": tool + b"\nprint('words.txt')\n"}
+    n = select_nodes(["tools/words.txt"], ["tests/test_check.py"], files, bare, bare, rev,
+                     {"tools/words.txt": ("tools/check.py",)})
+    assert n.whole == (("tests/test_check.py", "reaches a change the name match cannot see"),)
+
+
+def test_an_outside_import_changes_only_its_users_in_that_file():
+    """card 1410: a new `import pytest` or `from pathlib import Path` is not a change to
+    every unit in the repo that says pytest or Path; an in-repo import may be re-exported."""
+    base = b"import json\n\n\ndef a():\n    return 1\n\n\ndef b():\n    return 2\n"
+    head = b"import json\nfrom pathlib import Path\n\n\ndef a():\n    return 1\n\n\ndef b():\n    return Path\n"
+    assert change(base, head, frozenset({"pkg"})).names == {"b"}
+    assert change(base, head).names == {"Path", "b"}  # no roots: every import is in-repo
+    reexport = base.replace(b"import json", b"from pkg.impl import f")
+    assert change(base, reexport, frozenset({"pkg"})).names == {"f"}  # json had no users
+
+
+def test_a_new_test_file_taints_only_itself():
+    new = b"""from pathlib import Path
+
+ROOT = Path(__file__).parent
+
+
+def test_root():
+    assert ROOT
+
+
+def test_plain():
+    assert 1
+"""
+    other = b"""ROOT = 1
+
+
+def test_other():
+    assert ROOT
+"""
+    head = {"tests/test_new.py": new, "tests/test_other.py": other}
+    n = select_nodes(["tests/test_new.py"], ["tests/test_new.py", "tests/test_other.py"],
+                     ["tests/test_new.py"], {"tests/test_other.py": other}, head, {})
+    assert n.nodes == ("tests/test_new.py::test_plain", "tests/test_new.py::test_root")
+
+
+def test_tree_scans_read_repo_paths_off_the_ast():
+    """card 1410: the directories a file walks, from __file__, Path() and os.path,
+    through module-level and local names; a path from a parameter is not the repo's."""
+    text = b"""import glob
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "pkg"
+PKGS = [p for p in (SRC / "lang").iterdir()]
+
+
+def test_walk():
+    here = os.path.dirname(os.path.abspath(__file__))
+    for _ in os.walk(os.path.join(here, "data")):
+        pass
+
+
+def test_glob():
+    assert glob.glob("docs/**/*.md")
+
+
+def test_tmp(tmp_path):
+    assert not list(tmp_path.rglob("*.py"))
+    root = tmp_path
+    assert not list(root.glob("*.md"))
+
+
+def test_methods():
+    assert list(SRC.rglob("*.py"))
+"""
+    assert sorted(tree_scans("tests/test_x.py", text), key=lambda s: s.key) == [
+        Scan("assign:PKGS", "src/pkg/lang", "*"),
+        Scan("def:test_glob", "docs", "*.md"),
+        Scan("def:test_methods", "src/pkg", "*.py"),
+        Scan("def:test_walk", "tests/data", "*"),
+    ]
+    # an imported in-repo package's __file__ (md2xarticle's architecture test)
+    pkg = b"import pkg\nfrom pathlib import Path\n\nPKG = Path(pkg.__file__).parent\n\n\n" \
+          b"def test_layers():\n    assert list(PKG.rglob(\"*.py\"))\n"
+    assert tree_scans("tests/test_arch.py", pkg, ["src/pkg/__init__.py"]) == [
+        Scan("def:test_layers", "src/pkg", "*.py")]
+    assert tree_scans("tests/test_arch.py", pkg) == []
+
+
+def test_a_scan_selects_only_the_tests_that_walk():
+    """card 1410: a new module runs the scanning test of a test file, not its others."""
+    t = b"""from pathlib import Path
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+
+
+def test_scan():
+    assert all(p.read_text() for p in SRC.rglob("*.py"))
+
+
+def test_other():
+    assert True
+"""
+    head = {"tests/test_x.py": t, "src/new.py": b"X = 1\n"}
+    n = select_nodes(["src/new.py"], ["tests/test_x.py"], ["src/new.py", "tests/test_x.py"],
+                     {}, head, {}, {}, {"src/new.py": ("tests/test_x.py",)})
+    assert n.nodes == ("tests/test_x.py::test_scan",) and n.whole == ()
+
+
+# --- precision: what a name can and cannot reach (Auditor's 48-file rerun) ---------
+
+def test_a_renamed_test_file_seeds_nothing_outside_itself():
+    # tests/test_old.py -> tests/test_new.py; nobody imports a test, so the old file's
+    # names (here `add`, which it defines as a helper) select no other test
+    old = b"def add(a, b):\n    return 0\n\n\ndef test_old():\n    assert add(1, 2) == 0\n"
+    new = old.replace(b"test_old", b"test_new")
+    base = {"lib.py": LIB, "tests/test_lib.py": TESTS, "tests/test_old.py": old}
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS, "tests/test_new.py": new}
+    n = select_nodes(["tests/test_new.py", "tests/test_old.py"], ["tests/test_lib.py", "tests/test_new.py"],
+                     ["tests/test_lib.py", "tests/test_new.py", "tests/test_old.py"], base, head, {})
+    assert n.nodes == ("tests/test_new.py::test_new",)
+
+
+def test_a_method_is_reached_as_an_attribute_not_by_a_bare_name():
+    lib = LIB + b"\n\nclass Cmd:\n    def run(self):\n        return 1\n"
+    tests = TESTS + b"\n\ndef run():\n    return 2\n\n\ndef test_own_run():\n    assert run() == 2\n" \
+        b"\n\ndef test_cmd():\n    from lib import Cmd\n    assert Cmd().run() == 1\n"
+    n = _pick(lib, lib.replace(b"return 1", b"return 3"), tests)
+    assert n.nodes == ("tests/test_lib.py::test_cmd",)
+
+
+def test_an_import_reaches_the_names_it_takes_not_its_module_path():
+    # `from pkg.lib import add` uses `add`; a helper named `pkg` elsewhere is not it
+    tests = b"from pkg.lib import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    lib = b"def pkg():\n    return 1\n\n\ndef other():\n    return 2\n"
+    head = {"pkg/lib.py": lib.replace(b"return 1", b"return 5"), "tests/test_lib.py": tests}
+    base = {"pkg/lib.py": lib, "tests/test_lib.py": tests}
+    n = select_nodes(["pkg/lib.py"], ["tests/test_lib.py"], ["pkg/lib.py", "tests/test_lib.py"],
+                     base, head, {"pkg/lib.py": {"tests/test_lib.py"}})
+    assert n.nodes == ()
+
+
+def test_a_dropped_import_reaches_only_importers_that_take_it_from_here():
+    errs = b"class Oops(Exception):\n    pass\n"
+    cmd = b"from errs import Oops\nfrom lib import add\n\n\ndef go():\n    return add(1, 2)\n"
+    tests = (b"from errs import Oops\nfrom cmd import go\n\n\ndef test_go():\n    assert go() == 3\n"
+             b"\n\ndef test_oops():\n    assert issubclass(Oops, Exception)\n")
+    files = {"errs.py": errs, "lib.py": LIB, "cmd.py": cmd, "tests/test_cmd.py": tests}
+    head = {**files, "cmd.py": cmd.replace(b"from errs import Oops\n", b"")}
+    rev = {"cmd.py": {"tests/test_cmd.py"}, "errs.py": {"cmd.py", "tests/test_cmd.py"}}
+    sel = (["cmd.py"], ["tests/test_cmd.py"], ["cmd.py", "tests/test_cmd.py"])
+    # test_oops takes Oops from errs, which did not change
+    assert select_nodes(*sel, files, head, rev).nodes == ()
+    # an importer that takes Oops from cmd sees it go
+    takes = tests.replace(b"from errs import Oops", b"from cmd import Oops")
+    n = select_nodes(*sel, {**files, "tests/test_cmd.py": takes}, {**head, "tests/test_cmd.py": takes}, rev)
+    assert n.nodes == ("tests/test_cmd.py::test_oops",)
+
+
+def test_a_method_a_framework_base_calls_reaches_its_class_users():
+    # argparse runs error(); the caller names only the class
+    lib = b"import argparse\n\n\nclass P(argparse.ArgumentParser):\n    def error(self, m):\n        raise SystemExit(2)\n"
+    tests = b"from lib import P\n\n\ndef test_p():\n    assert P()\n"
+    head = {"lib.py": lib.replace(b"SystemExit(2)", b"SystemExit(3)"), "tests/test_lib.py": tests}
+    base = {"lib.py": lib, "tests/test_lib.py": tests}
+    n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py"], base, head,
+                     {"lib.py": {"tests/test_lib.py"}})
+    assert n.nodes == ("tests/test_lib.py::test_p",)

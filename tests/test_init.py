@@ -1,14 +1,16 @@
 """rco init: config, CI workflow and post-merge hook, never overwriting."""
 import json
 import os
+import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from rco import cli
 from rco.core import config, fixture, modules
-from rco.init import HOOK_MARK, WORKFLOW, init, workflow_text
+from rco.init import AGENTS_FILE, HOOK_MARK, WORKFLOW, init, workflow_text
 from rco.core.output import Exit
 
 
@@ -57,6 +59,26 @@ def test_hook_install_keep_and_remove_only_touches_ours(tmp_path, capsys):
     assert cli.main(["init", "--repo", str(repo), "--hooks", "--remove-hooks"]) == Exit.USAGE
 
 
+def test_hooks_rewrites_the_old_update_line_in_rcos_own_hook_only(tmp_path, capsys):
+    # card 1403: a hook from an older `rco init --hooks` ran `rco update`, now a usage error.
+    from rco.init import HOOK_TEXT
+    repo, _ = _repo(tmp_path)
+    hook = repo / ".git" / "hooks" / "post-merge"
+    old_run = '(rco update --name "$branch" >/dev/null 2>&1 &)'
+    new_run = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
+    assert new_run in HOOK_TEXT
+    old = HOOK_TEXT.replace(new_run, old_run) + "echo added by hand\n"
+    hook.write_text(old, newline="\n")
+    rep = init(repo, False, False, hooks=True)
+    assert [(s.action, s.detail) for s in rep.steps] == [("updated", "rco's hook now runs `rco map --preload`")]
+    assert hook.read_text() == HOOK_TEXT + "echo added by hand\n"  # only the run line changed
+    assert [s.action for s in init(repo, False, False, hooks=True).steps] == ["kept"]  # idempotent
+    foreign = "#!/bin/sh\n" + old_run + "\n"  # the same line, but no rco marker: not ours
+    hook.write_text(foreign, newline="\n")
+    assert init(repo, False, False, hooks=True).steps[0].action == "kept"
+    assert hook.read_text() == foreign
+
+
 @pytest.mark.skipif(shutil.which("sh") is None, reason="no sh to run the hook")
 def test_hook_exits_0_without_rco_on_path(tmp_path):
     repo, sha = _repo(tmp_path)
@@ -75,10 +97,13 @@ def test_hook_honours_core_hooks_path(tmp_path, capsys):
     assert rep.steps[0].path == ".githooks/post-merge" and (repo / ".githooks/post-merge").exists()
 
 
-def test_workflow_runs_the_shipped_notice_with_read_access_to_prs():
+def test_workflow_runs_merge_check_on_the_other_open_prs_with_read_access_to_prs():
     a = workflow_text("main")
     assert "  pull-requests: read\n" in a
-    assert "python -m rco.notice_report || code=$?" in a
+    assert 'gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100"' in a
+    assert '"+refs/pull/$n/head:refs/remotes/pr/$n"' in a
+    assert 'run rco merge-check $refs --onto "$PR_BASE" --base "$base" --head "$PR_HEAD"' in a
+    assert "notice_report" not in a
     for var in ("GH_TOKEN", "EVENT_NAME", "PR_NUMBER", "PR_BASE", "PR_BASE_REF", "PR_HEAD"):
         assert f"          {var}: ${{{{ " in a, var
     assert "ci/notice_report.sh" not in a and "ci/notice_heads.py" not in a
@@ -94,26 +119,24 @@ def test_default_workflow_does_not_upload_metrics():
 
 def test_metrics_workflow_writes_and_uploads_the_artifact():
     a = workflow_text("main", metrics=True)
-    assert "rco pack" in a
-    assert "rco metrics measure" in a
-    assert "rco metrics check" in a
-    assert "--out rco-report/rco-metrics.json --format json" in a
+    assert "rco baseline --pr" in a and "rco pack" not in a
+    assert "rco metrics measure" not in a
+    assert "rco metrics check" not in a
+    assert "rco metrics" not in a
+    assert "--out rco-report/rco-metrics.json" in a
     assert "name: rco-report" in a
     assert "path: rco-report/" in a
     assert "if-no-files-found: error" in a
-    # an overrun or pack findings must not fail the job
-    assert "xargs -0 rco pack" not in a
-    assert '"$code" -gt 1' in a
-    # the warning is emitted by rco metrics measure, not inline python
     assert "python3 -c" not in a
-    assert "rco metrics measure" in a
+    assert 'GH_TOKEN: ${{ github.token }}' in a
+    assert "PR_NUMBER" in a and "PR_BASE" in a and "PR_HEAD" in a
     for line in a.splitlines():
         if "uses:" in line:
             sha = line.split("@")[1].split()[0]
             assert len(sha) == 40, line
     # default contract steps are still present
-    assert "python -m rco.notice_report || code=$?" in a
-    assert "rco update --name" in a
+    assert "run rco merge-check $refs" in a
+    assert "rco map --preload --name" in a
 
 
 def test_init_metrics_flag_writes_the_opt_in_workflow(tmp_path, capsys):
@@ -161,15 +184,15 @@ def test_init_workflows_parse_as_yaml():
         assert data["name"] == "rco"
         steps = data["jobs"]["rco"]["steps"]
         runs = [s.get("run", "") for s in steps if isinstance(s, dict)]
-        assert any("rco diff" in r and "rco affected" in r for r in runs)
+        assert any("rco diff" in r and "rco tests" in r for r in runs)
         if metrics:
-            assert any("rco pack" in r for r in runs)
-            assert any("rco metrics measure" in r for r in runs)
-            assert any("rco metrics check" in r for r in runs)
+            assert any("rco baseline --pr" in r for r in runs)
+            assert all("rco metrics" not in r for r in runs)
+            assert all("rco metrics measure" not in r for r in runs)
             assert all("python3 -c" not in r for r in runs)
         else:
             assert all("rco metrics" not in r for r in runs)
-            assert all("rco pack" not in r for r in runs)
+            assert all("rco map" not in r or "rco map --preload" in r for r in runs)
         if lint:
             proc = subprocess.run(
                 [lint, "-"], input=text, text=True, capture_output=True)
@@ -255,8 +278,9 @@ def test_init_without_agents_omits_token_fields(tmp_path):
     assert "agents block:" not in rep.to_markdown()
 
 
-def test_agents_block_reruns_pack_after_compaction():
-    assert "- After a compaction, rerun `rco pack --for FILE...` instead of rereading the files." in AGENT_BLOCK
+def test_agents_block_reruns_map_after_compaction():
+    assert "- After a compaction, rerun `rco map --for FILE...` instead of rereading the files." in AGENT_BLOCK
+    assert "rco pack" not in AGENT_BLOCK and "budget" not in AGENT_BLOCK
 
 
 def test_agents_creates_agents_md_only(tmp_path):
@@ -344,7 +368,7 @@ def test_aider_and_cursor_cases(tmp_path):
     assert got[CURSOR_ENV] == ("wrote", "")
     env = json.loads((repo / CURSOR_ENV).read_text())
     from rco import __version__
-    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco update"}
+    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco map --preload"}
     got = _agents(repo)
     assert got[CURSOR_ENV] == ("kept", f"exists; install line: {cursor_install_line()}")
 
@@ -447,3 +471,36 @@ def test_agents_keeps_the_file_mode(tmp_path):
     _agents(repo)
     assert (repo / "AGENTS.md").stat().st_mode & 0o777 == 0o600
     assert (repo / "GEMINI.md").stat().st_mode & 0o777 == 0o640
+
+
+# card 1401: everything init writes names only the current commands.
+_GONE_WORDS = ("pack", "affected", "drift", "pins", "notice", "metrics measure")
+
+
+def test_every_rco_command_init_writes_is_a_registered_command(tmp_path, capsys):
+    real = set(cli.ROUTES)
+    for flags in ([], ["--metrics"], ["--agents"], ["--hooks"], ["--metrics", "--agents", "--hooks"]):
+        repo, _ = fixture.make_repo(tmp_path / f"r{len(flags)}{''.join(flags)}",
+                                    {"pkg/a.py": "def f():\n    pass\n"})
+        assert cli.main(["init", "--repo", str(repo), *flags]) == Exit.OK
+        capsys.readouterr()
+        written = [p for p in (repo / "rco.toml", repo / WORKFLOW, repo / AGENTS_FILE,
+                               repo / ".githooks" / "post-merge",
+                               repo / ".git" / "hooks" / "post-merge") if p.is_file()]
+        assert repo / WORKFLOW in written, flags
+        for p in written:
+            text = p.read_text(encoding="utf-8")
+            used = set(re.findall(r"\brco ([a-z][a-z-]*)", text))
+            unknown = used - real - {"settings", "store"}  # prose: "rco settings", "rco store"
+            assert not unknown, (flags, p.name, sorted(unknown))
+            for word in _GONE_WORDS:
+                assert not re.search(rf"\b{word}\b", text), (flags, p.name, word)
+
+
+def test_init_source_names_no_old_command():
+    from rco.init import _OLD_HOOK_RUN  # the old hook line init rewrites, kept on purpose
+    text = (Path(__file__).resolve().parents[1] / "src" / "rco" / "init.py").read_text(encoding="utf-8")
+    text = text.replace(_OLD_HOOK_RUN, "")
+    for word in ("rco pack", "rco affected", "rco drift", "pins/", "notice", "metrics measure",
+                 "rco update", "rco live"):
+        assert word not in text, word

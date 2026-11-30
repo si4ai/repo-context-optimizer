@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Sequence
 
 from rco import __version__
-from rco.commands import check, metrics_measure, pack, reports, tree, update
+from rco.commands import map as map_cmd, reports, tree
 from rco.commands.common import Spec, take_event
 from rco.core.output import Exit, UsageError
 
@@ -23,16 +23,18 @@ class _Parser(argparse.ArgumentParser):
         raise _ParserError(f"{self.prog}: {message}")
 
 
-# the dispatch table: command (or "metrics SUBCOMMAND") -> its Spec; the order is the order of
-# `rco --help`. A command's arguments and run live in its own commands/ file.
+# the dispatch table: command -> its Spec; the order is the order of `rco --help`.
+# A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
-    "tree": tree.TREE, "check": check.CHECK, "diff": reports.DIFF, "affected": reports.AFFECTED,
-    "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "pack": pack.PACK,
-    "replay": reports.REPLAY, "triage": reports.TRIAGE, "notice": reports.NOTICE,
-    "plan": reports.PLAN, "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
-    "metrics summary": reports.SUMMARY, "metrics measure": metrics_measure.MEASURE,
-    "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
+    "tree": tree.TREE, "diff": reports.DIFF, "tests": reports.TESTS,
+    "init": reports.INIT, "verify": reports.VERIFY, "map": map_cmd.MAP,
+    "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
+    "forest": reports.FOREST,
 }
+# a folded or renamed command -> the command that does its work now; the old name is a usage
+# error that names the new one (no alias).
+RENAMED: dict[str, str] = {"update": "rco map --preload", "live": "rco verify",
+                           "affected": "rco tests"}
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -40,13 +42,7 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"rco {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     for name, spec in ROUTES.items():
-        if " " not in name:
-            sub.add_parser(name, help=spec.help, parents=[spec.parser()])
-    metrics = sub.add_parser("metrics", help="token-efficiency metrics for pull requests")
-    msub = metrics.add_subparsers(dest="metrics_cmd", required=True, parser_class=_Parser)
-    for name, spec in ROUTES.items():
-        if name.startswith("metrics "):
-            msub.add_parser(name.removeprefix("metrics "), help=spec.help, parents=[spec.parser()])
+        sub.add_parser(name, help=spec.help, parents=[spec.parser()])
     return p
 
 
@@ -63,12 +59,8 @@ def run(args: argparse.Namespace) -> Exit:
 
 
 def _event_cmd(args: object | None) -> str | None:
-    """The events-log command name: the subcommand, plus the metrics subcommand."""
-    cmd = getattr(args, "cmd", None)
-    if not cmd:
-        return None
-    sub = getattr(args, "metrics_cmd", None) if cmd == "metrics" else None
-    return f"{cmd} {sub}" if sub else cmd
+    """The events-log command name."""
+    return getattr(args, "cmd", None)
 
 
 def _repo_from_argv(argv: Sequence[str] | None) -> Path:
@@ -82,12 +74,19 @@ def _repo_from_argv(argv: Sequence[str] | None) -> Path:
     return Path(".")
 
 
+def _refuse_renamed(argv: Sequence[str] | None) -> None:
+    av = list(argv) if argv is not None else sys.argv[1:]
+    if av and av[0] in RENAMED:
+        raise UsageError(f"`rco {av[0]}` is gone; use `{RENAMED[av[0]]}`")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     t0 = time.monotonic()
     start_wall = time.time()
     args = None
     code = int(Exit.INTERNAL)
     try:
+        _refuse_renamed(argv)
         args = make_parser().parse_args(argv)
         code = int(run(args))
     except UsageError as e:
@@ -107,7 +106,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         from rco.measure import events
         if args is not None:
             repo = Path(getattr(args, "repo", "."))
-            for_paths = (getattr(args, "for_paths", None) or []) if args.cmd == "pack" else None
+            store_op = getattr(args, "preload", False) or getattr(args, "clear", False)
+            reads = args.cmd == "map" and not store_op  # --preload/--clear read no map
+            for_paths = (getattr(args, "for_paths", None) or []) if reads else None
         else:
             repo = _repo_from_argv(argv)
             for_paths = None

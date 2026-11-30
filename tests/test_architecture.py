@@ -27,12 +27,19 @@ def _exists(name: str) -> bool:
     return any(SRC.rglob(f"{leaf}.py")) or any(p.is_dir() for p in SRC.rglob(leaf))
 
 
+# Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
+# card lands: every command card has landed, so both are empty.
+_PENDING_NEW: frozenset[str] = frozenset()
+_PENDING_GONE: frozenset[str] = frozenset()
+
+
 def test_every_command_has_a_row(capsys):
     assert cli.main(["--help"]) == 0
     usage = capsys.readouterr().out.split("positional arguments:", 1)[0]
-    real = set(re.search(r"\{([a-z,]+)\}", usage).group(1).split(","))
-    listed = {re.match(r"`([a-z]+)`", row[0]).group(1) for row in _rows()}
-    assert listed == real, f"architecture.md and `rco --help` differ: {sorted(listed ^ real)}"
+    real = set(re.search(r"\{([a-z,-]+)\}", usage).group(1).split(","))
+    listed = {re.match(r"`([a-z-]+)`", row[0]).group(1) for row in _rows()}
+    assert listed - _PENDING_NEW == real - _PENDING_GONE, (
+        f"architecture.md and `rco --help` differ: {sorted((listed - _PENDING_NEW) ^ (real - _PENDING_GONE))}")
 
 
 def test_every_module_in_the_table_exists():

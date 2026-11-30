@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from ci.ci_gate import EXPECTED, SELF_WORKFLOW, evaluate, pending, wait_and_evaluate
+from ci.ci_gate import EXPECTED, SELF_WORKFLOW, evaluate, latest_runs, pending, wait_and_evaluate
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
@@ -75,6 +75,19 @@ def test_pending_push_and_merge_group_do_not_wait_for_pr_text():
     assert "missing workflow pr_text" in pending("pull_request", runs, [])
 
 
+def test_pending_push_and_merge_group_still_wait_for_core_workflows():
+    """The skip is only pr_text. Clearing expected in that branch
+    (`expected = []`) would stop waiting for CI, hygiene_gate and
+    Validator checks on push and merge_group.
+    """
+    for event in ("push", "merge_group"):
+        reasons = pending(event, [], [])
+        assert "missing workflow CI" in reasons
+        assert "missing workflow hygiene_gate" in reasons
+        assert "missing workflow Validator checks" in reasons
+        assert "missing workflow pr_text" not in reasons
+
+
 def test_wait_fails_when_pytest_is_red_even_if_others_are_green():
     expected_runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
     jobs = [
@@ -100,3 +113,14 @@ def test_wait_fails_when_pytest_is_red_even_if_others_are_green():
     assert rc == 1
     # The self workflow is not one of the expected workflows.
     assert SELF_WORKFLOW not in EXPECTED
+
+
+def test_a_run_superseded_by_a_newer_run_of_the_same_workflow_is_ignored():
+    # editing a PR body cancels the pr_text run in flight and starts another
+    old = {"id": 7, "name": "pr_text", "event": "pull_request", "created_at": "2026-11-30T16:20:00Z",
+           "conclusion": "cancelled"}
+    new = {"id": 9, "name": "pr_text", "event": "pull_request", "created_at": "2026-11-30T16:21:00Z",
+           "conclusion": "success"}
+    ci = {"id": 8, "name": "CI", "event": "pull_request", "created_at": "2026-11-30T16:20:00Z"}
+    push = {"id": 5, "name": "CI", "event": "push", "created_at": "2026-11-30T16:19:00Z"}
+    assert latest_runs([old, ci, new, push]) == [ci, new, push]

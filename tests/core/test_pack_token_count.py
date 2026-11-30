@@ -1,4 +1,4 @@
-"""Card 1343: the pack budget is counted in o200k tokens, or characters / 3.5."""
+"""Card 1343: map tokens are o200k, or characters / 3.5; card 1388: counted from the JSON."""
 import math
 from pathlib import Path
 
@@ -8,17 +8,16 @@ tiktoken = pytest.importorskip("tiktoken")
 
 from rco.core import gitread
 from rco.core.forest_model import estimate_tokens
-from rco.core.pack import MIN_BUDGET, pack, pack_markdown
+from rco.core.pack import map_json, pack
 
 REPO = Path(__file__).resolve().parents[2]
 FORS = (
     "src/rco/core/pack.py",
     "src/rco/cli.py",
-    "src/rco/measure/replay.py",
+    "src/rco/measure/baseline.py",
     "src/rco/core/imports.py",
     "src/rco/core/build.py",
 )
-CAPS = (12000, 4000, 1000, MIN_BUDGET)
 
 
 def _o200k(text: str) -> int:
@@ -29,24 +28,13 @@ def test_tiktoken_o200k_is_available():
     assert _o200k("abcde") >= 1
 
 
-def test_five_for_files_stay_within_budget():
-    # done-when: rco pack --budget N for 5 --for files on this repo's HEAD is
-    # at most N o200k tokens; header and footer residue is named in the note
+def test_used_is_o200k_of_the_emitted_json():
+    # card 1388: used counts the JSON `rco map` emits, for 5 --for files on this repo
     sha = gitread.resolve(REPO, "HEAD")
     for path in FORS:
         assert (REPO / path).is_file(), path
-        for cap in CAPS:
-            p = pack(REPO, sha, [path], cap)
-            text = pack_markdown(p, path)
-            real = _o200k(text)
-            assert p.used == real, (path, cap, p.used, real)
-            residue = [n for n in p.notes if "header and footer" in n]
-            if real > p.budget:
-                assert residue, (path, cap, real, p.budget, p.notes)
-                # no map content left when only the header and footer remain
-                assert p.forest == () and p.trees == () and p.hop == ()
-            else:
-                assert real <= p.budget <= cap
+        p = pack(REPO, sha, [path])
+        assert p.used == _o200k(map_json(p).decode()), path
 
 
 def test_estimate_tokens_matches_o200k_when_installed():
