@@ -16,18 +16,26 @@ from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import is_public
+from rco.core.module_name import file_module, leading_comment, module_name, stamp_module
 
 DEFAULT_MAX = 40   # a default longer than this, or not a literal, becomes ...
 VALUE_MAX = 80     # same for constant and field values
 
 
-def module_name(path: str) -> str:
-    parts = list(PurePosixPath(path).with_suffix("").parts)
-    if parts and parts[0] == "src":
-        parts = parts[1:]
-    if parts and parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts) or "."
+def _span(node: ast.AST) -> dict[str, int | None]:
+    begin = getattr(node, "lineno", None)
+    end = getattr(node, "end_lineno", None)
+    return {
+        "line_begin": None if begin is None else int(begin),
+        "line_end": None if end is None else int(end),
+    }
+
+
+def _text_span(text: str) -> tuple[int | None, int | None]:
+    if not text:
+        return None, None
+    end = text.count("\n") + (0 if text.endswith("\n") else 1)
+    return 1, end
 
 
 def first_doc_line(node) -> str:
@@ -85,7 +93,8 @@ def _func(fn, kind: Kind) -> Node:
     attrs = list(_decorators(fn))
     if isinstance(fn, ast.AsyncFunctionDef):
         attrs.append(("async", "1"))
-    return Node(kind, fn.name, sig=func_sig(fn), doc=first_doc_line(fn), attrs=tuple(sorted(attrs)))
+    return Node(kind, fn.name, sig=func_sig(fn), doc=first_doc_line(fn),
+                attrs=tuple(sorted(attrs)), **_span(fn))
 
 
 def _class(cls: ast.ClassDef) -> Node:
@@ -95,7 +104,8 @@ def _class(cls: ast.ClassDef) -> Node:
     if tps:
         sig = "[" + ", ".join(ast.unparse(t) for t in tps) + "]" + sig
     return Node(Kind.CLASS, cls.name, sig=sig, doc=first_doc_line(cls),
-                attrs=_decorators(cls), children=tuple(_members(cls.body, in_class=True)))
+                attrs=_decorators(cls), children=tuple(_members(cls.body, in_class=True)),
+                **_span(cls))
 
 
 def _assign_nodes(st: ast.Assign | ast.AnnAssign, in_class: bool) -> list[Node]:
@@ -105,14 +115,15 @@ def _assign_nodes(st: ast.Assign | ast.AnnAssign, in_class: bool) -> list[Node]:
     out: list[Node] = []
     for name in names:
         if name == "__all__" and not in_class:
-            out.append(Node(Kind.EXPORT, name, sig=_exports(st.value)))
+            out.append(Node(Kind.EXPORT, name, sig=_exports(st.value), **_span(st)))
         elif name.isupper() and is_public(name):
             val = literal_or_ellipsis(st.value, VALUE_MAX)
             out.append(Node(Kind.CONSTANT, name, sig=ann,
-                            attrs=(("value", val),) if val else ()))
+                            attrs=(("value", val),) if val else (), **_span(st)))
         elif in_class and isinstance(st, ast.AnnAssign) and is_public(name):
             val = literal_or_ellipsis(st.value, VALUE_MAX)
-            out.append(Node(Kind.FIELD, name, sig=ann, attrs=(("value", val),) if val else ()))
+            out.append(Node(Kind.FIELD, name, sig=ann,
+                            attrs=(("value", val),) if val else (), **_span(st)))
     return out
 
 
@@ -140,18 +151,23 @@ def _members(stmts: list[ast.stmt], in_class: bool) -> list[Node]:
 
 class PythonExtractor:
     name: ClassVar[str] = "python"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")
 
     def extract(self, src: SourceFile) -> list[Node]:
         text = src.data.decode("utf-8-sig", errors="replace")
+        begin, end = _text_span(text)
+        mod = file_module(src.path, leading_comment(text))
         try:
             tree = ast.parse(text, filename=src.path)
-            return [Node(Kind.PYMODULE, module_name(src.path), src.path,
+            end = getattr(tree, "end_lineno", None) or end
+            return stamp_module([Node(Kind.PYMODULE, module_name(src.path), src.path,
                          doc=first_doc_line(tree),
-                         children=tuple(_members(tree.body, in_class=False)))]
+                         children=tuple(_members(tree.body, in_class=False)),
+                         line_begin=begin, line_end=end)], mod)
         except (SyntaxError, ValueError, RecursionError, MemoryError):
-            return [Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
-                         attrs=(("error", "parse"),))]
+            return stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
+                         attrs=(("error", "parse"),),
+                         line_begin=begin, line_end=end)], mod)

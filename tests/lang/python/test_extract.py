@@ -1,5 +1,6 @@
 """Python extractor: shapes per the contract table, purity, parse errors."""
-from rco.lang.python.extract import PythonExtractor, module_name
+from rco.lang.python.extract import PythonExtractor
+from rco.core.module_name import module_name
 from rco.core.model import Kind, Node, SourceFile
 
 EX = PythonExtractor()
@@ -32,8 +33,9 @@ def test_body_change_keeps_node_signature_change_moves_it():
     a = _one("def f(x: int) -> int:\n    return x\n")
     b = _one("def f(x: int) -> int:\n    y = x + 1\n    return y\n")
     c = _one("def f(x: int, y: int) -> int:\n    return x\n")
-    assert a == b
-    assert a != c
+    assert _child(a, "f").shape() == _child(b, "f").shape()
+    assert _child(a, "f").line_end != _child(b, "f").line_end
+    assert _child(a, "f").shape() != _child(c, "f").shape()
 
 
 def test_private_names_dropped_dunder_kept():
@@ -61,7 +63,8 @@ def test_async_decorators_constants_fields_exports():
 
 def test_parse_error_is_a_file_node_not_an_exception():
     (n,) = EX.extract(SourceFile("pkg/bad.py", "0" * 40, b"def (:\n"))
-    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),))
+    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),),
+                     line_begin=1, line_end=1, module="pkg.bad")
 
 
 def test_pure_same_input_same_output():
@@ -69,10 +72,18 @@ def test_pure_same_input_same_output():
     assert EX.extract(src) == EX.extract(src)
 
 
-def test_no_line_numbers_in_nodes():
-    n = _one("def f():\n    pass\n\n\n\nclass C: pass\n")
-    shifted = _one("\n\n\n\ndef f():\n    pass\n\n\n\nclass C: pass\n")
-    assert n == shifted
+def test_nodes_carry_ast_line_ranges():
+    src = "def f():\n    pass\n\n\n\nclass C: pass\n"
+    n = _one(src)
+    shifted = _one("\n\n\n\n" + src)
+    f, c = _child(n, "f"), _child(n, "C")
+    assert (f.line_begin, f.line_end) == (1, 2)
+    assert (c.line_begin, c.line_end) == (6, 6)
+    assert n.line_begin == 1 and n.line_end == 6
+    sf, sc = _child(shifted, "f"), _child(shifted, "C")
+    assert (sf.line_begin, sf.line_end) == (5, 6)
+    assert (sc.line_begin, sc.line_end) == (10, 10)
+    assert n != shifted
 
 
 def test_literal_default_over_forty_chars_becomes_ellipsis():
@@ -85,7 +96,9 @@ def test_literal_default_over_forty_chars_becomes_ellipsis():
 
 def _deep_file_is_parse_node(src: str):
     (n,) = EX.extract(SourceFile("pkg/deep.py", "0" * 40, src.encode()))
-    assert n == Node(Kind.FILE, "deep.py", "pkg/deep.py", attrs=(("error", "parse"),))
+    end = src.count("\n") + (0 if src.endswith("\n") else 1)
+    assert n == Node(Kind.FILE, "deep.py", "pkg/deep.py", attrs=(("error", "parse"),),
+                     line_begin=1, line_end=end, module="pkg.deep")
 
 
 def test_deep_annotation_is_a_file_node_not_recursion_error():
@@ -99,3 +112,29 @@ def test_deep_unary_in_signature_is_a_file_node():
 def test_deep_decorator_and_base_are_file_nodes():
     _deep_file_is_parse_node("@" + "a." * 1000 + "b\ndef f(): pass\n")
     _deep_file_is_parse_node("class C(" + "a." * 1000 + "b): pass\n")
+
+
+def test_nodes_default_module_to_the_path_name():
+    n = _one("def f():\n    pass\n", "src/pkg/m.py")
+    assert n.module == "pkg.m"
+    assert _child(n, "f").module == "pkg.m"
+    assert n.name == "pkg.m"
+
+
+def test_module_header_overrides_the_path_name():
+    n = _one("# module: custom.name\ndef f():\n    pass\n", "pkg/m.py")
+    assert n.module == "custom.name"
+    assert _child(n, "f").module == "custom.name"
+    assert n.name == "pkg.m"  # the pymodule node's name stays the path
+
+
+def test_module_header_after_a_shebang_still_counts():
+    n = _one("#!/usr/bin/env python3\n# module: custom.name\ndef f():\n    pass\n")
+    assert n.module == "custom.name"
+
+
+def test_a_later_comment_is_not_a_module_header():
+    n = _one('"""doc"""\n# module: custom.name\ndef f():\n    pass\n')
+    assert n.module == "pkg.m"
+    n = _one("def f():\n    # module: custom.name\n    pass\n")
+    assert n.module == "pkg.m"

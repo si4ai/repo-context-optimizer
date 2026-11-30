@@ -103,7 +103,7 @@ def test_rco_own_cli_matches_its_live_parser():
     nodes = _merged(_own_nodes())
     _assert_parity(cli.make_parser(), nodes)
     tree = _by_name(nodes)
-    assert {"rco", "rco tree", "rco check", "rco diff", "rco baseline"} <= set(tree)
+    assert {"rco", "rco tree", "rco diff", "rco map"} <= set(tree)
     out = _by_name(tree["rco diff"].children)["--out"]
     assert out.sig == "type=Path" and dict(out.attrs) == {"default": "None"}
 
@@ -202,7 +202,8 @@ def test_no_argument_parser_no_nodes():
 
 def test_parse_error_is_a_file_node_not_an_exception():
     (n,) = _extract("import argparse\nargparse.ArgumentParser(\n", "pkg/bad.py")
-    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),))
+    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),),
+                     module="pkg.bad")
 
 
 @pytest.mark.parametrize("src", [

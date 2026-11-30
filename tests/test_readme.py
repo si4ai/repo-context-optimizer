@@ -24,10 +24,11 @@ def test_readme_is_under_the_line_cap():
     assert n <= MAX_LINES, f"README.md has {n} lines, over {MAX_LINES}: move detail to docs/"
 
 
-# Docs wait for card 1393: README still names triage/notice/plan/metrics;
-# the CLI has merge-check and baseline, and no metrics group (card 1399).
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "metrics"})
-_DOCS_NEW = frozenset({"merge-check", "baseline"})
+# Docs wait for card 1393: README still names triage/notice/plan/check/metrics;
+# pin and drift rows are removed (card 1398). CLI has merge-check and baseline.
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "check", "update", "live",
+                       "affected", "metrics"})
+_DOCS_NEW = frozenset({"merge-check", "baseline", "verify", "tests"})
 
 
 def test_every_rco_command_the_readme_names_exists(capsys):

@@ -36,8 +36,8 @@ class Diff(ReportCommand):
         return diff.diff(repo_of(args), args.base, args.head, args.snapshot)
 
 
-class Affected(ReportCommand):
-    name = "affected"
+class Tests(ReportCommand):
+    name = "tests"
     help = "tests that can see the changes between two commits"
 
     def add_arguments(self, a: argparse.ArgumentParser) -> None:
@@ -59,12 +59,12 @@ class Affected(ReportCommand):
         from rco.ci import affected
         from rco.core import config
         repo = repo_of(args)
-        ignore = (*config.load(repo).affected_ignore, *args.ignore)
+        ignore = (*config.load(repo).tests_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:
-        # card 1394: --list stays one path per line for `pytest $(rco affected --list)`
+        # card 1394: --list stays one path per line for `pytest $(rco tests --list)`
         return emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
 
 
@@ -93,8 +93,8 @@ class InitCmd(Command):
         return emit(rep, args.format, args.out)
 
 
-class Live(ReportCommand):
-    name = "live"
+class Verify(ReportCommand):
+    name = "verify"
     help = "check the map against captured real outputs"
 
     def add_arguments(self, lv: argparse.ArgumentParser) -> None:
@@ -180,43 +180,10 @@ class ForestCmd(Command):
         return emit(forest.ForestReport(forest.build_forest(repo_of(args), sha)), args.format, args.out)
 
 
-class Pin(ReportCommand):
-    name = "pin"
-    help = "pin the contract of files (commit it as the intended contract)"
-
-    def add_arguments(self, pn: argparse.ArgumentParser) -> None:
-        pn.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
-        pn.add_argument("--for", dest="for_paths", nargs="+", required=True, metavar="FILE")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import pin
-        repo = repo_of(args)
-        sha = gitread.resolve(repo, args.sha)
-        return pin.make_pin(repo, sha, args.for_paths)
-
-
-class Drift(ReportCommand):
-    name = "drift"
-    help = "contract drift from committed pins (a report, not a block)"
-
-    def add_arguments(self, dr: argparse.ArgumentParser) -> None:
-        dr.add_argument("pins", nargs="+", type=Path, metavar="PIN", help="pin file or directory of *.json pins")
-        dr.add_argument("--at", default="HEAD", help="commit to check (default: HEAD)")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import pin
-        repo = repo_of(args)
-        files = pin.pin_files(args.pins)
-        sha = gitread.resolve(repo, args.at)
-        return pin.drift(repo, files, sha)
-
-
 DIFF = Diff().spec()
-AFFECTED = Affected().spec()
+TESTS = Tests().spec()
 INIT = InitCmd().spec()
-LIVE = Live().spec()
+VERIFY = Verify().spec()
 BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
-PIN = Pin().spec()
-DRIFT = Drift().spec()

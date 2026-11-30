@@ -64,10 +64,10 @@ def test_one_line_per_run(tmp_path):
     repo, sha = _repo(tmp_path)
     r = str(repo)
     codes = [cli.main(["map", "--repo", r, "--for", "src/app/cli.py"]),
-             cli.main(["update", "--repo", r]),
+             cli.main(["map", "--preload", "--repo", r]),
              cli.main(["tree", "--repo", r])]
     got = _lines(repo)
-    assert [e["cmd"] for e in got] == ["map", "update", "tree"]
+    assert [e["cmd"] for e in got] == ["map", "map", "tree"]
     assert [e["exit"] for e in got] == codes
     for e in got:
         _check_fields(e)
@@ -117,7 +117,7 @@ def test_parallel_runs_no_torn_lines(tmp_path):
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
     n = 12
     pack = [sys.executable, "-m", "rco", "map", "--repo", str(repo), "--for", "src/app/cli.py"]
-    update = [sys.executable, "-m", "rco", "update", "--repo", str(repo)]
+    update = [sys.executable, "-m", "rco", "map", "--preload", "--repo", str(repo)]
     procs = [subprocess.Popen(update if i % 2 else pack, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
              for i in range(n)]
@@ -126,7 +126,7 @@ def test_parallel_runs_no_torn_lines(tmp_path):
     got = _lines(repo)
     assert len(got) == n
     assert len({e["run"] for e in got}) == n
-    assert sorted(e["cmd"] for e in got) == ["map"] * (n // 2) + ["update"] * (n // 2)
+    assert sorted(e["cmd"] for e in got) == ["map"] * n
     for e in got:
         _check_fields(e)
 

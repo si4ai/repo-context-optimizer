@@ -111,7 +111,7 @@ def test_empty_repo_empty_pack_exit_0(tmp_path):
     assert cli.main(["map", "--repo", str(repo)]) == Exit.OK
 
 
-def test_name_in_tree_flags_in_pack_and_check(tmp_path, capsys):
+def test_name_in_tree_flags_in_pack_and_check(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / "flags", SMALL)
     store = MemoryStore()
     update(repo, store, sha)
@@ -125,18 +125,14 @@ def test_name_in_tree_flags_in_pack_and_check(tmp_path, capsys):
     assert "[name flags: nope_here]" in text
     findings = prose_name_findings(store, m)
     assert any(f.key == "prose:pkg:nope_here" for f in findings)
-    # write the map and the store to the repo so the CLI check sees it
     from rco.store.sqlite import open_repo_store
+    from rco.ci.check import check as check_map
     sql = open_repo_store(repo)
     update(repo, sql, sha)
     sql.put_prose("pkg", Prose("uses `nope_here`.", ProseSource.MINED, canon.tree_hash(pkg)))
-    map_path = tmp_path / "map.json"
-    map_path.write_bytes(canon.canonical_json(canon.map_to_obj(m)))
-    code = cli.main(["check", "--repo", str(repo), "--format", "json", str(map_path)])
-    out = capsys.readouterr().out
-    assert code == Exit.FINDINGS
-    obj = json.loads(out)
-    assert any(f["key"] == "prose:pkg:nope_here" for f in obj["findings"])
+    rep = check_map(repo, sha, m, sql)
+    assert rep.exit_code() is Exit.FINDINGS
+    assert any(f.key == "prose:pkg:nope_here" for f in rep.findings)
 
 def test_no_commit_repo_empty_tree_and_forest_exit_0(tmp_path, capsys):
     repo = tmp_path / "empty"

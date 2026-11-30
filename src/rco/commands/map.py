@@ -1,6 +1,10 @@
 """rco map: the module map for an agent, JSON by default (card 1388).
 
---list, --search and --get look nodes up in that same map (card 1391)."""
+--list, --search and --get look nodes up in that same map (card 1391).
+A plain read fills the store lazily: when a store exists and lacks the
+commit's Trees, they are built from git and saved, then the sha index; it
+never moves a pointer and never creates a store. --preload publishes a
+commit (it replaces the old update command) and --clear empties the store (card 1403)."""
 from __future__ import annotations
 
 import argparse
@@ -16,26 +20,37 @@ class MapCommand(Command):
 
     def add_arguments(self, k: argparse.ArgumentParser) -> None:
         k.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
+        k.add_argument("--preload", action="store_true",
+                       help="publish the commit to the store and move the pointer "
+                            "(creates the store)")
+        k.add_argument("--clear", action="store_true",
+                       help="empty the store for this repo: Trees, index, prose and the "
+                            "pointer (all pointers without --name); with --preload, clear first")
+        k.add_argument("--name", default=None,
+                       help="pointer name for --preload or --clear (default: main)")
         k.add_argument("--for", dest="for_paths", nargs="+", default=None, metavar="FILE",
                        help="paths whose imported files get outlined, plus one module hop")
         k.add_argument("--list", dest="list_key", nargs="?", const="", default=None,
                        metavar="KIND|PATH",
                        help="list the map's nodes as a JSON list; a kind or a path filters it")
         k.add_argument("--search", default=None, metavar="REGEX",
-                       help="list the nodes whose name matches REGEX")
+                       help="list the nodes whose name or module matches REGEX")
         k.add_argument("--get", default=None, metavar="NAME",
-                       help="list the nodes named NAME (always a list: names collide)")
+                       help="list the nodes with this name or module (always a list: names collide)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import maplookup, pack
+        from rco.core import maplookup, pack, update
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
+        if args.preload or args.clear or args.name is not None:
+            return emit(update.map_store(repo, args.sha, args.preload, args.clear, args.name,
+                                         lookup=q is not None or bool(args.for_paths)),
+                        args.format, args.out)
         sha = resolve_sha(repo, args.sha)
         if sha is None:
             p = pack.empty_pack()
         else:
-            from rco.core.config import open_store
-            store = open_store(repo, create=False)  # read only: map never creates a store
+            store = update.store_for_map(repo, sha)  # read and lazily filled, never created
             # match untracked --for paths against the same snapshot pack() will use
             warn_unmatched_for(repo, pack.live_sha(repo, sha), args.for_paths)
             p = pack.pack(repo, sha, args.for_paths, store)

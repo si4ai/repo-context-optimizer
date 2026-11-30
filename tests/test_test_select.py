@@ -10,13 +10,16 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ci.test_select import load_map, match_glob, select_jobs  # noqa: E402
+from ci.test_select import (  # noqa: E402
+    KNOWN_JOBS,
+    ZERO_SHA,
+    load_map,
+    match_glob,
+    range_from_env,
+    select_jobs,
+)
 
 MAP = """
-[[rule]]
-paths = ["verify/spin/*.pml", "verify/spin/run.sh"]
-jobs = ["spin"]
-
 [[rule]]
 paths = ["src/**/*.py", "tests/**/*.py"]
 jobs = ["pytest"]
@@ -26,9 +29,11 @@ paths = ["ci/test_select.py", "ci/test-select.toml"]
 jobs = ["pytest"]
 
 [[rule]]
-paths = [".github/workflows/ci.yml"]
-jobs = ["pytest", "spin"]
+paths = [".github/workflows/ci.yml", "src/**"]
+jobs = ["package"]
 """
+
+REAL = ROOT / "ci" / "test-select.toml"
 
 
 def test_star_star_matches_zero_or_more_directories():
@@ -45,11 +50,11 @@ def test_single_star_stays_in_one_directory():
 
 def test_union_of_matching_rules(tmp_path):
     rules, jobs = load_map(_map(tmp_path))
-    assert jobs == ["pytest", "spin"]
+    assert jobs == ["package", "pytest"]
     chosen = select_jobs([".github/workflows/ci.yml", "README.md"], rules)
-    assert chosen == {"pytest", "spin"}
+    assert chosen == {"package"}
     assert select_jobs(["README.md"], rules) == set()
-    assert select_jobs(["src/pkg/app.py"], rules) == {"pytest"}
+    assert select_jobs(["src/pkg/app.py"], rules) == {"package", "pytest"}
 
 
 def test_unknown_job_name_is_an_error(tmp_path):
@@ -57,6 +62,55 @@ def test_unknown_job_name_is_an_error(tmp_path):
     path.write_text('[[rule]]\npaths = ["README.md"]\njobs = ["lint"]\n', encoding="utf-8")
     with pytest.raises(Exception, match="unknown job name: lint"):
         load_map(path)
+
+
+def test_spin_and_readme_ledger_are_not_path_selected():
+    assert "spin" not in KNOWN_JOBS
+    assert "readme_ledger" not in KNOWN_JOBS
+    _rules, jobs = load_map(REAL)
+    assert "spin" not in jobs
+    assert "readme_ledger" not in jobs
+
+
+def test_real_map_docs_only_selects_nothing():
+    rules, _jobs = load_map(REAL)
+    assert select_jobs(["README.md", "docs/github-setup.md", "CHANGELOG.md"], rules) == set()
+    assert select_jobs(["verify/spin/README.md"], rules) == set()
+
+
+def test_real_map_src_change_selects_code_jobs():
+    rules, _jobs = load_map(REAL)
+    chosen = select_jobs(["src/rco/cli.py"], rules)
+    assert chosen == {
+        "pytest",
+        "package",
+        "hidden_code_report",
+        "notice_report",
+        "diff_affected_report",
+    }
+
+
+def test_real_map_watched_config_selects_config_tamper():
+    rules, _jobs = load_map(REAL)
+    chosen = select_jobs(["ci/test-select.toml"], rules)
+    assert "config_tamper" in chosen
+    assert "pytest" in chosen
+    assert "hidden_code_report" in chosen
+
+
+def test_range_from_env_reads_each_event():
+    assert range_from_env({"EVENT_NAME": "pull_request", "PR_BASE": "aa", "PR_HEAD": "bb"}) == (
+        "aa",
+        "bb",
+    )
+    assert range_from_env({"EVENT_NAME": "merge_group", "MQ_BASE": "cc", "MQ_HEAD": "dd"}) == (
+        "cc",
+        "dd",
+    )
+    assert range_from_env(
+        {"EVENT_NAME": "push", "PUSH_BEFORE": "ee", "PUSH_AFTER": "ff"}
+    ) == ("ee", "ff")
+    assert range_from_env({"EVENT_NAME": "workflow_dispatch"}) is None
 
 
 def test_temp_git_repo_diff(tmp_path):
@@ -72,7 +126,6 @@ def test_temp_git_repo_diff(tmp_path):
     base = _rev(repo)
     _write(repo / "src" / "app.py", "print(2)\n")
     _write(repo / "README.md", "changed\n")
-    _write(repo / "verify" / "spin" / "model.pml", "byte x\n")
     map_path = repo / "ci" / "test-select.toml"
     _write(map_path, MAP)
     _git(repo, "add", "-A")
@@ -99,9 +152,62 @@ def test_temp_git_repo_diff(tmp_path):
         text=True,
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.splitlines() == ["pytest", "spin"]
+    assert proc.stdout.splitlines() == ["package", "pytest"]
     lines = output.read_text(encoding="utf-8").splitlines()
-    assert lines == ["pytest=true", "spin=true"]
+    assert "pytest=true" in lines
+    assert "package=true" in lines
+    assert "config_tamper=false" in lines
+    assert [line.split("=", 1)[0] for line in lines] == list(KNOWN_JOBS)
+
+
+def test_from_env_dispatch_selects_nothing(tmp_path):
+    output = tmp_path / "output.txt"
+    env = os.environ.copy()
+    env["GITHUB_OUTPUT"] = str(output)
+    env["EVENT_NAME"] = "workflow_dispatch"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "ci" / "test_select.py"),
+            "--from-env",
+            "--map",
+            str(REAL),
+        ],
+        cwd=ROOT,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    lines = output.read_text(encoding="utf-8").splitlines()
+    assert lines == ["%s=false" % job for job in KNOWN_JOBS]
+
+
+def test_zero_sha_selects_every_known_job(tmp_path):
+    output = tmp_path / "output.txt"
+    env = os.environ.copy()
+    env["GITHUB_OUTPUT"] = str(output)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "ci" / "test_select.py"),
+            "--base",
+            ZERO_SHA,
+            "--head",
+            "abc",
+            "--map",
+            str(REAL),
+        ],
+        cwd=ROOT,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    lines = output.read_text(encoding="utf-8").splitlines()
+    assert lines == ["%s=true" % job for job in KNOWN_JOBS]
 
 
 def _map(folder: Path) -> Path:
