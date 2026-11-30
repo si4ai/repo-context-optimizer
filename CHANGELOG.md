@@ -139,6 +139,12 @@
 
 ### fixed
 
+- `rco map` after `rco map --preload` reads the module edges from the store
+  instead of parsing every file's imports again, which was most of a map built
+  from the store. `--preload` stores them (and a map that fills the store
+  lazily does too). On this repo at `30d1562`, `rco map --search build_map`
+  with a fresh facts cache went from about 2.0 s to 0.45 s after `--preload`
+  (card 1416)
 - `rco merge-check --order` takes each branch's changes from its merge-base
   with `--onto` (default: the default branch), not from each pair's
   merge-base, so target commits between two cut points no longer make a

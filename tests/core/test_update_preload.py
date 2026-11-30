@@ -152,3 +152,22 @@ def test_cli_preload_rows_equal_update_rows(hist, tmp_path, capsys):
 def test_cli_store_flags_usage(hist, capsys, argv):
     repo, _ = hist
     assert cli.main(["map", "--repo", str(repo), *argv]) == Exit.USAGE
+
+
+def test_map_after_preload_reads_module_edges_from_the_store(hist, capsys, monkeypatch):
+    # Auditor's rerun: a map right after --preload was no faster, because every
+    # map parsed every file's imports again; --preload now stores the edges
+    repo, shas = hist
+    r = str(repo)
+    built = json.loads(_cli(capsys, "map", "--repo", r, shas[3])[1])  # no store: from git
+    assert _cli(capsys, "map", "--repo", r, "--preload", shas[3])[0] == Exit.OK
+    from rco.core import imports
+
+    def parse_again(*a, **k):
+        raise AssertionError("module edges parsed again after --preload")
+    monkeypatch.setattr(imports, "module_edges", parse_again)
+    code, out = _cli(capsys, "map", "--repo", r, shas[3])
+    after = json.loads(out)
+    assert code == Exit.OK and after["built"]["source"] == "store"
+    strip = lambda f: [{k: v for k, v in e.items() if k != "prose"} for e in f]  # noqa: E731
+    assert strip(after["forest"]) == strip(built["forest"])

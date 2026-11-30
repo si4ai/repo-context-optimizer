@@ -26,7 +26,7 @@ from rco.core.forest_model import Prose, prose_from_obj, prose_to_obj
 
 class NodeKind(str, Enum):
     TREE = "tree"  # canonical Tree JSON (rco.tree/1), keyed by ModuleHash
-    EDGES = "edges"  # {"depends_on": [...]} for a ModuleHash, keyed by ModuleHash
+    EDGES = "edges"  # {"depends_on": {module: [...]}} of a published map, keyed by pack._edges_key
 
 
 @dataclass(frozen=True, slots=True, order=True)
