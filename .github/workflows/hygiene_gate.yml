@@ -4,23 +4,18 @@
 # shared si4ai/.github hygiene workflow with strict: true.
 name: hygiene_gate
 
-# Called from ci.yml so ci_gate can needs: hygiene and copy_matches_shared.
-# Not triggered on its own: a second run would hide a red job from the gate.
 "on":
-  workflow_call:
-    inputs:
-      only:
-        description: "Run only this job id, or every job when empty"
-        type: string
-        required: false
-        default: ""
+  pull_request:
+  push:
+    branches:
+      - main
+  merge_group:
 
 permissions:
   contents: read
 
 jobs:
   hygiene:
-    if: ${{ inputs.only == '' || inputs.only == 'hygiene' }}
     permissions:
       contents: read
     uses: si4ai/.github/.github/workflows/hygiene.yml@4fcec35e617ffc2364332ebf4a203b20ddbd5608
@@ -31,7 +26,6 @@ jobs:
   # check the job above runs. Fail when it drifts from the shared file at
   # the same pin, so pre-commit and CI give the same answer.
   copy_matches_shared:
-    if: ${{ inputs.only == '' || inputs.only == 'copy_matches_shared' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
