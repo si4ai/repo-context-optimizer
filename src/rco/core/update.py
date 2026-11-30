@@ -1,4 +1,4 @@
-"""`rco update`: publish a SHA to the store (Phase 2 step 3, README slice 3).
+"""`rco map --preload`: publish a SHA to the store (Phase 2 step 3; card 1403).
 
 Order (README sequence diagram, verify/spin/rco_update.pml variant fixed):
 
@@ -229,7 +229,7 @@ class UpdateReport:
     def to_markdown(self) -> str:
         r = self.result
         state = "published" if r.swapped else "not moved"
-        lines = [f"# rco update  ({r.name}: {(r.old or '-')[:12]} -> {r.new[:12]}, {state})", "",
+        lines = [f"# rco map --preload  ({r.name}: {(r.old or '-')[:12]} -> {r.new[:12]}, {state})", "",
                  f"- extracted: {len(r.extracted)} module(s)",
                  f"- queued for prose: {len(r.queued)} module(s)"]
         lines += [f"- note: {n}" for n in r.notes]
@@ -278,7 +278,7 @@ def store_for_map(repo: Path, sha: str) -> Store | None:
 def map_store(repo: Path, sha: str, preload: bool, clear: bool, name: str | None,
               lookup: bool = False):
     """`rco map --clear` and/or `--preload` (card 1403): clear first, then publish
-    sha as `rco update` does (create the store, move the pointer, drain prose)."""
+    sha (create the store, move the pointer, drain prose)."""
     from rco.core.config import open_store
     from rco.core.output import UsageError
     if not (preload or clear):

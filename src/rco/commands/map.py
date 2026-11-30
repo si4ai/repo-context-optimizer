@@ -4,7 +4,7 @@
 A plain read fills the store lazily: when a store exists and lacks the
 commit's Trees, they are built from git and saved, then the sha index; it
 never moves a pointer and never creates a store. --preload publishes a
-commit (the work of `rco update`) and --clear empties the store (card 1403)."""
+commit (it replaces the old update command) and --clear empties the store (card 1403)."""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ class MapCommand(Command):
         k.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
         k.add_argument("--preload", action="store_true",
                        help="publish the commit to the store and move the pointer "
-                            "(creates the store; the work of `rco update`)")
+                            "(creates the store)")
         k.add_argument("--clear", action="store_true",
                        help="empty the store for this repo: Trees, index, prose and the "
                             "pointer (all pointers without --name); with --preload, clear first")

@@ -1,4 +1,4 @@
-"""Check a Map against real outputs the user captured (`rco live`).
+"""Check a Map against real outputs the user captured (`rco verify`; card 1402 renamed it from live).
 
 rco never runs repo code. The user captures what the running system says
 and passes the files in; the comparison is then as deterministic as the
@@ -37,7 +37,7 @@ from rco.lang.sql.extract import SqlExtractor
 from rco.core.model import Kind, Map, Node, SourceFile
 from rco.core.output import Exit, UsageError
 
-SCHEMA_LIVE = "rco.live/1"
+SCHEMA_VERIFY = "rco.verify/1"
 _METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 _PARAM = re.compile(r"\{[^}/]*\}|<[^>/]*>|(?<=/):[A-Za-z_]\w*")
 _LONG_FLAG = re.compile(r"(?<![\w-])--[A-Za-z0-9][\w-]*")
@@ -167,18 +167,18 @@ def compare_help(m: Map, command: str, text: str) -> list[Finding]:
 # ----------------------------------------------------------------- report
 
 @dataclass(frozen=True)
-class LiveReport:
+class VerifyReport:
     sha: str
     sources: tuple[str, ...]
     findings: tuple[Finding, ...]
 
     def to_obj(self) -> dict:
-        return {"schema": SCHEMA_LIVE, "sha": self.sha, "sources": list(self.sources),
+        return {"schema": SCHEMA_VERIFY, "sha": self.sha, "sources": list(self.sources),
                 "findings": [{"status": f.status, "key": f.key, "path": f.path,
                               "detail": f.detail} for f in self.findings]}
 
     def to_markdown(self) -> str:
-        out = [f"# rco live  (sha={self.sha[:12]})", "",
+        out = [f"# rco verify  (sha={self.sha[:12]})", "",
                f"checked against: {', '.join(self.sources)}", ""]
         if not self.findings:
             out.append("no findings: the map matches the live outputs.")
@@ -203,9 +203,9 @@ def _read(path: str) -> str:
 
 
 def live(m: Map, schema: str | None = None, openapi: str | None = None,
-         help_texts: Sequence[str] = ()) -> LiveReport:
+         help_texts: Sequence[str] = ()) -> VerifyReport:
     if not (schema or openapi or help_texts):
-        raise UsageError("live needs --schema, --openapi or --help-text")
+        raise UsageError("verify needs --schema, --openapi or --help-text")
     found: list[Finding] = []
     sources: list[str] = []
     if schema:
@@ -225,4 +225,4 @@ def live(m: Map, schema: str | None = None, openapi: str | None = None,
         found += compare_help(m, cmd.strip(), _read(file))
         sources.append(f"help {cmd.strip()}")
     found.sort(key=lambda f: (f.status, f.key, f.path))
-    return LiveReport(m.sha, tuple(sources), tuple(found))
+    return VerifyReport(m.sha, tuple(sources), tuple(found))

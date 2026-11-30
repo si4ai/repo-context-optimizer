@@ -36,8 +36,8 @@ class Diff(ReportCommand):
         return diff.diff(repo_of(args), args.base, args.head, args.snapshot)
 
 
-class Affected(ReportCommand):
-    name = "affected"
+class Tests(ReportCommand):
+    name = "tests"
     help = "tests that can see the changes between two commits"
 
     def add_arguments(self, a: argparse.ArgumentParser) -> None:
@@ -59,12 +59,12 @@ class Affected(ReportCommand):
         from rco.ci import affected
         from rco.core import config
         repo = repo_of(args)
-        ignore = (*config.load(repo).affected_ignore, *args.ignore)
+        ignore = (*config.load(repo).tests_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:
-        # card 1394: --list stays one path per line for `pytest $(rco affected --list)`
+        # card 1394: --list stays one path per line for `pytest $(rco tests --list)`
         return emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
 
 
@@ -93,8 +93,8 @@ class InitCmd(Command):
         return emit(rep, args.format, args.out)
 
 
-class Live(ReportCommand):
-    name = "live"
+class Verify(ReportCommand):
+    name = "verify"
     help = "check the map against captured real outputs"
 
     def add_arguments(self, lv: argparse.ArgumentParser) -> None:
@@ -219,9 +219,9 @@ class CheckFile(Command):
 
 
 DIFF = Diff().spec()
-AFFECTED = Affected().spec()
+TESTS = Tests().spec()
 INIT = InitCmd().spec()
-LIVE = Live().spec()
+VERIFY = Verify().spec()
 BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()

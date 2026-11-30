@@ -1,11 +1,15 @@
 name: Validator checks
 
-# Validator's orthogonal checks (verify/validator/README.md). Validator
-# owns the checks; this file is its own status context, not a required
-# check. Only a false claim or a real mismatch is red: the README ledger
-# runs with --red-on FAIL, so UNTESTABLE and STALE claims are reported in
-# the job summary and stay green. A crash or bad arguments exits 2 and
-# fails the job.
+# Validator's orthogonal checks (verify/validator/README.md).
+# config_tamper is path-selected and may run on a pull request when a
+# watched config file changes. readme_ledger runs SPIN first (~7 min)
+# and then the README claims; it is the automated part of Validator's
+# Pass and runs only once per fold: a pull request from release/** into
+# main, or workflow_dispatch. It never runs on card pull requests or
+# on pushes to a release branch. Only a false claim or a real mismatch
+# is red: the README ledger runs with --red-on FAIL, so UNTESTABLE
+# and STALE claims are reported in the job summary and stay green. A
+# crash or bad arguments exits 2 and fails the job.
 
 "on":
   pull_request:
@@ -13,14 +17,40 @@ name: Validator checks
     branches:
       - main
   merge_group:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      config_tamper: ${{ steps.select.outputs.config_tamper }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Select test jobs
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: python ci/test_select.py --from-env
+
   # check 2 then check 1: the ledger's SPIN claims read this job's SPIN
   # run for the same commit, so both run in one job, in this order.
+  # Fold-only: a PR from release/** into main, or a manual dispatch.
   readme_ledger:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,10 +77,31 @@ jobs:
           python3 verify/validator/readme_ledger.py --ref HEAD --out "$RUNNER_TEMP/validator" --red-on FAIL \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # Full pytest suite, once per fold, as part of Validator's Pass.
+  # Card pull requests use the path-selected pytest job and rco tests.
+  pytest_full:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest==9.2.0
+      - name: Run the full pytest suite
+        run: pytest
+
   # check 3: does the change's own hidden-code config hide findings? The
-  # self-test runs on every trigger; base vs head runs on pull requests
-  # and the merge queue only.
+  # self-test and the base vs head compare run only when a watched
+  # config file (or this check) changed. base vs head runs on pull
+  # requests and the merge queue only.
   config_tamper:
+    needs: select
+    if: needs.select.outputs.config_tamper == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

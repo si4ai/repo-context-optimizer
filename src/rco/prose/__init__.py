@@ -4,7 +4,7 @@ Mined prose is the default (zero tokens). When nothing can be mined, prose
 is derived from the Tree's facts (prose/derive.py, also zero tokens). The
 LLM path (prose/llm.py) is a hook, off by default. The queue worker writes prose for a (module,
 tree_hash) row only when that TreeHash is what the published pointer shows
-for the module. `rco update` queues only after its swap (rule 4), so any
+for the module. `rco map --preload` queues only after its swap (rule 4), so any
 other row was superseded and is dropped; the newer update queued its own. Staleness and name flags are computed at read
 time and never stored.
 """

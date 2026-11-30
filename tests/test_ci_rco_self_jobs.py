@@ -3,9 +3,10 @@
 Card 1228 adds the missing PR diff/affected report and the push
 update to the same workflow, with no second rco.yml and nothing in
 pre-commit. Jobs stay report-only: exit 1 (findings) must not fail
-the job; exit 2 or 3 must. They are skipped in the merge queue and
-kept out of ci/test-select.toml so they are not product-gated.
-This repository runs the tree under test, not a published wheel.
+the job; exit 2 or 3 must. notice_report and diff_affected_report
+are path-selected and still skipped in the merge queue.
+update_store stays out of the map because it is a post-merge store
+refresh. This repository runs the tree under test, not a published wheel.
 """
 
 from __future__ import annotations
@@ -55,13 +56,15 @@ def test_precommit_does_not_run_rco():
     assert "rco" not in text.lower()
 
 
-def test_new_jobs_are_kept_out_of_the_select_map():
+def test_update_store_stays_out_of_the_select_map():
     sys.path.insert(0, str(ROOT))
     from ci.test_select import load_map
 
     _rules, jobs = load_map(SELECT)
-    for name in ("diff_affected_report", "update_store", "drift_report", "notice_report"):
-        assert name not in jobs
+    assert "update_store" not in jobs
+    assert "drift_report" not in jobs
+    assert "notice_report" in jobs
+    assert "diff_affected_report" in jobs
 
 
 def test_diff_affected_report_is_advisory_and_skipped_in_the_queue():
@@ -86,7 +89,7 @@ def test_update_store_runs_on_push_and_caches_the_store():
     body = jobs["update_store"]
     assert "github.event_name == 'push'" in body
     assert "fetch-depth: 0" in body
-    assert "PYTHONPATH=src python -m rco update --name" in body
+    assert "PYTHONPATH=src python -m rco map --preload --name" in body
     assert re.search(r"actions/cache@[0-9a-f]{40}", body)
     assert "path: .rco" in body
     assert "persist-credentials: false" in body

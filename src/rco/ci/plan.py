@@ -22,7 +22,7 @@ For each ordered pair (A, B) it reports what A changes that B uses:
   a module where A changed or removed a contract, when no use above
   explains it;
 - tests: test files that reach both A's and B's changed files through
-  in-repo imports at BASE, A or B (rco affected's graph); run them on the
+  in-repo imports at BASE, A or B (the rco tests graph); run them on the
   merged result.
 
 Merge order: B after A when B uses or depends on A's changes or is stacked
