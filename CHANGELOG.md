@@ -4,6 +4,15 @@
 
 ### added
 
+- `rco tests` selects test functions: the JSON report adds `nodes`, the
+  pytest node IDs (`path::test_fn`, `path::Class::test_fn`) whose code
+  reaches a changed function, class, import or module-level name, and
+  `whole`, each test file that runs whole and why (a fixture, conftest,
+  module-level code, a computed import, `indirect=` parametrize, a
+  non-Python change). `--list` prints those node IDs one per line, so
+  `pytest $(rco tests --list)` and `rco tests --list --out FILE` then
+  `pytest @FILE` run exactly them; run-all lists every test file, and a
+  docs-only change prints an empty line (card 1410)
 - `rco pack --for` adds a Call sites section: the first use, in each file
   that imports a --for file, of every public name of that file whose
   contract changed. On a working tree the change is measured against
