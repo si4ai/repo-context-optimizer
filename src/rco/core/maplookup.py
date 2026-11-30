@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from rco.core.output import Exit, UsageError
 
-__all__ = ["LookupReport", "get", "list_nodes", "name_regex", "search", "walk"]
+__all__ = ["LookupReport", "Query", "answer", "get", "list_nodes", "name_regex", "query", "search", "walk"]
 
 
 def walk(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
@@ -78,3 +78,32 @@ class LookupReport:
 
     def exit_code(self) -> Exit:
         return self.exit
+
+
+@dataclass(frozen=True)
+class Query:
+    """One of rco map's --list, --search or --get, with its argument."""
+    op: str
+    arg: str
+
+
+def query(list_key: str | None, pattern: str | None, name: str | None) -> Query | None:
+    """The lookup asked for, checked before any map is built; None for the plain map."""
+    asked = [Query(op, a) for op, a in (("list", list_key), ("search", pattern), ("get", name))
+             if a is not None]
+    if len(asked) > 1:
+        raise UsageError("use one of --list, --search or --get")
+    if asked and asked[0].op == "search":
+        name_regex(asked[0].arg)
+    return asked[0] if asked else None
+
+
+_OPS = {"list": list_nodes, "search": search, "get": get}
+
+
+def answer(report, q: Query | None):
+    """The map report itself, or the list q looks up in it (same exit code)."""
+    if q is None:
+        return report
+    found = _OPS[q.op](report.to_obj(), q.arg)
+    return LookupReport(tuple(found), report.exit_code())

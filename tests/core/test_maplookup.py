@@ -1,4 +1,4 @@
-"""rco map --list/--search/--get and the no-rco scripts return the same node lists (card 1391)."""
+"""maplookup: rco map --list/--search/--get and the no-rco scripts return the same node lists (card 1391)."""
 import json
 import os
 import shutil

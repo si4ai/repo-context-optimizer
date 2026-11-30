@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 
 from rco.commands.common import Command, repo_of, resolve_sha, set_event, warn_unmatched_for
-from rco.core.output import Exit, UsageError, emit
+from rco.core.output import Exit, emit
 
 
 class MapCommand(Command):
@@ -28,13 +28,8 @@ class MapCommand(Command):
                        help="list the nodes named NAME (always a list: names collide)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import pack
-        asked = [a for a in (args.list_key, args.search, args.get) if a is not None]
-        if len(asked) > 1:
-            raise UsageError("use one of --list, --search or --get")
-        if args.search is not None:
-            from rco.core.maplookup import name_regex
-            name_regex(args.search)
+        from rco.core import maplookup, pack
+        q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
         sha = resolve_sha(repo, args.sha)
         if sha is None:
@@ -47,17 +42,7 @@ class MapCommand(Command):
             p = pack.pack(repo, sha, args.for_paths, store)
         set_event(pack.event_fields(p))
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
-        if asked:
-            from rco.core import maplookup
-            obj = report.to_obj()
-            if args.list_key is not None:
-                found = maplookup.list_nodes(obj, args.list_key)
-            elif args.search is not None:
-                found = maplookup.search(obj, args.search)
-            else:
-                found = maplookup.get(obj, args.get)
-            return emit(maplookup.LookupReport(tuple(found), report.exit_code()), args.format, args.out)
-        return emit(report, args.format, args.out)
+        return emit(maplookup.answer(report, q), args.format, args.out)
 
 
 MAP = MapCommand().spec()
