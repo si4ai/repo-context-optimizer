@@ -107,9 +107,35 @@ def check_notice(s: Store) -> None:
     s.post_notice("stale Forest: pkg")  # must not raise
 
 
+def check_require_trees(s: Store) -> None:
+    """Card 1403: checked index and CAS refuse, writing nothing, while a Tree is missing."""
+    rows = (IndexRow("m", "mh-req", "th-req"),)
+    assert s.index_sha("s-req", rows, require_trees=True) is False
+    assert s.list_by_sha("s-req") == ()
+    s.put_node(NodeKind.TREE, "mh-req", {"t": 1})
+    assert not s.set_pointer("req", None, "s-req", require_trees=True)  # not indexed yet
+    assert s.index_sha("s-req", rows, require_trees=True) is True
+    assert s.set_pointer("req", None, "s-req", require_trees=True)
+
+
+def check_clear(s: Store) -> None:
+    """Card 1403: clear(name) drops that pointer and every cache row; clear() every pointer."""
+    s.put_node(NodeKind.TREE, "mh-c", {"t": 1})
+    s.index_sha("s-c", (IndexRow("m", "mh-c", "th-c"),))
+    s.set_pointer("a", None, "s-c")
+    s.set_pointer("b", None, "s-c")
+    s.enqueue("m", "th-c")
+    s.clear("a")
+    assert s.get_pointer("a") is None and s.get_pointer("b") == "s-c"
+    assert s.get_node(NodeKind.TREE, "mh-c") is None and s.list_by_sha("s-c") == ()
+    assert s.queued() == ()
+    s.clear()
+    assert s.get_pointer("b") is None
+
+
 CHECKS: tuple[Callable[[Store], None], ...] = (
     check_is_store, check_nodes, check_index, check_pointer_cas, check_pointer_threads,
-    check_prose, check_queue, check_notice,
+    check_prose, check_queue, check_notice, check_require_trees, check_clear,
 )
 
 
