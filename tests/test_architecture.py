@@ -27,11 +27,11 @@ def _exists(name: str) -> bool:
     return any(SRC.rglob(f"{leaf}.py")) or any(p.is_dir() for p in SRC.rglob(leaf))
 
 
-# Docs wait for card 1393: architecture.md still names triage/notice/plan/replay
-# and the replay module; CLI has merge-check and baseline, and replay.py is gone.
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
-_DOCS_NEW = frozenset({"merge-check", "baseline"})
-_MODULES_OLD = frozenset({"replay"})
+# Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
+# card lands: tests (1400) and verify (1402) are not in the CLI yet; the rest are still in
+# the CLI until 1398, 1399, 1400, 1402 and 1403 remove them.
+_PENDING_NEW = frozenset({"tests", "verify"})
+_PENDING_GONE = frozenset({"affected", "live", "update", "pin", "drift", "check", "metrics"})
 
 
 def test_every_command_has_a_row(capsys):
@@ -39,14 +39,14 @@ def test_every_command_has_a_row(capsys):
     usage = capsys.readouterr().out.split("positional arguments:", 1)[0]
     real = set(re.search(r"\{([a-z,-]+)\}", usage).group(1).split(","))
     listed = {re.match(r"`([a-z-]+)`", row[0]).group(1) for row in _rows()}
-    assert listed - _DOCS_OLD == real - _DOCS_NEW, (
-        f"architecture.md and `rco --help` differ: {sorted((listed - _DOCS_OLD) ^ (real - _DOCS_NEW))}")
+    assert listed - _PENDING_NEW == real - _PENDING_GONE, (
+        f"architecture.md and `rco --help` differ: {sorted((listed - _PENDING_NEW) ^ (real - _PENDING_GONE))}")
 
 
 def test_every_module_in_the_table_exists():
     gone = []
     for row in _rows():
         for name in re.findall(r"`([a-z_.]+)`", row[2]):
-            if name not in NOT_MODULES and name not in _MODULES_OLD and not _exists(name):
+            if name not in NOT_MODULES and not _exists(name):
                 gone.append(name)
     assert not gone, f"architecture.md names modules that are not in src/rco: {sorted(set(gone))}"

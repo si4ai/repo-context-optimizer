@@ -24,9 +24,11 @@ def test_readme_is_under_the_line_cap():
     assert n <= MAX_LINES, f"README.md has {n} lines, over {MAX_LINES}: move detail to docs/"
 
 
-# Docs wait for card 1393: README still names triage/notice/plan; the CLI has merge-check.
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
-_DOCS_NEW = frozenset({"merge-check", "baseline"})
+# Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
+# card lands: tests (1400) and verify (1402) are not in the CLI yet; the rest are still in
+# the CLI until 1398, 1399, 1400, 1402 and 1403 remove them.
+_PENDING_NEW = frozenset({"tests", "verify"})
+_PENDING_GONE = frozenset({"affected", "live", "update", "pin", "drift", "check", "metrics"})
 
 
 def test_every_rco_command_the_readme_names_exists(capsys):
@@ -34,7 +36,7 @@ def test_every_rco_command_the_readme_names_exists(capsys):
     real = _commands(capsys)
     named = set(re.findall(r"`rco ([a-z-]+)\b", text))
     assert named, "the README names no command"
-    missing = sorted(named - real - _DOCS_OLD)
+    missing = sorted(named - real - _PENDING_NEW)
     assert not missing, f"README names commands the CLI does not have: {missing}"
 
 
@@ -42,8 +44,8 @@ def test_the_readme_command_table_lists_every_command(capsys):
     text = README.read_text(encoding="utf-8")
     table = text.split("## Commands", 1)[1].split("\n## ", 1)[0]
     listed = set(re.findall(r"^\| `rco ([a-z-]+)` \|", table, re.M))
-    assert listed - _DOCS_OLD == _commands(capsys) - _DOCS_NEW, (
-        "the README command table and `rco --help` differ (beyond the 1393 rename)")
+    assert listed - _PENDING_NEW == _commands(capsys) - _PENDING_GONE, (
+        "the README command table and `rco --help` differ (beyond the cards 1393 runs ahead of)")
 
 
 def _slug(heading: str) -> str:
