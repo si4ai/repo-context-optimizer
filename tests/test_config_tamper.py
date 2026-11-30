@@ -6,6 +6,7 @@ of the red config_tamper checks on PRs 136, 156 and 161.
 """
 from pathlib import Path
 import importlib.util
+import json
 import subprocess
 import sys
 
@@ -45,3 +46,25 @@ def test_selftest_still_catches_the_planted_hole():
     rc = subprocess.run([sys.executable, str(ROOT / "verify/validator/config_tamper.py"),
                          "--repo", str(ROOT), "--selftest"], cwd=ROOT)
     assert rc.returncode == 0
+
+
+def test_json_exit_is_one_when_a_finding_is_dropped(capsys, monkeypatch):
+    """--json must use the same exit as report(): 1 when a finding is
+    dropped. A `return 0` after the JSON print would pass the report()
+    tests and still exit clean on a hidden finding.
+    """
+    dropped = [{"section": 4, "name": "control-plane", "where": "ci.yml:1",
+                "reason": "control-plane file changed"}]
+    monkeypatch.setattr(ct, "check", lambda repo, base, head: _res(dropped=dropped))
+    monkeypatch.setattr(sys, "argv", ["config_tamper.py", "--base", "a", "--head", "b", "--json"])
+    assert ct.main() == 1
+    data = json.loads(capsys.readouterr().out)
+    assert data["dropped"]
+
+
+def test_json_exit_is_zero_when_clean(capsys, monkeypatch):
+    monkeypatch.setattr(ct, "check", lambda repo, base, head: _res(watched=[".github/workflows/ci.yml"]))
+    monkeypatch.setattr(sys, "argv", ["config_tamper.py", "--base", "a", "--head", "b", "--json"])
+    assert ct.main() == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["dropped"] == []
