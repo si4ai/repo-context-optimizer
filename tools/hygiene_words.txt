@@ -57,6 +57,7 @@ briefs
 build
 builder
 bump
+bumping
 but
 by
 bytes
@@ -564,6 +565,7 @@ typed
 typical
 under
 unit
+unblocked
 unreleased
 until
 unplanned
