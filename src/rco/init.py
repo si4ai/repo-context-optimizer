@@ -10,6 +10,15 @@ Writes, only where nothing is there yet:
   runs. It fails only on exit 2 or 3, never on findings.
   With `--metrics`, the pull-request job also writes rco-metrics.json
   from `rco baseline --pr` and uploads the rco-report artifact.
+- `--ci-tests`: `.github/workflows/rco-tests.yml`, a pytest job for pull
+  requests, the merge queue and pushes to the default branch. It runs only
+  the tests `rco tests` selects, and never reruns tests on a tree that
+  already passed (`rco tests --passed`, rco.ci.passed): after the tests
+  pass it saves `rco tests --record` as an artifact name, and each run
+  reads the records of earlier green runs on its own sha, its first
+  parent, the PR head (from the queue ref) and the PRs that a pushed
+  commit came from. It works the same for squash, rebase and merge
+  commits, with or without a merge queue.
 - `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
   the background after every pull or merge, and always exits 0. An existing
   hook rco wrote (it carries HOOK_MARK) with the old update run line
@@ -45,6 +54,7 @@ from rco.core.output import Exit, UsageError, write_atomic
 SCHEMA_INIT = "rco.init/1"
 HOOK_MARK = "# rco: post-merge hook (rco init --hooks)"
 WORKFLOW = ".github/workflows/rco.yml"
+TESTS_WORKFLOW = ".github/workflows/rco-tests.yml"
 CONFIG = "rco.toml"
 
 AGENT_BEGIN = "<!-- rco:begin (rco init --agents) -->"
@@ -207,6 +217,121 @@ jobs:
 {metrics_steps}      - name: Update the store
         if: github.event_name == 'push'
         run: rco map --preload --name "${{{{ github.ref_name }}}}"
+"""
+
+
+def tests_workflow_text(default_branch: str) -> str:
+    """The CI test job `rco init --ci-tests` writes (docs/guide/adopting-rco.md)."""
+    return rf"""# Written by rco init --ci-tests (rco {__version__}). Runs only the tests
+# `rco tests` selects, and never reruns tests on a tree that already passed:
+# same tree => no tests; changed since a green tree => only the tests for
+# that diff; no green record found => the usual selection. Keyed on the git
+# tree, so squash, rebase and merge commits, a merge queue, and the push
+# after a merge all work. Replace the pytest line for another runner.
+name: rco-tests
+
+"on":
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - {default_branch}
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: {_CHECKOUT}
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: {_PYTHON}
+        with:
+          python-version: "3.12"
+      - name: Install rco, pytest and the project
+        run: |
+          pip install "repo-context-optimizer=={__version__}" pytest
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ] || [ -f setup.py ]; then pip install -e .; fi
+      - name: Find trees already tested green
+        id: passed
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+          EVENT_NAME: ${{{{ github.event_name }}}}
+          PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
+          MQ_HEAD_REF: ${{{{ github.event.merge_group.head_ref }}}}
+        run: |
+          set -u
+          # candidates: this sha (a rerun, or the queue commit that became
+          # this push), its first parent, the PR head, the PRs a pushed
+          # commit came from. Any failure only means fewer records.
+          heads="$(git rev-parse HEAD) $(git rev-parse -q --verify HEAD^1 || true)"
+          case "$EVENT_NAME" in
+            pull_request) heads="$heads $PR_HEAD" ;;
+            merge_group)
+              # the PR head: the queue commit's second parent (merge method),
+              # or the PR number in gh-readonly-queue/<base>/pr-<n>-<base sha>
+              heads="$heads $(git rev-parse -q --verify HEAD^2 || true)"
+              pr=$(printf '%s\n' "$MQ_HEAD_REF" | sed -n 's|.*/pr-\([0-9][0-9]*\)-[0-9a-f]*$|\1|p')
+              if [ -n "$pr" ]; then
+                heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha 2>/dev/null || true)"
+              fi ;;
+            push) heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+                    --jq '.[].head.sha' 2>/dev/null || true)" ;;
+          esac
+          records=""
+          for h in $(printf '%s\n' $heads | sort -u); do
+            git fetch -q --no-tags origin "$h" 2>/dev/null || true
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/rco-tests.yml/runs?head_sha=$h&status=success&per_page=5" \
+              --jq '.workflow_runs[].id' 2>/dev/null) || continue
+            for id in $ids; do
+              records="$records $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" \
+                --jq '.artifacts[] | select(.expired | not) | .name | select(startswith("rco-passed-"))' \
+                2>/dev/null | tr '\n' ' ')"
+            done
+          done
+          echo "records=$records" >> "$GITHUB_OUTPUT"
+          echo "green records: ${{records:-none}}"
+      - name: Run the tests rco tests selects
+        env:
+          EVENT_NAME: ${{{{ github.event_name }}}}
+          PUSH_BEFORE: ${{{{ github.event.before }}}}
+          MQ_BASE: ${{{{ github.event.merge_group.base_sha }}}}
+          RECORDS: ${{{{ steps.passed.outputs.records }}}}
+        run: |
+          set -eu
+          base=$(git rev-parse -q --verify HEAD^1 || true)
+          case "$EVENT_NAME" in
+            merge_group) base="$MQ_BASE" ;;
+            push) if git cat-file -e "$PUSH_BEFORE^{{commit}}" 2>/dev/null; then base="$PUSH_BEFORE"; fi ;;
+          esac
+          if [ -z "$base" ]; then python -m pytest; exit; fi  # a root commit: every test
+          set -- tests "$base" HEAD
+          for r in $RECORDS; do set -- "$@" --passed "$r"; done
+          rco "$@" --format markdown >> "$GITHUB_STEP_SUMMARY"
+          selected=$(rco "$@" --list)
+          if [ -z "$(printf '%s' "$selected" | tr -d '[:space:]')" ]; then
+            echo "rco tests: no tests to run"
+          else
+            # shellcheck disable=SC2086 # one test node per word
+            python -m pytest $selected
+          fi
+      - name: Record the tree that passed
+        id: record
+        run: |
+          echo "name=$(rco tests --record --format markdown)" >> "$GITHUB_OUTPUT"
+          rco tests --record --format markdown > "$RUNNER_TEMP/rco-passed.txt"
+      - uses: {_UPLOAD}
+        with:
+          name: ${{{{ steps.record.outputs.name }}}}
+          path: ${{{{ runner.temp }}}}/rco-passed.txt
+          retention-days: 30
 """
 
 
@@ -387,7 +512,7 @@ def _rel(p: Path, top: Path) -> str:
 
 def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
          remove_hooks: bool = False, metrics: bool = False,
-         agents: bool = False) -> InitReport:
+         agents: bool = False, ci_tests: bool = False) -> InitReport:
     top = worktree_top(repo)
     steps: list[Step] = []
     if config:
@@ -398,6 +523,12 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
         except UsageError:
             branch = "main"
         steps.append(_write_new(top, WORKFLOW, workflow_text(branch, metrics=metrics)))
+    if ci_tests:
+        try:
+            branch = gitread.default_branch(top).removeprefix("origin/")
+        except UsageError:
+            branch = "main"
+        steps.append(_write_new(top, TESTS_WORKFLOW, tests_workflow_text(branch)))
     hook = hooks_dir(repo, top) / "post-merge"
     if hooks:
         if hook.exists():

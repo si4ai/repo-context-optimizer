@@ -41,6 +41,8 @@ One active ruleset targeting the default branch. Do not allow bypass for desk ap
 
 Report-only jobs belong in this list only when a failure means "the check did not run", not "the check found something". Never wrap a report job in `|| echo`; that hides crashes and makes a dead checker look green.
 
+For the test job itself, `rco init --ci-tests` writes one that runs only the tests `rco tests` selects and never reruns tests on a tree that already passed, so a merge queue, or the push after a squash, rebase or merge commit, does not repeat a pull request's tests ([adopting rco](guide/adopting-rco.md#ci-that-runs-only-the-tests-that-matter-once-per-tree)). This repository's own `pytest` job does the same with `rco tests --passed`.
+
 Add a merge queue only when the repo needs one, that is, when several PRs land on the default branch close together and each must pass against the others. Then: merge commit, group when all required checks are green, a generous check timeout, and a `merge_group` trigger on every workflow that has a required job. Without a queue, requiring the branch to be up to date is optional: it catches semantic conflicts at the cost of one update per merge.
 
 Keep a second ruleset or tag protection for release tags (`v*`) if you publish them: no updates, no deletions, no force-pushes.

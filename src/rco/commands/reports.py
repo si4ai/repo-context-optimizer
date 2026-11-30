@@ -54,13 +54,26 @@ class Tests(ReportCommand):
         a.add_argument("--list", dest="as_list", action="store_true",
                        help="print only test paths, one per line (every test when run_all); "
                             "plain text whatever --format says")
+        a.add_argument("--passed", action="append", default=None, metavar="RECORD",
+                       help="a tree already tested green, as `rco tests --record` printed it "
+                            "(repeatable): select from the nearest one, or nothing when HEAD's "
+                            "tree is one")
+        a.add_argument("--record", action="store_true",
+                       help="print HEAD's record for --passed (its tree and parents), and stop")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
         from rco.core import config
         repo = repo_of(args)
+        if args.record:
+            from rco.ci import passed
+            if args.snapshot or args.passed is not None:
+                raise UsageError("--record takes no --passed, --staged or --worktree")
+            return passed.RecordReport(passed.record(repo, args.head or args.base))
+        if args.passed is not None and args.snapshot:
+            raise UsageError("--passed compares commits, not --staged or --worktree")
         ignore = (*config.load(repo).tests_ignore, *args.ignore)
-        res = affected.affected(repo, args.base, args.head, args.snapshot, ignore)
+        res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:
@@ -81,6 +94,9 @@ class InitCmd(Command):
                        help="also write and upload rco-metrics.json on pull requests")
         i.add_argument("--agents", action="store_true",
                        help="write the rco map pointer into agent instruction files")
+        i.add_argument("--ci-tests", action="store_true",
+                       help="also write .github/workflows/rco-tests.yml: run only the tests "
+                            "rco tests selects, never rerun tests on a tree that already passed")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco import init
@@ -89,7 +105,7 @@ class InitCmd(Command):
         if args.metrics and not args.ci:
             raise UsageError("init --metrics needs the CI workflow (omit --no-ci)")
         rep = init.init(repo_of(args), args.config, args.ci, args.hooks, args.remove_hooks,
-                        args.metrics, args.agents)
+                        args.metrics, args.agents, args.ci_tests)
         return emit(rep, args.format, args.out)
 
 

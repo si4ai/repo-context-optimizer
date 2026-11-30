@@ -62,13 +62,16 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 
 from rco.ci.nodes import Nodes, code_text, reads_repo, scanned, select_nodes, tree_scans
 from rco.core import gitread, imports
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
 from rco.registry import LANGUAGES, lang_of, pick
+
+if TYPE_CHECKING:  # rco.ci.passed is imported only when --passed is given
+    from rco.ci.passed import Passed
 
 SCHEMA_TESTS = "rco.tests/1"
 _TEST_DIRS = {"tests", "test"}
@@ -216,6 +219,7 @@ class Affected:
     nodes: tuple[str, ...] = ()  # pytest node IDs for the selected tests (card 1410)
     whole: tuple[tuple[str, str], ...] = ()  # test file -> why it runs whole, not by function
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
+    passed: "Passed | None" = None  # --passed: the green tree used as base (rco.ci.passed)
 
     @property
     def select(self) -> str:
@@ -292,10 +296,19 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
-             ignore: Sequence[str] = ()) -> Affected:
+             ignore: Sequence[str] = (), passed: Sequence[str] | None = None) -> Affected:
+    """Tests for BASE..HEAD. With passed (records of trees already tested green,
+    rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
+    none when HEAD's tree passed, BASE when no record is usable."""
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)
+    green = None
+    if passed is not None:
+        from rco.ci.passed import choose
+        green = choose(repo, head_sha, passed)
+        if green.tree:
+            base_sha = green.tree
     be, he = gitread.ls_tree(repo, base_sha), gitread.ls_tree(repo, head_sha)
     changed = changed_paths(be, he)
     graphs, texts = [], []
@@ -313,11 +326,24 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
                            dict(s.by_path), dict(s.scans))
+        sel = _cover_tests(sel, s.tests)
     print(f"rco tests: {counted(len(changed), 'changed file')}, "
           f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans)
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green)
+
+
+def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
+    """Every selected test file runs: one no node reached (a class attribute,
+    a module-level pytestmark) runs whole, so `--list` never drops it and a
+    job never goes green on zero tests for a change it was told to test."""
+    seen = {n.split("::", 1)[0] for n in sel.nodes}
+    missing = [t for t in tests if t not in seen]
+    if not missing:
+        return sel
+    why = "selected, but no test function in it reached the change"
+    return Nodes((*sel.nodes, *missing), (*sel.whole, *((t, why) for t in missing)))
 
 
 @dataclass(frozen=True)
@@ -327,18 +353,23 @@ class AffectedReport:
 
     def to_obj(self) -> dict:
         r = self.result
-        return {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
+        obj = {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
                 "nodes": list(r.nodes), "whole": dict(r.whole),
                 "scans": {p: list(rs) for p, rs in r.scans}}
+        if r.passed is not None:
+            obj["passed"] = r.passed.to_obj()
+        return obj
 
     def to_markdown(self) -> str:
         r = self.result
         if self.as_list:  # one node ID per line: `pytest $(rco tests --list)` or `pytest @FILE`
             return "".join(f"{p}\n" for p in r.nodes) or "\n"
         out = [f"# rco tests {r.base[:12]}..{r.head[:12]}", ""]
+        if r.passed is not None:
+            out += [f"Already passed: {r.passed.mode} ({r.passed.reason}).", ""]
         if r.run_all:
             out += ["**Run all tests.** The import graph cannot see who reads:", ""]
             out += [f"- {x}" for x in r.reasons] + [""]

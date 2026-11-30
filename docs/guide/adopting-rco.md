@@ -31,6 +31,7 @@ pip install repo-context-optimizer
 cd your-repo
 rco init            # add --hooks for the post-merge hook; add --metrics to upload rco-metrics.json
                     # add --agents to point coding agents at rco map
+                    # add --ci-tests for CI that runs only the tests that matter, once per tree
 ```
 
 `rco init` writes only files that are not there yet, and reports each one as wrote or kept:
@@ -41,6 +42,39 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
   - On `push` to the default branch: `rco map --preload --name <branch>`, with `.rco/` kept in `actions/cache`.
 - With `--hooks`: a `post-merge` hook that runs `rco map --preload --name <branch>` in the background and always exits 0. `--remove-hooks` deletes it only if rco wrote it.
 - With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco map --for FILE...` before it reads code. A second run leaves it as is; rco edits only between its markers. See [`rco init`](../commands.md#rco-init---hooks---remove-hooks---no-config---no-ci---metrics---agents).
+
+## CI that runs only the tests that matter, once per tree
+
+`rco init --ci-tests` writes `.github/workflows/rco-tests.yml`, a pytest job for `pull_request`, `merge_group` and pushes to the default branch. It runs only the tests `rco tests` selects, and it never reruns tests on code that already passed:
+
+| The tree under test | What runs |
+|---|---|
+| already passed (same git tree as a green run) | nothing: `rco tests --passed` selects no test |
+| changed since a green tree (the base moved, other PRs ahead in a merge queue) | only the tests for the diff from the nearest green tree |
+| no green tree found | the usual selection for the change |
+
+It is keyed on the git tree, not on how the change landed:
+
+| How a change lands | Run that reuses the pass | Why it matches |
+|---|---|---|
+| merge queue, any method | the `merge_group` run | the queue commit has the tree the PR tested when the base did not move; the lookup finds the PR head from the queue commit's second parent or the PR number in `gh-readonly-queue/<base>/pr-<n>-<base sha>` |
+| squash | the push to the default branch | the squash commit's tree is the PR's tested merge tree |
+| rebase | the push to the default branch | the last rebased commit's tree is the same |
+| merge commit | the push to the default branch | the merge commit's tree is the same |
+| any of these after the base moved | the same runs | incremental: only the tests for the files that moved |
+
+How it works:
+
+1. After the tests pass, the job saves `rco tests --record` as the name of a small artifact: `rco-passed-<tree>-<parent>-<parent>`. On a pull request the commit tested is GitHub's merge commit, which no branch keeps; its two parents let a later run rebuild that tree with `git merge-tree`.
+2. Each run reads the records of earlier green runs of the same workflow on its own sha, its first parent, the PR head (on a pull request; in the queue, the queue commit's second parent and the head of the PR numbered in the queue branch name, which needs `pull-requests: read`) and, on a push, the PRs the pushed commit came from.
+3. It runs `rco tests BASE HEAD --passed RECORD...`. rco skips when a record's tree is the tree of `HEAD`, otherwise diffs from the nearest record whose tree it has or can rebuild exactly, otherwise uses `BASE`. A record rco cannot use never skips anything.
+
+Copy the steps into an existing workflow instead if you prefer; keep the record step last, so only a green run records. Notes:
+
+- Save a record only after the tests passed on that tree; rco cannot check that.
+- The lookup needs `actions: read`, `pull-requests: read` (the PR head in the queue) and the `gh` CLI. A failed lookup only means fewer records, so the usual selection runs.
+- On a private repository the checkout drops its token, so fetching the PR head for a rebuild fails; a tree that already passed still skips, and anything else runs the usual selection.
+- A merge queue that requires this job gets a passing check when it selects no test.
 
 Before or after setup, `pip install "repo-context-optimizer[tokens]"` and `rco baseline` print a per-commit estimate of what rco would send for your last 10 code commits; `rco baseline --grep` estimates grep plus ctags on the same commits. It needs no store and edits no file; with `.rco/` present it appends its one line to the events log.
 
@@ -73,12 +107,12 @@ Codes are used in every table and diagram. Shipped = in the 0.1.9 CLI or wheel. 
 | CL | `rco map --clear [--name P]` | empty this repo's cache, never git or sources | 0 |
 | DF | `rco diff BASE HEAD` | Which contracts changed between two commits, and who calls them (qualified, not by bare name)? | 0 none, 1 changes |
 | SG | `rco diff --staged` / `--worktree` | which contracts does my uncommitted change touch? | 0 none, 1 changes |
-| TS | `rco tests [BASE] [HEAD]` | which tests can see this change? | 0 |
+| TS | `rco tests [BASE] [HEAD] [--passed RECORD]` | which tests can see this change, and which did not already pass on this tree? | 0 |
 | MC | `rco merge-check BRANCH... [--onto T] [--base B --head H]` | does my branch conflict with the target, and which other open branches use what this PR changed? | 0; 1 only on a text conflict |
 | OR | `rco merge-check --order BRANCH BRANCH...` | what does each branch change that another uses, which tests see both, and in what order should they merge? | 0 clean, 1 findings |
 | BL | `rco baseline [--last N] [--since DATE] [--pr N] [--grep]` | what would rco send on my last N code commits, since DATE, or for pull request N, and what would grep plus ctags send? A labelled estimate, not an agent measurement | 0; 2 if no commit qualifies |
 | VF | `rco verify [SHA] --schema/--openapi/--help-text` | does the map match a real schema dump, OpenAPI file or `--help` output? | 0 ok, 1 findings |
-| IN | `rco init [--hooks] [--metrics]` | set up `rco.toml`, a CI workflow (DF, TS, MC on PRs; PL on push; optional BL `--pr` artifact) and hooks in one step | 0 |
+| IN | `rco init [--hooks] [--metrics] [--ci-tests]` | set up `rco.toml`, a CI workflow (DF, TS, MC on PRs; PL on push; optional BL `--pr` artifact), an optional test workflow that runs each tree's tests once, and hooks in one step | 0 |
 | AG | `rco init --agents` | point agent instruction files at `rco map` with one marked block; see [Cloud agents and rco](cloud-agents.md) | 0 |
 | EV | `.rco/events.jsonl` | one line per rco run, once `.rco/` exists: what ran, its exit, the store pointer and HEAD | n/a |
 | HK | post-merge hook from `rco init --hooks` | keep the cache current after each merge | 0 |
@@ -149,7 +183,7 @@ Every approach uses the same rule for pull requests: base = `git merge-base <PR 
 | trunk + squash (GitHub flow) | DF TS MC | DF before..after (one squash commit), PL `--name main`, MC open PRs `--onto main` | n/a | per-commit history is gone; fine for rco, which compares trees |
 | trunk + merge commits | same | same; before..after spans the merge | n/a | none for rco |
 | trunk + rebase merge | same | same; before..after spans the rebased commits | n/a | PR-time SHAs never reach main; cite main SHAs in notes |
-| Merge queue (any method) | same | push after the queue lands | merge_group: base_sha..head_sha. Skip rco jobs there, or run them if required | a required job that skips blocks the queue |
+| Merge queue (any method) | same | push after the queue lands | merge_group: base_sha..head_sha. Skip rco jobs there, or run them if required. Tests: `rco init --ci-tests` skips when the queue commit has the PR's tested tree, else runs only the tests for what moved since (PR #190's queue run: 48 test files, 196 test IDs, where it ran 934 tests) ([CI once per tree](#ci-that-runs-only-the-tests-that-matter-once-per-tree)) | a required job that skips blocks the queue |
 | Branch folding (release branches) | feature PR into `release/X`: base = merge-base with `release/X`. Release PR into main: DF = whole release | push to `release/X`: PL `--name release-X`, MC feature PRs `--onto release/X`. Push to main: PL `--name main` | as above | default base is main; always pass the release branch base explicitly |
 | Git flow | feature PRs into `develop`; release and hotfix PRs into main | PL per branch (`develop`, `main`); after a hotfix, MC `develop --onto main` | as above | same base caveat as folding |
 | maintenance lines with backports | backport PR into `maint/X`: base = merge-base with `maint/X` | PL `--name maint-X` | as above | each line keeps its own pointer |

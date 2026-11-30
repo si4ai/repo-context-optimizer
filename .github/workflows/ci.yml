@@ -38,10 +38,17 @@ jobs:
           PUSH_AFTER: ${{ github.event.after }}
         run: python ci/test_select.py --from-env
 
+  # Never reruns tests on a tree that already passed: the same lookup and
+  # record steps `rco init --ci-tests` writes (docs/guide/adopting-rco.md),
+  # with `rco tests --passed` called by ci/run_selected_tests.py.
   pytest:
     needs: select
     if: needs.select.outputs.pytest == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +59,42 @@ jobs:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest==9.2.0
+      - name: Find trees already tested green
+        id: passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set -u
+          heads="$(git rev-parse HEAD) $(git rev-parse -q --verify HEAD^1 || true)"
+          case "$EVENT_NAME" in
+            pull_request) heads="$heads $PR_HEAD" ;;
+            merge_group)
+              # the PR head: the queue commit's second parent (merge method),
+              # or the PR number in gh-readonly-queue/<base>/pr-<n>-<base sha>
+              heads="$heads $(git rev-parse -q --verify HEAD^2 || true)"
+              pr=$(printf '%s\n' "$MQ_HEAD_REF" | sed -n 's|.*/pr-\([0-9][0-9]*\)-[0-9a-f]*$|\1|p')
+              if [ -n "$pr" ]; then
+                heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha 2>/dev/null || true)"
+              fi ;;
+            push) heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+                    --jq '.[].head.sha' 2>/dev/null || true)" ;;
+          esac
+          records=""
+          for h in $(printf '%s\n' $heads | sort -u); do
+            git fetch -q --no-tags origin "$h" 2>/dev/null || true
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$h&status=success&per_page=5" \
+              --jq '.workflow_runs[].id' 2>/dev/null) || continue
+            for id in $ids; do
+              records="$records $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" \
+                --jq '.artifacts[] | select(.expired | not) | .name | select(startswith("rco-passed-"))' \
+                2>/dev/null | tr '\n' ' ')"
+            done
+          done
+          echo "records=$records" >> "$GITHUB_OUTPUT"
+          echo "green records: ${records:-none}"
       - name: Run the tests rco tests selects
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -61,7 +104,19 @@ jobs:
           MQ_HEAD: ${{ github.event.merge_group.head_sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.event.after }}
+          RCO_PASSED: ${{ steps.passed.outputs.records }}
         run: python ci/run_selected_tests.py --from-env
+      - name: Record the tree that passed
+        id: record
+        run: |
+          name=$(PYTHONPATH=src python -m rco tests --record --format markdown)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "$name" > "$RUNNER_TEMP/rco-passed.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.record.outputs.name }}
+          path: ${{ runner.temp }}/rco-passed.txt
+          retention-days: 30
 
   # Build the sdist and wheel and run the installed wheel, so a v* tag
   # (release.yml) does not find a packaging break first.

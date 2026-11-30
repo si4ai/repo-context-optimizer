@@ -5,6 +5,12 @@ value, or returns an empty test list for a source change. A docs-only
 change (select "none") runs no tests. Writes the decision and the
 selected list to the job summary when GITHUB_STEP_SUMMARY is set.
 
+RCO_PASSED holds records of trees already tested green (space
+separated, from earlier green runs; see the pytest job in ci.yml). They
+go to `rco tests --passed`, so a tree that already passed runs no tests
+and a changed one runs only the tests for the diff from the nearest
+green tree. An unusable record changes nothing.
+
 The fold into main runs the full suite in a separate job; this runner
 is for card pull requests.
 """
@@ -63,6 +69,14 @@ def decide(report: dict) -> tuple[str, list[str], str]:
     return "tests", tests, "rco tests selected %d test file(s)" % len(tests)
 
 
+def passed_args(records: str) -> list[str]:
+    """`--passed R` for each record in RCO_PASSED."""
+    out: list[str] = []
+    for rec in records.split():
+        out += ["--passed", rec]
+    return out
+
+
 def load_report(base: str, head: str, repo: Path) -> tuple[dict | None, str]:
     """Run `rco tests` in the tree under test. On error return (None, reason)."""
     env = os.environ.copy()
@@ -70,7 +84,8 @@ def load_report(base: str, head: str, repo: Path) -> tuple[dict | None, str]:
     prev = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = src + (os.pathsep + prev if prev else "")
     proc = subprocess.run(
-        [sys.executable, "-m", "rco", "tests", base, head, "--format", "json", "--repo", str(repo)],
+        [sys.executable, "-m", "rco", "tests", base, head, "--format", "json", "--repo", str(repo),
+         *passed_args(os.environ.get("RCO_PASSED", ""))],
         cwd=repo,
         env=env,
         check=False,

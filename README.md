@@ -1,6 +1,11 @@
 # repo-context-optimizer
 
-`rco` gives a coding agent a map of a repo as JSON: the signatures of each file, how modules fit together, and the parts of a file that changed. The agent looks parts up instead of reading files top to bottom or grepping, so it can spend fewer tokens finding its way around; [rco vs grep](#rco-vs-grep) shows where that holds and where it does not. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
+`rco` gives a coding agent a map of a repo as one JSON object: the signatures of each file, how modules fit together, and the parts of a file that changed. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
+
+Two things set rco apart from grep, ctags and other search tools:
+
+- **Token density: the agent reads only the fields it needs.** rco answers with a JSON object, so an agent takes `parts`, a signature or a line range and skips the rest. The map may hold more than a task needs, which is safer than holding too little and scanning again. grep and similar tools print lines, and an agent reads that output top to bottom, then often searches again.
+- **The measure is tokens to finish a task, not the size of one command's output.** A short grep output that leads to rereading files and more searches can cost more in the end. rco is judged by the tokens an agent spends to complete a task with it and without it: [the proof](#the-proof-tokens-to-finish-a-task).
 
 ### If you are an agent
 
@@ -13,45 +18,29 @@
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 
-## The problem, and the proof
+## The proof: tokens to finish a task
 
-An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them. Most of those tokens are spent finding its way, not editing. rco computes the outline from git once and hands back only the parts asked for.
+An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
 
-Figures below were measured with the earlier replay definition (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`) at rco `8730f35`, unless a row names another sha. They estimate what an agent would read with and without rco; they are not a test of an agent. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
+Five tasks on rco's own tree at release/0.1.9 `c58e3710f9a3`, tiktoken `cl100k_base`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task uses plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task needs is a judgement recorded per task. Every step, the method and its limits: [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
+
+| task | tokens rco | tokens grep / git | right? |
+|---|---|---|---|
+| T1 find `build_map` and open it to change its signature | 444 | 447 | both; reading the function body (383) is most of each |
+| T2 which tests to run for a commit | 2,781 | 14 | both include the failing test file; rco is a safe superset (172 test IDs in 47 files), grep names 2 files |
+| T3 can a PR merge onto release (#193; #143) | 16; 56 | 25; 72 | both; rco reads only `onto.clean` and `onto.conflicts` |
+| T4 contract changes of a commit | 509 | 122 but wrong (misses two added fields); 961 to complete | rco on the first read |
+| T5 merge order of two open PRs | 142 | 182 | both |
+
+rco cost less on T3, T5 and T4 (against a complete grep answer), about the same on T1, and far more on T2. What rco prints is often much more than what the task uses (T5: 142 used of 4,448 printed): the map offers more, and the agent reads the fields it needs. `rco baseline --grep` cannot measure task cost today: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files (tiktoken `o200k_base`), with no import neighbors, callers, field-selective reads, follow-up reads or multi-step tasks.
+
+Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
 
 - **Saved 45% to 65% of tokens on our own repos** since 1 Nov 2026 (win/tie/loss): md2xarticle `e0eee6f` 45.2% (18 commits, 13/5/0), this repo 62.5% (149, 121/20/8), the-mill `f6daf98` 64.8% (298, 205/88/5). **rco lost on 13 commits**, all after the same-folder import change, where the map followed those imports and cost more than reading the files.
 - **grep and ctags saved more on the same commits.** Where rco sent a map, % saved for rco / aider's map at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0, the-mill (210) 71.1 / 71.2 / 71.5 / 73.5. ctags and grep there borrowed rco's import graph and changed-name list, so a compact outline, not rco alone, is what saves the tokens.
-- **Not measured: whether an agent does its task better.** That needs the same task run with and without rco.
+- **Not measured: a live agent's tokens to finish a task, and whether it does the task better.** The task table above is a model of an agent.
 
-## rco vs grep
-
-One row per command and flag, including the jobs folded into `map`, `baseline` and `merge-check`, next to the grep, git or ctags sequence it replaces. Measured on rco's own tree at release/0.1.9 `30d1562390e3`, after bug cards 1406 to 1409 landed: tiktoken `cl100k_base` of what each sequence prints, rco seconds cold, warm / grep; answers checked against the AST, `git merge-tree` or a mutant test run. Two figures on a merge-check row: old PRs onto `3665ac3`; three open PRs onto `30d1562`. Every row and caveat: [docs/baseline/rel019-30d1562-vs-grep.md](docs/baseline/rel019-30d1562-vs-grep.md).
-
-| rco | replaces | tokens rco / grep | seconds rco / grep | right? rco / grep | fewer tokens |
-|---|---|---|---|---|---|
-| `map --for` (was pack) | grep imports, then defs of each import | 19,696 / 3,346 | 2.73, 0.94 / 0.006 | 9 of 9 / 8 of 9 | grep, 5.9x |
-| `map --list PATH` / `KIND` | grep `def`/`class` in a file / `git grep class` | 2,308 / 242; 29,336 / 2,228 | 2.01, 0.91 / 0.003; 1.95, 0.91 / 0.012 | 13 of 17, skips private and nested / 17 of 17; 131 of 152 classes / 163 lines, some false | grep |
-| `map --search NAME` (5 names) | `git grep -F NAME` | 50 to 402 / 716 to 12,359 | 1.85 to 2.01, 0.86 to 0.92 / 0.006 to 0.035 | yes / yes | rco, 8.9x to 119x |
-| `map --search` prose (3 phrases) | `git grep` | 1 / 85 to 511 | 1.83 to 1.89, 0.84 to 0.95 / 0.006 to 0.009 | **empty** (open gap) / 3 to 6 lines | grep |
-| `map --get NAME` | `git grep` its `def` | 81 / 64 | 1.98, 1.03 / 0.037 | path, lines and signature (card 1409 fixed) / yes, plus a docs hit | about a tie |
-| `map --preload` (was update) / `--clear` | `ctags -R` / none | 1,521 / 3; 19 | 2.50, 0.19 / 0.068; 0.37, 2.50 | stores the map, but `map` is no faster after it (open gap) / tags built | ctags |
-| `tree --for PATH` / `tree` | grep defs / `ctags -x` | 18,297 / 6,670; 171,383 / 102,457 | 0.31, 0.21 / 0.004; 0.74, 0.33 / 0.034 | public API only, by design / all defs | grep, 2.7x; 1.7x |
-| `forest` | two `git grep` import counts | 11,023 / 466 | 1.27, 0.34 / 0.186 | same sets | grep, 24x |
-| `diff` (and `--staged`, `--worktree`) | `git diff -U0` grepped for defs | 2,866 to 2,870 / 122 to 592 | 1.21 to 1.53, 0.27 to 0.31 / 0.005 to 0.030 | all, with field changes and callers / misses the fields | grep, but only rco is right |
-| `tests` (was affected; and `--list`, `--staged`, `--worktree`) | `git diff --name-only`, `rg -l` importers | 5,044 to 6,094 / 7 to 37 | 2.47 to 2.76, 1.69 to 2.01 / 0.022 to 0.032 | both pick the failing file; rco 48 files (313 test IDs), grep 2 | grep |
-| `tests --ignore GLOB` | `grep -v` | 1 / 0 | 1.09, 0.45 / 0.004 | nothing to run / same | tie |
-| `verify --schema` (was live) | `diff` of the two dumps | 121 / 282 | 0.21, 0.18 / 0.009 | 3 of 3 / unreadable | rco |
-| `verify --openapi` | grep paths and routes | 104 / 52 | 0.20, 0.18 / 0.005 | 2 of 2 / by eye | grep, but rco answers directly |
-| `verify --help-text` | grep flags in help and code | 47 / 143 | 0.87, 0.46 / 0.202 | 0 findings, correct (card 1408 fixed) / correct | rco, 3x |
-| `merge-check BRANCH --onto` (was triage) | `git merge-tree` | 231 / 4; 708 / 101 | 3.51, 0.80 / 0.010; 5.13, 1.65 / 0.026 | same as git (card 1407 fixed) | git |
-| `merge-check --base --head` (was notice) | `git diff`, `grep -w` names per branch | 500 / 211 | 3.76, 1.01 / 0.023 | same answer | grep, 2.4x |
-| `merge-check --order` (was plan) | `git merge-tree` per pair | 4,849 / 120; 2,084 / 101 | 8.38, 1.92 / 0.028; 4.38, 1.36 / 0.019 | same order and conflicts as git, no false cycle (card 1406 fixed) | git |
-| `baseline --last N` / `--since DATE` / `--pr N` (was replay, metrics) | `git show` changed files, `wc -c` | 306 to 3,077 / 3 to 4 | 2.63 to 26.23, 0.79 to 14.78 / 0.018 to 1.090 | estimate / without-rco side only | rco-only job |
-| `baseline --grep` / `init` | none | 574; not counted | 0.80, 0.72 | yes; init writes only current names | not compared |
-
-![Tokens printed per command and flag, rco vs grep, log scale](docs/img/rco-vs-grep-tokens.svg)
-
-Grep or git was faster on every row (0.002 to 1.1 s, against rco's 0.2 to 26 s cold and 0.2 to 15 s warm) and printed fewer tokens on most. rco wins on finding a name (`map --search`), on contract changes grep misses (`diff`), on drift in a schema dump or help text (`verify`), and on a job grep has no sequence for (`baseline`). Bug cards 1406 to 1409 are fixed and verified in this run. Open gaps: prose search returns nothing; `map --preload` gives no speedup (median 2.45 s with no store, 2.69 s right after a preload, 5 runs each); `tests` is a safe superset, 48 files where 1 fails.
+What each command prints next to the grep, git or ctags sequence it replaces, with right-or-wrong checks and timings, is an appendix: [output size per command, not task cost](docs/baseline/rel019-c58e371-task-cost.md#appendix-output-size-not-task-cost). Grep often prints less per command; that is not what a task costs.
 
 ## 30-second start
 
@@ -64,6 +53,8 @@ rco map --for src/cli.py        # what an agent looks up before editing src/cli.
 rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
 
+**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (196 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
+
 ## Commands
 
 Nine commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`.
@@ -71,8 +62,8 @@ Nine commands, no setup: the map is built from git and cached in `.rco/` as it i
 ```mermaid
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
-    rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list"] & mc["merge-check<br/>--onto --base --head<br/>--order"]
-    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --no-config --no-ci"]
+    rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & mc["merge-check<br/>--onto --base --head<br/>--order"]
+    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
 ```
 
 | Command and flag | what it does | what it is for |
@@ -91,6 +82,7 @@ flowchart LR
 | `--staged` / `--worktree` | uses the index or working tree as the head | picking tests before you commit |
 | `--ignore GLOB` | drops changed paths no test reads (repeatable) | keeping data-only changes from running everything |
 | `--list` | the pytest node IDs a change reaches (or whole test files), one per line | feeding `pytest` in CI |
+| `--record` / `--passed RECORD` | `--record` names `HEAD`'s tree and parents; `--passed` (repeatable) takes records of trees that passed: none when `HEAD`'s tree is one, else the diff from the nearest, else `BASE` | never rerunning tests on code that already passed |
 | `rco merge-check` | per `BRANCH` given: text conflicts onto `--onto` (default branch), and whether it uses what this PR (`--base`..`--head`) changed; exit 1 only on a text conflict | knowing before a merge which branches break |
 | `--order` | for two or more branches: what each changes that another uses, and a safe merge order | planning the order of several merges |
 | `rco baseline` | per-commit token estimate of the outlined changed parts over the last 10 code commits | finding out whether rco helps on your repo |
@@ -104,6 +96,7 @@ flowchart LR
 | `--agents` | writes the agent block above into `AGENTS.md` and similar files | pointing agents at the map |
 | `--hooks` / `--remove-hooks` | adds or removes a post-merge hook that preloads the map | keeping the cache warm locally |
 | `--metrics` | adds a CI step that runs `baseline --pr` and uploads the report | tracking savings per pull request |
+| `--ci-tests` | writes `.github/workflows/rco-tests.yml`: pytest on what `rco tests` selects, records each green tree, reads earlier records back | CI that runs only the tests that matter, once per tree |
 | `--no-config` / `--no-ci` | skips `rco.toml` or the workflow | setting up only part |
 
 ```mermaid
@@ -115,14 +108,15 @@ flowchart LR
 
 The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties it, and entries are keyed by content, so a rerun writes nothing new. Exit codes, JSON fields and examples are in [docs/commands.md](docs/commands.md).
 
-## Languages and repo types
+## Languages, repo types and upcoming work
 
 | Status | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
 |---|---|---|
 | ✅ shipped in 0.1.9 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
 | ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
-| 🗓️ not in this ship | C and C++, COBOL | not measured |
+| 🗓️ upcoming, 0.2.0 | Languages: C and C++, COBOL | not measured |
+| 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
 | ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |
 
@@ -142,5 +136,4 @@ Deterministic, one design for every language, checked in CI and with SPIN, and m
 
 ## Documentation and license
 
-- [Commands](docs/commands.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md)
-- MIT. See [LICENSE](LICENSE).
+[Commands](docs/commands.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md). MIT; see [LICENSE](LICENSE).
