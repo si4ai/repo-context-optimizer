@@ -4,6 +4,15 @@
 
 ### added
 
+- `rco tests` selects test functions: the JSON report adds `nodes`, the
+  pytest node IDs (`path::test_fn`, `path::Class::test_fn`) whose code
+  reaches a changed function, class, import or module-level name, and
+  `whole`, each test file that runs whole and why (a fixture, conftest,
+  module-level code, a computed import, `indirect=` parametrize, a
+  non-Python change). `--list` prints those node IDs one per line, so
+  `pytest $(rco tests --list)` and `rco tests --list --out FILE` then
+  `pytest @FILE` run exactly them; run-all lists every test file, and a
+  docs-only change prints an empty line (card 1410)
 - `rco pack --for` adds a Call sites section: the first use, in each file
   that imports a --for file, of every public name of that file whose
   contract changed. On a working tree the change is measured against
@@ -121,6 +130,12 @@
 
 ### fixed
 
+- `rco merge-check --order` takes each branch's changes from its merge-base
+  with `--onto` (default: the default branch), not from each pair's
+  merge-base, so target commits between two cut points no longer make a
+  false cycle; a pair's text verdict is `git merge-tree`'s conflicted files
+  (`conflicts`), and a file both changed in different places stays listed
+  under `overlap` without failing the pair (card 1406)
 - The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
   as usage errors. The events ledger probes `map` and `diff` instead of
   `pack` and `check` (card 1398)
@@ -178,6 +193,14 @@
 
 ### changed
 
+- `rco init` writes only current command names. The pull-request job runs
+  `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
+  into the same base (listed with `gh api --paginate`, fetched as
+  `pr/N`; a failed listing or fetch exits 3, no other PR writes a note);
+  the cross-PR notice step is gone from the written workflow. The
+  `--metrics` step runs `rco baseline --pr` only. A test runs init with
+  each flag and checks every `rco <command>` it wrote against the cli
+  registry (card 1401)
 - `rco affected` is renamed `rco tests`, with the same flags and behavior;
   `rco affected` is a usage error naming `rco tests`, with no alias. The
   JSON report schema follows the command: `rco.tests/1` (was

@@ -89,7 +89,7 @@ Nine commands. Every command also takes `--repo PATH` (the repository, default `
 | `rco tests` | the tests that can see the changes between two commits, through imports and file names | running only the tests a change can affect |
 | `--staged` / `--worktree` | uses the index or working tree as the head | picking tests before you commit |
 | `--ignore GLOB` | drops changed paths no test reads (repeatable) | keeping data-only changes from running everything |
-| `--list` | only the test paths, one per line | feeding `pytest` in CI |
+| `--list` | the pytest node IDs a change reaches (or whole test files), one per line | feeding `pytest` in CI |
 | `rco merge-check` | per `BRANCH` given: text conflicts onto `--onto` (default branch), and whether it uses what this PR (`--base`..`--head`) changed; exit 1 only on a text conflict | knowing before a merge which branches break |
 | `--order` | for two or more branches: what each changes that another uses, and a safe merge order | planning the order of several merges |
 | `rco baseline` | per-commit token estimate of the outlined changed parts over the last 10 code commits | finding out whether rco helps on your repo |
