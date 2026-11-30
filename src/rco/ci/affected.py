@@ -121,9 +121,15 @@ def is_doc(path: str) -> bool:
             or bool(dirs & _DOC_DIRS))
 
 
-def readers_by_path(changed: Sequence[str],
-                    sources: Iterable[Mapping[str, bytes]]) -> dict[str, tuple[str, ...]]:
-    """Changed path -> code files whose text names its file name (not the file itself)."""
+def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes]],
+                    paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
+    """Changed path -> code files whose text names its file name (not the file itself).
+
+    paths: every path in the repo. When another file shares the changed file's
+    name (`docs/README.md` beside `README.md`), a reader must also name its
+    directory next to the name (`docs/README.md`, `"docs" / "README.md"`), so
+    code that names the root README does not read the one under docs/ (card 1410).
+    """
     names: dict[str, list[str]] = {}
     for p in changed:
         name = p.rsplit("/", 1)[-1]
@@ -134,12 +140,20 @@ def readers_by_path(changed: Sequence[str],
     alt = b"|".join(re.escape(n.encode()) for n in sorted(names, key=len, reverse=True))
     # bounded so `a.sh` does not match `data.sh` or `a.sh.bak`; a trailing `.` ends a sentence
     rx = re.compile(rb"(?<![\w.-])(" + alt + rb")(?!\.?[\w-])")
+    count: dict[str, int] = {}
+    for q in paths:
+        n = q.rsplit("/", 1)[-1]
+        if n in names:
+            count[n] = count.get(n, 0) + 1
+    in_dir = {p: re.compile(rb"(?<![\w.-])" + re.escape(p.rsplit("/", 2)[-2].encode())
+                            + rb"[^\w\n]{1,8}" + re.escape(p.rsplit("/", 1)[-1].encode()) + rb"(?![\w-])")
+              for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     found: dict[str, set[str]] = {}
     for src in sources:
         for path, text in src.items():
             for m in set(rx.findall(text)):
                 for p in names[m.decode()]:
-                    if p != path:
+                    if p != path and (p not in in_dir or in_dir[p].search(text)):
                         found.setdefault(p, set()).add(path)
     return {p: tuple(sorted(r)) for p, r in sorted(found.items())}
 
@@ -191,7 +205,7 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
     pats = [glob_regex(g) for g in ignore]
     kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
     rev = _reverse(graphs)
-    by_path = readers_by_path(kept, sources)
+    by_path = readers_by_path(kept, sources, head_paths)
     at_head = set(head_paths)
     tests: set[str] = set()
     reasons, docs = [], []

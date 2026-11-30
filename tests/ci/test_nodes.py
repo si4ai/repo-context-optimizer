@@ -192,3 +192,40 @@ def test_docs_select_nothing_and_config_runs_everything_whole(tmp_path, capsys):
     assert cli.main(["tests", "--repo", str(repo), s2, s3]) == Exit.OK  # card 1394: JSON default
     obj = json.loads(capsys.readouterr().out)
     assert obj["select"] == "all" and obj["nodes"] == ["tests/test_lib.py"] and obj["whole"] == {}
+
+
+def test_a_file_read_by_path_selects_the_tests_that_reach_its_reader_units():
+    """card 1410: a word list read by one helper runs the tests of that helper only;
+    a reader that names it outside any unit, or a non-Python reader, runs whole."""
+    tool = b"""from pathlib import Path
+
+WORDS = Path(__file__).parent / "words.txt"
+
+
+def allowed(w):
+    return w in WORDS.read_text().split()
+
+
+def other(w):
+    return w.upper()
+"""
+    tests = b"""from tools.check import allowed, other
+
+
+def test_allowed():
+    assert allowed("x")
+
+
+def test_other():
+    assert other("x") == "X"
+"""
+    head = {"tools/check.py": tool, "tests/test_check.py": tests}
+    rev = {"tools/check.py": {"tests/test_check.py"}}
+    files = ["tools/check.py", "tests/test_check.py"]
+    n = select_nodes(["tools/words.txt"], ["tests/test_check.py"], files, head, head, rev,
+                     {"tools/words.txt": ("tools/check.py",)})
+    assert n.nodes == ("tests/test_check.py::test_allowed",) and n.whole == ()
+    bare = {**head, "tools/check.py": tool + b"\nprint('words.txt')\n"}
+    n = select_nodes(["tools/words.txt"], ["tests/test_check.py"], files, bare, bare, rev,
+                     {"tools/words.txt": ("tools/check.py",)})
+    assert n.whole == (("tests/test_check.py", "reaches a change the name match cannot see"),)

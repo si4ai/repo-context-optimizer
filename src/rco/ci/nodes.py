@@ -23,10 +23,15 @@ This module narrows each selected Python test file to its test functions:
    member of a test class (setup, a class attribute, a fixture method) selects
    the class as `path::Class`.
 
+A file read by path (`ci/run.sh`, `tools/words.txt`, `docs/setup.md`) is a
+changed symbol in each Python reader: the units whose text names it bind
+changed names, so only the tests that reach those units run.
+
 A test file falls back to the whole file when the name match cannot see the
-change: it reaches (through the import graph or by path) an opaque change (a
-changed non-Python code file, a changed conftest.py, a file read by path, a
-file that does not parse, unresolvable module-level code); a changed or
+change: it reaches through the import graph an opaque change (a changed
+non-Python code file nobody reads by path, a changed conftest.py, a file that
+does not parse, unresolvable module-level code) or a reader that names a
+changed file outside any unit or is not Python; a changed or
 tainted fixture is in its scope (its own fixtures or an ancestor conftest.py);
 it imports by a computed name (`importlib`, `__import__`); it uses
 `indirect=` parametrize; it is not Python. Test config and infra
@@ -279,12 +284,23 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             opaque.add(p)
         if c.fixtures:
             fixture_files.add(p)
-    # a file read by path is opaque to its readers, not to the files that import it
-    readers = {r for p in changed for r in by_path.get(p, ())}
-    rev_all: dict[str, set[str]] = {k: set(v) for k, v in rev.items()}
-    for p in opaque:
-        rev_all.setdefault(p, set()).update(by_path.get(p, ()))
-    blind = _closure(opaque | readers, rev_all)
+    # A file read by path taints the units of each Python reader that name it (a
+    # constant, a helper, a test); a reader that names it outside any unit, or is
+    # not Python, is opaque. The importers of the file read are not its readers.
+    readers: set[str] = set()
+    for p in changed:
+        name = p.rsplit("/", 1)[-1]
+        for r in by_path.get(p, ()):
+            m = parse(head_src[r]) if r.endswith(".py") and r in head_src else None
+            hits = [u for u in m.units.values() if name in u.dump] if m is not None else []
+            if not hits or any(not u.binds for u in hits):
+                readers.add(r)
+            for u in hits:
+                names |= u.binds
+                fixture_files |= {r} if u.fixture else set()
+    read = opaque & set(by_path)  # its importers still see it (a sourced script)
+    start = (opaque - read) | readers | {i for p in read for i in rev.get(p, ())}
+    blind = _closure(start, rev)
     modules = [m for p in files if p.endswith(".py") and p in head_src
                and (m := parse(head_src[p])) is not None]
     tainted = taint(names, modules)

@@ -239,3 +239,18 @@ def test_infra_files_under_every_fixture_directory_are_test_data():
             assert not is_infra(f"x/{d}/app/{name}"), (d, name)
     for d in ("test", "tests"):
         assert is_infra(f"x/{d}/app/pom.xml"), d
+
+
+def test_a_name_two_files_share_needs_the_directory_too():
+    """card 1410: code naming the root README does not read docs/README.md."""
+    paths = ["README.md", "docs/README.md", "tests/test_a.py", "src/fx.py", "tests/test_b.py"]
+    src = {"src/fx.py": b'FILES = {"README.md": "x"}\n',
+           "tests/test_a.py": b'ROOT / "docs" / "README.md"\n',
+           "tests/test_b.py": b'open("docs/README.md")\n'}
+    assert readers_by_path(["docs/README.md"], [src], paths) == {
+        "docs/README.md": ("tests/test_a.py", "tests/test_b.py")}
+    assert readers_by_path(["README.md"], [src], paths) == {
+        "README.md": ("src/fx.py", "tests/test_a.py", "tests/test_b.py")}
+    # a name only one file has keeps the plain name match
+    assert readers_by_path(["docs/setup.md"], [{"t.py": b"setup.md"}], ["docs/setup.md"]) == {
+        "docs/setup.md": ("t.py",)}
