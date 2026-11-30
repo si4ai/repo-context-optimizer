@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.1.8` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and the CI patterns below.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.1.9` (or a later release) and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and the CI patterns below.
 
 The four CI patterns are each optional. Every section is labelled with when it applies, so an adopting team can take only the parts that fit. This repository is one example of the same design; the files named here are the live implementation, and their details can change. Prefer the design and the links over copying a large workflow.
 
@@ -57,7 +57,7 @@ Keep a second ruleset or tag protection for release tags (`v*`) if you publish t
 
 These jobs are report-only: keep them off the required checks and out of the merge-queue gate.
 
-- `rco init` writes `.github/workflows/rco.yml` with one job, `rco`. On a pull request it writes `rco diff`, `rco tests` (0.1.8 wrote `rco affected`), and the cross-PR notice (`python -m rco.notice_report`) to the job summary. On a push to the default branch it runs `rco map --preload` (0.1.8 wrote `rco update --name <branch>`). It has no `merge_group` trigger, so a queue does not wait for it.
+- `rco init` writes `.github/workflows/rco.yml` with one job, `rco`. On a pull request it writes `rco diff`, `rco tests`, and the cross-PR notice (`python -m rco.notice_report`) to the job summary. On a push to the default branch it runs `rco map --preload`. It has no `merge_group` trigger, so a queue does not wait for it.
 - The notice ships in the wheel; there is nothing to copy. Its private-repository limit (the checkout drops its token) is in [adopting rco](guide/adopting-rco.md#setup-t0-rco-init).
 - Do not copy this repository's `drift_report`, `notice_report`, `diff_affected_report` and `update_store` jobs; the `rco` job covers them.
 
@@ -129,7 +129,7 @@ Flags `--map` and `--control-plane` override the same fields. Defaults match the
 
 ## Selective pytest
 
-When this applies: you run pytest and want each pull request to run only the tests that can see the change, not the full suite. You need a build of rco that provides `rco tests` (the command formerly called `rco affected`; the 0.1.8 wheel still uses that older name).
+When this applies: you run pytest and want each pull request to run only the tests that can see the change, not the full suite. Pin rco 0.1.9 or later in the job that runs the tests, for example `pip install repo-context-optimizer==0.1.9`. 0.1.9 is the first version adopters should pin; a later 0.1.x or 0.2.x release is also fine. 0.2.0 is the likely first public release.
 
 `rco tests BASE HEAD` selects those tests. `--format json` returns `select` as `all` (run every test), `tests` (run the `tests` list) or `none` (run no tests), plus `docs` for changed documentation that picked nothing. `--list` prints only the test paths, one per line. Today those paths are test files. A docs-only change returns `select` of `none`.
 
