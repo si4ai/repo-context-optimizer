@@ -200,8 +200,8 @@ def test_seeded_interleavings_keep_p1_p2_p6(hist, make_store, seed):
     seen: list[str] = []
     orig = s.set_pointer
 
-    def watch(name, old, new):
-        ok = orig(name, old, new)
+    def watch(name, old, new, **kw):
+        ok = orig(name, old, new, **kw)
         if ok:
             seen.append(new)
         return ok

@@ -6,7 +6,7 @@ lock and no daemon. On a network filesystem O_APPEND is not guaranteed to be
 atomic, so lines from runs at the same instant may interleave there.
 
 The file is written only when .rco/ already exists at the top of the working
-tree (the first `rco update` creates it), so read-only commands in a fresh
+tree (the first `rco map --preload` creates it), so read-only commands in a fresh
 clone still write nothing in the tree. A map run still prints its token
 and skipped fields as one stderr note when `.rco/` is missing (cards 1351,
 1388). A log failure never changes the exit code: any failure is one

@@ -160,11 +160,38 @@
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
+- `rco map` fills the store lazily: when a store exists and lacks a
+  commit's Trees, a plain read saves them and then the sha index, never a
+  pointer, and never creates a store. `rco map --preload [COMMIT] [--name]`
+  does the work of `rco update`, and `rco map --clear [--name]` empties the
+  store in one transaction. The index write and the pointer swap each check,
+  in the same transaction, that every Tree they name is stored, so a clear
+  racing a preload or a fill no longer leaves a pointer or index naming
+  deleted Trees, and a preload of an already published commit rebuilds lost
+  Trees (SPIN cells code019 P11, clear_on_019 P2 and P12; card 1403)
 - Python `importlib.import_module` calls that pass the module as
   `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
 
+- `rco affected` is renamed `rco tests`, with the same flags and behavior;
+  `rco affected` is a usage error naming `rco tests`, with no alias. The
+  JSON report schema follows the command: `rco.tests/1` (was
+  `rco.affected/1`). The rco.toml section is `[tests]`; an old `[affected]`
+  section still reads, with a warning on stderr, and setting both is a
+  usage error. `rco init` writes `rco tests` and `# [tests]`. The module
+  stays `rco.ci.affected` (card 1400)
+- `rco live` is renamed `rco verify`, with the same flags and behavior;
+  `rco live` is a usage error naming `rco verify`, with no alias. The JSON
+  report schema follows the command: `rco.verify/1` (was `rco.live/1`). The
+  module stays `rco.ci.live` (card 1402)
+- `rco update` is a usage error naming `rco map --preload`, which does the
+  same work. `rco init` writes `rco map --preload` in the post-merge hook,
+  the push job and the Cursor install line; this repo's update_store job,
+  the agent block, the cloud-agents guide and the Validator README checks
+  use it too. A post-merge hook written by an older `rco init` still calls
+  the old name and does nothing: rerun `rco init --remove-hooks` then
+  `rco init --hooks` (card 1403)
 - `rco pin`, `rco drift`, `rco check` and `rco contract` are usage errors,
   with no aliases. `rco diff` is unchanged. `src/rco/ci/pin.py`, the
   `check` command, the `pins/` folder and `docs/design/pin-contract.md`

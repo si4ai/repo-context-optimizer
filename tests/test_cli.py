@@ -1,4 +1,6 @@
 """--help text and stderr progress labels for 0.1.3 wording fixes."""
+import re
+
 from rco import cli
 from rco.core import fixture
 from rco.core.output import Exit
@@ -60,6 +62,44 @@ def test_old_command_names_are_usage_errors(capsys):
         assert "invalid choice" in err and cmd in err
         assert cli.main([cmd, "--help"]) == Exit.USAGE
         capsys.readouterr()
+
+
+def test_update_is_a_usage_error_naming_map_preload(tmp_path, capsys):
+    # card 1403: the update command folded into `rco map --preload`; no alias.
+    for argv in (["update"], ["update", "HEAD", "--name", "main"], ["update", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco map --preload" in err and "rco update" in err, (argv, err)
+    assert not (tmp_path / ".rco").exists()
+
+
+def test_live_is_a_usage_error_naming_verify(tmp_path, capsys):
+    # card 1402: live is renamed verify; no alias.
+    for argv in (["live"], ["live", "--schema", "x.sql"], ["live", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco verify" in err and "rco live" in err, (argv, err)
+
+
+def test_verify_help_lists_exactly_its_flags(capsys):
+    assert cli.main(["verify", "--help"]) == Exit.OK
+    flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
+    assert flags == {"--help", "--schema", "--openapi", "--help-text", "--repo", "--format", "--out"}
+
+
+def test_affected_is_a_usage_error_naming_tests(tmp_path, capsys):
+    # card 1400: affected is renamed tests; no alias.
+    for argv in (["affected"], ["affected", "--list"], ["affected", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco tests" in err and "rco affected" in err, (argv, err)
+
+
+def test_tests_help_lists_exactly_its_flags(capsys):
+    assert cli.main(["tests", "--help"]) == Exit.OK
+    flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
+    assert flags == {"--help", "--staged", "--worktree", "--ignore", "--list", "--repo", "--format",
+                     "--out"}
 
 
 def test_missing_branches_name_the_command(capsys):

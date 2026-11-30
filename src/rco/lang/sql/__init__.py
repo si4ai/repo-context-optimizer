@@ -2,5 +2,5 @@
 
 An extractor only: SQL files import nothing, so SQL is not a registry
 language (no edges, no tests, no build files); rco.extract lists its
-extractor, and rco live reads a schema dump with it.
+extractor, and rco verify reads a schema dump with it.
 """

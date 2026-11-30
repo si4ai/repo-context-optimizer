@@ -110,7 +110,7 @@ def test_metrics_workflow_writes_and_uploads_the_artifact():
             assert len(sha) == 40, line
     # default contract steps are still present
     assert "python -m rco.notice_report || code=$?" in a
-    assert "rco update --name" in a
+    assert "rco map --preload --name" in a
 
 
 def test_init_metrics_flag_writes_the_opt_in_workflow(tmp_path, capsys):
@@ -158,7 +158,7 @@ def test_init_workflows_parse_as_yaml():
         assert data["name"] == "rco"
         steps = data["jobs"]["rco"]["steps"]
         runs = [s.get("run", "") for s in steps if isinstance(s, dict)]
-        assert any("rco diff" in r and "rco affected" in r for r in runs)
+        assert any("rco diff" in r and "rco tests" in r for r in runs)
         if metrics:
             assert any("rco baseline --pr" in r for r in runs)
             assert any("rco metrics check" in r for r in runs)
@@ -166,7 +166,7 @@ def test_init_workflows_parse_as_yaml():
             assert all("python3 -c" not in r for r in runs)
         else:
             assert all("rco metrics" not in r for r in runs)
-            assert all("rco map" not in r for r in runs)
+            assert all("rco map" not in r or "rco map --preload" in r for r in runs)
         if lint:
             proc = subprocess.run(
                 [lint, "-"], input=text, text=True, capture_output=True)
@@ -342,7 +342,7 @@ def test_aider_and_cursor_cases(tmp_path):
     assert got[CURSOR_ENV] == ("wrote", "")
     env = json.loads((repo / CURSOR_ENV).read_text())
     from rco import __version__
-    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco update"}
+    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco map --preload"}
     got = _agents(repo)
     assert got[CURSOR_ENV] == ("kept", f"exists; install line: {cursor_install_line()}")
 

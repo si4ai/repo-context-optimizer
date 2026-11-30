@@ -89,7 +89,7 @@ def test_update_store_runs_on_push_and_caches_the_store():
     body = jobs["update_store"]
     assert "github.event_name == 'push'" in body
     assert "fetch-depth: 0" in body
-    assert "PYTHONPATH=src python -m rco update --name" in body
+    assert "PYTHONPATH=src python -m rco map --preload --name" in body
     assert re.search(r"actions/cache@[0-9a-f]{40}", body)
     assert "path: .rco" in body
     assert "persist-credentials: false" in body

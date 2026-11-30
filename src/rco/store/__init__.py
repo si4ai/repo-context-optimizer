@@ -2,9 +2,15 @@
 
 The README's five calls are put_node, get_node, list_by_sha, set_pointer and
 post_notice. The protocol adds the reads and writes those five imply:
-get_pointer, index_sha, prose and queue. set_pointer is the only pointer
-write and is one atomic compare-and-swap (README rule 1). No call stores a
-stale flag (rule 3).
+get_pointer, index_sha, prose, queue and clear. set_pointer is the only
+pointer write and is one atomic compare-and-swap (README rule 1). No call
+stores a stale flag (rule 3).
+
+Card 1403 (SPIN cells clear_on_019 P2 and P12): with require_trees, the
+index write and the pointer CAS each check, in the same transaction, that
+every Tree they name is stored, and clear empties the cache in one
+transaction, so a clear racing a preload or a lazy fill never leaves an
+index or a pointer naming a Tree the store lacks.
 """
 from __future__ import annotations
 
@@ -47,8 +53,12 @@ class Store(Protocol):
     def list_by_sha(self, sha: str) -> tuple[IndexRow, ...]:
         """Every module of sha, sorted; () when sha is not indexed."""
 
-    def set_pointer(self, name: str, old: str | None, new: str) -> bool:
-        """Atomic CAS: move name from old to new; old None means "absent". True if it moved."""
+    def set_pointer(self, name: str, old: str | None, new: str, *,
+                    require_trees: bool = False) -> bool:
+        """Atomic CAS: move name from old to new; old None means "absent". True if it moved.
+
+        require_trees: also refuse (False, nothing written) unless new is indexed
+        and every Tree of its index is stored, checked in the same transaction."""
 
     def post_notice(self, text: str) -> None:
         """Optional notice (stale Forest, affected PR). A store that cannot post prints it."""
@@ -56,8 +66,12 @@ class Store(Protocol):
     # supporting calls
     def get_pointer(self, name: str) -> str | None: ...
 
-    def index_sha(self, sha: str, rows: tuple[IndexRow, ...]) -> None:
-        """Write the whole index of sha at once. Same rows again: no-op; other rows: StoreConflict."""
+    def index_sha(self, sha: str, rows: tuple[IndexRow, ...], *,
+                  require_trees: bool = False) -> bool:
+        """Write the whole index of sha at once. Same rows again: no-op; other rows: StoreConflict.
+
+        require_trees: write nothing and return False when a row's Tree is not
+        stored, checked in the same transaction. True otherwise."""
 
     def put_prose(self, module: str, prose: Prose) -> None:
         """Keyed by (module, prose.tree_hash); a rewrite replaces it and becomes newest; the same prose again is a no-op."""
@@ -72,6 +86,10 @@ class Store(Protocol):
         """Queued (module, tree_hash) rows, sorted."""
 
     def dequeue(self, module: str, tree_hash: str) -> None: ...
+
+    def clear(self, name: str | None = None) -> None:
+        """Empty the cache in one transaction: pointers first (only name when given),
+        then Trees, edges, the sha index, prose and the queue. Never git or sources."""
 
 
 class MemoryStore:
@@ -102,9 +120,15 @@ class MemoryStore:
     def list_by_sha(self, sha: str) -> tuple[IndexRow, ...]:
         return self.index.get(sha, ())
 
-    def set_pointer(self, name: str, old: str | None, new: str) -> bool:
+    def _has_trees(self, rows) -> bool:
+        return all((NodeKind.TREE.value, r.module_hash) in self.nodes for r in rows)
+
+    def set_pointer(self, name: str, old: str | None, new: str, *,
+                    require_trees: bool = False) -> bool:
         with self._lock:
             if self.pointers.get(name) != old:
+                return False
+            if require_trees and not (self.index.get(new) and self._has_trees(self.index[new])):
                 return False
             self.pointers[name] = new
             return True
@@ -115,13 +139,17 @@ class MemoryStore:
     def get_pointer(self, name: str) -> str | None:
         return self.pointers.get(name)
 
-    def index_sha(self, sha: str, rows: tuple[IndexRow, ...]) -> None:
+    def index_sha(self, sha: str, rows: tuple[IndexRow, ...], *,
+                  require_trees: bool = False) -> bool:
         rows = tuple(sorted(rows))
         with self._lock:
             have = self.index.get(sha)
             if have is not None and have != rows:
                 raise StoreConflict(f"sha index {sha}: different rows")
+            if require_trees and not self._has_trees(rows):
+                return False
             self.index[sha] = rows
+            return True
 
     def put_prose(self, module: str, prose: Prose) -> None:
         prose_from_obj(prose_to_obj(prose))  # same validation as a backend round trip
@@ -149,3 +177,15 @@ class MemoryStore:
     def dequeue(self, module: str, tree_hash: str) -> None:
         with self._lock:
             self.queue.discard((module, tree_hash))
+
+    def clear(self, name: str | None = None) -> None:
+        with self._lock:
+            if name is None:
+                self.pointers.clear()
+                self.notices.clear()
+            else:
+                self.pointers.pop(name, None)
+            self.nodes.clear()
+            self.index.clear()
+            self.prose.clear()
+            self.queue.clear()

@@ -4,13 +4,13 @@ Writes, only where nothing is there yet:
 
 - `rco.toml`: every setting, commented out, so it changes nothing until edited.
 - `.github/workflows/rco.yml`: on a pull request, a job summary with
-  `rco diff`, `rco affected`, and the
+  `rco diff`, `rco tests`, and the
   cross-PR notice (`python -m rco.notice_report`, which ships in the
-  wheel); on a push to the default branch, `rco update` with the store
+  wheel); on a push to the default branch, `rco map --preload` with the store
   cached across runs. It fails only on exit 2 or 3, never on findings.
   With `--metrics`, the pull-request job also writes rco-metrics.json
   from `rco baseline --pr` and uploads the rco-report artifact.
-- `--hooks`: a post-merge hook that runs `rco update --name <branch>` in
+- `--hooks`: a post-merge hook that runs `rco map --preload --name <branch>` in
   the background after every pull or merge, and always exits 0.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
   agent instruction file, telling an agent to run `rco map --for` before it
@@ -50,11 +50,11 @@ AGENT_END = "<!-- rco:end -->"
 # No version in the block, so it stays byte-stable across rco releases.
 AGENT_BLOCK = """\
 ## rco: look up the map before the code
-- Run `rco update` once per checkout.
+- Run `rco map --preload` once per checkout.
 - Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
 - Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
 - The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
-- If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 """
 AGENTS_FILE = "AGENTS.md"
@@ -74,7 +74,7 @@ CONFIG_TEXT = """\
 # [store]
 # path = ".rco/rco.db"          # sqlite, relative to the working tree top
 
-# [affected]
+# [tests]
 # ignore = ["docs/**"]          # changed paths no test reads
 
 # Modules (read from git at each commit). The first matching rule wins;
@@ -90,7 +90,7 @@ HOOK_TEXT = f"""\
 # Keeps the local rco store current after a pull or merge. Never blocks git.
 command -v rco >/dev/null 2>&1 || exit 0
 branch=$(git symbolic-ref --short -q HEAD) || exit 0
-(rco update --name "$branch" >/dev/null 2>&1 &)
+(rco map --preload --name "$branch" >/dev/null 2>&1 &)
 exit 0
 """
 
@@ -181,7 +181,7 @@ jobs:
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }}
           run rco diff "$base" "$PR_HEAD" --format markdown
-          run rco affected "$base" "$PR_HEAD" --format markdown
+          run rco tests "$base" "$PR_HEAD" --format markdown
           # cross-PR notice: other open PRs into the same base that use a
           # contract this PR changes. It writes its own summary section.
           code=0
@@ -190,7 +190,7 @@ jobs:
           exit "$worst"
 {metrics_steps}      - name: Update the store
         if: github.event_name == 'push'
-        run: rco update --name "${{{{ github.ref_name }}}}"
+        run: rco map --preload --name "${{{{ github.ref_name }}}}"
 """
 
 
@@ -316,7 +316,7 @@ def _size_warning(top: Path, step: Step) -> Step:
 
 
 def cursor_install_line() -> str:
-    return f"pip install repo-context-optimizer=={__version__} && rco update"
+    return f"pip install repo-context-optimizer=={__version__} && rco map --preload"
 
 
 def _agent_steps(top: Path) -> list[Step]:
@@ -369,7 +369,7 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
         if hook.exists():
             mine = HOOK_MARK in hook.read_text(encoding="utf-8", errors="replace")
             steps.append(Step(_rel(hook, top), "kept", "already rco's" if mine else
-                              "another post-merge hook exists; add `rco update` to it by hand"))
+                              "another post-merge hook exists; add `rco map --preload` to it by hand"))
         else:
             hook.parent.mkdir(parents=True, exist_ok=True)
             hook.write_text(HOOK_TEXT, encoding="utf-8", newline="\n")
