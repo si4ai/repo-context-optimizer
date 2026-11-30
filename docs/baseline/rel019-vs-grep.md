@@ -64,9 +64,9 @@ The harness, raw outputs and ground-truth files of this run are kept outside the
 At 8463021 (o200k_base): "concept classifier", "prose queue", "extractor version" to rco 0 nodes, grep 2 / 7 / 4 matches ("adapter pattern" was empty for both). At **3665ac360ffc**: unchanged - rco 0 nodes for all three, grep 2 / 7 / 4 lines. The gap is still there: `--search` matches node names only (card 1391), so concept or prose queries need grep.
 
 ## Open bugs found by this run
-1. `merge-check --order`: each branch's changes are taken from the pair's merge-base, not from `merge-base(onto, branch)`, so release commits leak into #154/#157's change sets to false module deps to false cycle.
-2. `merge-check --onto` "clean" means "no file both sides touched", not "git merges it"; it reports #148 not clean while `git merge-tree` merges it. It also prints the full notice change list (43k tokens) when only triage was asked.
-3. `verify --help-text`: subcommand flags defined in `src/rco/commands/*.py` aren't in the map, so every real flag reads "missing".
-4. `map --get` returns no file/line.
-5. `update` warms `.rco/rco.db`, but `map` doesn't read it (map after update is just as slow, even on update's own facts DB; a second `map` is what gets fast, 1.25 to 0.56 s), which fits the SPIN finding on card 1403 (no lazy fill/read-through).
-6. `init` still writes `affected`, `drift`, `update`; `rco_version` reports 0.1.8 on release/0.1.9.
+1. `merge-check --order` (card 1406): each branch's changes are taken from the pair's merge-base, not from `merge-base(onto, branch)`, so release commits leak into #154/#157's change sets to false module deps to false cycle.
+2. `merge-check --onto` (card 1407) "clean" means "no file both sides touched", not "git merges it"; it reports #148 not clean while `git merge-tree` merges it. It also prints the full notice change list (43k tokens) when only triage was asked.
+3. `verify --help-text` (card 1408): subcommand flags defined in `src/rco/commands/*.py` aren't in the map, so every real flag reads "missing".
+4. `map --get` returns no file/line (card 1409).
+5. `update` (card 1403) warms `.rco/rco.db`, but `map` doesn't read it (map after update is just as slow, even on update's own facts DB; a second `map` is what gets fast, 1.25 to 0.56 s), which fits the SPIN finding on card 1403 (no lazy fill/read-through).
+6. `init` (card 1401) still writes `affected`, `drift`, `update`; `rco_version` reports 0.1.8 on release/0.1.9.
