@@ -1,6 +1,6 @@
 # rco vs grep, git and ctags at `3665ac360ffc`
 
-Every command, flag and folded-in job of release/0.1.9, run on rco's own tree. The README's rco vs grep table quotes this page.
+Every command, flag and folded-in job of release/0.1.9, run on rco's own tree, before bug cards 1406 to 1409 were fixed. Superseded by the rerun at `30d1562390e3`: [rel019-30d1562-vs-grep.md](rel019-30d1562-vs-grep.md), which the README quotes.
 
 All numbers: rco at **`3665ac360ffc`** (release/0.1.9 tip when the run started, 2026-11-30), repo = rco's own tree at that sha.
 Tokens = tiktoken **cl100k_base** of everything the sequence prints to stdout (rco's stderr status line not counted).

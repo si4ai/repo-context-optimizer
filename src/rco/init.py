@@ -57,6 +57,7 @@ AGENT_BLOCK = """\
 - Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
 - The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
+- To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 """
 AGENTS_FILE = "AGENTS.md"

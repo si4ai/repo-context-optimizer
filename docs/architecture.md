@@ -1,6 +1,13 @@
 # Architecture
 
-rco has nine top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `baseline`, `verify` and `init`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. This page describes the command set once the 0.1.9 command cards land (1398 to 1403); until then some files still carry the old names (`affected`, `live`, `update`).
+rco has nine top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `baseline`, `verify` and `init`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/affected.py`, `ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/pack.py`, `core/update.py`); the table below names the module behind each command.
+
+## Design properties
+
+- **Deterministic.** The same commit gives the same output. Trees are canonical JSON, and golden tests compare the bytes of whole maps.
+- **One design for every language.** Each language is a package under `lang/` on a shared scanner; a test fails if any other module branches on a language name.
+- **Checked.** Tests and a wheel smoke test run in CI, the cache protocol is model-checked with SPIN, and a hygiene check looks for secrets and personal identifiers.
+- **Measured, not asserted.** Savings come from real history with losses counted, and each number names its sha.
 
 ## The layers
 

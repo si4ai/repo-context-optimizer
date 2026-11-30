@@ -1,6 +1,6 @@
 # Just works
 
-The default in 0.1.8:
+The default in 0.1.9:
 
 ```
 pip install repo-context-optimizer   # installs the `rco` command
@@ -24,7 +24,7 @@ It prints JSON per commit (`commits[]` by sha) and a summary, with its method an
 
 `rco map` has no size cap. `--for` is optional. These defaults match the [Commands](../commands.md) section.
 
-Zero config is the goal: the SQLite backend is the default, with no `rco.toml` required. Cache lives in SQLite under `.rco/`, which rco adds to `.git/info/exclude`, never to `.gitignore`. Modules are detected automatically. Parsers for Python, SQL, JavaScript and TypeScript, Go, Rust, Java, C#, Kotlin, PHP, shell, and PowerShell come bundled. An unknown language falls back to a file outline instead of an error. No LLM, keys, or network are required.
+Zero config is the goal: the SQLite backend is the default, with no `rco.toml` required. Cache lives in SQLite under `.rco/`, which rco adds to `.git/info/exclude`, never to `.gitignore`. Modules are detected automatically. Parsers for Python, SQL, JavaScript and TypeScript, Go, Rust, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, shell, and PowerShell come bundled. An unknown language falls back to a file outline instead of an error. No LLM, keys, or network are required.
 
 `rco.toml`, other backends, adapters, and MCP are all opt-in. If a configured backend is not installed, rco exits 2 and names it; it never silently switches to another store.
 
