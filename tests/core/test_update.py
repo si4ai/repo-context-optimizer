@@ -1,4 +1,4 @@
-"""Phase 2 step 3: `rco update` writes Trees, the index, then one forward CAS, then the queue."""
+"""Phase 2 step 3: `rco map --preload` writes Trees, the index, then one forward CAS, then the queue."""
 import json
 
 import pytest
@@ -80,22 +80,22 @@ def test_is_ancestor(hist):
 
 def test_cli_update_uses_repo_store(hist, capsys):
     repo, shas = hist
-    assert cli.main(["update", "--repo", str(repo), "--format", "json"]) == Exit.OK
+    assert cli.main(["map", "--preload", "--repo", str(repo), "--format", "json"]) == Exit.OK
     out = json.loads(capsys.readouterr().out)
     assert out["schema"] == "rco.update/1" and out["swapped"] and out["new"] == shas[-1]
-    assert cli.main(["update", shas[1], "--repo", str(repo), "--format", "markdown"]) == Exit.OK
+    assert cli.main(["map", "--preload", shas[1], "--repo", str(repo), "--format", "markdown"]) == Exit.OK
     assert "not moved" in capsys.readouterr().out  # refused: exit 0
     assert fixture.git(repo, "status", "--porcelain", "--untracked-files=all") == ""
 
 
 def test_cli_update_drains_mined_prose(tmp_path, capsys):
-    """rco update must mine prose so a later pack shows it (W1)."""
+    """rco map --preload must mine prose so a later pack shows it (W1)."""
     files = {
         "pkg/__init__.py": '"""pkg does the work."""\n',
         "pkg/core.py": "def run(x: int) -> int:\n    return x\n",
     }
     repo, sha = fixture.make_repo(tmp_path / "r", files)
-    assert cli.main(["update", "--repo", str(repo)]) == 0
+    assert cli.main(["map", "--preload", "--repo", str(repo)]) == 0
     capsys.readouterr()
     assert cli.main(["map", "--repo", str(repo), "--format", "json"]) == 0
     p = json.loads(capsys.readouterr().out)

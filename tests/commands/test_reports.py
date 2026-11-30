@@ -2,8 +2,8 @@
 import pytest
 
 from rco import cli
-from rco.ci import affected, live, pin, plan, triage
-from rco.core import build, canon, diff, fixture, forest
+from rco.ci import affected, live, plan, triage
+from rco.core import build, diff, fixture, forest
 from rco.core.forest_model import Forest
 from rco.core.output import Exit, UsageError
 from rco.measure import baseline, bypass, metrics
@@ -17,13 +17,13 @@ def test_diff_is_core_diff(repo, via_cli, direct):
     assert via_cli("diff", "--repo", str(root), base, head) == direct(diff.diff(root, base, head, None))
 
 
-# --- affected: rco affected routes to ci.affected with rco.toml's ignores.
+# --- tests: rco tests routes to ci.affected with rco.toml's ignores.
 
 
 def test_affected_is_ci_affected(repo, via_cli, direct):
     root, base, head = repo
     want = affected.AffectedReport(affected.affected(root, base, head, None, ()), False)
-    assert via_cli("affected", "--repo", str(root), base, head) == direct(want)
+    assert via_cli("tests", "--repo", str(root), base, head) == direct(want)
 
 
 # --- init: rco init refuses flag pairs that cannot go together, then runs rco.init.
@@ -45,7 +45,7 @@ def test_init_writes_the_config(repo):
     assert (root / "rco.toml").is_file()
 
 
-# --- live: rco live routes the map at a commit and the captures to ci.live.
+# --- verify: rco verify routes the map at a commit and the captures to ci.live.
 
 
 def test_live_is_ci_live(repo, tmp_path, via_cli, direct):
@@ -53,12 +53,12 @@ def test_live_is_ci_live(repo, tmp_path, via_cli, direct):
     schema = tmp_path / "schema.sql"
     schema.write_text("CREATE TABLE t (id int);\n", encoding="utf-8")
     want = live.live(build.build_map(root, head), str(schema), None, [])
-    assert via_cli("live", "--repo", str(root), "--schema", str(schema)) == direct(want)
+    assert via_cli("verify", "--repo", str(root), "--schema", str(schema)) == direct(want)
 
 
 def test_live_with_no_captures_is_a_usage_error(repo):
     root, _, _ = repo
-    assert cli.main(["live", "--repo", str(root)]) == Exit.USAGE
+    assert cli.main(["verify", "--repo", str(root)]) == Exit.USAGE
 
 
 # --- forest: rco forest routes to core.forest, and an empty repo gives an empty Forest.
@@ -86,22 +86,23 @@ def test_baseline_is_measure_baseline(repo, via_cli, direct):
     assert via_cli("baseline", "--repo", str(root)) == direct(want)
 
 
-# --- pin: rco pin routes the --for files to ci.pin.
+# --- pin, drift, check and contract: usage errors (card 1398); no aliases.
 
 
-def test_pin_is_make_pin(repo, via_cli, direct):
-    root, _, head = repo
-    assert via_cli("pin", "--repo", str(root), "--for", "pkg/a.py") == direct(pin.make_pin(root, head, ["pkg/a.py"]))
-
-
-# --- drift: rco drift routes the pin files to ci.pin.drift.
-
-
-def test_drift_after_a_change_is_pin_drift(repo, tmp_path, via_cli, direct):
-    root, base, head = repo
-    f = tmp_path / "a.json"
-    f.write_bytes(canon.canonical_json(pin.make_pin(root, base, ["pkg/a.py"]).to_obj()))
-    assert via_cli("drift", str(f), "--repo", str(root)) == direct(pin.drift(root, [f], head))
+def test_pin_drift_check_and_contract_are_usage_errors(repo, capsys):
+    root, _, _ = repo
+    cases = (
+        ["pin", "--repo", str(root), "--for", "pkg/a.py"],
+        ["drift", "x.json", "--repo", str(root)],
+        ["check", "--repo", str(root)],
+        ["check", "--selftest"],
+        ["contract", "--repo", str(root), "--for", "pkg/a.py"],
+        ["contract", "--check"],
+    )
+    for argv in cases:
+        assert cli.main(argv) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "invalid choice" in err, (argv, err)
 
 
 # --- merge-check: default routes to ci.triage.merge_check; --order to ci.plan.

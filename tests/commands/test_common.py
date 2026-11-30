@@ -106,7 +106,7 @@ def test_markdown_renders_the_same_object(repo, capsys):
     from rco import cli
     from rco.core.output import Exit
     root, base, head = repo
-    for argv in (["tree"], ["forest"], ["diff", base, head], ["affected", base, head]):
+    for argv in (["tree"], ["forest"], ["diff", base, head], ["tests", base, head]):
         code = cli.main([*argv, "--repo", str(root)])
         obj = json.loads(capsys.readouterr().out)
         assert code in (Exit.OK, Exit.FINDINGS) and isinstance(obj, dict), argv

@@ -1,4 +1,4 @@
-"""phase 2 step 7: incremental rco update equals a full rebuild at every SHA."""
+"""phase 2 step 7: incremental rco map --preload equals a full rebuild at every SHA."""
 from __future__ import annotations
 
 import os

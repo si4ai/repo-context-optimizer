@@ -238,48 +238,48 @@ def _events(work: Path):
 def events_update_creates(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        if (w / ".rco").exists(): return ("FAIL", ".rco exists before update")
-        p = rco("update")
+        if (w / ".rco").exists(): return ("FAIL", ".rco exists before map --preload")
+        p = rco("map", "--preload")
         ev = _events(w)
-        if p.returncode != 0 or len(ev) != 1: return ("FAIL", f"update exit {p.returncode}, {len(ev)} lines: {p.stderr[-200:]}")
+        if p.returncode != 0 or len(ev) != 1: return ("FAIL", f"map --preload exit {p.returncode}, {len(ev)} lines: {p.stderr[-200:]}")
         e = ev[0]
-        ok = e.get("cmd") == "update" and e.get("exit") == 0 and e.get("store") == head
-        return ("PASS", "update created .rco/events.jsonl: cmd=update exit=0 store=HEAD") if ok else ("FAIL", f"first line {e}")
+        ok = e.get("cmd") == "map" and e.get("exit") == 0 and e.get("store") == head
+        return ("PASS", "map --preload created .rco/events.jsonl: cmd=map exit=0 store=HEAD") if ok else ("FAIL", f"first line {e}")
 
 
 def events_runs_append(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update")
+        rco("map", "--preload")
         rco("map", "--for", "pkg/mod.py")
-        after_pack = _events(w)
-        rco("check", "forest")
-        after_check = _events(w)
+        after_map = _events(w)
+        rco("diff", "HEAD", "HEAD")
+        after_diff = _events(w)
         required = {"v", "run", "ts", "cmd", "exit", "store", "head", "ms", "for"}
         optional = {"for_cut"}
         map_keys = {"map_tokens", "map_skipped"}  # card 1388: no budget fields
         probs = []
-        if [e.get("cmd") for e in after_pack] != ["update", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_pack]}")
-        elif after_pack[1].get("for") != ["pkg/mod.py"] or after_pack[1].get("exit") != 0: probs.append(f"map line {after_pack[1]}")
-        if len(after_check) != 3 or after_check[-1].get("cmd") != "check": probs.append(f"check did not append: {len(after_check)} lines")
-        for e in after_check:
+        if [e.get("cmd") for e in after_map] != ["map", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_map]}")
+        elif after_map[1].get("for") != ["pkg/mod.py"] or after_map[1].get("exit") != 0: probs.append(f"map line {after_map[1]}")
+        if len(after_diff) != 3 or after_diff[-1].get("cmd") != "diff": probs.append(f"diff did not append: {len(after_diff)} lines")
+        for e in after_diff:
             keys = set(e)
             missing = required - keys
             extra = keys - required - optional - map_keys
             if missing or extra:
                 probs.append(f"line cmd={e.get('cmd')} keys {sorted(keys)}")
-            elif e.get("cmd") == "map":
+            elif e.get("cmd") == "map" and e.get("for") is not None:  # a map read, not --preload
                 if not map_keys <= keys:
                     probs.append(f"map line missing {sorted(map_keys - keys)}")
             elif keys & map_keys:
                 probs.append(f"{e.get('cmd')} line has pack keys")
-        return ("PASS", "update, map, check each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
+        return ("PASS", "map --preload, map, diff each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
 
 
 def events_help_version_add_no_line(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update")
+        rco("map", "--preload")
         before = _events(w)
         p_help = rco("--help")
         p_ver = rco("--version")
@@ -294,27 +294,28 @@ def events_help_version_add_no_line(t: Path):
 def events_not_written_without_rco_dir(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        p1 = rco("map", "--for", "pkg/mod.py"); rco("check", "forest")
+        p1 = rco("map", "--for", "pkg/mod.py"); p2 = rco("diff", "HEAD", "HEAD")
         if p1.returncode != 0: return ("FAIL", f"map exit {p1.returncode}")
-        return ("PASS", "map and check in a tree with no .rco/ left no .rco/") if not (w / ".rco").exists() else ("FAIL", f".rco appeared: {sorted(x.name for x in (w / '.rco').iterdir())}")
+        if p2.returncode not in (0, 1): return ("FAIL", f"diff exit {p2.returncode}")
+        return ("PASS", "map and diff in a tree with no .rco/ left no .rco/") if not (w / ".rco").exists() else ("FAIL", f".rco appeared: {sorted(x.name for x in (w / '.rco').iterdir())}")
 
 
 def readonly_commands_create_no_store(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
         (w / ".rco").mkdir()
-        rco("map", "--for", "pkg/mod.py"); rco("check", "forest")
+        rco("map", "--for", "pkg/mod.py"); rco("diff", "HEAD", "HEAD")
         dbs = sorted(x.name for x in (w / ".rco").iterdir() if x.name.startswith("rco.db"))
-        return ("PASS", "map and check beside an empty .rco/ created no rco.db") if not dbs else ("FAIL", f"store files appeared: {dbs}")
+        return ("PASS", "map and diff beside an empty .rco/ created no rco.db") if not dbs else ("FAIL", f"store files appeared: {dbs}")
 
 
 def no_events_table(t: Path):
     import sqlite3
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update"); rco("map", "--for", "pkg/mod.py")
+        rco("map", "--preload"); rco("map", "--for", "pkg/mod.py")
         db = w / ".rco/rco.db"
-        if not db.is_file(): return ("FAIL", "no rco.db after update")
+        if not db.is_file(): return ("FAIL", "no rco.db after map --preload")
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
             tables = sorted(r[0] for r in con.execute("select name from sqlite_master where type='table'"))

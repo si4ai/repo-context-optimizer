@@ -132,6 +132,6 @@ def test_stubs_import(mod):
 
 
 def test_phase2_commands_are_wired(capsys):
-    for cmd in ("update", "map", "forest"):
+    for cmd in ("map", "forest"):
         assert cli.main([cmd, "--help"]) == Exit.OK
         assert "not implemented" not in capsys.readouterr().out

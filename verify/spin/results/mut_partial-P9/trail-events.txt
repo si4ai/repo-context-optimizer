@@ -1,0 +1,7 @@
+EV reader starts map at sha1
+EV merge sha1, job 0->1 queued
+EV preloader 2 starts update 0->1
+EV preloader 2 stored Tree m0/c1 (update 0->1)
+EV preloader 2 wrote index for sha1
+EV clear: Trees, index, prose and pointer deleted
+EV reader returns sha1 from the store without a missing Tree (partial)

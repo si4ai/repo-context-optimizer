@@ -86,7 +86,7 @@ def test_lfs_pointer_symlink_and_submodule(tmp_path):
     assert attrs["link"] == {"link": "1"}
 
 
-def test_no_line_numbers_in_any_key(tmp_path):
+def test_python_nodes_carry_line_ranges_and_no_other_line_keys(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / "r", FILES)
     obj = canon.map_to_obj(build.build_map(repo, sha))
 
@@ -98,7 +98,19 @@ def test_no_line_numbers_in_any_key(tmp_path):
         elif isinstance(o, list):
             for v in o:
                 yield from keys(v)
-    assert not [k for k in keys(obj) if "line" in k]
+    assert {k for k in keys(obj) if "line" in k} <= {"line_begin", "line_end"}
+
+    def nodes(o):
+        if isinstance(o, dict):
+            if "kind" in o and "name" in o:
+                yield o
+            for v in o.values():
+                yield from nodes(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from nodes(v)
+    py = [n for n in nodes(obj) if n.get("kind") in {"pymodule", "function"}]
+    assert py and all(n.get("line_begin") and n.get("line_end") for n in py)
 
 
 def test_module_of_package_grain():

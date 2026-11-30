@@ -18,7 +18,7 @@ _SH_CONST = re.compile(r"(?:export\s+|readonly\s+|declare\s+-\w+\s+)?(?P<name>[A
 
 class ShellExtractor:
     name: ClassVar[str] = "shell"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SH_EXT)

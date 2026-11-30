@@ -68,7 +68,7 @@ class EntryRule(Protocol):
 
 
 class TestRule(Protocol):
-    """Is the file at these path parts a test (README "rco affected")?"""
+    """Is the file at these path parts a test (README "rco tests")?"""
 
     def __call__(self, parts: list[str]) -> bool: ...
 

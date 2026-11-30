@@ -28,10 +28,12 @@ def _exists(name: str) -> bool:
 
 
 # Docs wait for card 1393: architecture.md still names triage/notice/plan/replay
-# and the replay module; CLI has merge-check and baseline, and replay.py is gone.
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
-_DOCS_NEW = frozenset({"merge-check", "baseline"})
-_MODULES_OLD = frozenset({"replay"})
+# and the check, pin and drift rows; CLI has merge-check and baseline.
+# replay.py and pin.py are gone (card 1398).
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "check", "pin", "drift", "update",
+                       "live", "affected"})
+_DOCS_NEW = frozenset({"merge-check", "baseline", "verify", "tests"})
+_MODULES_OLD = frozenset({"replay", "pin"})
 
 
 def test_every_command_has_a_row(capsys):
