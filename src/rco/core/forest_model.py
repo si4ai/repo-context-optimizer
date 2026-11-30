@@ -228,6 +228,15 @@ def _strict(o: object, allowed: frozenset[str], what: str) -> dict:
     return o
 
 
+def _exact(o: object, keys: frozenset[str], what: str) -> dict:
+    """Every key, no more: an older shape is an error, not a default."""
+    o = _strict(o, keys, what)
+    missing = keys - set(o)
+    if missing:
+        raise ValueError(f"{what}: missing keys {sorted(missing)}")
+    return o
+
+
 def _names(xs) -> tuple[str, ...]:
     return tuple(sorted({str(x) for x in xs}))
 
@@ -313,7 +322,7 @@ def pack_to_obj(p: Pack) -> dict:
 
 
 def pack_from_obj(o: object) -> Pack:
-    o = _strict(o, _PACK_KEYS, "pack")
+    o = _exact(o, _PACK_KEYS, "pack")
     if o.get("schema") != SCHEMA_PACK:
         raise ValueError(f"pack: schema must be {SCHEMA_PACK}")
     return Pack(
@@ -321,20 +330,20 @@ def pack_from_obj(o: object) -> Pack:
         forest=tuple(entry_from_obj(e) for e in o["forest"]),
         trees=tuple(tree_from_obj(t) for t in o["trees"]),
         stale=tuple(str(x) for x in o["stale"]),
-        notes=tuple(str(x) for x in o.get("notes", [])),
-        built=_built_from_obj(o.get("built")),
-        calls=tuple(_call_from_obj(c) for c in o.get("calls", [])),
-        parts=tuple(_part_from_obj(f) for f in o.get("parts", [])),
+        notes=tuple(str(x) for x in o["notes"]),
+        built=_built_from_obj(o["built"]),
+        calls=tuple(_call_from_obj(c) for c in o["calls"]),
+        parts=tuple(_part_from_obj(f) for f in o["parts"]),
     )
 
 
 def _part_from_obj(o: object) -> FilePart:
-    o = _strict(o, _PART_KEYS, "pack part")
-    ch = o.get("changed")
-    return FilePart(path=str(o["path"]), base=None if o.get("base") is None else str(o["base"]),
-                    nodes=tuple(node_from_obj(n) for n in o.get("nodes", [])),
+    o = _exact(o, _PART_KEYS, "pack part")
+    ch = o["changed"]
+    return FilePart(path=str(o["path"]), base=None if o["base"] is None else str(o["base"]),
+                    nodes=tuple(node_from_obj(n) for n in o["nodes"]),
                     changed=None if ch is None else tuple(tuple(str(x) for x in c) for c in ch),
-                    removed=tuple(tuple(str(x) for x in r) for r in o.get("removed", [])))
+                    removed=tuple(tuple(str(x) for x in r) for r in o["removed"]))
 
 
 def _call_from_obj(o: object) -> CallSite:
