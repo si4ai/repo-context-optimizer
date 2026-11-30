@@ -4,7 +4,7 @@ Writes, only where nothing is there yet:
 
 - `rco.toml`: every setting, commented out, so it changes nothing until edited.
 - `.github/workflows/rco.yml`: on a pull request, a job summary with
-  `rco diff`, `rco affected`, and the
+  `rco diff`, `rco tests`, and the
   cross-PR notice (`python -m rco.notice_report`, which ships in the
   wheel); on a push to the default branch, `rco map --preload` with the store
   cached across runs. It fails only on exit 2 or 3, never on findings.
@@ -76,7 +76,7 @@ CONFIG_TEXT = """\
 # [store]
 # path = ".rco/rco.db"          # sqlite, relative to the working tree top
 
-# [affected]
+# [tests]
 # ignore = ["docs/**"]          # changed paths no test reads
 
 # Modules (read from git at each commit). The first matching rule wins;
@@ -183,7 +183,7 @@ jobs:
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }}
           run rco diff "$base" "$PR_HEAD" --format markdown
-          run rco affected "$base" "$PR_HEAD" --format markdown
+          run rco tests "$base" "$PR_HEAD" --format markdown
           # cross-PR notice: other open PRs into the same base that use a
           # contract this PR changes. It writes its own summary section.
           code=0

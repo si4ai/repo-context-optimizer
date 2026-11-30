@@ -12,11 +12,12 @@ from rco.store.sqlite import DB_RELPATH
 
 def test_parse_defaults_and_errors(capsys):
     assert config.parse("") == config.Config()
-    c = config.parse('backend = "sqlite"\n[store]\npath = "x/r.db"\n[affected]\nignore = ["*.md"]\n')
-    assert c.store == {"path": "x/r.db"} and c.affected_ignore == ("*.md",)
+    c = config.parse('backend = "sqlite"\n[store]\npath = "x/r.db"\n[tests]\nignore = ["*.md"]\n')
+    assert c.store == {"path": "x/r.db"} and c.tests_ignore == ("*.md",)
     assert config.parse("[[module]\n") == config.Config()
     assert "not valid TOML" in capsys.readouterr().err
-    for bad in ("backend = 3\n", "store = 1\n", '[store]\npath = ""\n', "[affected]\nignore = [1]\n"):
+    for bad in ("backend = 3\n", "store = 1\n", '[store]\npath = ""\n', "[tests]\nignore = [1]\n",
+                "[affected]\nignore = [1]\n", '[affected]\nignore = []\n[tests]\nignore = []\n'):
         with pytest.raises(UsageError):
             config.parse(bad)
 
@@ -116,14 +117,21 @@ def test_no_shipped_backend_keeps_a_reserved_name():
     shipped = py["project"].get("entry-points", {}).get(config.ENTRY_POINT_GROUP, {})
     assert not set(shipped) & set(config.NOT_SHIPPED), "remove shipped names from NOT_SHIPPED"
 
-def test_affected_ignore_from_rco_toml(tmp_path, capsys):
+def test_tests_ignore_from_rco_toml(tmp_path, capsys):
     repo, s1 = _repo(tmp_path)
     s2 = fixture.commit(repo, {"data.csv": "x\n"})
-    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
     assert '"run_all":true' in capsys.readouterr().out
-    (repo / "rco.toml").write_text('[affected]\nignore = ["*.csv"]\n')
-    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
+    (repo / "rco.toml").write_text('[tests]\nignore = ["*.csv"]\n')
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
     assert '"run_all":false' in capsys.readouterr().out
+
+
+def test_old_affected_section_still_reads_with_a_warning(tmp_path, capsys):
+    # card 1400: [affected] is now [tests]; the old section keeps working and says so.
+    c = config.parse('[affected]\nignore = ["*.csv"]\n')
+    assert c.tests_ignore == ("*.csv",)
+    assert "[affected] is now [tests]" in capsys.readouterr().err
 
 
 def test_a_store_restored_from_a_ci_cache_is_reused(tmp_path, capsys):

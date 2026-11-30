@@ -124,6 +124,10 @@
 - The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
   as usage errors. The events ledger probes `map` and `diff` instead of
   `pack` and `check` (card 1398)
+- `config_tamper` fails only when the head config hides a hidden-code
+  finding. A watched-file touch is still printed, but it is not a
+  failure on its own, so a legitimate edit of `ci.yml` or
+  `test-select.toml` can be green (PRs 136, 156, 161)
 
 - `rco pack --for` no longer skips or over-trims the outline at a small
   budget: when half the imported tokens is under 128, it packs at the
@@ -174,6 +178,17 @@
 
 ### changed
 
+- `rco affected` is renamed `rco tests`, with the same flags and behavior;
+  `rco affected` is a usage error naming `rco tests`, with no alias. The
+  JSON report schema follows the command: `rco.tests/1` (was
+  `rco.affected/1`). The rco.toml section is `[tests]`; an old `[affected]`
+  section still reads, with a warning on stderr, and setting both is a
+  usage error. `rco init` writes `rco tests` and `# [tests]`. The module
+  stays `rco.ci.affected` (card 1400)
+- `rco live` is renamed `rco verify`, with the same flags and behavior;
+  `rco live` is a usage error naming `rco verify`, with no alias. The JSON
+  report schema follows the command: `rco.verify/1` (was `rco.live/1`). The
+  module stays `rco.ci.live` (card 1402)
 - `rco update` is a usage error naming `rco map --preload`, which does the
   same work. `rco init` writes `rco map --preload` in the post-merge hook,
   the push job and the Cursor install line; this repo's update_store job,
