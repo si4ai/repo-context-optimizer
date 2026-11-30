@@ -116,7 +116,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         from rco.measure import events
         if args is not None:
             repo = Path(getattr(args, "repo", "."))
-            for_paths = (getattr(args, "for_paths", None) or []) if args.cmd == "map" else None
+            store_op = getattr(args, "preload", False) or getattr(args, "clear", False)
+            reads = args.cmd == "map" and not store_op  # --preload/--clear read no map
+            for_paths = (getattr(args, "for_paths", None) or []) if reads else None
         else:
             repo = _repo_from_argv(argv)
             for_paths = None

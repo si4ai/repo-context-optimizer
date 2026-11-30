@@ -26,7 +26,7 @@ def test_readme_is_under_the_line_cap():
 
 # Docs wait for card 1393: README still names triage/notice/plan/check;
 # pin and drift rows are removed (card 1398). CLI has merge-check and baseline.
-_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "check"})
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay", "check", "update"})
 _DOCS_NEW = frozenset({"merge-check", "baseline"})
 
 

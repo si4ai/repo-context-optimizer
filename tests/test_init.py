@@ -166,7 +166,7 @@ def test_init_workflows_parse_as_yaml():
             assert all("python3 -c" not in r for r in runs)
         else:
             assert all("rco metrics" not in r for r in runs)
-            assert all("rco map" not in r for r in runs)
+            assert all("rco map" not in r or "rco map --preload" in r for r in runs)
         if lint:
             proc = subprocess.run(
                 [lint, "-"], input=text, text=True, capture_output=True)
