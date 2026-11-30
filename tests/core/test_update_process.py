@@ -17,6 +17,7 @@ import pytest
 
 from rco.prose import drain_queue
 from rco.store.sqlite import SqliteStore
+from rco.core.pack import preload_edges
 from rco.core.update import update
 from .update_history import make_history
 
@@ -77,6 +78,7 @@ def reference(tmp: Path, shas: list[str]) -> bytes:
     s = SqliteStore(tmp / "ref.db")
     update(repo, s, shas[1])
     update(repo, s, shas[4])
+    preload_edges(repo, s, shas[4])  # rco map --preload stores the edges of what it published
     drain_queue(repo, s)
     return s.dump()
 

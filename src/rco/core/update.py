@@ -297,6 +297,8 @@ def map_store(repo: Path, sha: str, preload: bool, clear: bool, name: str | None
     pointer = name or DEFAULT_POINTER
     store = open_store(repo, create=True)
     res = update(repo, store, sha, pointer)
+    from rco.core.pack import preload_edges
+    preload_edges(repo, store, res.new)  # what a later `rco map` would parse again
     drain_queue(repo, store, pointer)  # mined prose: queue is not a separate CLI step
     if cleared:
         res = replace(res, notes=("cleared first", *res.notes))
