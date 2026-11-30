@@ -490,7 +490,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         for r in scans.get(p, ()):
             if r not in head_src:
                 continue
-            keys = {s.key for s in scanned(p, tree_scans(r, head_src[r]))}
+            keys = {s.key for s in scanned(p, tree_scans(r, head_src[r], head_src))}
             m = parse(head_src[r], roots)
             binds = {n for k in keys if m is not None and k in m.units for n in m.units[k].binds}
             if m is None or "module" in keys:
@@ -596,6 +596,8 @@ def _repo_path(e: ast.AST, here: str, env: Mapping[str, str]) -> str | None:
     if isinstance(e, ast.Name):
         return here if e.id == "__file__" else env.get(e.id)
     if isinstance(e, ast.Attribute):
+        if e.attr == "__file__" and isinstance(e.value, ast.Name):
+            return env.get("__file__:" + e.value.id)  # an imported in-repo module (_modules)
         if e.attr == "parent":
             return _up(_repo_path(e.value, here, env))
         return None
@@ -725,8 +727,30 @@ def _cut(tree: ast.Module) -> list[tuple[str, ast.AST]]:
     return out
 
 
-def tree_scans(path: str, text: bytes) -> list[Scan]:
-    """The directories in the repo a Python file walks or globs, by unit."""
+def _modules(tree: ast.Module, paths: Iterable[str]) -> dict[str, str]:
+    """`__file__:<alias>` -> repo path of each top-level import of an in-repo module
+    (`Path(pkg.__file__).parent`); paths: the repo's files."""
+    have = set(paths)
+    out: dict[str, str] = {}
+    for stmt in tree.body:
+        pairs: list[tuple[str, str]] = []
+        if isinstance(stmt, ast.Import):
+            pairs = [(a.asname or a.name.split(".")[0], a.name if a.asname else a.name.split(".")[0])
+                     for a in stmt.names]
+        elif isinstance(stmt, ast.ImportFrom) and stmt.module and not stmt.level:
+            pairs = [(a.asname or a.name, f"{stmt.module}.{a.name}") for a in stmt.names]
+        for alias, dotted in pairs:
+            d = dotted.replace(".", "/")
+            for cand in (f"{pre}{d}{suf}" for pre in ("", "src/", "lib/") for suf in ("/__init__.py", ".py")):
+                if cand in have:
+                    out["__file__:" + alias] = cand
+                    break
+    return out
+
+
+def tree_scans(path: str, text: bytes, paths: Iterable[str] = ()) -> list[Scan]:
+    """The directories in the repo a Python file walks or globs, by unit.
+    paths: the repo's files, to resolve `pkg.__file__` of an imported module."""
     if not _SCAN_HINT.search(text):
         return []
     try:
@@ -734,7 +758,7 @@ def tree_scans(path: str, text: bytes) -> list[Scan]:
     except (SyntaxError, ValueError, RecursionError):
         return []
     env = _env([s for s in tree.body if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef,
-                                                             ast.ClassDef))], path, {})
+                                                             ast.ClassDef))], path, _modules(tree, paths))
     out: list[Scan] = []
     for key, node in _cut(tree):
         local = _env(node.body, path, env) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else env
@@ -760,7 +784,7 @@ def reads_repo(path: str, text: bytes) -> bool:
         if isinstance(n, ast.Call) and _fname(n.func) == "open" and n.args \
                 and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str):
             return True
-        if isinstance(n, ast.Name) and n.id == "__file__":
+        if isinstance(n, ast.Name) and n.id == "__file__" or isinstance(n, ast.Attribute) and n.attr == "__file__":
             return True
     return False
 

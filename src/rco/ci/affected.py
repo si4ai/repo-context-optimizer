@@ -181,7 +181,7 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     names or imports; see rco.ci.nodes.tree_scans.
     """
     scans = {path: s for path, text in sources.items() if path.endswith(".py")
-             and (s := tree_scans(path, text))}
+             and (s := tree_scans(path, text, sources))}
     found: dict[str, tuple[str, ...]] = {}
     for p in changed:
         rs = tuple(sorted(f for f, s in scans.items() if f != p and scanned(p, s)))

@@ -341,6 +341,12 @@ def test_methods():
         Scan("def:test_methods", "src/pkg", "*.py"),
         Scan("def:test_walk", "tests/data", "*"),
     ]
+    # an imported in-repo package's __file__ (md2xarticle's architecture test)
+    pkg = b"import pkg\nfrom pathlib import Path\n\nPKG = Path(pkg.__file__).parent\n\n\n" \
+          b"def test_layers():\n    assert list(PKG.rglob(\"*.py\"))\n"
+    assert tree_scans("tests/test_arch.py", pkg, ["src/pkg/__init__.py"]) == [
+        Scan("def:test_layers", "src/pkg", "*.py")]
+    assert tree_scans("tests/test_arch.py", pkg) == []
 
 
 def test_a_scan_selects_only_the_tests_that_walk():
