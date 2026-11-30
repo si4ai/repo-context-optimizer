@@ -104,33 +104,21 @@ def test_drift_after_a_change_is_pin_drift(repo, tmp_path, via_cli, direct):
     assert via_cli("drift", str(f), "--repo", str(root)) == direct(pin.drift(root, [f], head))
 
 
-# --- plan: rco plan routes the branches to ci.plan.
+# --- merge-check: default routes to ci.triage.merge_check; --order to ci.plan.
 
 
-def test_plan_is_ci_plan(repo, via_cli, direct):
+def test_merge_check_is_ci_merge_check(repo, via_cli, direct):
     root, base, _ = repo
     fixture.git(root, "branch", "other", base)
-    assert via_cli("plan", "main", "other", "--repo", str(root)) == direct(plan.plan(root, ["main", "other"], None))
+    assert via_cli("merge-check", "other", "--onto", "main", "--repo", str(root)) == \
+        direct(triage.merge_check(root, ["other"], "main", None, None))
 
 
-# --- triage: rco triage routes to ci.triage.
-
-
-def test_triage_is_ci_triage(repo, via_cli, direct):
+def test_merge_check_order_is_ci_plan(repo, via_cli, direct):
     root, base, _ = repo
     fixture.git(root, "branch", "other", base)
-    assert via_cli("triage", "other", "--onto", "main", "--repo", str(root)) == \
-        direct(triage.triage(root, ["other"], "main"))
-
-
-# --- notice: rco notice routes to ci.triage.notice.
-
-
-def test_notice_is_triage_notice(repo, via_cli, direct):
-    root, base, _ = repo
-    fixture.git(root, "branch", "other", base)
-    got = via_cli("notice", "other", "--base", base, "--head", "main", "--repo", str(root))
-    assert got == direct(triage.notice(root, base, "main", ["other"]))
+    assert via_cli("merge-check", "--order", "main", "other", "--repo", str(root)) == \
+        direct(plan.plan(root, ["main", "other"], None))
 
 
 # --- metrics summary: rco metrics summary routes to measure.metrics.summarize; --json means --format json.

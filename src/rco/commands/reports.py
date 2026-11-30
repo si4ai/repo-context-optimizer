@@ -127,50 +127,30 @@ class ReplayCmd(ReportCommand):
                              since=args.since)
 
 
-class TriageCmd(ReportCommand):
-    name = "triage"
-    help = "hint per branch: clean or a structural brief (never rebases)"
+class MergeCheckCmd(ReportCommand):
+    name = "merge-check"
+    help = "text conflicts and affected branches per branch; --order for a merge order"
 
     def add_arguments(self, r: argparse.ArgumentParser) -> None:
         r.add_argument("branches", nargs="+", metavar="BRANCH",
-                       help="branch to hint about (at least one)")
+                       help="branch to check (at least one; two or more with --order)")
+        r.add_argument("--order", action="store_true",
+                       help="report a safe merge order for the branches (needs two or more)")
         r.add_argument("--onto", default=None, help="target ref (default: the default branch)")
+        r.add_argument("--base", default=None,
+                       help="this PR's base, or with --order the pair base "
+                            "(default: merge-base; with --order, each pair's own merge-base)")
+        r.add_argument("--head", default=None, help="this PR's head (default: HEAD)")
 
     def report(self, args: argparse.Namespace):
-        from rco.ci import triage
-        return triage.triage(repo_of(args), args.branches, args.onto)
-
-
-class NoticeCmd(ReportCommand):
-    name = "notice"
-    help = "cross-PR contract notice: other branches using this PR's changes"
-
-    def add_arguments(self, n: argparse.ArgumentParser) -> None:
-        n.add_argument("others", nargs="+", metavar="BRANCH",
-                       help="other branch to compare (at least one)")
-        n.add_argument("--base", default=None, help="this PR's base (default: merge-base)")
-        n.add_argument("--head", default=None, help="this PR's head (default: HEAD)")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import triage
-        return triage.notice(repo_of(args), args.base, args.head, args.others)
-
-
-class Plan(ReportCommand):
-    name = "plan"
-    help = "merge plan: what each branch changes that another uses"
-
-    def add_arguments(self, pl: argparse.ArgumentParser) -> None:
-        pl.add_argument("first", metavar="BRANCH", help="a branch to compare")
-        pl.add_argument("rest", nargs="+", metavar="BRANCH",
-                        help="more branches (at least one more; two or more in total)")
-        pl.add_argument("--base", default=None,
-                        help="compare every pair against this commit "
-                             "(default: each pair's own merge-base)")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import plan
-        return plan.plan(repo_of(args), [args.first, *args.rest], args.base)
+        from rco.ci import plan, triage
+        repo = repo_of(args)
+        if args.order:
+            if len(args.branches) < 2:
+                raise UsageError("merge-check --order needs two or more BRANCH")
+            return plan.plan(repo, args.branches, args.base, progress="rco merge-check")
+        return triage.merge_check(repo, args.branches, args.onto, args.base, args.head,
+                                  progress="rco merge-check")
 
 
 class ForestCmd(Command):
@@ -277,9 +257,7 @@ AFFECTED = Affected().spec()
 INIT = InitCmd().spec()
 LIVE = Live().spec()
 REPLAY = ReplayCmd().spec()
-TRIAGE = TriageCmd().spec()
-NOTICE = NoticeCmd().spec()
-PLAN = Plan().spec()
+MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
 PIN = Pin().spec()
 DRIFT = Drift().spec()

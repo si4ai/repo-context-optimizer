@@ -33,6 +33,7 @@ from rco.core.output import Exit, UsageError
 
 SCHEMA_TRIAGE = "rco.triage/1"
 SCHEMA_NOTICE = "rco.notice/2"
+SCHEMA_MERGE_CHECK = "rco.merge-check/1"
 CLEAN = "clean: no changed file, no changed contract used"
 
 
@@ -140,13 +141,14 @@ def _need(branches: Sequence[str], cmd: str) -> None:
         raise UsageError(f"{cmd} needs at least one BRANCH")
 
 
-def triage(repo: Path, branches: Sequence[str], onto: str | None = None) -> TriageReport:
+def triage(repo: Path, branches: Sequence[str], onto: str | None = None,
+           progress: str = "rco triage") -> TriageReport:
     _need(branches, "triage")
     target = gitread.resolve(repo, onto or gitread.default_branch(repo))
     hints = []
     for br in branches:
         base = gitread.merge_base(repo, target, gitread.resolve(repo, br))
-        up = diff.diff(repo, base, target, progress="rco triage")
+        up = diff.diff(repo, base, target, progress=progress)
         up_paths, _ = _changed(repo, base, target)
         hints.append(_hint(repo, br, base, up.changes, set(up_paths)))
     return TriageReport(SCHEMA_TRIAGE, target, tuple(hints))
@@ -209,9 +211,10 @@ class NoticeReport:
         return Exit.OK
 
 
-def notice(repo: Path, base: str | None, head: str | None, others: Sequence[str]) -> NoticeReport:
+def notice(repo: Path, base: str | None, head: str | None, others: Sequence[str],
+            progress: str = "rco notice") -> NoticeReport:
     _need(others, "notice")
-    mine = diff.diff(repo, base, head, progress="rco notice")
+    mine = diff.diff(repo, base, head, progress=progress)
     head_sha = gitread.resolve(repo, mine.head)
     paths, _ = _changed(repo, mine.base, head_sha)
     contract = tuple(c for c in mine.changes if c.op != "doc")
@@ -221,3 +224,40 @@ def notice(repo: Path, base: str | None, head: str | None, others: Sequence[str]
         hint = _hint(repo, br, b, mine.changes, set(paths))
         hints.append(hint)
     return NoticeReport(SCHEMA_NOTICE, head_sha, mine.base, contract, tuple(hints))
+
+
+@dataclass(frozen=True, slots=True)
+class MergeCheckReport:
+    """Default `rco merge-check`: triage onto the target plus notice of this PR."""
+
+    onto: TriageReport
+    notice: NoticeReport
+
+    def to_obj(self) -> dict:
+        return {"schema": SCHEMA_MERGE_CHECK, "onto": self.onto.to_obj(),
+                "notice": self.notice.to_obj()}
+
+    def to_markdown(self) -> str:
+        return (
+            f"# rco merge-check  (onto={self.onto.target[:12]}, "
+            f"this PR={self.notice.head[:12]}, "
+            "hint only: nothing is rebased or pushed)\n\n"
+            "## Text conflicts onto the target\n\n"
+            + self.onto.to_markdown().rstrip()
+            + "\n\n## uses of this PR's changes\n\n"
+            + self.notice.to_markdown().rstrip()
+            + "\n"
+        )
+
+    def exit_code(self) -> Exit:
+        return self.onto.exit_code()
+
+
+def merge_check(repo: Path, branches: Sequence[str], onto: str | None = None,
+                base: str | None = None, head: str | None = None,
+                progress: str = "rco merge-check") -> MergeCheckReport:
+    _need(branches, "merge-check")
+    return MergeCheckReport(
+        triage(repo, branches, onto, progress=progress),
+        notice(repo, base, head, branches, progress=progress),
+    )
