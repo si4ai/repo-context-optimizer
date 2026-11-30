@@ -268,7 +268,7 @@ def events_runs_append(t: Path):
             extra = keys - required - optional - map_keys
             if missing or extra:
                 probs.append(f"line cmd={e.get('cmd')} keys {sorted(keys)}")
-            elif e.get("cmd") == "map":
+            elif e.get("cmd") == "map" and e.get("for") is not None:  # a map read, not --preload
                 if not map_keys <= keys:
                     probs.append(f"map line missing {sorted(map_keys - keys)}")
             elif keys & map_keys:
