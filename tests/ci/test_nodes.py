@@ -1,0 +1,194 @@
+"""rco tests at function level: node IDs a change reaches, and when a file runs whole (card 1410)."""
+import json
+import subprocess
+import sys
+
+from rco import cli
+from rco.ci.affected import affected
+from rco.ci.nodes import change, parse, select_nodes, taint
+from rco.core import fixture
+from rco.core.output import Exit
+
+LIB = b"""import os
+
+LIMIT = 3
+
+
+def add(a, b):
+    return a + b
+
+
+def mul(a, b):
+    return a * b
+
+
+class Box:
+    size = 1
+
+    def grow(self):
+        return self.size + LIMIT
+
+    def shrink(self):
+        return self.size - 1
+"""
+
+TESTS = b"""from lib import Box, add, mul
+
+
+def test_add():
+    assert add(1, 2) == 3
+
+
+def test_mul():
+    assert mul(2, 3) == 6
+
+
+class TestBox:
+    def test_grow(self):
+        assert Box().grow() == 4
+
+    def test_shrink(self):
+        assert Box().shrink() == 0
+
+
+def helper():
+    return add(0, 0)
+
+
+def test_via_helper():
+    assert helper() == 0
+"""
+
+
+INDIRECT = b"""
+import pytest
+
+
+@pytest.mark.parametrize("x", [1], indirect=True)
+def test_i(x):
+    pass
+"""
+
+CONFTEST = b"""import pytest
+from lib import mul
+
+
+@pytest.fixture
+def m():
+    return mul(1, 1)
+"""
+
+
+def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",)):
+    head = {"lib.py": head_lib, "tests/test_lib.py": tests, **(extra or {})}
+    base = {"lib.py": base_lib, "tests/test_lib.py": tests, **(extra or {})}
+    rev = {"lib.py": {"tests/test_lib.py"}}
+    return select_nodes(list(changed), ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py", *(extra or {})],
+                        base, head, rev)
+
+
+def test_change_cuts_units_and_ignores_moves_and_comments():
+    moved = LIB.replace(b"def add(a, b):\n    return a + b\n\n\n", b"") + \
+        b"\n\n# a comment\ndef add(a, b):\n    return a + b\n"
+    assert change(LIB, moved).names == frozenset()
+    c = change(LIB, LIB.replace(b"a * b", b"b * a"))
+    assert c.names == {"mul"} and not c.opaque and not c.fixtures
+    assert change(LIB, LIB.replace(b"LIMIT = 3", b"LIMIT = 4")).names == {"LIMIT"}
+    assert change(LIB, LIB + b"\nprint('x')\n").opaque  # module-level code with no name
+    assert change(LIB, b"def (").opaque  # does not parse
+    assert change(None, b"def new():\n    pass\n").names == {"new"}  # an added file
+    assert change(LIB, LIB + b"\nif __name__ == '__main__':\n    add(1, 2)\n").names == frozenset()
+
+
+def test_a_changed_function_selects_only_the_tests_that_reach_it():
+    n = _pick(LIB, LIB.replace(b"a * b", b"b * a"))
+    assert n.nodes == ("tests/test_lib.py::test_mul",) and n.whole == ()
+    n = _pick(LIB, LIB.replace(b"a + b", b"b + a"))
+    assert n.nodes == ("tests/test_lib.py::test_add", "tests/test_lib.py::test_via_helper")
+
+
+def test_a_method_selects_its_class_users_and_a_constant_its_readers():
+    n = _pick(LIB, LIB.replace(b"self.size - 1", b"self.size - 2"))
+    # shrink taints Box: every test that builds a Box can see it
+    assert n.nodes == ("tests/test_lib.py::TestBox::test_grow", "tests/test_lib.py::TestBox::test_shrink")
+    n = _pick(LIB, LIB.replace(b"LIMIT = 3", b"LIMIT = 4"))
+    assert "tests/test_lib.py::TestBox::test_grow" in n.nodes
+    assert "tests/test_lib.py::test_add" not in n.nodes
+
+
+def test_a_changed_test_selects_itself():
+    t2 = TESTS.replace(b"mul(2, 3) == 6", b"mul(3, 2) == 6")
+    head = {"lib.py": LIB, "tests/test_lib.py": t2}
+    base = {"lib.py": LIB, "tests/test_lib.py": TESTS}
+    n = select_nodes(["tests/test_lib.py"], ["tests/test_lib.py"], ["tests/test_lib.py"], base, head, {})
+    assert n.nodes == ("tests/test_lib.py::test_mul",)
+
+
+def test_whole_file_fallbacks():
+    opaque = _pick(LIB, LIB + b"\nprint('x')\n")
+    assert opaque.nodes == ("tests/test_lib.py",)
+    assert opaque.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
+    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n")
+    assert dyn.whole == (("tests/test_lib.py", "imports by a computed name"),)
+    ind = _pick(LIB, LIB.replace(b"a * b", b"b * a"),
+                TESTS + INDIRECT)
+    assert ind.whole == (("tests/test_lib.py", "parametrize indirect="),)
+    conf = CONFTEST
+    fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), extra={"tests/conftest.py": conf})
+    assert fx.whole == (("tests/test_lib.py", "fixture in tests/conftest.py reaches a change"),)
+    # a non-Python change the test reads by path
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS}
+    n = select_nodes(["ci/run.sh"], ["tests/test_lib.py"], ["ci/run.sh", "tests/test_lib.py"],
+                     head, head, {}, {"ci/run.sh": ("tests/test_lib.py",)})
+    assert n.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
+
+
+def test_taint_reaches_through_helpers_aliases_and_strings():
+    mods = [parse(b"from lib import add as plus\n\ndef h():\n    return plus(1, 1)\n"),
+            parse(b"def t(monkeypatch):\n    monkeypatch.setattr(m, 'h', None)\n")]
+    assert {"plus", "h", "t"} <= taint({"add"}, mods)
+
+
+REPO = {
+    "pyproject.toml": "[tool.pytest.ini_options]\npythonpath = ['.']\n",
+    "lib.py": LIB.decode(),
+    "tests/test_lib.py": TESTS.decode(),
+    "README.md": "x\n",
+}
+
+
+def test_cli_lists_node_ids_pytest_runs_and_a_planted_bug_is_caught(tmp_path, capsys):
+    """Self-test: the subset rco picks fails on a bug planted in the changed function."""
+    repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
+    s2 = fixture.commit(repo, {"lib.py": LIB.replace(b"a * b", b"a * b * 1").decode()})
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
+    nodes = capsys.readouterr().out.split()
+    assert nodes == ["tests/test_lib.py::test_mul"]
+    args = tmp_path / "nodes.txt"
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list", "--out", str(args)]) == Exit.OK
+    assert args.read_text().split() == nodes  # `pytest @nodes.txt`
+
+    def run(*a):
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *a],
+                              cwd=repo, capture_output=True, text=True)
+    ok = run(*nodes)
+    assert ok.returncode == 0 and "1 passed" in ok.stdout, ok.stdout
+    (repo / "lib.py").write_text(LIB.replace(b"a * b", b"a + b").decode())  # the planted bug
+    bad = run(*nodes)
+    assert bad.returncode == 1 and "1 failed" in bad.stdout, bad.stdout
+    full = run()
+    failed = {ln.split()[1] for ln in full.stdout.splitlines() if ln.startswith("FAILED")}
+    assert failed == {"tests/test_lib.py::test_mul"}  # the full suite fails nowhere else
+
+
+def test_docs_select_nothing_and_config_runs_everything_whole(tmp_path, capsys):
+    repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
+    s2 = fixture.commit(repo, {"README.md": "y\n"})
+    r = affected(repo, s1, s2)
+    assert r.select == "none" and r.nodes == ()
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
+    assert capsys.readouterr().out == "\n"
+    s3 = fixture.commit(repo, {"pyproject.toml": "[tool.pytest.ini_options]\naddopts = '-x'\n"})
+    assert cli.main(["tests", "--repo", str(repo), s2, s3]) == Exit.OK  # card 1394: JSON default
+    obj = json.loads(capsys.readouterr().out)
+    assert obj["select"] == "all" and obj["nodes"] == ["tests/test_lib.py"] and obj["whole"] == {}

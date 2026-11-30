@@ -55,6 +55,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
+from rco.ci.nodes import Nodes, select_nodes
 from rco.core import gitread, imports
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
@@ -165,6 +166,8 @@ class Affected:
     all_tests: tuple[str, ...] = ()  # every test file at HEAD (what run_all means)
     by_path: tuple[tuple[str, tuple[str, ...]], ...] = ()
     docs: tuple[str, ...] = ()
+    nodes: tuple[str, ...] = ()  # pytest node IDs for the selected tests (card 1410)
+    whole: tuple[tuple[str, str], ...] = ()  # test file -> why it runs whole, not by function
 
     @property
     def select(self) -> str:
@@ -251,11 +254,18 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     head_paths = [e.path for e in he]
     s = selection(changed, head_paths, graphs, ignore, texts)
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
+    if s.run_all:
+        sel = Nodes(all_tests, ())
+    else:
+        pats = [glob_regex(g) for g in ignore]
+        kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
+        sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
+                                 dict(s.by_path))
     print(f"rco tests: {counted(len(changed), 'changed file')}, "
-          f"{counted(len(s.tests), 'test')}"
+          f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs)
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole)
 
 
 @dataclass(frozen=True)
@@ -268,12 +278,13 @@ class AffectedReport:
         return {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
-                "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs)}
+                "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
+                "nodes": list(r.nodes), "whole": dict(r.whole)}
 
     def to_markdown(self) -> str:
         r = self.result
-        if self.as_list:  # one path per line, for `pytest $(rco tests --list)`
-            return "".join(f"{p}\n" for p in (r.all_tests if r.run_all else r.tests)) or "\n"
+        if self.as_list:  # one node ID per line: `pytest $(rco tests --list)` or `pytest @FILE`
+            return "".join(f"{p}\n" for p in r.nodes) or "\n"
         out = [f"# rco tests {r.base[:12]}..{r.head[:12]}", ""]
         if r.run_all:
             out += ["**Run all tests.** The import graph cannot see who reads:", ""]
@@ -282,6 +293,12 @@ class AffectedReport:
             out += ["**No tests needed.** Every change is ignored or docs no code file names.", ""]
         out += [f"## Tests ({len(r.tests)})", ""]
         out += [f"- `{t}`" for t in r.tests] or ["- none"]
+        if not r.run_all:
+            out += ["", f"## Test nodes ({len(r.nodes)})", ""]
+            out += [f"- `{n}`" for n in r.nodes] or ["- none"]
+            if r.whole:
+                out += ["", f"## Whole file ({len(r.whole)})", ""]
+                out += [f"- `{p}`: {why}" for p, why in r.whole]
         if r.by_path:
             out += ["", f"## Read by path ({len(r.by_path)})", ""]
             out += [f"- `{p}`: named in " + ", ".join(f"`{x}`" for x in rs) for p, rs in r.by_path]

@@ -1,0 +1,317 @@
+"""Function-level test selection: the pytest node IDs a change can reach (card 1410).
+
+`rco tests` first picks test files through the import graph (rco.ci.affected).
+This module narrows each selected Python test file to its test functions:
+
+1. Changed symbols. Each changed `.py` file is parsed at BASE and HEAD and
+   cut into units: a function, a method, a class's own body, an import alias,
+   a module-level assignment. A unit whose AST differs (or that exists on one
+   side only) is changed, and the names it binds are the changed symbols.
+   Line moves and comments change nothing. Module-level code that is none of
+   these (a call, a loop, an `if` other than `if __name__ == "__main__"`) cannot be
+   cut into names, so its file is opaque.
+2. Reach. Every unit in the files the import graph selected names what it
+   uses: names, attributes, argument names (fixtures), import aliases, and
+   identifier-shaped strings (`monkeypatch.setattr(m, "fn")`). A unit that
+   uses a tainted name taints the names it binds, until nothing changes. The
+   match is by name, not by type, so it can select too much, never too little
+   for code that names what it calls.
+3. Tests. pytest's default collection: `test*` functions, `test*` methods of
+   `Test*` classes (or of any class whose bases name `TestCase`). A test whose
+   own uses (body, decorators, fixtures by argument name) hit a tainted name is
+   selected as `path::test_fn` or `path::Class::test_fn`. A tainted non-test
+   member of a test class (setup, a class attribute, a fixture method) selects
+   the class as `path::Class`.
+
+A test file falls back to the whole file when the name match cannot see the
+change: it reaches (through the import graph or by path) an opaque change (a
+changed non-Python code file, a changed conftest.py, a file read by path, a
+file that does not parse, unresolvable module-level code); a changed or
+tainted fixture is in its scope (its own fixtures or an ancestor conftest.py);
+it imports by a computed name (`importlib`, `__import__`); it uses
+`indirect=` parametrize; it is not Python. Test config and infra
+(pyproject.toml, pytest.ini, a top-level conftest.py, ...) already make the
+answer run-all upstream, and every test file is then listed whole.
+"""
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass, field
+from typing import Iterable, Mapping, Sequence
+
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+_DYNAMIC = re.compile(rb"\bimport_module\b|\b__import__\b|\bimportlib\b|\brunpy\b")
+_INDIRECT = re.compile(rb"\bindirect\s*=")
+
+
+@dataclass(slots=True)
+class Unit:
+    """One cut of a module: the names it binds, what it uses, its AST for comparison."""
+    key: str
+    binds: frozenset[str]
+    uses: set[str] = field(default_factory=set)
+    dump: str = ""
+    fixture: bool = False
+
+
+@dataclass(slots=True)
+class Module:
+    units: dict[str, Unit]
+    opaque: bool  # module-level code that is not a def, class, import or assignment
+
+
+def _uses(node: ast.AST) -> set[str]:
+    out: set[str] = set()
+    for n in ast.walk(node):
+        if isinstance(n, ast.Name):
+            out.add(n.id)
+        elif isinstance(n, ast.Attribute):
+            out.add(n.attr)
+        elif isinstance(n, ast.arg):
+            out.add(n.arg)  # a fixture is asked for by argument name
+        elif isinstance(n, ast.alias):
+            out.update(n.name.split("."))
+            if n.asname:
+                out.add(n.asname)
+        elif isinstance(n, ast.ImportFrom) and n.module:
+            out.update(n.module.split("."))
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _IDENT.fullmatch(n.value):
+            out.add(n.value)
+    return out
+
+
+def _is_fixture(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    return any("fixture" in _uses(d) for d in fn.decorator_list)
+
+
+def _main_guard(stmt: ast.stmt) -> bool:
+    t = stmt.test if isinstance(stmt, ast.If) else None
+    return (isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and t.left.id == "__name__")
+
+
+def _targets(stmt: ast.stmt) -> list[str] | None:
+    """Names a module-level assignment binds, or None when it binds something else."""
+    if isinstance(stmt, ast.Assign):
+        tgts = stmt.targets
+    elif isinstance(stmt, (ast.AnnAssign, ast.AugAssign)):
+        tgts = [stmt.target]
+    else:
+        return None
+    names: list[str] = []
+    for t in tgts:
+        elts = t.elts if isinstance(t, (ast.Tuple, ast.List)) else [t]
+        for e in elts:
+            if not isinstance(e, ast.Name):
+                return None
+            names.append(e.id)
+    return names
+
+
+def _add(units: dict[str, Unit], key: str, binds: Iterable[str], node: ast.AST,
+         fixture: bool = False) -> None:
+    u = units.get(key)
+    if u is None:
+        u = units[key] = Unit(key, frozenset(binds), fixture=fixture)
+    u.uses |= _uses(node)
+    u.dump += ast.dump(node)
+    u.fixture = u.fixture or fixture
+
+
+def parse(text: bytes) -> Module | None:
+    """A module cut into units, or None when it does not parse."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    units: dict[str, Unit] = {}
+    opaque = False
+    body = tree.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]  # the module docstring
+    for stmt in body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _add(units, f"def:{stmt.name}", [stmt.name], stmt, _is_fixture(stmt))
+        elif isinstance(stmt, ast.ClassDef):
+            own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, [], stmt.decorator_list,
+                               getattr(stmt, "type_params", []))
+            _add(units, f"class:{stmt.name}", [stmt.name], own)
+            for m in stmt.body:
+                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    # a method binds its own name and, once tainted, its class
+                    _add(units, f"def:{stmt.name}.{m.name}", [m.name, stmt.name], m, _is_fixture(m))
+                else:
+                    _add(units, f"class:{stmt.name}", [stmt.name], m)
+        elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            for a in stmt.names:
+                bound = a.asname or a.name.split(".")[0]
+                one = (ast.ImportFrom(stmt.module, [a], stmt.level) if isinstance(stmt, ast.ImportFrom)
+                       else ast.Import([a]))
+                _add(units, f"import:{bound}", [bound], one)
+        elif (names := _targets(stmt)) is not None:
+            _add(units, "assign:" + ",".join(names), names, stmt)
+        elif _main_guard(stmt) or isinstance(stmt, ast.Pass):
+            continue  # a script entry point: tests import the module, they do not run it
+        else:
+            opaque = True
+            _add(units, "module", [], stmt)
+    return Module(units, opaque)
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    names: frozenset[str]  # symbols bound by changed units
+    fixtures: bool  # a changed unit is a pytest fixture
+    opaque: bool  # the change cannot be cut into names
+
+
+def change(base: bytes | None, head: bytes | None) -> Change:
+    """What changed in one Python file between BASE and HEAD."""
+    a = parse(base) if base is not None else Module({}, False)
+    b = parse(head) if head is not None else Module({}, False)
+    if a is None or b is None:
+        return Change(frozenset(), False, True)
+    names: set[str] = set()
+    fixtures = False
+    opaque = False
+    for key in a.units.keys() | b.units.keys():
+        ua, ub = a.units.get(key), b.units.get(key)
+        if ua is not None and ub is not None and ua.dump == ub.dump:
+            continue
+        if key == "module":
+            opaque = True
+            continue
+        for u in (ua, ub):
+            if u is not None:
+                names |= u.binds
+                fixtures = fixtures or u.fixture
+    return Change(frozenset(names), fixtures, opaque)
+
+
+def taint(seed: Iterable[str], modules: Iterable[Module]) -> set[str]:
+    """Every name whose unit reaches a seed name through uses, to a fixed point."""
+    tainted = set(seed)
+    units = [u for m in modules for u in m.units.values() if u.binds]
+    grew = True
+    while grew:
+        grew = False
+        for u in units:
+            if not u.binds <= tainted and u.uses & tainted:
+                tainted |= u.binds
+                grew = True
+    return tainted
+
+
+def _test_class(c: ast.ClassDef) -> bool:
+    if c.name.startswith("Test"):
+        return not any(isinstance(m, ast.FunctionDef) and m.name == "__init__" for m in c.body)
+    return any("TestCase" in _uses(b) for b in c.bases)
+
+
+def pick_tests(path: str, text: bytes, tainted: set[str]) -> tuple[list[str], str | None]:
+    """(node IDs in one test file that use a tainted name, or a whole-file reason)."""
+    if _DYNAMIC.search(text):
+        return [path], "imports by a computed name"
+    if _INDIRECT.search(text):
+        return [path], "parametrize indirect="
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return [path], "does not parse"
+    out: list[str] = []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if stmt.name.startswith("test") and _uses(stmt) & tainted | ({stmt.name} & tainted):
+                out.append(f"{path}::{stmt.name}")
+        elif isinstance(stmt, ast.ClassDef) and _test_class(stmt):
+            tests = [m for m in stmt.body
+                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
+            rest = [m for m in stmt.body if m not in tests]
+            own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, rest, stmt.decorator_list,
+                               getattr(stmt, "type_params", []))
+            if _uses(own) & tainted or {m.name for m in rest if hasattr(m, "name")} & tainted:
+                out.append(f"{path}::{stmt.name}")
+                continue
+            out += [f"{path}::{stmt.name}::{m.name}" for m in tests
+                    if _uses(m) & tainted or m.name in tainted]
+    return out, None
+
+
+def _ancestor_conftests(path: str) -> list[str]:
+    parts = path.split("/")[:-1]
+    return ["/".join(parts[:i] + ["conftest.py"]) for i in range(len(parts) + 1)]
+
+
+def _closure(start: Iterable[str], rev: Mapping[str, set[str]]) -> set[str]:
+    seen: set[str] = set()
+    work = list(start)
+    while work:
+        p = work.pop()
+        if p not in seen:
+            seen.add(p)
+            work.extend(rev.get(p, ()))
+    return seen
+
+
+@dataclass(frozen=True, slots=True)
+class Nodes:
+    nodes: tuple[str, ...]  # pytest node IDs, a whole file where it fell back
+    whole: tuple[tuple[str, str], ...]  # test file -> why it runs whole
+
+
+def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[str],
+                 base_src: Mapping[str, bytes], head_src: Mapping[str, bytes],
+                 rev: Mapping[str, set[str]],
+                 by_path: Mapping[str, Sequence[str]] = {}) -> Nodes:
+    """Narrow the selected test files to node IDs; pure, for tests.
+
+    files: changed files plus everything that imports them (the file-level reach).
+    rev: imported path -> paths that import it, at BASE and HEAD.
+    """
+    py = [p for p in changed if p.endswith(".py")]
+    opaque: set[str] = {p for p in changed if not p.endswith(".py") or p.rsplit("/", 1)[-1] == "conftest.py"}
+    names: set[str] = set()
+    fixture_files: set[str] = set()
+    for p in py:
+        c = change(base_src.get(p), head_src.get(p))
+        names |= c.names
+        if c.opaque:
+            opaque.add(p)
+        if c.fixtures:
+            fixture_files.add(p)
+    # a file read by path is opaque to its readers, not to the files that import it
+    readers = {r for p in changed for r in by_path.get(p, ())}
+    rev_all: dict[str, set[str]] = {k: set(v) for k, v in rev.items()}
+    for p in opaque:
+        rev_all.setdefault(p, set()).update(by_path.get(p, ()))
+    blind = _closure(opaque | readers, rev_all)
+    modules = [m for p in files if p.endswith(".py") and p in head_src
+               and (m := parse(head_src[p])) is not None]
+    tainted = taint(names, modules)
+    out: list[str] = []
+    whole: list[tuple[str, str]] = []
+    conftest_mods: dict[str, Module | None] = {}
+    for t in tests:
+        reason = None
+        if not t.endswith(".py") or t not in head_src:
+            reason = "not a Python test file"
+        elif t in blind:
+            reason = "reaches a change the name match cannot see"
+        elif t in fixture_files:
+            reason = "a fixture changed"
+        else:
+            for c in _ancestor_conftests(t) + [t]:
+                if c != t and c not in head_src:
+                    continue
+                m = conftest_mods.setdefault(c, parse(head_src[c]))
+                if m is not None and any(u.fixture and u.binds & tainted for u in m.units.values()):
+                    reason = f"fixture in {c} reaches a change"
+                    break
+        if reason is None:
+            picked, reason = pick_tests(t, head_src[t], tainted)
+            if reason is None:
+                out += picked
+                continue
+        out.append(t)
+        whole.append((t, reason))
+    return Nodes(tuple(sorted(set(out))), tuple(whole))

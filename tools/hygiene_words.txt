@@ -1108,3 +1108,7 @@ speed
 within
 reason
 spin  # the SPIN model checker (verify/spin)
+narrow
+nodes
+reach
+whole
