@@ -103,12 +103,14 @@ def test_no_line_numbers_in_nodes():
 
 def test_parse_error_is_a_file_node_not_an_exception():
     assert _src("x = '/a'\ndef (:\n", "app/bad.py") == [
-        Node(Kind.FILE, "bad.py", "app/bad.py", attrs=(("error", "parse"),))]
+        Node(Kind.FILE, "bad.py", "app/bad.py", attrs=(("error", "parse"),),
+             module="app.bad")]
 
 
 def test_python_and_routes_parse_errors_collapse_to_one_node():
     nodes = build.nodes_for(SourceFile("app/bad.py", "0" * 40, b"def (:\n"))
-    assert nodes == [Node(Kind.FILE, "bad.py", "app/bad.py", attrs=(("error", "parse"),))]
+    assert nodes == [Node(Kind.FILE, "bad.py", "app/bad.py", attrs=(("error", "parse"),),
+                          line_begin=1, line_end=1, module="app.bad")]
 
 
 def test_never_raises_on_deep_nesting_or_bad_bytes():

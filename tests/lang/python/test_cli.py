@@ -202,7 +202,8 @@ def test_no_argument_parser_no_nodes():
 
 def test_parse_error_is_a_file_node_not_an_exception():
     (n,) = _extract("import argparse\nargparse.ArgumentParser(\n", "pkg/bad.py")
-    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),))
+    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),),
+                     module="pkg.bad")
 
 
 @pytest.mark.parametrize("src", [

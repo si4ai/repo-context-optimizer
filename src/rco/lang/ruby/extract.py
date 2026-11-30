@@ -203,7 +203,7 @@ def _type(s: Scan, blocks, at: int, open_end: int, close: int, outer: str, depth
 
 class RubyExtractor:
     name: ClassVar[str] = "ruby"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(RUBY_EXT)
