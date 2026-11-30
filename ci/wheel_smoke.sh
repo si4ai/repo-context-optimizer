@@ -79,12 +79,12 @@ grep -q '## pr-7' out.txt
 grep -q 'pkg/use.py' out.txt
 grep -q 'pkg/use.py' "$work/summary.md"
 test -z "$(git status --porcelain --untracked-files=all -- . ':!out.txt' ':!err.txt')"
-# rco init writes the workflow that runs that notice step from the wheel
+# rco init writes the workflow that runs merge-check on the other open PRs
 git init -q -b main "$work/fresh"
 cd "$work/fresh"
 printf 'def f():\n    pass\n' > a.py
 git add a.py && git commit -q -m one
 expect 0 "$rco" init
-grep -q 'python -m rco.notice_report' .github/workflows/rco.yml
+grep -q 'run rco merge-check' .github/workflows/rco.yml
 grep -q 'pull-requests: read' .github/workflows/rco.yml
 echo "smoke: passed"

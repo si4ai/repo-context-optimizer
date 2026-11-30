@@ -178,6 +178,14 @@
 
 ### changed
 
+- `rco init` writes only current command names. The pull-request job runs
+  `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
+  into the same base (listed with `gh api --paginate`, fetched as
+  `pr/N`; a failed listing or fetch exits 3, no other PR writes a note);
+  the cross-PR notice step is gone from the written workflow. The
+  `--metrics` step runs `rco baseline --pr` only. A test runs init with
+  each flag and checks every `rco <command>` it wrote against the cli
+  registry (card 1401)
 - `rco affected` is renamed `rco tests`, with the same flags and behavior;
   `rco affected` is a usage error naming `rco tests`, with no alias. The
   JSON report schema follows the command: `rco.tests/1` (was
