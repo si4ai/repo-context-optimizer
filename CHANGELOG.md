@@ -117,6 +117,12 @@
 
 ### fixed
 
+- `rco merge-check --order` takes each branch's changes from its merge-base
+  with `--onto` (default: the default branch), not from each pair's
+  merge-base, so target commits between two cut points no longer make a
+  false cycle; a pair's text verdict is `git merge-tree`'s conflicted files
+  (`conflicts`), and a file both changed in different places stays listed
+  under `overlap` without failing the pair (card 1406)
 - `rco pack --for` no longer skips or over-trims the outline at a small
   budget: when half the imported tokens is under 128, it packs at the
   minimum budget of 128 instead of a one-line no-op, owner Forest lines
