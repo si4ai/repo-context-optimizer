@@ -1,6 +1,6 @@
 # Just works
 
-The default in 0.1.8:
+The default in 0.1.9:
 
 ```
 pip install repo-context-optimizer   # installs the `rco` command
@@ -16,14 +16,15 @@ Does it help on your repo? One command, no setup, no agent, and it edits no file
 ```
 pip install "repo-context-optimizer[tokens]"   # adds tiktoken for real token counts
 cd your-repo
-rco replay                 # replays your last 10 code commits: with vs without rco
+rco baseline               # per-commit estimate for your last 10 code commits
+rco baseline --grep        # the same commits, estimated for grep plus ctags
 ```
 
-It prints tokens and file reads with and without rco for each commit, the medians, and its method and limits. It is an estimate, not a measurement of an agent, and it says so plainly when rco does not win. With `.rco/` present it appends its one line to the [events log](output-contract.md#events-log), like every rco run; without `.rco/` nothing is written. See [`rco replay`](../commands.md#rco-replay---last-n---since-date---max-files-n).
+It prints JSON per commit (`commits[]` by sha) and a summary, with its method and limits. It is an estimate, not a measurement of an agent; compare it with the `--grep` output to see where rco does not win. With `.rco/` present it appends its one line to the [events log](output-contract.md#events-log), like every rco run; without `.rco/` nothing is written. See [`rco baseline`](../commands.md#rco-baseline---last-n---since-date---pr-n---grep---max-files-n).
 
 `rco map` has no size cap. `--for` is optional. These defaults match the [Commands](../commands.md) section.
 
-Zero config is the goal: the SQLite backend is the default, with no `rco.toml` required. Cache lives in SQLite under `.rco/`, which rco adds to `.git/info/exclude`, never to `.gitignore`. Modules are detected automatically. Parsers for Python, SQL, JavaScript and TypeScript, Go, Rust, Java, C#, Kotlin, PHP, shell, and PowerShell come bundled. An unknown language falls back to a file outline instead of an error. No LLM, keys, or network are required.
+Zero config is the goal: the SQLite backend is the default, with no `rco.toml` required. Cache lives in SQLite under `.rco/`, which rco adds to `.git/info/exclude`, never to `.gitignore`. Modules are detected automatically. Parsers for Python, SQL, JavaScript and TypeScript, Go, Rust, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, shell, and PowerShell come bundled. An unknown language falls back to a file outline instead of an error. No LLM, keys, or network are required.
 
 `rco.toml`, other backends, adapters, and MCP are all opt-in. If a configured backend is not installed, rco exits 2 and names it; it never silently switches to another store.
 

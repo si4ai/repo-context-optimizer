@@ -17,7 +17,7 @@ flowchart TD
     I -->|no| D
     I -->|yes| J["publish pointer<br/>one atomic compare-and-swap"]
     J --> K[queue debounced prose rewrites]
-    J --> L[contract diff, rco triage hints,<br/>contract-change notices]
+    J --> L[contract diff, rco merge-check hints,<br/>contract-change notices]
 ```
 
 The same update in order, showing where the four SPIN rules sit:

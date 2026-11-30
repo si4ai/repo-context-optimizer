@@ -6,7 +6,7 @@ flowchart LR
     M -->|parse, no LLM| T[Trees<br/>micro-contracts]
     T -->|import graph| F[Forest<br/>macro architecture]
     F -.->|optional, lazy| P[Forest prose]
-    T --> K[rco pack]
+    T --> K[rco map]
     F --> K
     P -.-> K
 ```

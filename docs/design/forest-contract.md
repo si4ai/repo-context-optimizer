@@ -9,7 +9,7 @@ edits only the files it owns (see [Ownership](#ownership)). Step 7 is serial
 and last: integration, replay and the 0.1.0 release.
 
 Scope comes from the README: Concepts / Forest, Fingerprints, Incremental
-update (rules 1 to 4), Planned commands (`rco pack`, `rco update`), Storage
+update (rules 1 to 4), planned commands (`rco map`, `rco map --preload`), Storage
 backends (SQLite only), and Roadmap Phase 2. The release is rough on purpose:
 Python import edges only, package-grain modules (tree-contract section 4),
 no override file, no mill backend, no triage, no A/B claim.
@@ -81,7 +81,7 @@ changes, and prose is copied forward on equal TreeHash only.
 
 ## 4. Pack (`rco.pack/1`) and update (`rco.update/1`)
 
-`rco pack [SHA] [--for FILE...] [--budget N]`. Budget is tokens: tiktoken `o200k_base` when installed, otherwise
+`rco map [SHA] [--for FILE...] [--budget N]`. Budget is tokens: tiktoken `o200k_base` when installed, otherwise
 characters / 3.5 rounded up (`forest_model.estimate_tokens`), default 12000,
 measured on the rendered markdown.
 
@@ -89,14 +89,14 @@ JSON keys: `schema, sha, budget, used, forest[], trees[], hop[{id,line}],
 trimmed[], stale[], notes[], built, calls[{path,line,name,text}]`. `calls`
 (card 1360) is the first use, in each file that imports a --for file, of a
 public name of that file whose contract changed since a base (HEAD for a
-working-tree pack, the parent in `rco replay`); empty otherwise. `trimmed` names every module or node that was
+working-tree pack, the parent in `rco baseline`); empty otherwise. `trimmed` names every module or node that was
 cut for budget, in the order cut. `stale` lists module ids shown with stale
 prose.
 
 Markdown follows the README example, plus a trimmed line:
 
 ```markdown
-# rco pack  (SHA=abc1234, budget=12000 estimated tokens)
+# rco map  (SHA=abc1234, budget=12000 estimated tokens)
 
 ## Forest
 - <id>: <one line> (depends on: a, b) (used by: c)
@@ -136,7 +136,7 @@ no prose) from the deepest level up, then the remaining Forest entries.
 A parent Forest line is kept
 until all of its children are cut. Nothing is cut silently. After every content cut, a pack that is still over budget shortens the trimmed footer to counts; if only the header and footer remain, a note names that residue. That residue is a warning (a note, and a line on stderr), not a failed command: exit 1 when the pack shows a stale entry, else 0 (README Output contract).
 
-`rco update [NEW] [--name main]` prints an `rco.update/1` report:
+`rco map --preload [NEW] [--name main]` prints an `rco.update/1` report:
 `name, old, new, swapped, extracted[], queued[], notes[]`. A refused swap is
 exit 0 with a note.
 
@@ -200,7 +200,7 @@ step-0 follow-up PR, sent to every open step first.
 ## Open questions (from the plan, for the human)
 
 1. Mined prose on by default in 0.1.0, with only the LLM path off?
-2. Who runs `tw rco update` after merges (Validator after each merge is proposed)?
+2. Who runs `tw rco map --preload` after merges (Validator after each merge is proposed)?
 3. Store per worktree (`.rco/`, the README) or one shared store per repo through `RCO_STORE`?
 4. `hypothesis` as a test-only CI dependency, or the seeded stdlib stand-in (proposed)?
 5. TestPyPI rehearsal first, or one shot to PyPI?
@@ -209,18 +209,18 @@ step-0 follow-up PR, sent to every open step first.
 
 ## Amendments in the steps 1 to 6 fold
 
-- Applied: `rco update` re-reads the pointer at swap time and compares against
+- Applied: `rco map --preload` re-reads the pointer at swap time and compares against
   that value, not against the value read at start. This is the `fixed`
   variant of the SPIN model (`n >= pointer` inside the atomic step). A lost
   race retries when NEW still descends from the new pointer (step 3).
 - Applied: the prose queue worker drops a queued row whose TreeHash the
-  published pointer does not show. `rco update` queues only after its swap,
+  published pointer does not show. `rco map --preload` queues only after its swap,
   so such a row was superseded (step 4).
-- Applied: `rco pack` refuses `--budget` under 128 (exit 2). An owner Tree
+- Applied: `rco map` refuses `--budget` under 128 (exit 2). An owner Tree
   whose nodes are all cut loses its heading; its nodes are named in
   `trimmed` (step 5).
 - Applied: the update/pack/forest placeholders are gone; all three are built.
-- Applied: `rco check` accepts an `rco.forest/1` file and reports `edge`
+- Applied (the `rco check` command was removed in 0.1.9, card 1398): `rco check` accepted an `rco.forest/1` file and reports `edge`
   findings from `forest.compare_edges` against the Forest computed from the
   code, the same graph `rco forest` shows (the #20 call).
 - Applied: empty Forest lines are cut before Tree nodes, from the deepest
@@ -316,7 +316,7 @@ step-0 follow-up PR, sent to every open step first.
   is not linked.
 - Applied: modules come from the layout in tree-contract section 4
   (amended): `rco.toml`, then manifests, then directories. `rco forest`,
-  `rco pack`, `rco update` and `rco check` all use the layout read at the
+  `rco map` and `rco map --preload` both use the layout read at the
   SHA they work on.
 - Applied: the store comes from `rco.toml` (`backend`, `[store]`), read
   from the working tree (`rco/core/config.py`): `sqlite` at `[store] path`

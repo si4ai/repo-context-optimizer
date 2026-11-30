@@ -1,13 +1,13 @@
 # Output contract
 
-Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco tests --list` prints one pytest node ID (or whole test file) per line whatever `--format` says, and `rco metrics check` prints no report. Exit codes do not depend on the format.
+Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco tests --list` prints one pytest node ID (or whole test file) per line whatever `--format` says. Exit codes do not depend on the format.
 
 Exit codes, so agents can script the commands:
 
 | Code | Meaning |
 |---|---|
 | 0 | Ok (clean pack, no contract findings, triage all clean). |
-| 1 | Findings (contract changed, Forest stale, or triage emitted a structural brief). `rco notice` never exits 1. |
+| 1 | Findings (contract changed, Forest stale, or triage emitted a structural brief). `rco merge-check` never exits 1. |
 | 2 | Usage error. |
 | 3 | Internal error. |
 

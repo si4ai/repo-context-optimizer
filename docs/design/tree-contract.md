@@ -12,7 +12,7 @@ calls and zero network, and needs only the standard library plus git. The
 same SHA in always gives the same bytes out.
 
 Out of scope for Phase 1: the store (SQLite under `.rco/`), the pointer,
-`rco update`, the Forest, import edges, `rco pack`, and `rco triage`.
+`rco map --preload`, the Forest, import edges, `rco map`, and `rco merge-check`.
 Phase 1 computes every result on the fly from git.
 
 ## 1. Module layout
@@ -396,8 +396,6 @@ Phase 1 commands:
 | Command | Report | Exit 1 when |
 |---|---|---|
 | `rco tree [SHA] [--for PATHS...]` | the Map (`rco.map/1`) | never |
-| `rco check MAP or FOREST [SHA]` | `rco.check/1` | any finding |
-| `rco check --selftest` | planted-drift result (`rco.selftest/2`) | any planted drift missed |
 | `rco diff [BASE] [HEAD]` | `rco.diff/1` | any added, removed or changed shape |
 
 `SHA` defaults to `HEAD`. `rco diff` defaults follow the README:
@@ -420,7 +418,7 @@ compares the result with the given map. `extra` means the map claims a node
 the code does not have. `missing` means the code has a node the map lacks.
 `changed` means the key is the same but the shape differs. `stale` means
 the module hash or the SHA does not match. When the file is an
-`rco.forest/1`, `rco check` compares that Forest's edges with the Forest
+`rco.forest/1`, the checker (the `rco check` command was removed in 0.1.9, card 1398) compares that Forest's edges with the Forest
 computed from the code (`rco forest`) and reports `edge` findings. Findings are sorted by
 `(path, key, status)`. The self-test builds the map from
 `fixture.DRIFT_FILES` (a wheel-safe in-memory fixture in `src/rco/core/fixture.py`) and plants these errors: remove a flag, rename a
@@ -681,7 +679,7 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
   commit object that `gitread.snapshot` writes for the index or the
   working tree, with fixed author, committer and dates; BASE defaults to
   HEAD. Readers still see only git objects (section 5).
-- Applied: `rco affected [BASE] [HEAD] [--staged|--worktree] [--ignore
+- Applied: `rco tests [BASE] [HEAD] [--staged|--worktree] [--ignore
   GLOB] [--list]` reports `rco.affected/1` (`base`, `head`, `changed`,
   `files`, `tests`, `run_all`, `reasons`) and always exits 0.
 - Applied (card 1235 step 1): `rco.affected/1` adds `select` (`all`,
@@ -698,7 +696,7 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
 
 Applied in 0.1.2 (check against real outputs):
 
-- Applied: `rco live [SHA] [--schema FILE] [--openapi FILE] [--help-text
+- Applied: `rco verify [SHA] [--schema FILE] [--openapi FILE] [--help-text
   CMD=FILE]` reports `rco.live/1` (`sha`, `sources`, `findings` with
   status `missing` or `extra`), exit 1 on any finding. It compares
   captured outputs and never runs repo code: a schema dump parsed by the

@@ -1119,6 +1119,10 @@ append
 unlisted
 selected
 coming
+applied
+triggers
+once
+slices
 div
 drops
 whether
