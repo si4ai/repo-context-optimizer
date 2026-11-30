@@ -22,6 +22,14 @@
   read, and in a file that builds no path inside the repo neither is a dict
   key or `tmp_path / name` (a fixture tree it writes). A docs-only change
   on release/0.1.9 went from 105 test files (654 nodes) to 14 (45) (card 1410)
+- `rco tests` precision: a method is reached only as an attribute (`x.run`,
+  not a bare `run`), and taints its class only when code that does not name
+  it runs it (a dunder, or a base from outside the repo such as
+  `argparse.ArgumentParser`). An import uses the names it takes, not its
+  module path. A deleted or renamed test file seeds nothing, and an import a
+  file drops reaches past it only through an importer that takes the name
+  from it. For 587cb33 (a lookup moved into core/maplookup.py and its test
+  file renamed) the nodes went from 313 to 172 (card 1415)
 - `rco pack --for` adds a Call sites section: the first use, in each file
   that imports a --for file, of every public name of that file whose
   contract changed. On a working tree the change is measured against
@@ -139,14 +147,6 @@
 
 ### fixed
 
-- `rco tests` precision: a method is reached only as an attribute (`x.run`,
-  not a bare `run`), and taints its class only when code that does not name
-  it runs it (a dunder, or a base from outside the repo such as
-  `argparse.ArgumentParser`). An import uses the names it takes, not its
-  module path. A deleted or renamed test file seeds nothing, and an import a
-  file drops reaches past it only through an importer that takes the name
-  from it. For 587cb33 (a lookup moved into core/maplookup.py and its test
-  file renamed) the nodes went from 313 to 172 (card 1415)
 - `rco merge-check --order` takes each branch's changes from its merge-base
   with `--onto` (default: the default branch), not from each pair's
   merge-base, so target commits between two cut points no longer make a
