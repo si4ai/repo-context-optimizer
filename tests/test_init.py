@@ -158,7 +158,7 @@ def test_init_workflows_parse_as_yaml():
         assert data["name"] == "rco"
         steps = data["jobs"]["rco"]["steps"]
         runs = [s.get("run", "") for s in steps if isinstance(s, dict)]
-        assert any("rco diff" in r and "rco affected" in r for r in runs)
+        assert any("rco diff" in r and "rco tests" in r for r in runs)
         if metrics:
             assert any("rco baseline --pr" in r for r in runs)
             assert any("rco metrics check" in r for r in runs)

@@ -87,6 +87,21 @@ def test_verify_help_lists_exactly_its_flags(capsys):
     assert flags == {"--help", "--schema", "--openapi", "--help-text", "--repo", "--format", "--out"}
 
 
+def test_affected_is_a_usage_error_naming_tests(tmp_path, capsys):
+    # card 1400: affected is renamed tests; no alias.
+    for argv in (["affected"], ["affected", "--list"], ["affected", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco tests" in err and "rco affected" in err, (argv, err)
+
+
+def test_tests_help_lists_exactly_its_flags(capsys):
+    assert cli.main(["tests", "--help"]) == Exit.OK
+    flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
+    assert flags == {"--help", "--staged", "--worktree", "--ignore", "--list", "--repo", "--format",
+                     "--out"}
+
+
 def test_missing_branches_name_the_command(capsys):
     # argparse required-arg errors should name the subcommand.
     assert cli.main(["merge-check"]) == Exit.USAGE

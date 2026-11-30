@@ -26,7 +26,7 @@ class _Parser(argparse.ArgumentParser):
 # the dispatch table: command (or "metrics SUBCOMMAND") -> its Spec; the order is the order of
 # `rco --help`. A command's arguments and run live in its own commands/ file.
 ROUTES: dict[str, Spec] = {
-    "tree": tree.TREE, "diff": reports.DIFF, "affected": reports.AFFECTED,
+    "tree": tree.TREE, "diff": reports.DIFF, "tests": reports.TESTS,
     "init": reports.INIT, "verify": reports.VERIFY, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
     "forest": reports.FOREST,
@@ -34,7 +34,8 @@ ROUTES: dict[str, Spec] = {
 }
 # a folded or renamed command -> the command that does its work now; the old name is a usage
 # error that names the new one (no alias).
-RENAMED: dict[str, str] = {"update": "rco map --preload", "live": "rco verify"}
+RENAMED: dict[str, str] = {"update": "rco map --preload", "live": "rco verify",
+                           "affected": "rco tests"}
 
 
 def make_parser() -> argparse.ArgumentParser:

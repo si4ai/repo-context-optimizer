@@ -291,7 +291,7 @@ jobs:
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }
           run diff.md diff "$base" "$PR_HEAD" --format markdown
-          run affected.md affected "$base" "$PR_HEAD" --format markdown
+          run affected.md tests "$base" "$PR_HEAD" --format markdown
           exit "$worst"
 
   # after a push to main, refresh the cached rco store. skipped on

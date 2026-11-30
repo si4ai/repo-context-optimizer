@@ -174,6 +174,13 @@
 
 ### changed
 
+- `rco affected` is renamed `rco tests`, with the same flags and behavior;
+  `rco affected` is a usage error naming `rco tests`, with no alias. The
+  JSON report schema follows the command: `rco.tests/1` (was
+  `rco.affected/1`). The rco.toml section is `[tests]`; an old `[affected]`
+  section still reads, with a warning on stderr, and setting both is a
+  usage error. `rco init` writes `rco tests` and `# [tests]`. The module
+  stays `rco.ci.affected` (card 1400)
 - `rco live` is renamed `rco verify`, with the same flags and behavior;
   `rco live` is a usage error naming `rco verify`, with no alias. The JSON
   report schema follows the command: `rco.verify/1` (was `rco.live/1`). The
