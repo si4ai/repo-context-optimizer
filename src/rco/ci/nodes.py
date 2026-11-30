@@ -61,6 +61,7 @@ class Unit:
     uses: set[str] = field(default_factory=set)
     dump: str = ""
     fixture: bool = False
+    module: str | None = None  # an import: the module it names ("" when relative)
 
 
 @dataclass(slots=True)
@@ -165,6 +166,9 @@ def parse(text: bytes) -> Module | None:
                 one = (ast.ImportFrom(stmt.module, [a], stmt.level) if isinstance(stmt, ast.ImportFrom)
                        else ast.Import([a]))
                 _add(units, f"import:{bound}", [bound], one)
+                units[f"import:{bound}"].module = (
+                    "" if isinstance(stmt, ast.ImportFrom) and stmt.level else
+                    (stmt.module if isinstance(stmt, ast.ImportFrom) else a.name) or "")
         elif (names := _targets(stmt)) is not None:
             _add(units, "assign:" + ",".join(names), names, stmt)
         elif _main_guard(stmt) or isinstance(stmt, ast.Pass):
@@ -182,8 +186,14 @@ class Change:
     opaque: bool  # the change cannot be cut into names
 
 
-def change(base: bytes | None, head: bytes | None) -> Change:
-    """What changed in one Python file between BASE and HEAD."""
+def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None = None) -> Change:
+    """What changed in one Python file between BASE and HEAD.
+
+    roots: top-level module names in the repo. A changed import of any other
+    module (stdlib, a dependency) changes only the units of this file that use
+    it; an in-repo or relative import may be re-exported, so its name is changed.
+    None treats every import as in-repo.
+    """
     a = parse(base) if base is not None else Module({}, False)
     b = parse(head) if head is not None else Module({}, False)
     if a is None or b is None:
@@ -199,9 +209,17 @@ def change(base: bytes | None, head: bytes | None) -> Change:
             opaque = True
             continue
         for u in (ua, ub):
-            if u is not None:
-                names |= u.binds
-                fixtures = fixtures or u.fixture
+            if u is None:
+                continue
+            if roots is not None and u.module and u.module.split(".")[0] not in roots:
+                for m in (a, b):  # an outside import: its users in this file changed
+                    for v in m.units.values():
+                        if v.module is None and v.uses & u.binds:
+                            names |= v.binds
+                            fixtures = fixtures or v.fixture
+                continue
+            names |= u.binds
+            fixtures = fixtures or u.fixture
     return Change(frozenset(names), fixtures, opaque)
 
 
@@ -254,6 +272,14 @@ def pick_tests(path: str, text: bytes, tainted: set[str]) -> tuple[list[str], st
     return out, None
 
 
+def _root(path: str) -> str:
+    """The top-level module name a repo .py file is imported under (src/ layout too)."""
+    parts = path.split("/")
+    if parts[0] in ("src", "lib") and len(parts) > 1:
+        parts = parts[1:]
+    return parts[0].removesuffix(".py")
+
+
 def _ancestor_conftests(path: str) -> list[str]:
     parts = path.split("/")[:-1]
     return ["/".join(parts[:i] + ["conftest.py"]) for i in range(len(parts) + 1)]
@@ -289,10 +315,16 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     opaque: set[str] = {p for p in changed if not p.endswith(".py")}
     conf_dirs: list[str] = []  # a changed conftest.py whose change has no names: its whole directory
     names: set[str] = set()
+    local: dict[str, set[str]] = {}  # a changed test file's names: no other file imports a test
     fixture_files: set[str] = set()
+    roots = frozenset(_root(q) for src in (base_src, head_src) for q in src if q.endswith(".py"))
+    tests_set = set(tests)
     for p in py:
-        c = change(base_src.get(p), head_src.get(p))
-        names |= c.names
+        c = change(base_src.get(p), head_src.get(p), roots)
+        if p in tests_set and p in head_src and (m := parse(head_src[p])) is not None:
+            local[p] = taint(c.names, [m])
+        else:
+            names |= c.names
         if c.opaque:
             opaque.add(p)
             if p.rsplit("/", 1)[-1] == "conftest.py":
@@ -346,7 +378,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                     reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
                     break
         if reason is None:
-            picked, reason = pick_tests(t, head_src[t], tainted)
+            picked, reason = pick_tests(t, head_src[t], tainted | local.get(t, set()))
             if reason is None:
                 out += picked
                 continue

@@ -266,3 +266,39 @@ def test_other():
     n = select_nodes(["tools/words.txt"], ["tests/test_check.py"], files, bare, bare, rev,
                      {"tools/words.txt": ("tools/check.py",)})
     assert n.whole == (("tests/test_check.py", "reaches a change the name match cannot see"),)
+
+
+def test_an_outside_import_changes_only_its_users_in_that_file():
+    """card 1410: a new `import pytest` or `from pathlib import Path` is not a change to
+    every unit in the repo that says pytest or Path; an in-repo import may be re-exported."""
+    base = b"import json\n\n\ndef a():\n    return 1\n\n\ndef b():\n    return 2\n"
+    head = b"import json\nfrom pathlib import Path\n\n\ndef a():\n    return 1\n\n\ndef b():\n    return Path\n"
+    assert change(base, head, frozenset({"pkg"})).names == {"b"}
+    assert change(base, head).names == {"Path", "b"}  # no roots: every import is in-repo
+    reexport = base.replace(b"import json", b"from pkg.impl import f")
+    assert change(base, reexport, frozenset({"pkg"})).names == {"f"}  # json had no users
+
+
+def test_a_new_test_file_taints_only_itself():
+    new = b"""from pathlib import Path
+
+ROOT = Path(__file__).parent
+
+
+def test_root():
+    assert ROOT
+
+
+def test_plain():
+    assert 1
+"""
+    other = b"""ROOT = 1
+
+
+def test_other():
+    assert ROOT
+"""
+    head = {"tests/test_new.py": new, "tests/test_other.py": other}
+    n = select_nodes(["tests/test_new.py"], ["tests/test_new.py", "tests/test_other.py"],
+                     ["tests/test_new.py"], {"tests/test_other.py": other}, head, {})
+    assert n.nodes == ("tests/test_new.py::test_plain", "tests/test_new.py::test_root")
