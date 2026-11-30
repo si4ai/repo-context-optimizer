@@ -83,3 +83,33 @@ def test_report_command_skips_shared_flags_when_told():
 
     dests = {a.dest for a in Y().parser()._actions}
     assert "file" in dests and "repo" not in dests and "format" not in dests
+
+
+def test_every_command_defaults_to_json():
+    """Card 1394: JSON is the default --format of every command; markdown stays an option."""
+    from rco.cli import ROUTES
+    without = []
+    for name, spec in ROUTES.items():
+        fmt = [a for a in spec.parser()._actions if "--format" in a.option_strings]
+        if not fmt:
+            without.append(name)
+            continue
+        assert fmt[0].default == "json", name
+        assert set(fmt[0].choices) == {"json", "markdown"}, name
+    assert without == ["metrics check"]  # prints nothing but its exit code's reason
+
+
+def test_markdown_renders_the_same_object(repo, capsys):
+    """--format markdown is the same report rendered, not JSON converted (card 1394)."""
+    import json
+
+    from rco import cli
+    from rco.core.output import Exit
+    root, base, head = repo
+    for argv in (["tree"], ["forest"], ["diff", base, head], ["affected", base, head]):
+        code = cli.main([*argv, "--repo", str(root)])
+        obj = json.loads(capsys.readouterr().out)
+        assert code in (Exit.OK, Exit.FINDINGS) and isinstance(obj, dict), argv
+        assert cli.main([*argv, "--repo", str(root), "--format", "markdown"]) == code
+        md = capsys.readouterr().out
+        assert md.startswith("# rco ") and not md.startswith("{"), argv

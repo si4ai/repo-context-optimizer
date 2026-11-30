@@ -11,7 +11,6 @@ from rco.core.output import Exit, emit
 
 class MapCommand(Command):
     name = "map"
-    default_format = "json"  # card 1388: JSON is the default for map only
     help = ("module map for an agent, as JSON; with --for, the nearby modules "
             "and the signatures of the files they import")
 

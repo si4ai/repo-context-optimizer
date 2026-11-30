@@ -101,6 +101,11 @@
   parts and now says to look them up. `--list`, `--search`, `--get` and the
   map-lookup scripts walk `parts` too. The agent block says not to read a
   source file top to bottom (card 1390)
+- JSON is the default output of every command, not only `rco map`;
+  `--format markdown` renders the same report. `rco affected --list` still
+  prints one test path per line, and exit codes do not change. The
+  `rco init` CI job asks for markdown where it writes the job summary
+  (card 1394)
 
 ### fixed
 

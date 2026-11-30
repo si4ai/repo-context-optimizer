@@ -30,8 +30,9 @@ expect() {  # expect CODE CMD...
 
 expect 0 "$rco" --version
 expect 0 "$rco" tree
+grep -q '"schema":"rco.map/1"' out.txt   # JSON by default (card 1394)
+expect 0 "$rco" tree --format markdown
 grep -q 'def run' out.txt
-expect 0 "$rco" tree --format json
 expect 0 "$rco" check --selftest
 expect 1 "$rco" diff HEAD~1 HEAD   # a signature changed
 expect 0 "$rco" diff HEAD HEAD
@@ -45,9 +46,9 @@ if "$rco" map --help > /dev/null 2>&1; then
 fi
 # rco replay, once the wheel has it: two commits, the second changes code
 if "$rco" replay --help > /dev/null 2>&1; then
-  expect 0 "$rco" replay
+  expect 0 "$rco" replay --format markdown
   grep -q '(method and limits)' out.txt
-  expect 0 "$rco" replay --format json
+  expect 0 "$rco" replay
   grep -q '"schema":"rco.replay/1"' out.txt
 fi
 # Phase 4 commands, once the wheel has them; the pin lives outside the repo

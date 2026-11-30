@@ -145,9 +145,9 @@ def test_cli_default_is_json_and_markdown_is_the_same_object(tmp_path, capsys):
                      "--format", "markdown"]) == Exit.OK
     md = capsys.readouterr().out
     assert md == pack_markdown(pack_from_obj(out), "src/app/cli.py")
-    # other commands keep markdown as their default
+    # card 1394: every command defaults to JSON
     assert cli.main(["tree", "--repo", str(repo)]) == Exit.OK
-    assert not capsys.readouterr().out.startswith("{")
+    assert json.loads(capsys.readouterr().out)["schema"] == "rco.map/1"
 
 
 def test_pack_unmatched_for_warns_and_keeps_stdout(tmp_path, capsys):

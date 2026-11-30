@@ -109,6 +109,8 @@ def test_cli_exit_0_and_out_matches_stdout(tmp_path, capsysbinary):
     assert out.read_bytes() == stdout
     assert json.loads(stdout)["sha"] == sha
     assert cli.main(["tree", sha, "--repo", str(repo)]) == 0
+    assert capsysbinary.readouterr().out == stdout  # card 1394: JSON is the default
+    assert cli.main(["tree", sha, "--repo", str(repo), "--format", "markdown"]) == 0
     assert capsysbinary.readouterr().out.startswith(b"# rco tree")
 
 
