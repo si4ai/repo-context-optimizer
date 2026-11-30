@@ -20,6 +20,14 @@ class MapCommand(Command):
 
     def add_arguments(self, k: argparse.ArgumentParser) -> None:
         k.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
+        k.add_argument("--preload", action="store_true",
+                       help="publish the commit to the store and move the pointer "
+                            "(creates the store; the work of `rco update`)")
+        k.add_argument("--clear", action="store_true",
+                       help="empty the store for this repo: Trees, index, prose and the "
+                            "pointer (all pointers without --name); with --preload, clear first")
+        k.add_argument("--name", default=None,
+                       help="pointer name for --preload or --clear (default: main)")
         k.add_argument("--for", dest="for_paths", nargs="+", default=None, metavar="FILE",
                        help="paths whose imported files get outlined, plus one module hop")
         k.add_argument("--list", dest="list_key", nargs="?", const="", default=None,
@@ -29,14 +37,6 @@ class MapCommand(Command):
                        help="list the nodes whose name matches REGEX")
         k.add_argument("--get", default=None, metavar="NAME",
                        help="list the nodes named NAME (always a list: names collide)")
-        k.add_argument("--preload", action="store_true",
-                       help="publish the commit to the store and move the pointer "
-                            "(creates the store; the work of `rco update`)")
-        k.add_argument("--clear", action="store_true",
-                       help="empty the store for this repo: Trees, index, prose and the "
-                            "pointer (all pointers without --name); with --preload, clear first")
-        k.add_argument("--name", default=None,
-                       help="pointer name for --preload or --clear (default: main)")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import maplookup, pack, update
