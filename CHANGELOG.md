@@ -121,6 +121,13 @@
 
 ### fixed
 
+- `config_tamper` fails only when the head config hides a hidden-code
+  finding. A watched-file touch is still printed, but it is not a
+  failure on its own, so a legitimate edit of `ci.yml` or
+  `test-select.toml` can be green (PRs 136, 156, 161)
+- `member` is on the hygiene allow list, so `Add-Member` in the PowerShell
+  map-lookup example is not a personal-name finding (PR 166)
+
 - The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
   as usage errors. The events ledger probes `map` and `diff` instead of
   `pack` and `check` (card 1398)

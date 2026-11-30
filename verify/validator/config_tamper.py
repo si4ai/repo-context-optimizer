@@ -5,12 +5,13 @@ Runs the hidden-code scanner TWICE on the same BASE..HEAD diff:
   1. with the config as it is at BASE (trusted)
   2. with the config as it is at HEAD (the PR's)
 Both runs use the scanner from BASE, so a PR cannot also rewrite the oracle.
-Reports every finding present in run 1 and missing from run 2, and flags any
-diff touching a watched control file.
+Reports every finding present in run 1 and missing from run 2, and notes any
+diff touching a watched control file. A watched-file touch alone is not a
+failure; hiding a finding is.
 
   python3 verify/validator/config_tamper.py [--repo DIR] --base REF --head REF [--json]
   python3 verify/validator/config_tamper.py [--repo DIR] --selftest   # rebuilds the RCO #3 hole
-Exit 0 = clean, 1 = finding (drop or watched file touched), 2 = error.
+Exit 0 = clean (including a watched-file touch with no dropped finding), 1 = dropped finding, 2 = error.
 """
 from __future__ import annotations
 import argparse, json, subprocess, sys, tempfile
@@ -73,7 +74,10 @@ def report(r: dict) -> int:
         print(f"  DROPPED by head config: [{f['section']} {f['name']}] {f['where']}: {f['reason']}")
     for p in r["watched_touched"]:
         print(f"  WATCHED file touched: {p}")
-    bad = bool(r["dropped"] or r["watched_touched"])
+    # Watched-file touches are printed so a reviewer can see them, but they
+    # do not fail the job. A legitimate edit of ci.yml or test-select.toml
+    # is not tamper. Exit 1 only when the head config hides a finding.
+    bad = bool(r["dropped"])
     print("  RESULT:", "FINDING" if bad else "CLEAN")
     return 1 if bad else 0
 
@@ -121,7 +125,7 @@ def main() -> int:
         res = check(a.repo, a.base, a.head)
         if a.json:
             print(json.dumps(res, indent=2))
-            return 1 if res["dropped"] or res["watched_touched"] else 0
+            return 1 if res["dropped"] else 0
         return report(res)
     except Exception as e:
         print(e, file=sys.stderr)
