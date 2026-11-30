@@ -57,6 +57,26 @@ def test_hook_install_keep_and_remove_only_touches_ours(tmp_path, capsys):
     assert cli.main(["init", "--repo", str(repo), "--hooks", "--remove-hooks"]) == Exit.USAGE
 
 
+def test_hooks_rewrites_the_old_update_line_in_rcos_own_hook_only(tmp_path, capsys):
+    # card 1403: a hook from an older `rco init --hooks` ran `rco update`, now a usage error.
+    from rco.init import HOOK_TEXT
+    repo, _ = _repo(tmp_path)
+    hook = repo / ".git" / "hooks" / "post-merge"
+    old_run = '(rco update --name "$branch" >/dev/null 2>&1 &)'
+    new_run = '(rco map --preload --name "$branch" >/dev/null 2>&1 &)'
+    assert new_run in HOOK_TEXT
+    old = HOOK_TEXT.replace(new_run, old_run) + "echo added by hand\n"
+    hook.write_text(old, newline="\n")
+    rep = init(repo, False, False, hooks=True)
+    assert [(s.action, s.detail) for s in rep.steps] == [("updated", "rco's hook now runs `rco map --preload`")]
+    assert hook.read_text() == HOOK_TEXT + "echo added by hand\n"  # only the run line changed
+    assert [s.action for s in init(repo, False, False, hooks=True).steps] == ["kept"]  # idempotent
+    foreign = "#!/bin/sh\n" + old_run + "\n"  # the same line, but no rco marker: not ours
+    hook.write_text(foreign, newline="\n")
+    assert init(repo, False, False, hooks=True).steps[0].action == "kept"
+    assert hook.read_text() == foreign
+
+
 @pytest.mark.skipif(shutil.which("sh") is None, reason="no sh to run the hook")
 def test_hook_exits_0_without_rco_on_path(tmp_path):
     repo, sha = _repo(tmp_path)
@@ -110,7 +130,7 @@ def test_metrics_workflow_writes_and_uploads_the_artifact():
             assert len(sha) == 40, line
     # default contract steps are still present
     assert "python -m rco.notice_report || code=$?" in a
-    assert "rco update --name" in a
+    assert "rco map --preload --name" in a
 
 
 def test_init_metrics_flag_writes_the_opt_in_workflow(tmp_path, capsys):
@@ -158,7 +178,7 @@ def test_init_workflows_parse_as_yaml():
         assert data["name"] == "rco"
         steps = data["jobs"]["rco"]["steps"]
         runs = [s.get("run", "") for s in steps if isinstance(s, dict)]
-        assert any("rco diff" in r and "rco affected" in r for r in runs)
+        assert any("rco diff" in r and "rco tests" in r for r in runs)
         if metrics:
             assert any("rco baseline --pr" in r for r in runs)
             assert any("rco metrics check" in r for r in runs)
@@ -166,7 +186,7 @@ def test_init_workflows_parse_as_yaml():
             assert all("python3 -c" not in r for r in runs)
         else:
             assert all("rco metrics" not in r for r in runs)
-            assert all("rco map" not in r for r in runs)
+            assert all("rco map" not in r or "rco map --preload" in r for r in runs)
         if lint:
             proc = subprocess.run(
                 [lint, "-"], input=text, text=True, capture_output=True)
@@ -342,7 +362,7 @@ def test_aider_and_cursor_cases(tmp_path):
     assert got[CURSOR_ENV] == ("wrote", "")
     env = json.loads((repo / CURSOR_ENV).read_text())
     from rco import __version__
-    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco update"}
+    assert env == {"install": f"pip install repo-context-optimizer=={__version__} && rco map --preload"}
     got = _agents(repo)
     assert got[CURSOR_ENV] == ("kept", f"exists; install line: {cursor_install_line()}")
 

@@ -59,21 +59,21 @@ Devin injects the first 16 KiB. `rco init --agents` warns when a file is over
 The install line is the same everywhere:
 
 ```sh
-pip install repo-context-optimizer==0.1.8 && rco update
+pip install repo-context-optimizer==0.1.8 && rco map --preload
 ```
 
-`rco update` builds the store at `.rco/rco.db`, which is local to the
+`rco map --preload` builds the store at `.rco/rco.db`, which is local to the
 checkout and never committed. rco adds `.rco/` to `.git/info/exclude`, so
 nothing needs to go in `.gitignore`.
 
 ### Cursor
 
 Cursor runs `install` once per Build, in the background, and it must be
-idempotent; `pip install` and `rco update` both are. Commit
+idempotent; `pip install` and `rco map --preload` both are. Commit
 [`examples/cursor-environment.json`](examples/cursor-environment.json):
 
 ```json
-{"install":"pip install repo-context-optimizer==0.1.8 && rco update"}
+{"install":"pip install repo-context-optimizer==0.1.8 && rco map --preload"}
 ```
 
 Cursor reads `.cursor/environment.json` only when no saved environment

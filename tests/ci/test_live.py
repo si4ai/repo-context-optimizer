@@ -1,4 +1,4 @@
-"""rco live: the map against captured real outputs (schema dump, OpenAPI, --help)."""
+"""rco verify: the map against captured real outputs (schema dump, OpenAPI, --help)."""
 import json
 
 import pytest
@@ -93,7 +93,7 @@ def test_cli_exit_codes_and_determinism(repo_map, tmp_path, capsys):
     (tmp_path / "dump.sql").write_text(DUMP)
     (tmp_path / "api.json").write_text(json.dumps(OPENAPI))
     (tmp_path / "help.txt").write_text(HELP)
-    argv = ["live", "--repo", str(repo), "--schema", str(tmp_path / "dump.sql"),
+    argv = ["verify", "--repo", str(repo), "--schema", str(tmp_path / "dump.sql"),
             "--openapi", str(tmp_path / "api.json"),
             "--help-text", f"tool run={tmp_path / 'help.txt'}", "--format", "json"]
     assert cli.main(argv) == Exit.FINDINGS
@@ -101,12 +101,12 @@ def test_cli_exit_codes_and_determinism(repo_map, tmp_path, capsys):
     assert cli.main(argv) == Exit.FINDINGS
     assert capsys.readouterr().out == a
     obj = json.loads(a)
-    assert obj["schema"] == "rco.live/1" and len(obj["findings"]) == 8
+    assert obj["schema"] == "rco.verify/1" and len(obj["findings"]) == 8
     clean = tmp_path / "clean.txt"
     clean.write_text("--fast --old-flag\n")
-    assert cli.main(["live", "--repo", str(repo), "--help-text", f"tool run={clean}"]) == Exit.OK
-    assert cli.main(["live", "--repo", str(repo)]) == Exit.USAGE
-    assert cli.main(["live", "--repo", str(repo), "--help-text", "nofile"]) == Exit.USAGE
+    assert cli.main(["verify", "--repo", str(repo), "--help-text", f"tool run={clean}"]) == Exit.OK
+    assert cli.main(["verify", "--repo", str(repo)]) == Exit.USAGE
+    assert cli.main(["verify", "--repo", str(repo), "--help-text", "nofile"]) == Exit.USAGE
 
 
 def test_help_reads_flags_of_a_command_class(capsys):

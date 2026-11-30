@@ -30,8 +30,16 @@ def test_notice_module_change_selects_pytest():
 
     rules, jobs = load_map(ROOT / "ci" / "test-select.toml")
     assert "pytest" in jobs
+    # A src/ change also selects the pack and the src-scoped reports.
+    expected = {
+        "pytest",
+        "package",
+        "hidden_code_report",
+        "notice_report",
+        "diff_affected_report",
+    }
     for rel in ("src/rco/notice_report.py", "src/rco/notice_heads.py"):
-        assert select_jobs([rel], rules) == {"pytest"}
+        assert select_jobs([rel], rules) == expected
 
 
 def _write_exec(path: Path, text: str) -> None:

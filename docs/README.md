@@ -4,6 +4,7 @@
 - [Support matrix](support-matrix.md): languages and repo types, with measured token savings.
 - [Architecture](architecture.md): the layers and the modules behind each command.
 - [Guides](guide/adopting-rco.md): adopting rco, and running it with cloud agents.
+- [GitHub setup](github-setup.md): optional repository process, including selective pytest, job-level path selection, fold-only slow checks, and auto-merge.
 - [Design](design/): the spec. Concepts, fingerprints, the incremental update, the output contract and events log, secrets, storage backends, metrics, verification, the roadmap, open questions, merge planning, prior art and process.
 - [Baselines](baseline/): measurements and per-language replays, including the [`8730f35` comparison](baseline/main-8730f35-compare.md) and the previous [0.1.8 comparison](baseline/v0.1.8-compare.md).
 

@@ -25,10 +25,9 @@ def test_readme_is_under_the_line_cap():
 
 
 # Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
-# card lands: tests (1400) and verify (1402) are not in the CLI yet; the rest are still in
-# the CLI until 1399, 1400, 1402 and 1403 remove them.
-_PENDING_NEW = frozenset({"tests", "verify"})
-_PENDING_GONE = frozenset({"affected", "live", "update", "metrics"})
+# card lands: metrics is still in the CLI until card 1399 removes it.
+_PENDING_NEW: frozenset[str] = frozenset()
+_PENDING_GONE = frozenset({"metrics"})
 
 
 def test_every_rco_command_the_readme_names_exists(capsys):

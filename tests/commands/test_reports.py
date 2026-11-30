@@ -17,13 +17,13 @@ def test_diff_is_core_diff(repo, via_cli, direct):
     assert via_cli("diff", "--repo", str(root), base, head) == direct(diff.diff(root, base, head, None))
 
 
-# --- affected: rco affected routes to ci.affected with rco.toml's ignores.
+# --- tests: rco tests routes to ci.affected with rco.toml's ignores.
 
 
 def test_affected_is_ci_affected(repo, via_cli, direct):
     root, base, head = repo
     want = affected.AffectedReport(affected.affected(root, base, head, None, ()), False)
-    assert via_cli("affected", "--repo", str(root), base, head) == direct(want)
+    assert via_cli("tests", "--repo", str(root), base, head) == direct(want)
 
 
 # --- init: rco init refuses flag pairs that cannot go together, then runs rco.init.
@@ -45,7 +45,7 @@ def test_init_writes_the_config(repo):
     assert (root / "rco.toml").is_file()
 
 
-# --- live: rco live routes the map at a commit and the captures to ci.live.
+# --- verify: rco verify routes the map at a commit and the captures to ci.live.
 
 
 def test_live_is_ci_live(repo, tmp_path, via_cli, direct):
@@ -53,12 +53,12 @@ def test_live_is_ci_live(repo, tmp_path, via_cli, direct):
     schema = tmp_path / "schema.sql"
     schema.write_text("CREATE TABLE t (id int);\n", encoding="utf-8")
     want = live.live(build.build_map(root, head), str(schema), None, [])
-    assert via_cli("live", "--repo", str(root), "--schema", str(schema)) == direct(want)
+    assert via_cli("verify", "--repo", str(root), "--schema", str(schema)) == direct(want)
 
 
 def test_live_with_no_captures_is_a_usage_error(repo):
     root, _, _ = repo
-    assert cli.main(["live", "--repo", str(root)]) == Exit.USAGE
+    assert cli.main(["verify", "--repo", str(root)]) == Exit.USAGE
 
 
 # --- forest: rco forest routes to core.forest, and an empty repo gives an empty Forest.
