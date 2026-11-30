@@ -1,18 +1,20 @@
 name: Validator checks
 
 # Validator's orthogonal checks (verify/validator/README.md). Validator
-# owns the checks; this file is its own status context, not a required
-# check. Only a false claim or a real mismatch is red: the README ledger
+# owns the checks. ci.yml calls each job so ci_gate can needs: them.
+# Only a false claim or a real mismatch is red: the README ledger
 # runs with --red-on FAIL, so UNTESTABLE and STALE claims are reported in
 # the job summary and stay green. A crash or bad arguments exits 2 and
 # fails the job.
 
 "on":
-  pull_request:
-  push:
-    branches:
-      - main
-  merge_group:
+  workflow_call:
+    inputs:
+      only:
+        description: "Run only this job id, or every job when empty"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -21,6 +23,7 @@ jobs:
   # check 2 then check 1: the ledger's SPIN claims read this job's SPIN
   # run for the same commit, so both run in one job, in this order.
   readme_ledger:
+    if: ${{ inputs.only == '' || inputs.only == 'readme_ledger' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -51,6 +54,7 @@ jobs:
   # self-test runs on every trigger; base vs head runs on pull requests
   # and the merge queue only.
   config_tamper:
+    if: ${{ inputs.only == '' || inputs.only == 'config_tamper' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

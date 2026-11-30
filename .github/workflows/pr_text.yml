@@ -5,9 +5,9 @@
 # checks its scripts out at that same sha.
 name: pr_text
 
+# Pull requests are scanned from ci.yml (job pr_text) so ci_gate can
+# needs: that job. This file still covers issues, comments, and the daily sweep.
 "on":
-  pull_request:
-    types: [opened, edited, synchronize, reopened]
   issues:
     types: [opened, edited]
   issue_comment:

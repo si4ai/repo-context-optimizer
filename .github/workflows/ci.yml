@@ -326,3 +326,84 @@ jobs:
             0|1) exit 0 ;;
             *) exit "$code" ;;
           esac
+
+  # Jobs in other workflow files, called here so ci_gate can needs: them.
+  # The strict hygiene gate stays in hygiene_gate.yml: ci.yml is watched
+  # by config_tamper. The PR text pin must match pr_text.yml.
+  hygiene:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/hygiene_gate.yml
+    with:
+      only: hygiene
+
+  copy_matches_shared:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/hygiene_gate.yml
+    with:
+      only: copy_matches_shared
+
+  readme_ledger:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validator.yml
+    with:
+      only: readme_ledger
+
+  config_tamper:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validator.yml
+    with:
+      only: config_tamper
+
+  pr_text:
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: si4ai/.github/.github/workflows/pr_text.yml@4fcec35e617ffc2364332ebf4a203b20ddbd5608
+
+  # Always-running merge gate. Selected or event-skipped jobs (pytest,
+  # package, spin, update_store, and the queue-skipped reports) count as
+  # ok when skipped. failure or cancelled fails the gate, so auto-merge
+  # cannot land a red PR.
+  ci_gate:
+    if: always()
+    needs:
+      - select
+      - pytest
+      - package
+      - spin
+      - hidden_code_report
+      - hygiene_report
+      - role_trailer_report
+      - notice_report
+      - diff_affected_report
+      - update_store
+      - hygiene
+      - copy_matches_shared
+      - readme_ledger
+      - config_tamper
+      - pr_text
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail on a failed or cancelled needed job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          bad = [
+              f"{name}={data.get('result')}"
+              for name, data in needs.items()
+              if data.get("result") not in ("success", "skipped")
+          ]
+          if bad:
+              print("ci_gate failed:", ", ".join(bad))
+              sys.exit(1)
+          print("ci_gate ok:", {name: data.get("result") for name, data in needs.items()})
+          PY
