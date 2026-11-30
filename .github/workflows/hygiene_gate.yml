@@ -18,6 +18,6 @@ jobs:
   hygiene:
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@a01c66d0db07737c6535819291f301a4a9983e98
+    uses: si4ai/.github/.github/workflows/hygiene.yml@ecf51b780e21d05a3062281a5b65eeb62d653d4c
     with:
       strict: true
