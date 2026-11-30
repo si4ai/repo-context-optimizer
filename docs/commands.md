@@ -2,7 +2,7 @@
 
 `rco tree`, `rco check`, `rco diff`, `rco map`, and `rco update` have landed; see [Just works](design/zero-config.md#just-works). The [output contract](design/output-contract.md#output-contract) applies to every shipped command. `rco replay` estimates the saving on your own history, `rco init --agents` points agent instruction files at the map, and `rco metrics` rolls up token-efficiency numbers from `rco-metrics.json` files and lists commits no map run preceded. `rco triage` and `rco notice` (phase 5, hints only) have landed, and so has `rco plan` (simple merge planning, a plan only). Phase 4 adds `rco pin` and `rco drift` (pinned contracts, a report and never a block; see [the pin contract](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/design/pin-contract.md)). Defaults match the [quick start](design/zero-config.md#just-works).
 
-## `rco map [SHA] [--for FILES]`
+## `rco map [SHA] [--for FILES] [--list [KIND|PATH] | --search REGEX | --get NAME]`
 
 - Output is JSON by default (schema `rco.agentmap/1`); `--format markdown` renders the same object. The other commands keep markdown as their default.
 - `SHA` defaults to `HEAD`. A repository with no commits still yields an empty map and exit 0.
@@ -10,6 +10,7 @@
 - When the `--for` files import no other file in the repo and have no call sites, the map is one note, `nothing to add for these files: they import no other file in the repo; read them directly`, and exits 0.
 - There is no size cap and nothing is cut. `used` is the estimated tokens of the JSON the command emits (tiktoken `o200k_base` when the `tokens` extra is installed, otherwise characters / 3.5, rounded up), measured from that JSON.
 - `built` says where the map came from: `source` (`store`, `git` or `worktree`), `head`, `behind` (commits behind HEAD, or null when not on HEAD's history) and `differs` (working-tree paths that differ; with `--for`, only paths in the owning modules). With `source` `worktree`, those edits are already in the map. The command still exits 0.
+- `--list`, `--search` and `--get` look nodes up in that same map and print a JSON list (card 1391). Each item is a node object as it is in the map's Trees (`kind`, `name`, `path`, `sig`, `doc`, `attrs`, `children`), found by walking `trees[].nodes[]` and their `children` depth first. `--list` returns every node; `--list KIND` (a kind some node has, such as `function`, `method`, `class`, `flag`) or `--list PATH` (a file or directory; a child node belongs to its parent's file) filters it. `--search REGEX` returns the nodes whose name matches (Python `re.search`); `--get NAME` returns the nodes with exactly that name, always as a list, since names collide (`run`, `to_obj`, `--repo`). Use one of the three at a time; they combine with `--for` and `SHA`. Child nodes carry no `path` of their own. With no rco code, [`map-lookup.py`](guide/examples/map-lookup.py), [`map-lookup.ps1`](guide/examples/map-lookup.ps1) and [`map-lookup.sh`](guide/examples/map-lookup.sh) (jq) do the same three on the JSON.
 - Known limit: the check runs when the map is built. A map saved to a file and read later still shows the commit and the HEAD it was built at; compare those with the current HEAD yourself.
 
 The map is looked up; raw files are fetched on demand.

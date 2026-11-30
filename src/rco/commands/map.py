@@ -1,4 +1,6 @@
-"""rco map: the module map for an agent, JSON by default (card 1388)."""
+"""rco map: the module map for an agent, JSON by default (card 1388).
+
+--list, --search and --get look nodes up in that same map (card 1391)."""
 from __future__ import annotations
 
 import argparse
@@ -17,9 +19,17 @@ class MapCommand(Command):
         k.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
         k.add_argument("--for", dest="for_paths", nargs="+", default=None, metavar="FILE",
                        help="paths whose imported files get outlined, plus one module hop")
+        k.add_argument("--list", dest="list_key", nargs="?", const="", default=None,
+                       metavar="KIND|PATH",
+                       help="list the map's nodes as a JSON list; a kind or a path filters it")
+        k.add_argument("--search", default=None, metavar="REGEX",
+                       help="list the nodes whose name matches REGEX")
+        k.add_argument("--get", default=None, metavar="NAME",
+                       help="list the nodes named NAME (always a list: names collide)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import pack
+        from rco.core import maplookup, pack
+        q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
         sha = resolve_sha(repo, args.sha)
         if sha is None:
@@ -31,7 +41,8 @@ class MapCommand(Command):
             warn_unmatched_for(repo, pack.live_sha(repo, sha), args.for_paths)
             p = pack.pack(repo, sha, args.for_paths, store)
         set_event(pack.event_fields(p))
-        return emit(pack.PackReport(p, " ".join(args.for_paths or ())), args.format, args.out)
+        report = pack.PackReport(p, " ".join(args.for_paths or ()))
+        return emit(maplookup.answer(report, q), args.format, args.out)
 
 
 MAP = MapCommand().spec()
