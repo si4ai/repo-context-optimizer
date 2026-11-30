@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE_PIN = ("si4ai/.github/.github/workflows/hygiene.yml@"
-            "60608d2c8956556fb6a55da7905edcf74b56358f")
+            "62bfc74fbc4e782b1dd36671dc943fa30a16edfe")
 CI_PIN = ("si4ai/.github/.github/workflows/hygiene.yml@"
           "23c056780f193d140e042491ac81a59cafb71a14")
 
