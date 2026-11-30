@@ -23,3 +23,16 @@ def test_a_tree_round_trips_and_its_hash_follows_its_content():
 def test_unknown_keys_are_refused():
     with pytest.raises(ValueError):
         canon.node_from_obj({"kind": "function", "name": "f", "extra": 1})
+
+
+def test_line_ranges_round_trip_and_are_omitted_from_tree_hash():
+    a = Node(Kind.FUNCTION, "f", sig="()", line_begin=1, line_end=2)
+    b = Node(Kind.FUNCTION, "f", sig="()", line_begin=10, line_end=20)
+    ta = Tree("m", "sha256:0", (("python", "2"),), (a,))
+    tb = Tree("m", "sha256:0", (("python", "2"),), (b,))
+    oa = canon.node_to_obj(a)
+    assert oa["line_begin"] == 1 and oa["line_end"] == 2
+    assert canon.node_from_obj(oa) == a
+    assert canon.tree_hash(ta) == canon.tree_hash(tb)
+    bare = Node(Kind.FUNCTION, "f", sig="()")
+    assert canon.tree_hash(Tree("m", "sha256:0", (("python", "2"),), (bare,))) == canon.tree_hash(ta)

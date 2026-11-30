@@ -32,8 +32,9 @@ def test_body_change_keeps_node_signature_change_moves_it():
     a = _one("def f(x: int) -> int:\n    return x\n")
     b = _one("def f(x: int) -> int:\n    y = x + 1\n    return y\n")
     c = _one("def f(x: int, y: int) -> int:\n    return x\n")
-    assert a == b
-    assert a != c
+    assert _child(a, "f").shape() == _child(b, "f").shape()
+    assert _child(a, "f").line_end != _child(b, "f").line_end
+    assert _child(a, "f").shape() != _child(c, "f").shape()
 
 
 def test_private_names_dropped_dunder_kept():
@@ -61,7 +62,8 @@ def test_async_decorators_constants_fields_exports():
 
 def test_parse_error_is_a_file_node_not_an_exception():
     (n,) = EX.extract(SourceFile("pkg/bad.py", "0" * 40, b"def (:\n"))
-    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),))
+    assert n == Node(Kind.FILE, "bad.py", "pkg/bad.py", attrs=(("error", "parse"),),
+                     line_begin=1, line_end=1)
 
 
 def test_pure_same_input_same_output():
@@ -69,10 +71,18 @@ def test_pure_same_input_same_output():
     assert EX.extract(src) == EX.extract(src)
 
 
-def test_no_line_numbers_in_nodes():
-    n = _one("def f():\n    pass\n\n\n\nclass C: pass\n")
-    shifted = _one("\n\n\n\ndef f():\n    pass\n\n\n\nclass C: pass\n")
-    assert n == shifted
+def test_nodes_carry_ast_line_ranges():
+    src = "def f():\n    pass\n\n\n\nclass C: pass\n"
+    n = _one(src)
+    shifted = _one("\n\n\n\n" + src)
+    f, c = _child(n, "f"), _child(n, "C")
+    assert (f.line_begin, f.line_end) == (1, 2)
+    assert (c.line_begin, c.line_end) == (6, 6)
+    assert n.line_begin == 1 and n.line_end == 6
+    sf, sc = _child(shifted, "f"), _child(shifted, "C")
+    assert (sf.line_begin, sf.line_end) == (5, 6)
+    assert (sc.line_begin, sc.line_end) == (10, 10)
+    assert n != shifted
 
 
 def test_literal_default_over_forty_chars_becomes_ellipsis():
@@ -85,7 +95,9 @@ def test_literal_default_over_forty_chars_becomes_ellipsis():
 
 def _deep_file_is_parse_node(src: str):
     (n,) = EX.extract(SourceFile("pkg/deep.py", "0" * 40, src.encode()))
-    assert n == Node(Kind.FILE, "deep.py", "pkg/deep.py", attrs=(("error", "parse"),))
+    end = src.count("\n") + (0 if src.endswith("\n") else 1)
+    assert n == Node(Kind.FILE, "deep.py", "pkg/deep.py", attrs=(("error", "parse"),),
+                     line_begin=1, line_end=end)
 
 
 def test_deep_annotation_is_a_file_node_not_recursion_error():
