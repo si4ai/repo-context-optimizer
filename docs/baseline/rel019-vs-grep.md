@@ -63,7 +63,9 @@ The harness, raw outputs and ground-truth files of this run are kept outside the
 ## The `map --search` prose gap
 At 8463021 (o200k_base): "concept classifier", "prose queue", "extractor version" to rco 0 nodes, grep 2 / 7 / 4 matches ("adapter pattern" was empty for both). At **3665ac360ffc**: unchanged - rco 0 nodes for all three, grep 2 / 7 / 4 lines. The gap is still there: `--search` matches node names only (card 1391), so concept or prose queries need grep.
 
-## Open bugs found by this run
+## Bugs found by this run
+
+Fixed on release/0.1.9 since this run: 1407 (PR #163), 1408 (PR #164), 1409 (PR #166). Open: 1406 (PR #162), 1403 follow-up and 1401.
 1. `merge-check --order` (card 1406): each branch's changes are taken from the pair's merge-base, not from `merge-base(onto, branch)`, so release commits leak into #154/#157's change sets to false module deps to false cycle.
 2. `merge-check --onto` (card 1407) "clean" means "no file both sides touched", not "git merges it"; it reports #148 not clean while `git merge-tree` merges it. It also prints the full notice change list (43k tokens) when only triage was asked.
 3. `verify --help-text` (card 1408): subcommand flags defined in `src/rco/commands/*.py` aren't in the map, so every real flag reads "missing".

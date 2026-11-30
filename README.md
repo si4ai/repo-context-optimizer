@@ -37,7 +37,7 @@ One row per command and flag, including the jobs folded into `map`, `baseline` a
 | `map --list PATH` / `KIND` | grep `def`/`class` in a file / the repo | 1,240 / 186; 15,516 / 2,297 | 1.32, 0.54 / 0.003; 1.36, 0.57 / 0.011 | 12 of 13 / 13 of 13; yes / 9 false hits | grep |
 | `map --search NAME` (4 names) | `git grep -F NAME` | 33 to 140 / 674 to 10,545 | 1.27 to 1.49, 0.55 to 0.63 / 0.006 to 0.008 | yes / yes | rco, 16x to 89x |
 | `map --search` prose (3 phrases) | `git grep` | 1 / 57 to 416 | about 1.3, 0.59 / 0.006 | empty / found 2 to 7 lines | grep |
-| `map --get NAME` | `git grep` its `def` | 55 / 64 | 1.32, 0.54 / 0.028 | signature, no file or line (open, card 1409) / yes | grep |
+| `map --get NAME` | `git grep` its `def` | 55 / 64 | 1.32, 0.54 / 0.028 | signature, no file or line (fixed since, card 1409) / yes | grep |
 | `map --preload` (was update; ran as update) | `ctags -R` | 1,364 / 3 | 1.92, 0.15 / 0.032 | stores the map, but `map` is no faster after it (open, card 1403) | ctags |
 | `tree --for PATH` / `tree` | grep defs / `ctags -x -R` | 10,585 / 6,119; 110,853 / 98,703 | 0.23, 0.20 / 0.003; 0.56, 0.21 / 0.026 | public API only, by design / all defs | grep; about a tie |
 | `forest` | two `git grep` import counts | 10,519 / 457 | 0.88, 0.24 / 0.127 | same sets (rco prints all modules) | grep |
@@ -46,16 +46,16 @@ One row per command and flag, including the jobs folded into `map`, `baseline` a
 | `tests --ignore GLOB` | `git diff --name-only`, `grep -v` | 1 / 0 | 0.76, 0.23 / 0.004 | nothing to run / same | tie |
 | `verify --schema` (was live) | `diff` of the two dumps | 121 / 282 | 0.16, 0.14 / 0.002 | 3 of 3 / unreadable | rco |
 | `verify --openapi` | grep paths and routes | 104 / 52 | 0.16, 0.16 / 0.004 | 2 of 2 / yes, by eye | grep, but rco answers directly |
-| `verify --help-text` | grep flags in help and code | 266 / 101 | 0.68, 0.34 / 0.128 | **wrong**: 7 false missing (open, card 1408) / yes | grep |
-| `merge-check BRANCH --onto` (was triage) | `git merge-tree` | 43,100 / 4 | 2.70, 0.55 / 0.004 | **wrong**: false not clean (open, card 1407) / yes | git |
+| `verify --help-text` | grep flags in help and code | 266 / 101 | 0.68, 0.34 / 0.128 | **wrong**: 7 false missing (fixed since, card 1408) / yes | grep |
+| `merge-check BRANCH --onto` (was triage) | `git merge-tree` | 43,100 / 4 | 2.70, 0.55 / 0.004 | **wrong**: false not clean (fixed since, card 1407) / yes | git |
 | `merge-check --base --head` (was notice) | `git diff`, `grep -w` names per branch | 28,662 / 211 | 2.98, 0.81 / 0.021 | same answer | grep |
-| `merge-check --order` (was plan) | `git merge-tree` per pair | 74,852 / 120 | 10.89, 3.30 / 0.019 | **wrong**: false cycle (open, card 1406) / found the conflicts | git |
+| `merge-check --order` (was plan) | `git merge-tree` per pair | 74,852 / 120 | 10.89, 3.30 / 0.019 | **wrong**: false cycle (open, card 1406, PR #162) / found the conflicts | git |
 | `baseline --last N` (was replay) | `git show` changed files, `wc -c` | 564 / 3 | 4.55, 2.04 / 0.164 | estimate / without-rco side only | rco-only job |
 | `baseline --since DATE` (was metrics summary) | the same loop | 1,345 / 4 | 10.34, 5.32 / 0.455 | estimate / without-rco side only | rco-only job |
 | `baseline --pr N` (was metrics measure) | `git diff` and `git show` of the PR | 306 / 3 | 1.76, 0.67 / 0.017 | yes with the PR base and head set / without-rco side only | rco-only job |
 | `baseline --grep` / `init` | none | 559; about 40 | 0.72 / 0.13 | yes; init still writes old names (open, card 1401) | not compared |
 
-Grep or git was faster on every row (0.002 to 0.13 s, against rco's 0.15 to 11 s cold and 0.14 to 3.3 s warm) and used fewer tokens on most. rco wins on finding a name (`map --search`), on contract changes grep misses (`diff`), on reading drift out of a schema dump (`verify --schema`), and on jobs grep has no sequence for (`baseline`). The three wrong answers are open bugs (cards 1406, 1407 and 1408).
+Grep or git was faster on every row (0.002 to 0.13 s, against rco's 0.15 to 11 s cold and 0.14 to 3.3 s warm) and used fewer tokens on most. rco wins on finding a name (`map --search`), on contract changes grep misses (`diff`), on reading drift out of a schema dump (`verify --schema`), and on jobs grep has no sequence for (`baseline`). Of the three wrong answers, 1407 and 1408 are fixed on release/0.1.9 since this run and 1406 is open; the table is rerun once 1406 lands.
 
 ## 30-second start
 
