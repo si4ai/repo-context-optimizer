@@ -104,9 +104,8 @@
 - JSON is the default output of every command, not only `rco map`;
   `--format markdown` renders the same report. `rco affected --list` still
   prints one test path per line, and exit codes do not change. The
-  `rco init` CI job and this repo's CI ask for markdown where they write
-  the job summary, and `python -m rco.notice_report` asks `rco notice` for
-  markdown (card 1394)
+  `rco init` CI job asks for markdown where it writes the job summary
+  (card 1394)
 
 ### fixed
 
