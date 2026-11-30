@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 FORS = (
     "src/rco/core/pack.py",
     "src/rco/cli.py",
-    "src/rco/measure/replay.py",
+    "src/rco/measure/baseline.py",
     "src/rco/core/imports.py",
     "src/rco/core/build.py",
 )

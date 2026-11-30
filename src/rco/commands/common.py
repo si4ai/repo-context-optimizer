@@ -40,7 +40,7 @@ class Command:
     name: str = ""
     help: str = ""
     shared: bool = True  # --repo, --format, --out; metrics check turns this off
-    default_format: str = "markdown"  # rco map sets json (card 1388)
+    default_format: str = "json"  # every command defaults to JSON (card 1394)
 
     def add_arguments(self, p: argparse.ArgumentParser) -> None:
         """A subclass adds its own flags, before the shared ones so help order stays the same."""

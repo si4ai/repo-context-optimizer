@@ -93,7 +93,7 @@ def test_plan_is_deterministic_and_cli(tmp_path, capsysbinary):
     a = json.dumps(plan.plan(repo, ["sig", "uses", "dep"]).to_obj(), sort_keys=True)
     b = json.dumps(plan.plan(repo, ["sig", "uses", "dep"]).to_obj(), sort_keys=True)
     assert a == b
-    rc = cli.main(["plan", "sig", "uses", "--repo", str(repo), "--format", "json"])
+    rc = cli.main(["merge-check", "--order", "sig", "uses", "--repo", str(repo), "--format", "json"])
     obj = json.loads(capsysbinary.readouterr().out)
     assert rc == Exit.FINDINGS and obj["schema"] == "rco.plan/1" and obj["limits"]
     with pytest.raises(UsageError):

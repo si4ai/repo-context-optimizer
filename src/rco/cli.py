@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Sequence
 
 from rco import __version__
-from rco.commands import check, map as map_cmd, metrics_measure, reports, tree, update
+from rco.commands import check, map as map_cmd, reports, tree, update
 from rco.commands.common import Spec, take_event
 from rco.core.output import Exit, UsageError
 
@@ -28,9 +28,8 @@ class _Parser(argparse.ArgumentParser):
 ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "check": check.CHECK, "diff": reports.DIFF, "affected": reports.AFFECTED,
     "init": reports.INIT, "live": reports.LIVE, "update": update.UPDATE, "map": map_cmd.MAP,
-    "replay": reports.REPLAY, "triage": reports.TRIAGE, "notice": reports.NOTICE,
-    "plan": reports.PLAN, "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
-    "metrics summary": reports.SUMMARY, "metrics measure": metrics_measure.MEASURE,
+    "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
+    "forest": reports.FOREST, "pin": reports.PIN, "drift": reports.DRIFT,
     "metrics bypass": reports.BYPASS, "metrics check": reports.CHECK_FILE,
 }
 

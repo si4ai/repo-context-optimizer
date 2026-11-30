@@ -138,8 +138,10 @@ def test_affected_maps_a_script_a_test_runs_by_path(tmp_path, capsys):
     assert cli.main(["affected", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
     assert obj["select"] == "tests" and obj["by_path"] == {"ci/notice.sh": ["tests/test_notice.py"]}
-    assert cli.main(["affected", "--repo", str(repo), s1, s2]) == Exit.OK
+    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--format", "markdown"]) == Exit.OK
     assert "## Read by path (1)" in capsys.readouterr().out
+    assert cli.main(["affected", "--repo", str(repo), s1, s2]) == Exit.OK
+    assert json.loads(capsys.readouterr().out) == obj  # card 1394: JSON by default
 
 
 def test_affected_cli_list_and_json(tmp_path, capsys):
@@ -158,7 +160,7 @@ def test_affected_cli_list_and_json(tmp_path, capsys):
     assert cli.main(["affected", "--repo", str(repo), s2, s3, "--format", "json"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
     assert obj["select"] == "none" and obj["tests"] == [] and obj["docs"] == ["README.md"]
-    assert cli.main(["affected", "--repo", str(repo), s2, s3]) == Exit.OK
+    assert cli.main(["affected", "--repo", str(repo), s2, s3, "--format", "markdown"]) == Exit.OK
     assert "**No tests needed.**" in capsys.readouterr().out
 
 

@@ -3,7 +3,7 @@
 Each command is a Command or ReportCommand (rco.commands.common) with its
 own flags and a short run or report; the work is in rco.core, rco.ci,
 rco.measure or rco.init. A command with logic of its own has its own file
-(map, check, tree, update, metrics_measure).
+(map, check, tree, update).
 """
 from __future__ import annotations
 
@@ -52,7 +52,8 @@ class Affected(ReportCommand):
         a.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                        help="changed paths no test reads (repeatable)")
         a.add_argument("--list", dest="as_list", action="store_true",
-                       help="print only test paths, one per line (every test when run_all)")
+                       help="print only test paths, one per line (every test when run_all); "
+                            "plain text whatever --format says")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
@@ -61,6 +62,10 @@ class Affected(ReportCommand):
         ignore = (*config.load(repo).affected_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore)
         return affected.AffectedReport(res, args.as_list)
+
+    def run(self, args: argparse.Namespace) -> Exit:
+        # card 1394: --list stays one path per line for `pytest $(rco affected --list)`
+        return emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
 
 
 class InitCmd(Command):
@@ -107,70 +112,57 @@ class Live(ReportCommand):
         return live.live(build.build_map(repo, sha), args.schema, args.openapi, args.help_texts)
 
 
-class ReplayCmd(ReportCommand):
-    name = "replay"
-    help = "estimate rco's saving on this repo's last code commits"
+class BaselineCmd(ReportCommand):
+    name = "baseline"
+    help = "per-commit token estimate of outlined changed parts, or --grep for grep+ctags"
 
     def add_arguments(self, rp: argparse.ArgumentParser) -> None:
         rp.add_argument("--last", type=int, default=None,
-                        help="code commits to replay (default: 10, or all with --since)")
+                        help="code commits to estimate (default: 10, or all with --since or --pr)")
         rp.add_argument("--since", default=None, metavar="DATE",
                         help="only commits since DATE (YYYY-MM-DD means midnight local time)")
         rp.add_argument("--max-files", type=int, default=50,
                         help="skip commits that change more code files than this (default: 50)")
+        rp.add_argument("--grep", action="store_true",
+                        help="grep+ctags estimate on the same files, same JSON shape")
+        rp.add_argument("--pr", type=int, default=None, metavar="N",
+                        help="commits of pull request N (its base..head), same JSON")
 
     def report(self, args: argparse.Namespace):
-        from rco.measure import metrics, replay
+        from rco.measure import baseline, metrics
         name, count = metrics.counter()
-        last = args.last if args.last is not None or args.since else 10
-        return replay.replay(repo_of(args), last, args.max_files, count, name,
-                             since=args.since)
+        last = args.last
+        if last is None and not args.since and args.pr is None:
+            last = 10
+        method = baseline.METHOD_GREP if args.grep else baseline.METHOD_RCO
+        return baseline.baseline(repo_of(args), last, args.max_files, count, name,
+                                 since=args.since, method=method, pr=args.pr)
 
 
-class TriageCmd(ReportCommand):
-    name = "triage"
-    help = "hint per branch: clean or a structural brief (never rebases)"
+class MergeCheckCmd(ReportCommand):
+    name = "merge-check"
+    help = "text conflicts and affected branches per branch; --order for a merge order"
 
     def add_arguments(self, r: argparse.ArgumentParser) -> None:
         r.add_argument("branches", nargs="+", metavar="BRANCH",
-                       help="branch to hint about (at least one)")
+                       help="branch to check (at least one; two or more with --order)")
+        r.add_argument("--order", action="store_true",
+                       help="report a safe merge order for the branches (needs two or more)")
         r.add_argument("--onto", default=None, help="target ref (default: the default branch)")
+        r.add_argument("--base", default=None,
+                       help="this PR's base, or with --order the pair base "
+                            "(default: merge-base; with --order, each pair's own merge-base)")
+        r.add_argument("--head", default=None, help="this PR's head (default: HEAD)")
 
     def report(self, args: argparse.Namespace):
-        from rco.ci import triage
-        return triage.triage(repo_of(args), args.branches, args.onto)
-
-
-class NoticeCmd(ReportCommand):
-    name = "notice"
-    help = "cross-PR contract notice: other branches using this PR's changes"
-
-    def add_arguments(self, n: argparse.ArgumentParser) -> None:
-        n.add_argument("others", nargs="+", metavar="BRANCH",
-                       help="other branch to compare (at least one)")
-        n.add_argument("--base", default=None, help="this PR's base (default: merge-base)")
-        n.add_argument("--head", default=None, help="this PR's head (default: HEAD)")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import triage
-        return triage.notice(repo_of(args), args.base, args.head, args.others)
-
-
-class Plan(ReportCommand):
-    name = "plan"
-    help = "merge plan: what each branch changes that another uses"
-
-    def add_arguments(self, pl: argparse.ArgumentParser) -> None:
-        pl.add_argument("first", metavar="BRANCH", help="a branch to compare")
-        pl.add_argument("rest", nargs="+", metavar="BRANCH",
-                        help="more branches (at least one more; two or more in total)")
-        pl.add_argument("--base", default=None,
-                        help="compare every pair against this commit "
-                             "(default: each pair's own merge-base)")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import plan
-        return plan.plan(repo_of(args), [args.first, *args.rest], args.base)
+        from rco.ci import plan, triage
+        repo = repo_of(args)
+        if args.order:
+            if len(args.branches) < 2:
+                raise UsageError("merge-check --order needs two or more BRANCH")
+            return plan.plan(repo, args.branches, args.base, progress="rco merge-check")
+        return triage.merge_check(repo, args.branches, args.onto, args.base, args.head,
+                                  progress="rco merge-check")
 
 
 class ForestCmd(Command):
@@ -219,21 +211,6 @@ class Drift(ReportCommand):
         return pin.drift(repo, files, sha)
 
 
-class Summary(Command):
-    name = "metrics summary"
-    help = "roll up many rco-metrics.json files"
-
-    def add_arguments(self, sm: argparse.ArgumentParser) -> None:
-        sm.add_argument("paths", nargs="+", metavar="PATH",
-                        help="rco-metrics.json file or a directory of them")
-        sm.add_argument("--json", action="store_true", help="same as --format json")
-
-    def run(self, args: argparse.Namespace) -> Exit:
-        from rco.measure import metrics
-        fmt = "json" if args.json else args.format
-        return emit(metrics.summarize(list(map(Path, args.paths))), fmt, args.out)
-
-
 class BypassCmd(Command):
     name = "metrics bypass"
     help = "code commits with no rco map run before them"
@@ -276,13 +253,10 @@ DIFF = Diff().spec()
 AFFECTED = Affected().spec()
 INIT = InitCmd().spec()
 LIVE = Live().spec()
-REPLAY = ReplayCmd().spec()
-TRIAGE = TriageCmd().spec()
-NOTICE = NoticeCmd().spec()
-PLAN = Plan().spec()
+BASELINE = BaselineCmd().spec()
+MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
 PIN = Pin().spec()
 DRIFT = Drift().spec()
-SUMMARY = Summary().spec()
 BYPASS = BypassCmd().spec()
 CHECK_FILE = CheckFile().spec()

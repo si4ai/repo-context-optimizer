@@ -71,7 +71,7 @@ Codes are used in every table and diagram. Shipped = in the 0.1.8 CLI or wheel. 
 | DF | `rco diff BASE HEAD` | Which contracts changed between two commits, and who calls them (qualified, not by bare name)? | 0 none, 1 changes |
 | CK | `rco check MAP` / `--selftest` | Is this map still true for the code? Does the checker catch planted errors? | 0 ok, 1 findings |
 | UP | `rco update [SHA] --name P` | save a commit's map to the store and move pointer P forward | 0; refuses to move backwards |
-| PN | `rco pin --for FILES --format json --out pins/NAME.json` | freeze a reviewed contract as a pin file (without `--out`, it prints markdown) | 0 |
+| PN | `rco pin --for FILES --format json --out pins/NAME.json` | freeze a reviewed contract as a pin file (without `--out`, it prints the pin to stdout) | 0 |
 | DR | `rco drift pins` | did any pinned contract change? | 0 none, 1 drift |
 | TG | `rco triage BRANCH... --onto T` | does my branch use anything the target changed? | 0 clean, 1 brief |
 | NT | `rco notice OTHER... --base B --head H`; in CI, `python -m rco.notice_report` | Which other open branches use what this PR changed? | always 0; the CI module exits 3 if it cannot list or fetch the other PRs |

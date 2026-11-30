@@ -8,8 +8,8 @@ Writes, only where nothing is there yet:
   cross-PR notice (`python -m rco.notice_report`, which ships in the
   wheel); on a push to the default branch, `rco update` with the store
   cached across runs. It fails only on exit 2 or 3, never on findings.
-  With `--metrics`, the pull-request job also maps the changed files,
-  writes rco-metrics.json, and uploads the rco-report artifact.
+  With `--metrics`, the pull-request job also writes rco-metrics.json
+  from `rco baseline --pr` and uploads the rco-report artifact.
 - `--hooks`: a post-merge hook that runs `rco update --name <branch>` in
   the background after every pull or merge, and always exits 0.
 - `--agents`: one marked block (AGENT_BEGIN..AGENT_END) at the top of each
@@ -52,6 +52,7 @@ AGENT_BLOCK = """\
 ## rco: look up the map before the code
 - Run `rco update` once per checkout.
 - Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
 - The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
@@ -104,25 +105,14 @@ def _metrics_steps() -> str:
       - name: Token metrics
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
         env:
+          GH_TOKEN: ${{{{ github.token }}}}
           PR_NUMBER: ${{{{ github.event.pull_request.number }}}}
           PR_BASE: ${{{{ github.event.pull_request.base.sha }}}}
           PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
         run: |
           set -u
           mkdir -p rco-report
-          base=$(git merge-base "$PR_BASE" "$PR_HEAD")
-          git diff --name-only -z --no-renames "$base" "$PR_HEAD" --diff-filter=d > rco-report/changed.z
-          if [ -s rco-report/changed.z ]; then
-            # Exit 1 is findings (stale prose), not an error; xargs would fold it
-            # into 123.
-            mapfile -d '' changed < rco-report/changed.z
-            code=0
-            rco map "$PR_HEAD" --out rco-report/map.json --for "${{changed[@]}}" || code=$?
-            if [ "$code" -gt 1 ]; then exit "$code"; fi
-          else
-            : > rco-report/map.json
-          fi
-          rco metrics measure --base "$base" --head "$PR_HEAD" --pr "$PR_NUMBER" --map rco-report/map.json --out rco-report/rco-metrics.json --format json
+          rco baseline --pr "$PR_NUMBER" --out rco-report/rco-metrics.json
           rco metrics check rco-report/rco-metrics.json
       - uses: {_UPLOAD}
         if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
@@ -190,9 +180,9 @@ jobs:
             "$@" >> "$GITHUB_STEP_SUMMARY" || code=$?
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }}
-          run rco diff "$base" "$PR_HEAD"
-          run rco affected "$base" "$PR_HEAD"
-          if [ -d pins ]; then run rco drift pins --at "$PR_HEAD"; fi
+          run rco diff "$base" "$PR_HEAD" --format markdown
+          run rco affected "$base" "$PR_HEAD" --format markdown
+          if [ -d pins ]; then run rco drift pins --at "$PR_HEAD" --format markdown; fi
           # cross-PR notice: other open PRs into the same base that use a
           # contract this PR changes. It writes its own summary section.
           code=0

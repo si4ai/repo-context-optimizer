@@ -7,8 +7,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from rco.core.canon import canonical_json, sha256_tag, tree_from_obj, tree_to_obj
-from rco.core.model import Tree
+from rco.core.canon import (canonical_json, node_from_obj, node_to_obj, sha256_tag, tree_from_obj,
+                            tree_to_obj)
+from rco.core.model import Node, Tree
 
 SCHEMA_FOREST = "rco.forest/1"
 SCHEMA_FORESTHASH = "rco.foresthash/1"
@@ -27,7 +28,8 @@ _ENTRY_KEYS = frozenset({"id", "layer", "depends_on", "used_by", "entry_points",
 _OWNS_KEYS = frozenset({"commands", "tables", "routes"})
 _PROSE_KEYS = frozenset({"text", "source", "tree_hash", "prompt_version", "model_id"})
 _PACK_KEYS = frozenset({"schema", "sha", "used", "forest", "trees", "stale", "notes",
-                        "built", "calls"})
+                        "built", "calls", "parts"})
+_PART_KEYS = frozenset({"path", "base", "nodes", "changed", "removed"})
 _CALL_KEYS = frozenset({"path", "line", "name", "text"})
 _BUILT_KEYS = frozenset({"source", "head", "behind", "differs"})
 
@@ -108,6 +110,23 @@ class BuiltFrom:
 
 
 @dataclass(frozen=True, slots=True)
+class FilePart:
+    """A --for file's parts in the map (card 1390): its outlined nodes, not its text.
+
+    changed and removed name nodes by their names from the file's top node
+    down (["pkg.b", "Job", "run"]); a node is changed when its object (kind,
+    name, sig, doc, attrs, not its children) differs from base or it is new.
+    changed is None when there is no base. A body-only edit changes no node.
+    """
+
+    path: str
+    base: str | None
+    nodes: tuple[Node, ...]
+    changed: tuple[tuple[str, ...], ...] | None = None
+    removed: tuple[tuple[str, ...], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Pack:
     sha: str
     used: int  # estimated tokens of the JSON `rco map` emits (card 1388)
@@ -117,6 +136,7 @@ class Pack:
     notes: tuple[str, ...] = ()
     built: BuiltFrom | None = None
     calls: tuple[CallSite, ...] = ()  # with --for and a base: call sites in importers (card 1360)
+    parts: tuple[FilePart, ...] = ()  # with --for: the --for files' parts (card 1390)
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +228,15 @@ def _strict(o: object, allowed: frozenset[str], what: str) -> dict:
     return o
 
 
+def _exact(o: object, keys: frozenset[str], what: str) -> dict:
+    """Every key, no more: an older shape is an error, not a default."""
+    o = _strict(o, keys, what)
+    missing = keys - set(o)
+    if missing:
+        raise ValueError(f"{what}: missing keys {sorted(missing)}")
+    return o
+
+
 def _names(xs) -> tuple[str, ...]:
     return tuple(sorted({str(x) for x in xs}))
 
@@ -286,11 +315,14 @@ def pack_to_obj(p: Pack) -> dict:
             "behind": p.built.behind, "differs": list(p.built.differs)},
         "calls": [{"path": c.path, "line": c.line, "name": c.name, "text": c.text}
                   for c in p.calls],
+        "parts": [{"path": f.path, "base": f.base, "nodes": [node_to_obj(n) for n in f.nodes],
+                   "changed": None if f.changed is None else [list(c) for c in f.changed],
+                   "removed": [list(r) for r in f.removed]} for f in p.parts],
     }
 
 
 def pack_from_obj(o: object) -> Pack:
-    o = _strict(o, _PACK_KEYS, "pack")
+    o = _exact(o, _PACK_KEYS, "pack")
     if o.get("schema") != SCHEMA_PACK:
         raise ValueError(f"pack: schema must be {SCHEMA_PACK}")
     return Pack(
@@ -298,10 +330,20 @@ def pack_from_obj(o: object) -> Pack:
         forest=tuple(entry_from_obj(e) for e in o["forest"]),
         trees=tuple(tree_from_obj(t) for t in o["trees"]),
         stale=tuple(str(x) for x in o["stale"]),
-        notes=tuple(str(x) for x in o.get("notes", [])),
-        built=_built_from_obj(o.get("built")),
-        calls=tuple(_call_from_obj(c) for c in o.get("calls", [])),
+        notes=tuple(str(x) for x in o["notes"]),
+        built=_built_from_obj(o["built"]),
+        calls=tuple(_call_from_obj(c) for c in o["calls"]),
+        parts=tuple(_part_from_obj(f) for f in o["parts"]),
     )
+
+
+def _part_from_obj(o: object) -> FilePart:
+    o = _exact(o, _PART_KEYS, "pack part")
+    ch = o["changed"]
+    return FilePart(path=str(o["path"]), base=None if o["base"] is None else str(o["base"]),
+                    nodes=tuple(node_from_obj(n) for n in o["nodes"]),
+                    changed=None if ch is None else tuple(tuple(str(x) for x in c) for c in ch),
+                    removed=tuple(tuple(str(x) for x in r) for r in o["removed"]))
 
 
 def _call_from_obj(o: object) -> CallSite:

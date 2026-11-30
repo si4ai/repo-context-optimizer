@@ -11,6 +11,7 @@ pip install repo-context-optimizer   # installs the `rco` command
 ## rco: look up the map before the code
 - Run `rco update` once per checkout.
 - Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
 - The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
@@ -40,7 +41,7 @@ rco map --for src/cli.py        # what an agent looks up before editing src/cli.
 rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
 
-`rco replay` needs no setup and no agent, and it says so plainly when rco does not win. `rco map --for` prints JSON: the modules that contain those files and their neighbors, and the signatures of the files they import (one hop). When your files import nothing worth outlining, it says to read them directly.
+`rco replay` needs no setup and no agent, and it says so plainly when rco does not win. `rco map --for` prints JSON: the modules that contain those files and their neighbors, and the signatures of the files they import (one hop), and the parts of your own files (their nodes, and what changed against a base) to look up instead of reading them top to bottom.
 
 ## How it works
 

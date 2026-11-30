@@ -71,7 +71,7 @@ def test_reports_exactly_the_unpacked_commit(tmp_path):
     assert d not in {x.sha for x in rep.commits}
     obj = _report(repo, a, ev)
     assert obj["schema"] == "rco.bypass/1" and obj["window_s"] == 1800
-    assert (obj["pack_events"], obj["bad_lines"], obj["covered"], obj["uncovered"]) == (1, 0, 1, 1)
+    assert (obj["map_events"], obj["bad_lines"], obj["covered"], obj["uncovered"]) == (1, 0, 1, 1)
     assert [(x["sha"], x["covered"], x["run"]) for x in obj["commits"]] == [
         (b, True, "run-a"), (c, False, None)]
 
@@ -124,7 +124,7 @@ def test_bad_lines_counted_not_fatal(tmp_path):
     events, bad = bypass.read_events(ev)
     assert len(events) == 1 and bad == 3
     obj = _report(repo, a, ev)
-    assert (obj["pack_events"], obj["bad_lines"], obj["covered"]) == (1, 3, 1)
+    assert (obj["map_events"], obj["bad_lines"], obj["covered"]) == (1, 3, 1)
 
 
 def test_strict_exit_1_default_exit_0(tmp_path):
@@ -151,7 +151,7 @@ def test_markdown_names_uncovered_and_says_what_it_does_not_check(tmp_path, caps
     repo, a, b, c, _ = _history(tmp_path)
     ev = _events(tmp_path / "e.jsonl", [_ev("run-a", T0 + 10, a)])
     assert cli.main(["metrics", "bypass", "--repo", str(repo), "--base", a, "--events", str(ev),
-                     "--window-min", "30"]) == Exit.OK
+                     "--window-min", "30", "--format", "markdown"]) == Exit.OK
     text = capsys.readouterr().out
     assert c[:7] in text and b[:7] not in text
     assert "map ran before the commit; reading it is not checked" in text
@@ -207,7 +207,7 @@ def test_pack_events_count_ignores_other_commands(tmp_path):
     rows = [_ev("p", T0 + 10, a), _ev("bp", T0 + 20, a, cmd="metrics bypass"),
             _ev("t", T0 + 20, a, cmd="tree")]
     ev = _events(tmp_path / "e.jsonl", rows)
-    assert _report(repo, a, ev)["pack_events"] == 1
+    assert _report(repo, a, ev)["map_events"] == 1
 
 
 def test_base_and_days_together_are_a_usage_error(tmp_path):

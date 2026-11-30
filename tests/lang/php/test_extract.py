@@ -2,7 +2,6 @@
 from rco import cli
 from rco.core import fixture, imports
 from rco.measure import metrics
-from rco.measure import replay as replay_mod
 from rco.lang.engine import scan
 from rco.lang.php.extract import PhpExtractor
 from rco.measure.meter import changed_names, interface_changed, read_set
@@ -139,7 +138,7 @@ def test_read_set_adds_php_importers_only_when_the_signature_changed():
     assert importers == []
 
 
-def test_measure_and_replay_agree_on_a_php_signature_change(tmp_path):
+def test_measure_counts_a_signature_change_on_a_php_signature_change(tmp_path):
     repo, _base = fixture.make_repo(tmp_path / "r", {"s/p/A.php": LIB_V1, "s/q/B.php": USE,
                                                      "s/q/Other.php": "<?php\nnamespace Q;\nclass Other {}\n"})
     fixture.commit(repo, {"s/p/A.php": LIB_SIG})
@@ -150,11 +149,8 @@ def test_measure_and_replay_agree_on_a_php_signature_change(tmp_path):
                      "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
-    one = replay_mod.replay(repo, last=1, max_files=200, count=count,
-                            tokenizer=name).to_obj()["commits"][0]
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["without_rco"]["importer_files"] == one["without"]["importer_files"] == 1
-    assert one["coverage"]["call_sites"] >= 1
+    assert doc["without_rco"]["importer_files"] == 1
+    assert doc["without_rco"]["tokens"] > 0
 
 
 def test_a_line_comment_ends_at_the_php_closer_so_the_next_block_is_read():

@@ -257,7 +257,7 @@ def events_runs_append(t: Path):
         after_check = _events(w)
         required = {"v", "run", "ts", "cmd", "exit", "store", "head", "ms", "for"}
         optional = {"for_cut"}
-        pack_keys = {"pack_tokens", "pack_skipped"}  # card 1388: no budget fields
+        map_keys = {"map_tokens", "map_skipped"}  # card 1388: no budget fields
         probs = []
         if [e.get("cmd") for e in after_pack] != ["update", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_pack]}")
         elif after_pack[1].get("for") != ["pkg/mod.py"] or after_pack[1].get("exit") != 0: probs.append(f"map line {after_pack[1]}")
@@ -265,13 +265,13 @@ def events_runs_append(t: Path):
         for e in after_check:
             keys = set(e)
             missing = required - keys
-            extra = keys - required - optional - pack_keys
+            extra = keys - required - optional - map_keys
             if missing or extra:
                 probs.append(f"line cmd={e.get('cmd')} keys {sorted(keys)}")
             elif e.get("cmd") == "map":
-                if not pack_keys <= keys:
-                    probs.append(f"map line missing {sorted(pack_keys - keys)}")
-            elif keys & pack_keys:
+                if not map_keys <= keys:
+                    probs.append(f"map line missing {sorted(map_keys - keys)}")
+            elif keys & map_keys:
                 probs.append(f"{e.get('cmd')} line has pack keys")
         return ("PASS", "update, map, check each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
 

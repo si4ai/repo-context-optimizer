@@ -2,7 +2,8 @@
 
 The map is an object to look up, not text to grep. Each lookup walks
 trees[].nodes[] and their children depth first, in map order, and
-returns a flat list of the node objects as they are in the map: no copy
+returns a flat list of the node objects as they are in the map (then
+parts[].nodes[], the --for files' own nodes, card 1390): no copy
 with new fields and no text lines. get always returns a list, because
 names collide. The scripts in docs/guide/examples/map-lookup.* do the
 same three on the JSON with no rco code.
@@ -25,8 +26,10 @@ def walk(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
             here = n.get("path") or file
             yield n, here
             yield from go(n.get("children") or (), here)
-    for t in map_obj.get("trees") or ():
-        yield from go(t.get("nodes") or (), "")
+    for t in map_obj["trees"]:
+        yield from go(t["nodes"], "")
+    for f in map_obj["parts"]:  # the --for files' own nodes (card 1390)
+        yield from go(f["nodes"], f["path"])
 
 
 def list_nodes(map_obj: Mapping, key: str | None = None) -> list[dict]:

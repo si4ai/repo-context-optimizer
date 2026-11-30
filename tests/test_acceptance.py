@@ -142,10 +142,10 @@ def test_no_commit_repo_empty_tree_and_forest_exit_0(tmp_path, capsys):
     repo = tmp_path / "empty"
     repo.mkdir()
     fixture.git(repo, "init", "-q", "-b", "main")
-    assert cli.main(["tree", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["tree", "--repo", str(repo), "--format", "markdown"]) == Exit.OK
     tree_out = capsys.readouterr()
     assert "modules=0" in tree_out.out and "not a commit" not in tree_out.err
-    assert cli.main(["forest", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["forest", "--repo", str(repo), "--format", "markdown"]) == Exit.OK
     forest_out = capsys.readouterr()
     assert "rco forest" in forest_out.out and "not a commit" not in forest_out.err
     # an explicit bad ref is still a usage error
@@ -154,7 +154,7 @@ def test_no_commit_repo_empty_tree_and_forest_exit_0(tmp_path, capsys):
 
 def test_tree_unmatched_for_warns_and_keeps_exit_0(tmp_path, capsys):
     repo, _ = fixture.make_repo(tmp_path / "r", SMALL)
-    code = cli.main(["tree", "--repo", str(repo), "--for", "no/such/file.py"])
+    code = cli.main(["tree", "--repo", str(repo), "--for", "no/such/file.py", "--format", "markdown"])
     out = capsys.readouterr()
     assert code == Exit.OK
     assert "modules=0" in out.out

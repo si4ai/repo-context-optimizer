@@ -95,6 +95,25 @@
   `map-lookup.ps1` and `map-lookup.sh` (jq) in docs/guide/examples do the
   same three on the JSON with no rco code. The agent block says the map is
   JSON to look up, not text to grep (card 1391)
+- `rco map --for` holds `parts`, one per `--for` file: its nodes (never the
+  body) and, against a base (HEAD for a working-tree map, the parent in
+  replay), which nodes `changed` or were `removed`. The skip note keeps the
+  parts and now says to look them up. `--list`, `--search`, `--get` and the
+  map-lookup scripts walk `parts` too. The agent block says not to read a
+  source file top to bottom (card 1390)
+- JSON is the default output of every command, not only `rco map`;
+  `--format markdown` renders the same report. `rco affected --list` still
+  prints one test path per line, and exit codes do not change. The
+  `rco init` CI job asks for markdown where it writes the job summary
+  (card 1394)
+- No older shapes are read: a map JSON (`rco.agentmap/1`) without
+  `notes`, `built`, `calls` or `parts`, or a part without each of its keys,
+  is an error, not a default. `--list`, `--search`, `--get` and the
+  map-lookup scripts need `trees` and `parts` (cards 1388, 1390, 1391)
+- The map counters are named for the map: `map_tokens` and `map_skipped`
+  on the events line and in rco-metrics.json, `map_events` in
+  `rco metrics bypass`. The old `pack_*` names are gone, with no alias
+  (card 1388 follow-up)
 
 ### fixed
 

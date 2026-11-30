@@ -11,7 +11,7 @@ forest is in a released install (see docs/baseline/phase3-ab.md).
       --treatment LOG [LOG ...] [--first-useful REGEX] [--out FILE]
 
 prepare writes DIR/manifest.json, DIR/control/brief.md, and
-DIR/treatment/{brief.md,pack.md,pack.json}. score prints one JSON object
+DIR/treatment/{brief.md,map.md,map.json}. score prints one JSON object
 on stdout (and to --out when given). A token-savings claim is refused
 unless every scored log has a platform tokenizer count.
 """
@@ -57,11 +57,11 @@ def _dump(obj: dict, path: Path | None = None) -> str:
     return text
 
 
-def _brief(task: str, instructions: str, pack_md: str | None = None) -> str:
+def _brief(task: str, instructions: str, map_md: str | None = None) -> str:
     body = task if task.endswith("\n") else task + "\n"
     out = f"# task\n\n{body}\n# instructions\n\n{instructions}\n"
-    if pack_md is not None:
-        out += "\n" + (pack_md if pack_md.endswith("\n") else pack_md + "\n")
+    if map_md is not None:
+        out += "\n" + (map_md if map_md.endswith("\n") else map_md + "\n")
     return out
 
 
@@ -78,8 +78,8 @@ def cmd_prepare(repo: Path, sha: str, for_paths: list[str],
         raise UsageError("--task-file is empty")
     sha = _resolve_sha(repo, sha)
     p = pack(repo, sha, for_paths or None)
-    pack_md = pack_markdown(p, " ".join(for_paths))
-    pack_obj = pack_to_obj(p)
+    map_md = pack_markdown(p, " ".join(for_paths))
+    map_doc = pack_to_obj(p)
     manifest = {
         "schema": SCHEMA,
         "cmd": "prepare",
@@ -90,15 +90,15 @@ def cmd_prepare(repo: Path, sha: str, for_paths: list[str],
         "arms": ["control", "treatment"],
         "notes": list(p.notes),
         "stale": list(p.stale),
-        "pack_exit": PackReport(p).exit_code(),
+        "map_exit": PackReport(p).exit_code(),
     }
     (out / "control").mkdir(parents=True, exist_ok=True)
     (out / "treatment").mkdir(parents=True, exist_ok=True)
     (out / "control" / "brief.md").write_text(_brief(task, CONTROL_INSTRUCTIONS))
     (out / "treatment" / "brief.md").write_text(
-        _brief(task, TREATMENT_INSTRUCTIONS, pack_md))
-    (out / "treatment" / "pack.md").write_text(pack_md if pack_md.endswith("\n") else pack_md + "\n")
-    _dump(pack_obj, out / "treatment" / "pack.json")
+        _brief(task, TREATMENT_INSTRUCTIONS, map_md))
+    (out / "treatment" / "map.md").write_text(map_md if map_md.endswith("\n") else map_md + "\n")
+    _dump(map_doc, out / "treatment" / "map.json")
     _dump(manifest, out / "manifest.json")
     return manifest
 

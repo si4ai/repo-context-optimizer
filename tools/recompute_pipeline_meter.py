@@ -28,15 +28,15 @@ def _rows(metrics_dir: Path, repo: Path) -> list[dict]:
     skipped: list[str] = []
     for d in sorted(p for p in metrics_dir.iterdir() if p.is_dir()):
         src = d / "rco-metrics.json"
-        pack_path = d / "map.json"
+        map_path = d / "map.json"
         if not src.is_file():
             skipped.append(d.name)
             continue
         old = json.loads(src.read_text())
-        pack_text = pack_path.read_text() if pack_path.is_file() else ""
+        map_text = map_path.read_text() if map_path.is_file() else ""
         new = metrics.write_metrics(
             repo, old["base_sha"], old["head_sha"], int(old["pr"]),
-            pack_text, count, tokenizer,
+            map_text, count, tokenizer,
         )
         rows.append({
             "artifact": d.name,
@@ -50,9 +50,9 @@ def _rows(metrics_dir: Path, repo: Path) -> list[dict]:
             "ratio": new["ratio_tokens"],
             "without_tokens": new["without_rco"]["tokens"],
             "with_tokens": new["with_rco"]["tokens"],
-            "pack_tokens": new["with_rco"].get("pack_tokens"),
+            "map_tokens": new["with_rco"].get("map_tokens"),
             "changed_tokens": new["with_rco"].get("changed_tokens"),
-            "pack_skipped": new["with_rco"].get("pack_skipped"),
+            "map_skipped": new["with_rco"].get("map_skipped"),
             "tokenizer": tokenizer,
         })
     return rows, skipped
@@ -62,7 +62,7 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
     ratios = [r["ratio"] for r in rows if r["ratio"] is not None]
     old_ratios = [r["old_ratio"] for r in rows if r["old_ratio"] is not None]
     worse = [r for r in rows if r["ratio"] is not None and r["ratio"] > 1]
-    skipped_packs = [r for r in rows if r["pack_skipped"]]
+    skipped_maps = [r for r in rows if r["map_skipped"]]
     unique_prs = sorted({r["pr"] for r in rows})
 
     def med(xs: list[float]) -> float:
@@ -99,7 +99,7 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
         f"- median ratio (old, pack alone): {med(old_ratios):.4f}",
         f"- median ratio (new, pack plus changed files): {med(ratios):.4f}",
         f"- ratio above 1 (pack plus changed costs more than without): {len(worse)}",
-        f"- skipped packs (ties): {len(skipped_packs)}",
+        f"- skipped maps (ties): {len(skipped_maps)}",
     ]
     if skipped:
         out.append(f"- input dirs with no `rco-metrics.json` (omitted): {len(skipped)}")
@@ -121,7 +121,7 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
             out.append(
                 f"| `{r['artifact']}` | {r['pr']} | `{sh(r['head_sha'])}` | "
                 f"{r['ratio']:.4f} | {r['with_tokens']} | {r['without_tokens']} | "
-                f"{r['pack_tokens']} | {r['changed_tokens']} |"
+                f"{r['map_tokens']} | {r['changed_tokens']} |"
             )
     out += [
         "",
@@ -133,11 +133,11 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
     for r in rows:
         old = "" if r["old_ratio"] is None else f"{r['old_ratio']:.4f}"
         new = "" if r["ratio"] is None else f"{r['ratio']:.4f}"
-        skip = "yes" if r["pack_skipped"] else "no"
+        skip = "yes" if r["map_skipped"] else "no"
         out.append(
             f"| `{r['artifact']}` | {r['pr']} | `{sh(r['head_sha'])}` | "
             f"{old} | {new} | {r['without_tokens']} | {r['with_tokens']} | "
-            f"{r['pack_tokens']} | {r['changed_tokens']} | {skip} |"
+            f"{r['map_tokens']} | {r['changed_tokens']} | {skip} |"
         )
     out.append("")
     return "\n".join(out)

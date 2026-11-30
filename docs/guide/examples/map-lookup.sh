@@ -8,7 +8,7 @@
 #
 # Prints a JSON list of the map's node objects, the same list as
 # `rco map --list`, `--search` or `--get`. Nodes are walked depth first
-# over trees[].nodes[] and their children. get is always a list: names
+# over trees[].nodes[], then parts[].nodes[], and their children. get is always a list: names
 # collide.
 set -eu
 op=${1:-}
@@ -21,7 +21,8 @@ esac
 exec jq -c --arg op "$op" --arg arg "$arg" '
   def nodes($file): ((.path // "") | if . == "" then $file else . end) as $here
     | {n: ., f: $here}, ((.children // [])[] | nodes($here));
-  [(.trees // [])[] | (.nodes // [])[] | nodes("")] as $all
+  [(.trees[] | .nodes[] | nodes("")),
+   (.parts[] | .path as $p | .nodes[] | nodes($p))] as $all
   | if $op == "list" then
       if $arg == "" then [$all[].n]
       elif any($all[]; .n.kind == $arg) then [$all[] | select(.n.kind == $arg) | .n]

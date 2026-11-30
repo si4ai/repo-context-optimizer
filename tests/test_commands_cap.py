@@ -2,7 +2,7 @@
 
 A command is a Command or ReportCommand subclass (rco.commands.common) plus a
 Spec. The ones with logic of their own have a file each (map, check, tree,
-update, metrics_measure); the rest sit in reports.py. A run (or a
+update); the rest sit in reports.py. A run (or a
 ReportCommand.report) has no loop, comprehension, try, with, lambda, class
 or nested function (async ones count), at most MAX_IFS branches and at most
 MAX_RUN_LINES lines; the work it calls lives in rco.core, rco.measure, rco.ci
@@ -151,9 +151,8 @@ def test_the_shared_flags_parse_the_same_in_every_command():
 
 
 def _required(name: str) -> list[str]:
-    return {"check": [], "plan": ["a", "b"], "triage": ["a"], "notice": ["a"], "pin": ["--for", "x"],
-            "drift": ["p"], "metrics summary": ["p"],
-            "metrics measure": ["--base", "a", "--head", "b", "--pr", "1"]}.get(name, [])
+    return {"check": [], "merge-check": ["a"], "pin": ["--for", "x"],
+            "drift": ["p"]}.get(name, [])
 
 
 def test_cli_only_parses_and_routes():
