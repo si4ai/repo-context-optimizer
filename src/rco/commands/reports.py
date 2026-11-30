@@ -150,8 +150,9 @@ class MergeCheckCmd(ReportCommand):
                        help="report a safe merge order for the branches (needs two or more)")
         r.add_argument("--onto", default=None, help="target ref (default: the default branch)")
         r.add_argument("--base", default=None,
-                       help="this PR's base, or with --order the pair base "
-                            "(default: merge-base; with --order, each pair's own merge-base)")
+                       help="this PR's base, or with --order every branch's base "
+                            "(default: merge-base; with --order, each branch's merge-base "
+                            "with --onto)")
         r.add_argument("--head", default=None, help="this PR's head (default: HEAD)")
 
     def report(self, args: argparse.Namespace):
@@ -160,7 +161,8 @@ class MergeCheckCmd(ReportCommand):
         if args.order:
             if len(args.branches) < 2:
                 raise UsageError("merge-check --order needs two or more BRANCH")
-            return plan.plan(repo, args.branches, args.base, progress="rco merge-check")
+            return plan.plan(repo, args.branches, args.base, progress="rco merge-check",
+                             onto=args.onto)
         return triage.merge_check(repo, args.branches, args.onto, args.base, args.head,
                                   progress="rco merge-check")
 

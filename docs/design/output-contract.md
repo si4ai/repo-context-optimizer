@@ -1,6 +1,6 @@
 # Output contract
 
-Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco tests --list` prints one test path per line whatever `--format` says. Exit codes do not depend on the format.
+Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco tests --list` prints one pytest node ID (or whole test file) per line whatever `--format` says. Exit codes do not depend on the format.
 
 Exit codes, so agents can script the commands:
 

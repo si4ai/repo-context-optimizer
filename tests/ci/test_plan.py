@@ -1,5 +1,6 @@
 """rco plan (MP): simple merge planning from Tree and Forest data, no LLM."""
 import json
+import subprocess
 
 import pytest
 
@@ -169,3 +170,53 @@ def test_plan_compares_each_pair_against_its_own_merge_base(tmp_path):
     assert pair.base != p.base
     assert p.base == old
 
+
+
+def test_plan_takes_each_branch_from_its_merge_base_with_onto(tmp_path):
+    """Card 1406: target commits between two cut points must not leak into a
+    branch's changes and make a false cycle; git merge-tree agrees per pair."""
+    repo, old = fixture.make_repo(tmp_path / "r", {
+        "core/__init__.py": "",
+        "core/io.py": "def load(path: str) -> str:\n    return path\n",
+        "app/__init__.py": "",
+        "app/main.py": "from core.io import load\n\n\ndef main() -> str:\n    return load('a')\n",
+        "tools/__init__.py": "",
+        "tools/fmt.py": "def fmt(s: str) -> str:\n    return s\n",
+        "docs/a.md": "a\n",
+    })
+    # the target moves on after `old`: it changes a contract app uses
+    fixture.commit(repo, {"core/io.py": "def load(path: str, mode: str = 'r') -> str:\n    return path\n"})
+    mid = fixture.git(repo, "rev-parse", "HEAD")
+    fixture.git(repo, "switch", "-q", "-c", "early", old)
+    fixture.commit(repo, {"app/main.py": "from core.io import load\n\n\ndef main() -> str:\n    return load('b')\n"})
+    fixture.git(repo, "switch", "-q", "-c", "late", mid)
+    fixture.commit(repo, {"docs/a.md": "b\n"})
+    fixture.git(repo, "switch", "-q", "-c", "later", mid)
+    fixture.commit(repo, {"tools/fmt.py": "def fmt(s: str) -> str:\n    return s.strip()\n"})
+    fixture.git(repo, "switch", "-q", "main")
+    names = ["early", "late", "later"]
+    p = plan.plan(repo, names, onto="main")
+    late = next(s for s in p.sides if s.branch == "late")
+    assert late.changed == ("docs/a.md",) and late.changes == ()
+    assert p.notes == () and p.exit_code() is Exit.OK
+    assert all(x.clean for x in p.pairs)
+    assert p.order == (tuple(names),)
+    for a in names:
+        for b in names:
+            if a < b:
+                fixture.git(repo, "merge-tree", "--write-tree", a, b)  # raises on a conflict
+    # a real text conflict is the pair verdict, and every pair agrees with git merge-tree
+    fixture.git(repo, "switch", "-q", "-c", "clash", mid)
+    fixture.commit(repo, {"tools/fmt.py": "def fmt(s: str) -> str:\n    return s.upper()\n"})
+    fixture.git(repo, "switch", "-q", "-c", "apart", mid)
+    fixture.commit(repo, {"core/io.py": "def load(path: str, mode: str = 'r') -> str:\n"
+                                        "    return path\n\n\nEXTRA = 1\n"})
+    fixture.git(repo, "switch", "-q", "main")
+    p = plan.plan(repo, ["early", "later", "clash", "apart"], onto="main")
+    c = _pair(p, "later", "clash")
+    assert c.conflicts == ("tools/fmt.py",) and not c.clean and p.exit_code() is Exit.FINDINGS
+    for x in p.pairs:
+        git_ok = subprocess.run(["git", "-C", str(repo), "merge-tree", "--write-tree",
+                                 x.first, x.then], capture_output=True).returncode == 0
+        assert git_ok == (x.conflicts == ()), (x.first, x.then)
+    assert "text conflicts (git merge-tree):" in p.to_markdown()

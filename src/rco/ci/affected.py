@@ -55,6 +55,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
+from rco.ci.nodes import Nodes, select_nodes
 from rco.core import gitread, imports
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
@@ -120,9 +121,15 @@ def is_doc(path: str) -> bool:
             or bool(dirs & _DOC_DIRS))
 
 
-def readers_by_path(changed: Sequence[str],
-                    sources: Iterable[Mapping[str, bytes]]) -> dict[str, tuple[str, ...]]:
-    """Changed path -> code files whose text names its file name (not the file itself)."""
+def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes]],
+                    paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
+    """Changed path -> code files whose text names its file name (not the file itself).
+
+    paths: every path in the repo. When another file shares the changed file's
+    name (`docs/README.md` beside `README.md`), a reader must also name its
+    directory next to the name (`docs/README.md`, `"docs" / "README.md"`), so
+    code that names the root README does not read the one under docs/ (card 1410).
+    """
     names: dict[str, list[str]] = {}
     for p in changed:
         name = p.rsplit("/", 1)[-1]
@@ -133,12 +140,20 @@ def readers_by_path(changed: Sequence[str],
     alt = b"|".join(re.escape(n.encode()) for n in sorted(names, key=len, reverse=True))
     # bounded so `a.sh` does not match `data.sh` or `a.sh.bak`; a trailing `.` ends a sentence
     rx = re.compile(rb"(?<![\w.-])(" + alt + rb")(?!\.?[\w-])")
+    count: dict[str, int] = {}
+    for q in paths:
+        n = q.rsplit("/", 1)[-1]
+        if n in names:
+            count[n] = count.get(n, 0) + 1
+    in_dir = {p: re.compile(rb"(?<![\w.-])" + re.escape(p.rsplit("/", 2)[-2].encode())
+                            + rb"[^\w\n]{1,8}" + re.escape(p.rsplit("/", 1)[-1].encode()) + rb"(?![\w-])")
+              for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     found: dict[str, set[str]] = {}
     for src in sources:
         for path, text in src.items():
             for m in set(rx.findall(text)):
                 for p in names[m.decode()]:
-                    if p != path:
+                    if p != path and (p not in in_dir or in_dir[p].search(text)):
                         found.setdefault(p, set()).add(path)
     return {p: tuple(sorted(r)) for p, r in sorted(found.items())}
 
@@ -165,6 +180,8 @@ class Affected:
     all_tests: tuple[str, ...] = ()  # every test file at HEAD (what run_all means)
     by_path: tuple[tuple[str, tuple[str, ...]], ...] = ()
     docs: tuple[str, ...] = ()
+    nodes: tuple[str, ...] = ()  # pytest node IDs for the selected tests (card 1410)
+    whole: tuple[tuple[str, str], ...] = ()  # test file -> why it runs whole, not by function
 
     @property
     def select(self) -> str:
@@ -188,7 +205,7 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
     pats = [glob_regex(g) for g in ignore]
     kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
     rev = _reverse(graphs)
-    by_path = readers_by_path(kept, sources)
+    by_path = readers_by_path(kept, sources, head_paths)
     at_head = set(head_paths)
     tests: set[str] = set()
     reasons, docs = [], []
@@ -251,11 +268,18 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     head_paths = [e.path for e in he]
     s = selection(changed, head_paths, graphs, ignore, texts)
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
+    if s.run_all:
+        sel = Nodes(all_tests, ())
+    else:
+        pats = [glob_regex(g) for g in ignore]
+        kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
+        sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
+                                 dict(s.by_path))
     print(f"rco tests: {counted(len(changed), 'changed file')}, "
-          f"{counted(len(s.tests), 'test')}"
+          f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs)
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole)
 
 
 @dataclass(frozen=True)
@@ -268,12 +292,13 @@ class AffectedReport:
         return {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
-                "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs)}
+                "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
+                "nodes": list(r.nodes), "whole": dict(r.whole)}
 
     def to_markdown(self) -> str:
         r = self.result
-        if self.as_list:  # one path per line, for `pytest $(rco tests --list)`
-            return "".join(f"{p}\n" for p in (r.all_tests if r.run_all else r.tests)) or "\n"
+        if self.as_list:  # one node ID per line: `pytest $(rco tests --list)` or `pytest @FILE`
+            return "".join(f"{p}\n" for p in r.nodes) or "\n"
         out = [f"# rco tests {r.base[:12]}..{r.head[:12]}", ""]
         if r.run_all:
             out += ["**Run all tests.** The import graph cannot see who reads:", ""]
@@ -282,6 +307,12 @@ class AffectedReport:
             out += ["**No tests needed.** Every change is ignored or docs no code file names.", ""]
         out += [f"## Tests ({len(r.tests)})", ""]
         out += [f"- `{t}`" for t in r.tests] or ["- none"]
+        if not r.run_all:
+            out += ["", f"## Test nodes ({len(r.nodes)})", ""]
+            out += [f"- `{n}`" for n in r.nodes] or ["- none"]
+            if r.whole:
+                out += ["", f"## Whole file ({len(r.whole)})", ""]
+                out += [f"- `{p}`: {why}" for p, why in r.whole]
         if r.by_path:
             out += ["", f"## Read by path ({len(r.by_path)})", ""]
             out += [f"- `{p}`: named in " + ", ".join(f"`{x}`" for x in rs) for p, rs in r.by_path]
