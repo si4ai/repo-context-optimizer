@@ -1126,3 +1126,6 @@ slices
 div
 drops
 whether
+bases
+cmd
+oops

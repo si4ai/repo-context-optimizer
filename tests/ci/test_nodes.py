@@ -127,9 +127,13 @@ def test_a_changed_function_selects_only_the_tests_that_reach_it():
     assert n.nodes == ("tests/test_lib.py::test_add", "tests/test_lib.py::test_via_helper")
 
 
-def test_a_method_selects_its_class_users_and_a_constant_its_readers():
+def test_a_method_selects_its_callers_and_a_constant_its_readers():
     n = _pick(LIB, LIB.replace(b"self.size - 1", b"self.size - 2"))
-    # shrink taints Box: every test that builds a Box can see it
+    # only a test that calls shrink can see it; building a Box does not run it
+    assert n.nodes == ("tests/test_lib.py::TestBox::test_shrink",)
+    # a dunder runs where the caller names only the class: every test that builds a Box
+    init = LIB.replace(b"    size = 1\n", b"    size = 1\n\n    def __init__(self):\n        self.size = 1\n")
+    n = _pick(init, init.replace(b"self.size = 1", b"self.size = 2"))
     assert n.nodes == ("tests/test_lib.py::TestBox::test_grow", "tests/test_lib.py::TestBox::test_shrink")
     n = _pick(LIB, LIB.replace(b"LIMIT = 3", b"LIMIT = 4"))
     assert "tests/test_lib.py::TestBox::test_grow" in n.nodes
@@ -367,3 +371,64 @@ def test_other():
     n = select_nodes(["src/new.py"], ["tests/test_x.py"], ["src/new.py", "tests/test_x.py"],
                      {}, head, {}, {}, {"src/new.py": ("tests/test_x.py",)})
     assert n.nodes == ("tests/test_x.py::test_scan",) and n.whole == ()
+
+
+# --- precision: what a name can and cannot reach (Auditor's 48-file rerun) ---------
+
+def test_a_renamed_test_file_seeds_nothing_outside_itself():
+    # tests/test_old.py -> tests/test_new.py; nobody imports a test, so the old file's
+    # names (here `add`, which it defines as a helper) select no other test
+    old = b"def add(a, b):\n    return 0\n\n\ndef test_old():\n    assert add(1, 2) == 0\n"
+    new = old.replace(b"test_old", b"test_new")
+    base = {"lib.py": LIB, "tests/test_lib.py": TESTS, "tests/test_old.py": old}
+    head = {"lib.py": LIB, "tests/test_lib.py": TESTS, "tests/test_new.py": new}
+    n = select_nodes(["tests/test_new.py", "tests/test_old.py"], ["tests/test_lib.py", "tests/test_new.py"],
+                     ["tests/test_lib.py", "tests/test_new.py", "tests/test_old.py"], base, head, {})
+    assert n.nodes == ("tests/test_new.py::test_new",)
+
+
+def test_a_method_is_reached_as_an_attribute_not_by_a_bare_name():
+    lib = LIB + b"\n\nclass Cmd:\n    def run(self):\n        return 1\n"
+    tests = TESTS + b"\n\ndef run():\n    return 2\n\n\ndef test_own_run():\n    assert run() == 2\n" \
+        b"\n\ndef test_cmd():\n    from lib import Cmd\n    assert Cmd().run() == 1\n"
+    n = _pick(lib, lib.replace(b"return 1", b"return 3"), tests)
+    assert n.nodes == ("tests/test_lib.py::test_cmd",)
+
+
+def test_an_import_reaches_the_names_it_takes_not_its_module_path():
+    # `from pkg.lib import add` uses `add`; a helper named `pkg` elsewhere is not it
+    tests = b"from pkg.lib import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    lib = b"def pkg():\n    return 1\n\n\ndef other():\n    return 2\n"
+    head = {"pkg/lib.py": lib.replace(b"return 1", b"return 5"), "tests/test_lib.py": tests}
+    base = {"pkg/lib.py": lib, "tests/test_lib.py": tests}
+    n = select_nodes(["pkg/lib.py"], ["tests/test_lib.py"], ["pkg/lib.py", "tests/test_lib.py"],
+                     base, head, {"pkg/lib.py": {"tests/test_lib.py"}})
+    assert n.nodes == ()
+
+
+def test_a_dropped_import_reaches_only_importers_that_take_it_from_here():
+    errs = b"class Oops(Exception):\n    pass\n"
+    cmd = b"from errs import Oops\nfrom lib import add\n\n\ndef go():\n    return add(1, 2)\n"
+    tests = (b"from errs import Oops\nfrom cmd import go\n\n\ndef test_go():\n    assert go() == 3\n"
+             b"\n\ndef test_oops():\n    assert issubclass(Oops, Exception)\n")
+    files = {"errs.py": errs, "lib.py": LIB, "cmd.py": cmd, "tests/test_cmd.py": tests}
+    head = {**files, "cmd.py": cmd.replace(b"from errs import Oops\n", b"")}
+    rev = {"cmd.py": {"tests/test_cmd.py"}, "errs.py": {"cmd.py", "tests/test_cmd.py"}}
+    sel = (["cmd.py"], ["tests/test_cmd.py"], ["cmd.py", "tests/test_cmd.py"])
+    # test_oops takes Oops from errs, which did not change
+    assert select_nodes(*sel, files, head, rev).nodes == ()
+    # an importer that takes Oops from cmd sees it go
+    takes = tests.replace(b"from errs import Oops", b"from cmd import Oops")
+    n = select_nodes(*sel, {**files, "tests/test_cmd.py": takes}, {**head, "tests/test_cmd.py": takes}, rev)
+    assert n.nodes == ("tests/test_cmd.py::test_oops",)
+
+
+def test_a_method_a_framework_base_calls_reaches_its_class_users():
+    # argparse runs error(); the caller names only the class
+    lib = b"import argparse\n\n\nclass P(argparse.ArgumentParser):\n    def error(self, m):\n        raise SystemExit(2)\n"
+    tests = b"from lib import P\n\n\ndef test_p():\n    assert P()\n"
+    head = {"lib.py": lib.replace(b"SystemExit(2)", b"SystemExit(3)"), "tests/test_lib.py": tests}
+    base = {"lib.py": lib, "tests/test_lib.py": tests}
+    n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py"], base, head,
+                     {"lib.py": {"tests/test_lib.py"}})
+    assert n.nodes == ("tests/test_lib.py::test_p",)
