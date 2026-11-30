@@ -6,7 +6,8 @@ usage: rco map > map.json
        python3 map-lookup.py search REGEX < map.json
        python3 map-lookup.py get NAME < map.json
 
-Prints a JSON list of the map's node objects, the same list as
+Prints a JSON list of the map's node objects, each with its file as
+"path" when it has none, the same list as
 `rco map --list`, `--search` or `--get`. Nodes are walked depth first
 over trees[].nodes[], then parts[].nodes[], and their children. get is always a list: names
 collide.
@@ -37,7 +38,8 @@ def _matches(n, rx):
 
 
 def lookup(m, op, arg=None):
-    pairs = list(walk(m))
+    # each node with its file as "path" when it has none (card 1409)
+    pairs = [(n if n.get("path") or not f else {**n, "path": f}, f) for n, f in walk(m)]
     if op == "list":
         if not arg:
             return [n for n, _ in pairs]

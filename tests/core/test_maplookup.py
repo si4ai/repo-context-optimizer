@@ -41,7 +41,8 @@ def _map(capsys, root, *args):
 
 
 def _all(m):
-    return [n for n, _ in maplookup.walk(m)]
+    """The map's nodes in walk order, each with its file as path (card 1409)."""
+    return [n for n, _ in maplookup.located(m)]
 
 
 def test_get_of_a_colliding_name_returns_every_match(repo, capsys):
@@ -49,7 +50,7 @@ def test_get_of_a_colliding_name_returns_every_match(repo, capsys):
     got = _map(capsys, repo, "--get", "run")
     assert isinstance(got, list) and len(got) == 3
     assert sorted(n["kind"] for n in got) == ["function", "function", "method"]
-    assert all(any(n is x or n == x for x in _all(m)) for n in got)  # the node objects as in the map
+    assert all(n in _all(m) for n in got)  # the node objects as in the map, with their file
     assert {n.get("sig") for n in got} == {"(x: int) -> int", "() -> None", "(self, n: int) -> int"}
 
 
@@ -164,3 +165,17 @@ def test_search_and_get_match_module_and_return_line_ranges(repo, capsys):
     assert searched == got
     # name search is unchanged when the regex is not a module name
     assert sorted(n["name"] for n in _map(capsys, repo, "--search", "^(to_|help)")) == ["helper", "to_obj"]
+
+
+def test_get_carries_file_and_lines(repo, capsys):
+    """Card 1409: each lookup result says where to open it: its file as `path`
+    (a nested node takes its nearest ancestor's) and its line range."""
+    got = _map(capsys, repo, "--get", "run")
+    where = sorted((n["path"], n["line_begin"], n["line_end"], n["kind"]) for n in got)
+    assert where == [("pkg/a.py", 1, 2, "function"), ("pkg/b.py", 1, 2, "function"),
+                     ("pkg/b.py", 6, 7, "method")]
+    for n in _map(capsys, repo, "--search", "^help") + _map(capsys, repo, "--list", "method"):
+        assert n["path"] and n["line_begin"]
+    m = _map(capsys, repo)
+    assert not any("path" in c for t in m["trees"] for n in t["nodes"]
+                   for c in n.get("children") or ())   # the map itself does not grow

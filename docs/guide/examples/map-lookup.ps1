@@ -5,7 +5,8 @@
 #        pwsh map-lookup.ps1 search REGEX map.json
 #        pwsh map-lookup.ps1 get NAME map.json
 #
-# Prints a JSON list of the map's node objects, the same list as
+# Prints a JSON list of the map's node objects, each with its file as
+# path when it has none, the same list as
 # `rco map --list`, `--search` or `--get`. Nodes are walked depth first
 # over trees[].nodes[], then parts[].nodes[], and their children. get is always a list: names
 # collide. Without the script: $map = Get-Content map.json -Raw | ConvertFrom-Json
@@ -45,4 +46,10 @@ $found = switch ($op) {
     'search' { $pairs | Where-Object { $_.node.name -cmatch $key -or ($_.node.module -and $_.node.module -cmatch $key) } }
     'get' { $pairs | Where-Object { $_.node.name -ceq $key -or ($_.node.module -and $_.node.module -ceq $key) } }
 }
-ConvertTo-Json -InputObject @($found | ForEach-Object { $_.node }) -depth 100 -compress
+# each node with its file as path when it has none (card 1409); a copy, so the map is unchanged
+$out = @($found | ForEach-Object {
+    $n = $_.node
+    if (($n.psobject.properties['path'] -and $n.path) -or $_.where -eq '') { $n }
+    else { $c = $n.psobject.Copy(); $c | Add-Member -NotePropertyName path -NotePropertyValue $_.where -Force; $c }
+})
+ConvertTo-Json -InputObject $out -depth 100 -compress
