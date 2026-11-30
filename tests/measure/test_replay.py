@@ -135,7 +135,7 @@ def test_estimate_label_without_tiktoken(tmp_path, capsys, monkeypatch):
     o = _run_json(repo, capsys)
     assert o["tokenizer_is_estimate"] is True and o["tokenizer"] == "chars/4 (estimate)"
     assert any("chars/4 (estimate)" in a and INSTALL_HINT in a for a in o["assumptions"])
-    assert cli.main(["replay", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["replay", "--repo", str(repo), "--format", "markdown"]) == Exit.OK
     assert "chars/4 estimate" in capsys.readouterr().out
 
 
@@ -205,7 +205,7 @@ def test_cli_subprocess_runs_from_a_clone(tmp_path):
     import os
     from pathlib import Path
     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")}
-    p = subprocess.run([sys.executable, "-m", "rco", "replay", "--repo", str(repo)],
+    p = subprocess.run([sys.executable, "-m", "rco", "replay", "--repo", str(repo), "--format", "markdown"],
                        capture_output=True, env=env)
     assert p.returncode == 0, p.stderr
     assert b"# rco replay" in p.stdout and HEADING_METHOD.encode() in p.stdout

@@ -310,13 +310,13 @@ class _Interp:
         if "add_shared" in methods:
             self.call_fn(_Fn(methods["add_shared"], self.module), [U, parser], {})
         elif shared is True:
-            fmt = fields.get("default_format", "markdown")
-            self._default_shared(parser, fmt if isinstance(fmt, str) else "markdown")
+            fmt = fields.get("default_format", "json")
+            self._default_shared(parser, fmt if isinstance(fmt, str) else "json")
 
-    def _default_shared(self, p: _P, fmt: str = "markdown") -> None:
+    def _default_shared(self, p: _P, fmt: str = "json") -> None:
         """The flags Command.add_shared adds; kept in lockstep by tests/lang/python/test_cli.py.
 
-        fmt is the class's default_format (rco map sets json, card 1388)."""
+        fmt is the class's default_format (json for every command, card 1394)."""
         c = self.cmd(p.path)
         c.flags.append(Node(Kind.FLAG, "--repo", sig="",
                             doc="git repository (default: .)", attrs=(("default", "'.'"),)))

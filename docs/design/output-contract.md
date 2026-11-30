@@ -1,6 +1,6 @@
 # Output contract
 
-Output goes to stdout by default, or to `--out FILE`. `--format markdown` (default) or `--format json`.
+Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco affected --list` prints one test path per line whatever `--format` says, and `rco metrics check` prints no report. Exit codes do not depend on the format.
 
 Exit codes, so agents can script the commands:
 

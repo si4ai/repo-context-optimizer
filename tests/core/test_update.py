@@ -83,8 +83,8 @@ def test_cli_update_uses_repo_store(hist, capsys):
     assert cli.main(["update", "--repo", str(repo), "--format", "json"]) == Exit.OK
     out = json.loads(capsys.readouterr().out)
     assert out["schema"] == "rco.update/1" and out["swapped"] and out["new"] == shas[-1]
-    assert cli.main(["update", shas[1], "--repo", str(repo)]) == Exit.OK  # refused: exit 0
-    assert "not moved" in capsys.readouterr().out
+    assert cli.main(["update", shas[1], "--repo", str(repo), "--format", "markdown"]) == Exit.OK
+    assert "not moved" in capsys.readouterr().out  # refused: exit 0
     assert fixture.git(repo, "status", "--porcelain", "--untracked-files=all") == ""
 
 
