@@ -95,6 +95,12 @@
   `map-lookup.ps1` and `map-lookup.sh` (jq) in docs/guide/examples do the
   same three on the JSON with no rco code. The agent block says the map is
   JSON to look up, not text to grep (card 1391)
+- `rco map --for` holds `parts`, one per `--for` file: its nodes (never the
+  body) and, against a base (HEAD for a working-tree map, the parent in
+  replay), which nodes `changed` or were `removed`. The skip note keeps the
+  parts and now says to look them up. `--list`, `--search`, `--get` and the
+  map-lookup scripts walk `parts` too. The agent block says not to read a
+  source file top to bottom (card 1390)
 
 ### fixed
 

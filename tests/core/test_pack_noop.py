@@ -38,7 +38,11 @@ def test_no_in_repo_imports_prints_short_noop_pack(tmp_path, capsys):
     assert p.forest == () and p.trees == ()
     assert "nothing to add for these files" in text
     assert "## Forest" not in text
-    assert text.count("\n") == 1 and estimate_tokens(text) < 40  # one short line
+    head = text.split("\n## Own files")[0]
+    assert head.strip().count("\n") == 0 and estimate_tokens(head) < 40  # one short line
+    # card 1390: the --for file is not omitted: its parts follow the note
+    (part,) = p.parts
+    assert part.path == "app/solo.py" and part.nodes and "## Own files" in text
     assert cli.main(["map", "--repo", str(repo), "--for", "app/solo.py"]) == Exit.OK
     assert "nothing to add for these files" in capsys.readouterr().out
 

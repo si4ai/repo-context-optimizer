@@ -48,8 +48,9 @@ def test_numbers_are_exact(tmp_path):
     rep = replay(repo, 10, 50, metrics.estimate).to_obj()
     assert [x["sha"] for x in rep["commits"]] == [d, b]  # C is docs only; A is the root
     assert rep["skipped"] == 1 and rep["head"] == d
-    pack_b = metrics.estimate(pack_text_at(repo, b, ["pkg/core.py"]))
-    pack_d = metrics.estimate(pack_text_at(repo, d, ["app.py"]))
+    # replay maps each commit against its parent (card 1390: parts say what changed)
+    pack_b = metrics.estimate(pack_text_at(repo, b, ["pkg/core.py"], base=a))
+    pack_d = metrics.estimate(pack_text_at(repo, d, ["app.py"], base=c))
     assert "nothing to add" not in pack_text_at(repo, d, ["app.py"])
     want_d = {"sha": d, "changed": 1,
               "without": {"files": 2, "tokens": _est(APP_D) + _est(CORE_B),  # app.py + pkg/core.py

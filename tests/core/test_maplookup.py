@@ -131,3 +131,22 @@ def test_powershell_script_matches_the_flags(repo, capsys, tmp_path):
         name, *rest = op
         return [PWSH, "-NoLogo", "-NoProfile", "-File", str(script), name, *(rest or [""]), str(f)], None
     _script_runs(argv, repo, capsys, tmp_path)
+
+
+def test_scripts_walk_the_for_files_parts(repo, capsys, tmp_path):
+    """Card 1390: with --for, the --for file's own nodes are in parts[], and every lookup walks them."""
+    full = tmp_path / "for.json"
+    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/a.py", "--out", str(full)]) == Exit.OK
+    capsys.readouterr()
+    want = _map(capsys, repo, "--for", "pkg/a.py", "--get", "helper")
+    assert [n["name"] for n in want] == ["helper"]
+    runs = [[sys.executable, str(EXAMPLES / "map-lookup.py"), "get", "helper"]]
+    if shutil.which("jq"):
+        runs.append(["sh", str(EXAMPLES / "map-lookup.sh"), "get", "helper"])
+    for argv in runs:
+        proc = subprocess.run(argv, input=full.read_text(), capture_output=True, text=True, check=True)
+        assert json.loads(proc.stdout) == want, argv[1]
+    if PWSH:
+        proc = subprocess.run([PWSH, "-NoLogo", "-NoProfile", "-File", str(EXAMPLES / "map-lookup.ps1"),
+                               "get", "helper", str(full)], capture_output=True, text=True, check=True)
+        assert json.loads(proc.stdout) == want
