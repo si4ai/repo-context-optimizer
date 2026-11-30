@@ -441,7 +441,9 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 if c != t and c not in head_src:
                     continue
                 m = conftest_mods.setdefault(c, parse(head_src[c], roots))
-                if m is not None and any(u.binds & tainted and (u.fixture or "pytestmark" in u.binds)
+                # the unit's own reach, not its name: every conftest has a pytest_configure
+                if m is not None and any((u.fixture or "pytestmark" in u.binds)
+                                         and (u.uses & tainted or u.requests & tainted & fx)
                                          for u in m.units.values()):
                     reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
                     break
