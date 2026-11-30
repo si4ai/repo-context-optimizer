@@ -14,5 +14,5 @@ def test_map_event_fields(repo):
     root, _, head = repo
     p = pack.pack(root, head, None, None)
     got = pack.event_fields(p)
-    assert got == {"pack_tokens": p.used, "pack_skipped": False}
+    assert got == {"map_tokens": p.used, "map_skipped": False}
     common.take_event()

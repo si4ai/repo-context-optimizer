@@ -16,7 +16,7 @@ Exit codes, so agents can script the commands:
 Once `.rco/` exists in the checkout (the first `rco update` creates it), every
 rco run appends one JSON line to `.rco/events.jsonl`. Without `.rco/`, nothing
 is written in the tree, so read-only commands in a fresh clone still leave it
-untouched. A `rco map` run still prints `pack_tokens` and `pack_skipped` as
+untouched. A `rco map` run still prints `map_tokens` and `map_skipped` as
 one note on stderr. `--help` and
 `--version` are not runs and write no line.
 
@@ -32,8 +32,8 @@ one note on stderr. `--help` and
 | `ms` | int | duration in milliseconds |
 | `for` | list or null | `rco map` only: the `--for` paths as repo paths (cut to fit the line) |
 | `for_cut` | int | only when the `--for` list was cut: how many paths were dropped |
-| `pack_tokens` | int | `rco map` only: estimated tokens of the map JSON (its `used`) |
-| `pack_skipped` | bool | `rco map` only: true when the map was a nothing-to-add skip |
+| `map_tokens` | int | `rco map` only: estimated tokens of the map JSON (its `used`) |
+| `map_skipped` | bool | `rco map` only: true when the map was a nothing-to-add skip |
 
 Each line is one `O_APPEND` write of at most 4096 bytes, so concurrent runs on
 a local disk never tear or mix lines; no lock is taken. On a network

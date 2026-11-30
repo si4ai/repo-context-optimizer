@@ -116,7 +116,7 @@ def log_for_paths(top: Path, for_paths: Sequence[str] | None) -> list[str] | Non
 
 def line_for(cmd: str | None, exit_code: int, t0: float, start_wall: float,
              store: str | None, head: str | None, for_paths: Sequence[str] | None,
-             top: Path | None = None, pack: Mapping[str, object] | None = None) -> bytes:
+             top: Path | None = None, fields: Mapping[str, object] | None = None) -> bytes:
     paths = log_for_paths(top, for_paths) if top is not None else (
         None if for_paths is None else [str(p) for p in for_paths]
     )
@@ -131,24 +131,24 @@ def line_for(cmd: str | None, exit_code: int, t0: float, start_wall: float,
         "ms": max(0, int((time.monotonic() - t0) * 1000)),
         "for": paths,
     }
-    if pack:
-        obj.update(pack)
+    if fields:
+        obj.update(fields)
     return _fit(obj)
 
 
-def _pack_note(pack: Mapping[str, object]) -> str:
+def _map_note(fields: Mapping[str, object]) -> str:
     """One stderr summary of map fields when no events file is written."""
-    skipped = pack.get("pack_skipped")
-    return (f"map tokens={pack.get('pack_tokens')} "
+    skipped = fields.get("map_skipped")
+    return (f"map tokens={fields.get('map_tokens')} "
             f"skipped={'true' if skipped else 'false'}")
 
 
 def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: float | None = None,
            for_paths: Sequence[str] | None = None,
-           pack: Mapping[str, object] | None = None) -> None:
+           fields: Mapping[str, object] | None = None) -> None:
     """One line for this run when .rco/ exists; never raises, never changes the exit.
 
-    Pack fields (card 1351) are included when provided. If `.rco/` is missing,
+    Map fields (card 1351) are included when provided. If `.rco/` is missing,
     a map run still prints those fields as one stderr note and does not
     create `.rco/` or write inside the work tree.
     """
@@ -158,17 +158,17 @@ def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: f
         try:
             top = worktree_top(Path(repo))
         except UsageError:
-            if pack:
-                note(_pack_note(pack))
+            if fields:
+                note(_map_note(fields))
             return  # not a git repository: nothing to log against
         if not (top / ".rco").is_dir():
-            if pack:
-                note(_pack_note(pack))
+            if fields:
+                note(_map_note(fields))
             return  # read-only promise: never create .rco/
         if start_wall is None:
             start_wall = time.time() - (time.monotonic() - t0)
         data = line_for(cmd, exit_code, t0, start_wall, _store_pointer(top), _head(top),
-                        for_paths, top, pack)
+                        for_paths, top, fields)
         fd = os.open(top / EVENTS_RELPATH, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
         try:
             n = os.write(fd, data)

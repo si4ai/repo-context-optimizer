@@ -1,7 +1,7 @@
 """card 1359: without-rco counts importers of a changed public signature."""
 from rco.core import fixture
 from rco.measure import metrics
-from rco.measure.meter import (call_site_in_pack, call_sites, changed_names, interface_changed,
+from rco.measure.meter import (call_site_in_map, call_sites, changed_names, interface_changed,
                                merge_graphs, public_contract, read_set)
 
 
@@ -101,15 +101,15 @@ def test_call_sites_and_pack_coverage():
     assert call_sites(text, ["add", "run", "missing"]) == ("add", "run")
     # card 1388: read from the map JSON object, not matched in text
     m = {"calls": [{"path": "pkg/use.py", "line": 3, "name": "add", "text": "add(1)"}]}
-    assert call_site_in_pack(m, "pkg/use.py", "add")
-    assert not call_site_in_pack({"calls": [{"path": "pkg/x.py", "name": "add"}]},
+    assert call_site_in_map(m, "pkg/use.py", "add")
+    assert not call_site_in_map({"calls": [{"path": "pkg/x.py", "name": "add"}]},
                                  "pkg/use.py", "add")
-    assert not call_site_in_pack({"calls": [{"path": "pkg/use.py", "name": "sub"}]},
+    assert not call_site_in_map({"calls": [{"path": "pkg/use.py", "name": "sub"}]},
                                  "pkg/use.py", "add")
     tree = {"trees": [{"nodes": [{"kind": "pymodule", "name": "pkg.use", "path": "pkg/use.py",
                                   "children": [{"kind": "function", "name": "add"}]}]}]}
-    assert not call_site_in_pack(tree, "pkg/use.py", "add")  # children carry no path
-    assert not call_site_in_pack(None, "pkg/use.py", "add")
+    assert not call_site_in_map(tree, "pkg/use.py", "add")  # children carry no path
+    assert not call_site_in_map(None, "pkg/use.py", "add")
     names = changed_names("pkg/lib.py", LIB_V1.encode(), LIB_SIG.encode())
     assert "add" in names
 
@@ -126,7 +126,7 @@ def test_measure_counts_a_signature_change(tmp_path):
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
     name, count = metrics.counter()
     from rco.core.pack import map_json, pack
-    pack_text = map_json(pack(repo, head, ["pkg/lib.py"], as_if_head=True, base=parent)).decode()
-    doc = metrics.write_metrics(repo, parent, head, 1, pack_text, count, name)
+    map_text = map_json(pack(repo, head, ["pkg/lib.py"], as_if_head=True, base=parent)).decode()
+    doc = metrics.write_metrics(repo, parent, head, 1, map_text, count, name)
     assert doc["without_rco"]["importer_files"] == 1
     assert doc["without_rco"]["tokens"] > 0

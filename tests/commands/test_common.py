@@ -25,8 +25,8 @@ def test_warn_unmatched_for_names_only_the_missed_paths(repo, capsys):
 
 
 def test_an_event_is_taken_once():
-    common.set_event({"pack_tokens": 1})
-    assert common.take_event() == {"pack_tokens": 1}
+    common.set_event({"map_tokens": 1})
+    assert common.take_event() == {"map_tokens": 1}
     assert common.take_event() is None
 
 
