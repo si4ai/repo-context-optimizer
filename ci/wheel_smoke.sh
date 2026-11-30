@@ -44,12 +44,10 @@ if "$rco" map --help > /dev/null 2>&1; then
   expect 0 "$rco" map --for pkg/core.py
   expect 2 "$rco" pack
 fi
-# rco replay, once the wheel has it: two commits, the second changes code
-if "$rco" replay --help > /dev/null 2>&1; then
-  expect 0 "$rco" replay --format markdown
-  grep -q '(method and limits)' out.txt
-  expect 0 "$rco" replay
-  grep -q '"schema":"rco.replay/1"' out.txt
+# rco baseline, once the wheel has it: two commits, the second changes code
+if "$rco" baseline --help > /dev/null 2>&1; then
+  expect 0 "$rco" baseline
+  grep -q '"schema":"rco.baseline/1"' out.txt
 fi
 # Phase 4 commands, once the wheel has them; the pin lives outside the repo
 if "$rco" drift --help > /dev/null 2>&1; then

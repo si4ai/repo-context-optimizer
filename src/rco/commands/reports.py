@@ -3,7 +3,7 @@
 Each command is a Command or ReportCommand (rco.commands.common) with its
 own flags and a short run or report; the work is in rco.core, rco.ci,
 rco.measure or rco.init. A command with logic of its own has its own file
-(map, check, tree, update, metrics_measure).
+(map, check, tree, update).
 """
 from __future__ import annotations
 
@@ -112,24 +112,31 @@ class Live(ReportCommand):
         return live.live(build.build_map(repo, sha), args.schema, args.openapi, args.help_texts)
 
 
-class ReplayCmd(ReportCommand):
-    name = "replay"
-    help = "estimate rco's saving on this repo's last code commits"
+class BaselineCmd(ReportCommand):
+    name = "baseline"
+    help = "per-commit token estimate of outlined changed parts, or --grep for grep+ctags"
 
     def add_arguments(self, rp: argparse.ArgumentParser) -> None:
         rp.add_argument("--last", type=int, default=None,
-                        help="code commits to replay (default: 10, or all with --since)")
+                        help="code commits to estimate (default: 10, or all with --since or --pr)")
         rp.add_argument("--since", default=None, metavar="DATE",
                         help="only commits since DATE (YYYY-MM-DD means midnight local time)")
         rp.add_argument("--max-files", type=int, default=50,
                         help="skip commits that change more code files than this (default: 50)")
+        rp.add_argument("--grep", action="store_true",
+                        help="grep+ctags estimate on the same files, same JSON shape")
+        rp.add_argument("--pr", type=int, default=None, metavar="N",
+                        help="commits of pull request N (its base..head), same JSON")
 
     def report(self, args: argparse.Namespace):
-        from rco.measure import metrics, replay
+        from rco.measure import baseline, metrics
         name, count = metrics.counter()
-        last = args.last if args.last is not None or args.since else 10
-        return replay.replay(repo_of(args), last, args.max_files, count, name,
-                             since=args.since)
+        last = args.last
+        if last is None and not args.since and args.pr is None:
+            last = 10
+        method = baseline.METHOD_GREP if args.grep else baseline.METHOD_RCO
+        return baseline.baseline(repo_of(args), last, args.max_files, count, name,
+                                 since=args.since, method=method, pr=args.pr)
 
 
 class MergeCheckCmd(ReportCommand):
@@ -204,21 +211,6 @@ class Drift(ReportCommand):
         return pin.drift(repo, files, sha)
 
 
-class Summary(Command):
-    name = "metrics summary"
-    help = "roll up many rco-metrics.json files"
-
-    def add_arguments(self, sm: argparse.ArgumentParser) -> None:
-        sm.add_argument("paths", nargs="+", metavar="PATH",
-                        help="rco-metrics.json file or a directory of them")
-        sm.add_argument("--json", action="store_true", help="same as --format json")
-
-    def run(self, args: argparse.Namespace) -> Exit:
-        from rco.measure import metrics
-        fmt = "json" if args.json else args.format
-        return emit(metrics.summarize(list(map(Path, args.paths))), fmt, args.out)
-
-
 class BypassCmd(Command):
     name = "metrics bypass"
     help = "code commits with no rco map run before them"
@@ -261,11 +253,10 @@ DIFF = Diff().spec()
 AFFECTED = Affected().spec()
 INIT = InitCmd().spec()
 LIVE = Live().spec()
-REPLAY = ReplayCmd().spec()
+BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
 PIN = Pin().spec()
 DRIFT = Drift().spec()
-SUMMARY = Summary().spec()
 BYPASS = BypassCmd().spec()
 CHECK_FILE = CheckFile().spec()

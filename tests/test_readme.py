@@ -25,8 +25,8 @@ def test_readme_is_under_the_line_cap():
 
 
 # Docs wait for card 1393: README still names triage/notice/plan; the CLI has merge-check.
-_DOCS_OLD = frozenset({"triage", "notice", "plan"})
-_DOCS_NEW = frozenset({"merge-check"})
+_DOCS_OLD = frozenset({"triage", "notice", "plan", "replay"})
+_DOCS_NEW = frozenset({"merge-check", "baseline"})
 
 
 def test_every_rco_command_the_readme_names_exists(capsys):

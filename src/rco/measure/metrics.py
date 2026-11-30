@@ -162,9 +162,54 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
 
 
 def check(doc: object) -> list[str]:
-    """A list of missing or wrong-typed fields; empty when the file is usable."""
+    """A list of missing or wrong-typed fields; empty when the file is usable.
+
+    `metrics check` accepts only `rco.baseline/1` (card 1396). There is no
+    schema-1 compatibility path.
+    """
     if not isinstance(doc, dict):
         return ["not a JSON object"]
+    if doc.get("schema") != "rco.baseline/1":
+        if "schema" not in doc:
+            return ["missing schema"]
+        return [f"schema {doc.get('schema')!r} != 'rco.baseline/1'"]
+    return _check_baseline(doc)
+
+
+def _check_baseline(doc: dict) -> list[str]:
+    need = ("schema", "rco_version", "method", "tokenizer", "commits", "summary")
+    bad = [f"missing {k}" for k in need if k not in doc]
+    commits = doc.get("commits")
+    if not isinstance(commits, list):
+        if "commits" in doc:
+            bad.append("commits not a list")
+    else:
+        for i, c in enumerate(commits):
+            if not isinstance(c, dict):
+                bad.append(f"commits[{i}] not an object")
+                continue
+            if not isinstance(c.get("sha"), str) or not c.get("sha"):
+                bad.append(f"commits[{i}].sha not a sha")
+            if not isinstance(c.get("tokens"), int):
+                bad.append(f"commits[{i}].tokens not an int")
+            if not isinstance(c.get("files"), int):
+                bad.append(f"commits[{i}].files not an int")
+    summary = doc.get("summary")
+    if not isinstance(summary, dict):
+        if "summary" in doc:
+            bad.append("summary not an object")
+    else:
+        if not isinstance(summary.get("n"), int):
+            bad.append("summary.n not an int")
+        if not isinstance(summary.get("median_tokens"), (int, float)):
+            bad.append("summary.median_tokens not a number")
+    if doc.get("method") not in ("rco", "grep") and "method" in doc:
+        bad.append(f"method {doc.get('method')!r} is not rco or grep")
+    return bad
+
+
+def _check_schema1(doc: dict) -> list[str]:
+    """Fields of a schema-1 metrics document (used by summarize, not `metrics check`)."""
     bad = [f"missing {k}" for k in FIELDS if k not in doc]
     for side in ("without_rco", "with_rco"):
         s = doc.get(side)
@@ -190,7 +235,7 @@ def load_file(path: Path) -> dict:
         doc = json.loads(text)
     except ValueError as e:
         raise UsageError(f"unreadable metrics {path}: not JSON: {e}") from None
-    bad = check(doc)
+    bad = _check_schema1(doc)
     if bad:
         raise UsageError(f"unreadable metrics {path}: {bad[0]}")
     return doc

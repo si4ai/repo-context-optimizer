@@ -1,11 +1,12 @@
 """rco metrics: one-PR measure, check, and a roll-up over many files."""
 import json
+import pytest
 from pathlib import Path
 
 from rco import cli
 from rco.core import fixture
 from rco.measure import metrics
-from rco.core.output import Exit
+from rco.core.output import Exit, UsageError
 
 
 def _doc(pr, ratio, without_bytes=1000, with_bytes=200, without_tok=None, with_tok=None,
@@ -81,8 +82,7 @@ def test_summary_mean_median_totals_and_best_worst(tmp_path, capsys):
         _write(tmp_path / "c" / "rco-metrics.json",
                _doc(501, 0.40, without_bytes=400, with_bytes=300, head="h3" + "0" * 38)),
     ]
-    assert cli.main(["metrics", "summary", str(tmp_path), "--format", "markdown"]) == Exit.OK
-    out = capsys.readouterr().out
+    out = metrics.summarize([tmp_path]).to_markdown()
     assert "- count: 3\n" in out
     assert "- mean ratio: 0.2333\n" in out
     assert "- median ratio: 0.2000\n" in out
@@ -92,10 +92,8 @@ def test_summary_mean_median_totals_and_best_worst(tmp_path, capsys):
     assert "- best: PR 498 (ratio 0.1000)\n" in out
     assert "- worst: PR 501 (ratio 0.4000)\n" in out
 
-    assert cli.main(["metrics", "summary", str(tmp_path), "--json"]) == Exit.OK
-    js = json.loads(capsys.readouterr().out)
-    assert cli.main(["metrics", "summary", str(tmp_path), "--format", "json"]) == Exit.OK
-    js2 = json.loads(capsys.readouterr().out)
+    js = metrics.summarize([tmp_path]).to_obj()
+    js2 = metrics.summarize([tmp_path]).to_obj()
     assert js == js2
     assert js["schema"] == "rco.metrics.summary/1"
     assert js["count"] == 3
@@ -108,15 +106,13 @@ def test_summary_mean_median_totals_and_best_worst(tmp_path, capsys):
     assert js["skipped"] == 0
 
     # explicit files work the same as a directory
-    assert cli.main(["metrics", "summary", *[str(f) for f in files], "--json"]) == Exit.OK
-    assert json.loads(capsys.readouterr().out)["count"] == 3
+    assert metrics.summarize(files).to_obj()["count"] == 3
 
 
 def test_summary_even_count_median_is_the_mid_average(tmp_path, capsys):
     _write(tmp_path / "a" / "rco-metrics.json", _doc(1, 0.10, head="1" * 40))
     _write(tmp_path / "b" / "rco-metrics.json", _doc(2, 0.20, head="2" * 40))
-    assert cli.main(["metrics", "summary", str(tmp_path), "--json"]) == Exit.OK
-    js = json.loads(capsys.readouterr().out)
+    js = metrics.summarize([tmp_path]).to_obj()
     assert js["median_ratio"] == 0.15
     assert js["mean_ratio"] == 0.15
 
@@ -131,9 +127,8 @@ def test_summary_skips_bad_dir_files_dedupes_and_excludes_null_ratios(tmp_path, 
     _write(tmp_path / "empty" / "rco-metrics.json",
            _doc(11, None, without_bytes=50, with_bytes=10, without_tok=0, with_tok=0,
                 head="y" * 40))
-    assert cli.main(["metrics", "summary", str(tmp_path), "--json"]) == Exit.OK
+    js = metrics.summarize([tmp_path]).to_obj()
     err = capsys.readouterr()
-    js = json.loads(err.out)
     assert js["count"] == 2
     assert js["mean_ratio"] == 0.25
     assert js["median_ratio"] == 0.25
@@ -147,27 +142,30 @@ def test_summary_skips_bad_dir_files_dedupes_and_excludes_null_ratios(tmp_path, 
 def test_summary_explicit_bad_file_is_usage(tmp_path, capsys):
     p = tmp_path / "rco-metrics.json"
     p.write_text("{}\n")
-    assert cli.main(["metrics", "summary", str(p)]) == Exit.USAGE
-    assert "unreadable metrics" in capsys.readouterr().err
+    with pytest.raises(UsageError, match="unreadable metrics"):
+        metrics.summarize([p])
 
 
 def test_summary_empty_dir_is_usage(tmp_path, capsys):
-    assert cli.main(["metrics", "summary", str(tmp_path)]) == Exit.USAGE
-    assert "no usable rco-metrics.json" in capsys.readouterr().err
+    with pytest.raises(UsageError, match="no usable rco-metrics.json"):
+        metrics.summarize([tmp_path])
 
 
-def test_check_and_schema_1_round_trip(tmp_path, capsys):
+def test_check_accepts_baseline_json_only(tmp_path, capsys):
+    # a schema-1 file is no longer accepted (card 1396: no compatibility path)
     p = _write(tmp_path / "rco-metrics.json", _doc(498, 0.1486))
-    assert metrics.check(json.loads(p.read_text())) == []
-    assert cli.main(["metrics", "check", str(p)]) == Exit.OK
+    assert metrics.check(json.loads(p.read_text()))
+    assert cli.main(["metrics", "check", str(p)]) == Exit.FINDINGS
+    capsys.readouterr()
     assert cli.main(["metrics", "check", str(tmp_path / "missing.json")]) == Exit.FINDINGS
+    capsys.readouterr()
     p.write_text('{"schema": 2}\n')
     assert cli.main(["metrics", "check", str(p)]) == Exit.FINDINGS
     err = capsys.readouterr().err
-    assert "missing" in err or "schema" in err
+    assert "schema" in err
 
 
-def test_measure_cli_writes_schema_1(tmp_path, capsys):
+def test_baseline_pr_writes_baseline_json_that_check_accepts(tmp_path, capsys, monkeypatch):
     repo, base = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/a.py": "X = 1\n" + ("# pad\n" * 20),
@@ -177,34 +175,20 @@ def test_measure_cli_writes_schema_1(tmp_path, capsys):
         "pkg/b.py": "from pkg.a import X\n\n\ndef run() -> int:\n    return X + 1\n",
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "map.json"
-    assert cli.main(["map", head, "--repo", str(repo), "--for", "pkg/b.py",
-                     "--out", str(pack)]) == Exit.OK
-    capsys.readouterr()
+    monkeypatch.setenv("PR_NUMBER", "498")
+    monkeypatch.setenv("PR_BASE", base)
+    monkeypatch.setenv("PR_HEAD", head)
     out = tmp_path / "rco-metrics.json"
-    assert cli.main([
-        "metrics", "measure", "--repo", str(repo), "--base", base, "--head", head,
-        "--pr", "498", "--map", str(pack), "--out", str(out), "--format", "json",
-    ]) == Exit.OK
+    assert cli.main(["baseline", "--repo", str(repo), "--pr", "498",
+                     "--out", str(out)]) == Exit.OK
     capsys.readouterr()
     doc = json.loads(out.read_text())
     assert metrics.check(doc) == []
-    assert doc["schema"] == 1
+    assert doc["schema"] == "rco.baseline/1"
     assert doc["pr"] == 498
     assert doc["base_sha"] == base
     assert doc["head_sha"] == head
-    assert doc["changed_files"] >= 1
-    # b.py imports a.py, so without-rco includes the hop
-    assert doc["without_rco"]["files"] >= 2
-    pack_bytes = pack.read_bytes().__len__()
-    assert isinstance(doc["with_rco"]["pack_skipped"], bool)
-    if doc["with_rco"]["pack_skipped"]:
-        assert doc["with_rco"]["tokens"] == doc["without_rco"]["tokens"]
-        assert doc["ratio_tokens"] == 1.0
-    else:
-        assert doc["with_rco"]["bytes"] >= pack_bytes  # pack plus the changed file
-        assert doc["with_rco"]["tokens"] >= doc["with_rco"]["pack_tokens"]
-    assert doc["ratio_tokens"] is not None
+    assert doc["commits"] and all("sha" in c and "tokens" in c for c in doc["commits"])
 
 
 def test_measure_skipped_pack_is_a_tie():
@@ -221,9 +205,9 @@ def test_measure_skipped_pack_is_a_tie():
     assert got["ratio_tokens"] == 1.0
 
 
-def test_measure_and_replay_agree_on_a_fixture_commit(tmp_path):
-    """Card 1351: both meters use with = pack plus changed files."""
-    from rco.measure import replay as replay_mod
+def test_measure_counts_pack_plus_changed_files(tmp_path):
+    """Card 1351: measure uses with = pack plus changed files."""
+    from rco.core.pack import map_json, pack
     repo, _base = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/a.py": "X = 1\n" + ("# pad\n" * 20),
@@ -234,20 +218,27 @@ def test_measure_and_replay_agree_on_a_fixture_commit(tmp_path):
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    # replay maps the commit against its parent (cards 1360, 1390), so measure gets that map
-    pack_text = replay_mod.pack_text_at(repo, head, ["pkg/b.py"], base=parent)
+    pack_text = map_json(pack(repo, head, ["pkg/b.py"], as_if_head=True, base=parent)).decode()
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack_text, count, name)
-    recs = replay_mod.replay(repo, last=1, max_files=200,
-                             count=count, tokenizer=name)
-    one = recs.to_obj()["commits"][0]
-    assert one["sha"] == head
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["with_rco"]["tokens"] == one["with"]["tokens"]
-    assert doc["with_rco"]["pack_skipped"] == one["with"]["pack_skipped"]
+    assert doc["without_rco"]["files"] >= 2  # b.py plus the import hop
+    assert "pack_budget" not in doc
 
 
 def test_measure_has_no_budget_fields():
     # card 1388: no pack_budget, pack_overrun or pack_used
     from rco.measure import metrics as m
     assert not hasattr(m, "pack_footer") and not hasattr(m, "announce_pack_budget")
+
+
+def test_read_map(tmp_path):
+    assert metrics.read_map(None) == ""
+    (tmp_path / "m.json").write_text('{"notes": []}', encoding="utf-8")
+    assert metrics.read_map(str(tmp_path / "m.json")) == '{"notes": []}'
+    (tmp_path / "empty.json").write_text("", encoding="utf-8")
+    assert metrics.read_map(str(tmp_path / "empty.json")) == ""
+    with pytest.raises(UsageError):
+        metrics.read_map(str(tmp_path / "missing.json"))
+    (tmp_path / "p.md").write_text("# rco pack\n", encoding="utf-8")
+    with pytest.raises(UsageError):  # card 1388: markdown is not read back
+        metrics.read_map(str(tmp_path / "p.md"))

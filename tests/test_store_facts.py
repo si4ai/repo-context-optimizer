@@ -225,7 +225,7 @@ def test_an_unusable_cache_runs_without_it(tmp_path, monkeypatch, capsys, case):
     got = _pack_out(capsys, repo, sha)
     assert got.out == want_pack
     assert "facts cache" in got.err and "internal error" not in got.err
-    for cmd in (["tree", sha], ["replay", "--last", "1"]):
+    for cmd in (["tree", sha], ["baseline", "--last", "1"]):
         from rco import cli
         assert cli.main([*cmd, "--repo", str(repo)]) in (0, 2)
         assert "internal error" not in capsys.readouterr().err
