@@ -1110,3 +1110,4 @@ reason
 spin  # the SPIN model checker (verify/spin)
 append
 unlisted
+selected

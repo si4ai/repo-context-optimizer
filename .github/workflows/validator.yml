@@ -77,6 +77,24 @@ jobs:
           python3 verify/validator/readme_ledger.py --ref HEAD --out "$RUNNER_TEMP/validator" --red-on FAIL \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # Full pytest suite, once per fold, as part of Validator's Pass.
+  # Card pull requests use the path-selected pytest job and rco tests.
+  pytest_full:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest==9.2.0
+      - name: Run the full pytest suite
+        run: pytest
+
   # check 3: does the change's own hidden-code config hide findings? The
   # self-test and the base vs head compare run only when a watched
   # config file (or this check) changed. base vs head runs on pull

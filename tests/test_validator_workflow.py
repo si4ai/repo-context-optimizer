@@ -34,3 +34,9 @@ def test_config_tamper_is_path_selected():
     text = WF.read_text(encoding="utf-8")
     assert "needs.select.outputs.config_tamper == 'true'" in text
     assert "python ci/test_select.py --from-env" in text
+
+
+def test_full_pytest_is_fold_or_dispatch_only():
+    text = WF.read_text(encoding="utf-8")
+    assert "pytest_full:" in text
+    assert FOLD_IF in text

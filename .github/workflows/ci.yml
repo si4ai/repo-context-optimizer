@@ -52,8 +52,16 @@ jobs:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest==9.2.0
-      - name: Run pytest
-        run: pytest
+      - name: Run the tests rco tests selects
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: python ci/run_selected_tests.py --from-env
 
   # Build the sdist and wheel and run the installed wheel, so a v* tag
   # (release.yml) does not find a packaging break first.
