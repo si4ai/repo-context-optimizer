@@ -127,6 +127,12 @@
   are cut before imported signatures, and a tight budget cuts the last
   descendant of a tree node rather than the whole node, so the closest
   signatures still fit (card 1384)
+- `rco merge-check --onto` decides text conflicts with `git merge-tree
+  --write-tree`: a file both sides changed in different places no longer
+  fails the check, each branch lists the `conflicts` git reports, and the
+  output carries conflicted files and uses only, with a count in place of
+  the contract change lists (#148 onto release: 557 bytes, was 106,748)
+  (card 1407)
 - `rco pack --for` follows same-folder imports: an absolute import of a
   sibling file (a script-style `import helper` beside the importer, or
   `import sibling` inside a package) is outlined the same way a dotted

@@ -44,7 +44,7 @@ def test_triage_clean_and_brief(tmp_path):
     assert [c.key for c in by["uses"].changes] == ["function:pkg/core.py:run"]
     assert rep.exit_code() is Exit.FINDINGS
     md = rep.to_markdown()
-    assert "clean: no changed file, no changed contract used" in md
+    assert "clean: no text conflict, no changed contract used" in md
     assert "STRUCTURAL UPDATE REQUIRED" in md and "`pkg/use.py` (calls `run`)" in md
 
 
@@ -182,3 +182,33 @@ def test_notice_lists_changes_once_with_neutral_wording(tmp_path):
     tri = triage.triage(repo, ["uses"], onto="main")
     assert "STRUCTURAL UPDATE REQUIRED" in tri.to_markdown()
 
+
+
+def test_merge_check_text_verdict_is_git_merge_tree(tmp_path, capsysbinary):
+    """Card 1407: a file both sides changed in different places merges cleanly;
+    only git merge-tree's conflicted files fail the check, and a clean result
+    prints no contract change lists."""
+    repo, _ = _setup(tmp_path)
+    fixture.git(repo, "switch", "-q", "-c", "clash", "same")
+    fixture.commit(repo, {"pkg/core.py": BASE["pkg/core.py"].replace("return 0", "return 9")})
+    fixture.git(repo, "switch", "-q", "main")
+    rep = triage.triage(repo, ["same", "clash"], onto="main")
+    by = {b.branch: b for b in rep.branches}
+    for b in ("same", "clash"):
+        git_ok = subprocess.run(["git", "-C", str(repo), "merge-tree", "--write-tree", "main", b],
+                                capture_output=True).returncode == 0
+        assert git_ok == (by[b].conflicts == ()), b
+    assert by["same"].overlap == ("pkg/core.py",) and by["same"].clean
+    assert by["clash"].conflicts == ("pkg/core.py",) and not by["clash"].clean
+    args = ["merge-check", "same", "--onto", "main", "--head", "main",
+            "--repo", str(repo), "--format", "json"]
+    assert cli.main(args) == 0
+    out = capsysbinary.readouterr().out
+    obj = json.loads(out)
+    assert obj["onto"]["branches"][0]["conflicts"] == []
+    assert "changes" not in obj["onto"]["branches"][0]
+    assert "function:pkg/core.py:run" not in out.decode()
+    assert len(out) < 2000   # about 500 tokens
+    assert cli.main([*args[:-2], "--format", "markdown"]) == 0
+    md = capsysbinary.readouterr().out.decode()
+    assert "STRUCTURAL UPDATE REQUIRED" not in md and len(md) < 2000

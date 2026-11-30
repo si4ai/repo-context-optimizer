@@ -5,9 +5,11 @@ read the git object store through gitread and rco diff.
 
 triage BRANCH... --onto TARGET
     Upstream changes are the contract diff merge-base(TARGET, BRANCH) ->
-    TARGET. A branch is clean when it changed no file TARGET also changed
-    and none of its changed code files references a changed symbol.
-    Otherwise it gets a structural brief. Exit 1 when any brief is emitted.
+    TARGET. A branch is clean when `git merge-tree --write-tree` merges it
+    onto TARGET with no conflicted file (a file both sides changed in
+    different places is no conflict; card 1407) and none of its changed
+    code files references a changed symbol. Otherwise it gets a structural
+    brief. Exit 1 when any brief is emitted.
 
 notice OTHER... [--base BASE] [--head HEAD]
     The cross-PR contract notice: this PR's contract changes, listed once,
@@ -34,7 +36,7 @@ from rco.core.output import Exit, UsageError
 SCHEMA_TRIAGE = "rco.triage/1"
 SCHEMA_NOTICE = "rco.notice/2"
 SCHEMA_MERGE_CHECK = "rco.merge-check/1"
-CLEAN = "clean: no changed file, no changed contract used"
+CLEAN = "clean: no text conflict, no changed contract used"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,15 +47,16 @@ class BranchHint:
     overlap: tuple[str, ...]                          # files both sides changed
     impacted: tuple[tuple[str, tuple[str, ...]], ...]  # (file, names it references)
     changes: tuple[diff.Change, ...]                   # contract changes (no doc-only)
+    conflicts: tuple[str, ...] = ()                    # files git merge-tree leaves conflicted
 
     @property
     def clean(self) -> bool:
-        return not self.overlap and not self.impacted
+        return not self.conflicts and not self.impacted
 
     def to_obj(self) -> dict:
         return {
             "branch": self.branch, "sha": self.sha, "base": self.base, "clean": self.clean,
-            "overlap": list(self.overlap),
+            "overlap": list(self.overlap), "conflicts": list(self.conflicts),
             "impacted": [{"file": f, "names": list(n)} for f, n in self.impacted],
             "changes": [{"op": c.op, "key": c.key, "kind": c.kind, "path": c.path,
                          "before": c.before, "after": c.after} for c in self.changes],
@@ -69,6 +72,9 @@ class BranchHint:
                 sign = {"added": "+ ADDED", "removed": "- REMOVED"}.get(c.op, "~ CHANGED")
                 after = c.after or c.before
                 out.append(f"{sign}: `{diff._qn(c)}` `{diff._human(after)}` ({c.path})")
+        if self.conflicts:
+            out += ["", "#### text conflicts (git merge-tree):"]
+            out += [f"- `{p}`" for p in self.conflicts]
         if self.overlap:
             out += ["", "#### files changed on both sides:"]
             out += [f"- `{p}`" for p in self.overlap]
@@ -117,7 +123,7 @@ _PY = frozenset(k.value for k in diff._PY_KINDS)
 
 
 def _hint(repo: Path, branch: str, base: str, upstream: tuple[diff.Change, ...],
-          upstream_paths: set[str]) -> BranchHint:
+          upstream_paths: set[str], conflicts: tuple[str, ...] = ()) -> BranchHint:
     sha = gitread.resolve(repo, branch)
     mine, entries = _changed(repo, base, sha)
     contract = tuple(c for c in upstream if c.op != "doc")
@@ -133,7 +139,7 @@ def _hint(repo: Path, branch: str, base: str, upstream: tuple[diff.Change, ...],
                 by_file.setdefault(loc.rsplit(":", 1)[0], set()).add(want[t])
     impacted = tuple((f, tuple(sorted(ns))) for f, ns in sorted(by_file.items()))
     overlap = tuple(sorted(set(mine) & upstream_paths))
-    return BranchHint(branch, sha, base, overlap, impacted, contract)
+    return BranchHint(branch, sha, base, overlap, impacted, contract, conflicts)
 
 
 def _need(branches: Sequence[str], cmd: str) -> None:
@@ -147,10 +153,12 @@ def triage(repo: Path, branches: Sequence[str], onto: str | None = None,
     target = gitread.resolve(repo, onto or gitread.default_branch(repo))
     hints = []
     for br in branches:
-        base = gitread.merge_base(repo, target, gitread.resolve(repo, br))
+        sha = gitread.resolve(repo, br)
+        base = gitread.merge_base(repo, target, sha)
         up = diff.diff(repo, base, target, progress=progress)
         up_paths, _ = _changed(repo, base, target)
-        hints.append(_hint(repo, br, base, up.changes, set(up_paths)))
+        hints.append(_hint(repo, br, base, up.changes, set(up_paths),
+                           gitread.merge_conflicts(repo, target, sha)))
     return TriageReport(SCHEMA_TRIAGE, target, tuple(hints))
 
 
@@ -233,21 +241,45 @@ class MergeCheckReport:
     onto: TriageReport
     notice: NoticeReport
 
+    # compact on purpose (card 1407): conflicted files and uses, never the
+    # contract change lists, which `rco diff` prints when an agent needs them
     def to_obj(self) -> dict:
-        return {"schema": SCHEMA_MERGE_CHECK, "onto": self.onto.to_obj(),
-                "notice": self.notice.to_obj()}
+        t, n = self.onto, self.notice
+        return {
+            "schema": SCHEMA_MERGE_CHECK,
+            "onto": {"schema": t.schema, "target": t.target, "branches": [
+                {"branch": b.branch, "sha": b.sha, "base": b.base, "clean": b.clean,
+                 "conflicts": list(b.conflicts),
+                 "impacted": [{"file": f, "names": list(ns)} for f, ns in b.impacted]}
+                for b in t.branches]},
+            "notice": {"schema": n.schema, "head": n.head, "base": n.base,
+                       "changes": len(n.changes), "branches": [
+                {"branch": b.branch, "sha": b.sha, "clean": b.clean,
+                 "overlap": list(b.overlap),
+                 "impacted": [{"file": f, "names": list(ns)} for f, ns in b.impacted]}
+                for b in n.branches]},
+        }
 
     def to_markdown(self) -> str:
-        return (
-            f"# rco merge-check  (onto={self.onto.target[:12]}, "
-            f"this PR={self.notice.head[:12]}, "
-            "hint only: nothing is rebased or pushed)\n\n"
-            "## Text conflicts onto the target\n\n"
-            + self.onto.to_markdown().rstrip()
-            + "\n\n## uses of this PR's changes\n\n"
-            + self.notice.to_markdown().rstrip()
-            + "\n"
-        )
+        t, n = self.onto, self.notice
+        out = [f"# rco merge-check  (onto={t.target[:12]}, this PR={n.head[:12]}, "
+               "hint only: nothing is rebased or pushed)", "", "## Text conflicts onto the target"]
+        for b in t.branches:
+            out += ["", f"### {b.branch} ({b.sha[:12]})"]
+            if b.clean:
+                out.append(f"- {CLEAN}")
+            out += [f"- conflict: `{p}`" for p in b.conflicts]
+            out += [f"- `{f}` calls changed {', '.join(f'`{x}`' for x in ns)}"
+                    for f, ns in b.impacted]
+        out += ["", f"## uses of this PR's changes ({len(n.changes)} contract changes; "
+                "`rco diff` lists them)"]
+        for b in n.branches:
+            out += ["", f"### {b.branch} ({b.sha[:12]})"]
+            if b.clean:
+                out.append("- none")
+            out += [f"- changed on both: `{p}`" for p in b.overlap]
+            out += [f"- `{f}` calls {', '.join(f'`{x}`' for x in ns)}" for f, ns in b.impacted]
+        return "\n".join(out) + "\n"
 
     def exit_code(self) -> Exit:
         return self.onto.exit_code()

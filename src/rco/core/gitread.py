@@ -161,6 +161,22 @@ def merge_base(repo: Path, a: str, b: str) -> str:
     return _git(repo, "merge-base", a, b).decode().strip()
 
 
+def merge_conflicts(repo: Path, ours: str, theirs: str) -> tuple[str, ...]:
+    """Files git leaves conflicted when merging theirs into ours, () when it merges
+    cleanly: `git merge-tree --write-tree`, so a file both sides changed in
+    different places is no conflict. Nothing is written to a ref or the work tree."""
+    cmd = ["git", "-C", str(repo), "-c", "core.quotepath=off", "merge-tree", "--write-tree",
+           "--name-only", "--no-messages", "-z", ours, theirs]
+    p = subprocess.run(cmd, capture_output=True, env=_env())
+    if p.returncode == 0:
+        return ()
+    if p.returncode != 1:
+        err = p.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise UsageError(f"git merge-tree failed: {err[0] if err else p.returncode}")
+    names = p.stdout.split(b"\0")[1:]
+    return tuple(sorted({n.decode("utf-8", "surrogateescape") for n in names if n}))
+
+
 def default_branch(repo: Path) -> str:
     try:
         ref = _git(repo, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").decode().strip()
