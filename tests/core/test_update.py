@@ -1,4 +1,4 @@
-"""Phase 2 step 3: `rco update` writes Trees, the index, then one forward CAS, then the queue."""
+"""Phase 2 step 3: `rco map --preload` writes Trees, the index, then one forward CAS, then the queue."""
 import json
 
 import pytest
@@ -89,7 +89,7 @@ def test_cli_update_uses_repo_store(hist, capsys):
 
 
 def test_cli_update_drains_mined_prose(tmp_path, capsys):
-    """rco update must mine prose so a later pack shows it (W1)."""
+    """rco map --preload must mine prose so a later pack shows it (W1)."""
     files = {
         "pkg/__init__.py": '"""pkg does the work."""\n',
         "pkg/core.py": "def run(x: int) -> int:\n    return x\n",

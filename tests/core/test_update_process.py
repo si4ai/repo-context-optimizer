@@ -1,4 +1,4 @@
-"""Card 1318: the real `rco update` command is rerun-safe, kill-safe and concurrency-safe.
+"""Card 1318: the real `rco map --preload` command (was `rco update`) is rerun-safe, kill-safe and concurrency-safe.
 
 These tests start real processes (the CLI, and a child that SIGKILLs itself
 at a crash point), unlike tests/test_update_props.py, which runs in-process.
@@ -122,8 +122,8 @@ def test_kill_then_rerun(tmp_path, point):
     p = rco(repo, "map", "--preload")
     assert p.returncode == 0, f"rerun after a kill at {point}: {p.stderr.decode()}"
     assert dump(repo) == reference(tmp_path, shas), \
-        f"killed at {point}, then rco update: store differs from a clean single run"
-    healthy(repo, f"killed at {point}, then rco update")
+        f"killed at {point}, then rco map --preload: store differs from a clean single run"
+    healthy(repo, f"killed at {point}, then rco map --preload")
 
 
 def test_concurrent_updates(tmp_path):
@@ -134,7 +134,7 @@ def test_concurrent_updates(tmp_path):
              for sha in (shas[2], "HEAD", "HEAD")]
     outs = [p.communicate(timeout=120) for p in procs]
     for p, (_, err) in zip(procs, outs):
-        assert p.returncode == 0, f"concurrent rco update exited {p.returncode}: {err.decode()}"
+        assert p.returncode == 0, f"concurrent rco map --preload exited {p.returncode}: {err.decode()}"
     p = rco(repo, "map", "--preload")
     assert p.returncode == 0, f"update after the race: {p.stderr.decode()}"
     s = SqliteStore(_db(repo))
