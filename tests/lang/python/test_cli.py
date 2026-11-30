@@ -103,7 +103,7 @@ def test_rco_own_cli_matches_its_live_parser():
     nodes = _merged(_own_nodes())
     _assert_parity(cli.make_parser(), nodes)
     tree = _by_name(nodes)
-    assert {"rco", "rco tree", "rco check", "rco diff", "rco metrics check"} <= set(tree)
+    assert {"rco", "rco tree", "rco diff", "rco map"} <= set(tree)
     out = _by_name(tree["rco diff"].children)["--out"]
     assert out.sig == "type=Path" and dict(out.attrs) == {"default": "None"}
 

@@ -180,37 +180,6 @@ class ForestCmd(Command):
         return emit(forest.ForestReport(forest.build_forest(repo_of(args), sha)), args.format, args.out)
 
 
-class Pin(ReportCommand):
-    name = "pin"
-    help = "pin the contract of files (commit it as the intended contract)"
-
-    def add_arguments(self, pn: argparse.ArgumentParser) -> None:
-        pn.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
-        pn.add_argument("--for", dest="for_paths", nargs="+", required=True, metavar="FILE")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import pin
-        repo = repo_of(args)
-        sha = gitread.resolve(repo, args.sha)
-        return pin.make_pin(repo, sha, args.for_paths)
-
-
-class Drift(ReportCommand):
-    name = "drift"
-    help = "contract drift from committed pins (a report, not a block)"
-
-    def add_arguments(self, dr: argparse.ArgumentParser) -> None:
-        dr.add_argument("pins", nargs="+", type=Path, metavar="PIN", help="pin file or directory of *.json pins")
-        dr.add_argument("--at", default="HEAD", help="commit to check (default: HEAD)")
-
-    def report(self, args: argparse.Namespace):
-        from rco.ci import pin
-        repo = repo_of(args)
-        files = pin.pin_files(args.pins)
-        sha = gitread.resolve(repo, args.at)
-        return pin.drift(repo, files, sha)
-
-
 class BypassCmd(Command):
     name = "metrics bypass"
     help = "code commits with no rco map run before them"
@@ -256,7 +225,5 @@ LIVE = Live().spec()
 BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
-PIN = Pin().spec()
-DRIFT = Drift().spec()
 BYPASS = BypassCmd().spec()
 CHECK_FILE = CheckFile().spec()

@@ -121,6 +121,10 @@
 
 ### fixed
 
+- The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
+  as usage errors. The events ledger probes `map` and `diff` instead of
+  `pack` and `check` (card 1398)
+
 - `rco pack --for` no longer skips or over-trims the outline at a small
   budget: when half the imported tokens is under 128, it packs at the
   minimum budget of 128 instead of a one-line no-op, owner Forest lines
@@ -160,6 +164,13 @@
   `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
+
+- `rco pin`, `rco drift`, `rco check` and `rco contract` are usage errors,
+  with no aliases. `rco diff` is unchanged. `src/rco/ci/pin.py`, the
+  `check` command, the `pins/` folder and `docs/design/pin-contract.md`
+  are gone. `rco init` no longer runs a drift step. The planted-drift
+  self-test stays in `rco.ci.check`, which `rco live` and the forest
+  still use for findings (card 1398)
 
 - README rewritten as a product page: what rco saves and where it costs
   more, a 30-second start, a command table, a languages summary and how
