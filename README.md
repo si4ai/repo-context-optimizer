@@ -49,13 +49,13 @@ One row per command and flag, including the jobs folded into `map`, `baseline` a
 | `verify --help-text` | grep flags in help and code | 266 / 101 | 0.68, 0.34 / 0.128 | **wrong**: 7 false missing (fixed since, card 1408) / yes | grep |
 | `merge-check BRANCH --onto` (was triage) | `git merge-tree` | 43,100 / 4 | 2.70, 0.55 / 0.004 | **wrong**: false not clean (fixed since, card 1407) / yes | git |
 | `merge-check --base --head` (was notice) | `git diff`, `grep -w` names per branch | 28,662 / 211 | 2.98, 0.81 / 0.021 | same answer | grep |
-| `merge-check --order` (was plan) | `git merge-tree` per pair | 74,852 / 120 | 10.89, 3.30 / 0.019 | **wrong**: false cycle (open, card 1406, PR #162) / found the conflicts | git |
+| `merge-check --order` (was plan) | `git merge-tree` per pair | 74,852 / 120 | 10.89, 3.30 / 0.019 | **wrong**: false cycle (fixed since, card 1406) / found the conflicts | git |
 | `baseline --last N` (was replay) | `git show` changed files, `wc -c` | 564 / 3 | 4.55, 2.04 / 0.164 | estimate / without-rco side only | rco-only job |
 | `baseline --since DATE` (was metrics summary) | the same loop | 1,345 / 4 | 10.34, 5.32 / 0.455 | estimate / without-rco side only | rco-only job |
 | `baseline --pr N` (was metrics measure) | `git diff` and `git show` of the PR | 306 / 3 | 1.76, 0.67 / 0.017 | yes with the PR base and head set / without-rco side only | rco-only job |
 | `baseline --grep` / `init` | none | 559; about 40 | 0.72 / 0.13 | yes; init still writes old names (open, card 1401) | not compared |
 
-Grep or git was faster on every row (0.002 to 0.13 s, against rco's 0.15 to 11 s cold and 0.14 to 3.3 s warm) and used fewer tokens on most. rco wins on finding a name (`map --search`), on contract changes grep misses (`diff`), on reading drift out of a schema dump (`verify --schema`), and on jobs grep has no sequence for (`baseline`). Of the three wrong answers, 1407 and 1408 are fixed on release/0.1.9 since this run and 1406 is open; the table is rerun once 1406 lands.
+Grep or git was faster on every row (0.002 to 0.13 s, against rco's 0.15 to 11 s cold and 0.14 to 3.3 s warm) and used fewer tokens on most. rco wins on finding a name (`map --search`), on contract changes grep misses (`diff`), on reading drift out of a schema dump (`verify --schema`), and on jobs grep has no sequence for (`baseline`). All three wrong answers (1406, 1407, 1408) are fixed on release/0.1.9 since this run; the table has not been rerun yet.
 
 ## 30-second start
 
