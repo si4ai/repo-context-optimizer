@@ -33,7 +33,9 @@ non-Python code file nobody reads by path, a changed conftest.py, a file that
 does not parse, unresolvable module-level code) or a reader that names a
 changed file in module-level code or is not Python (a name in a comment or
 the module docstring is not a read); a changed or
-tainted fixture is in its scope (its own fixtures or an ancestor conftest.py);
+tainted autouse fixture, `pytest_` hook or module `pytestmark` is in its scope
+(its own file or an ancestor conftest.py; a plain fixture is matched by the
+argument name that asks for it);
 it imports by a computed name (`importlib`, `__import__`); it uses
 `indirect=` parametrize; it is not Python. Test config and infra
 (pyproject.toml, pytest.ini, a top-level conftest.py, ...) already make the
@@ -88,7 +90,14 @@ def _uses(node: ast.AST) -> set[str]:
 
 
 def _is_fixture(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    return any("fixture" in _uses(d) for d in fn.decorator_list)
+    """Code pytest runs for tests that do not name it: an autouse fixture or a pytest_ hook.
+
+    A plain fixture is not: a test asks for it by argument name (or a usefixtures
+    string), and that name is one of the test's uses.
+    """
+    if fn.name.startswith("pytest_"):
+        return True
+    return any("fixture" in (u := _uses(d)) and "autouse" in u for d in fn.decorator_list)
 
 
 def _main_guard(stmt: ast.stmt) -> bool:
@@ -167,7 +176,7 @@ def parse(text: bytes) -> Module | None:
 @dataclass(frozen=True, slots=True)
 class Change:
     names: frozenset[str]  # symbols bound by changed units
-    fixtures: bool  # a changed unit is a pytest fixture
+    fixtures: bool  # a changed unit is an autouse fixture or a pytest_ hook
     opaque: bool  # the change cannot be cut into names
 
 
@@ -275,7 +284,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     rev: imported path -> paths that import it, at BASE and HEAD.
     """
     py = [p for p in changed if p.endswith(".py")]
-    opaque: set[str] = {p for p in changed if not p.endswith(".py") or p.rsplit("/", 1)[-1] == "conftest.py"}
+    opaque: set[str] = {p for p in changed if not p.endswith(".py")}
+    conf_dirs: list[str] = []  # a changed conftest.py whose change has no names: its whole directory
     names: set[str] = set()
     fixture_files: set[str] = set()
     for p in py:
@@ -283,6 +293,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         names |= c.names
         if c.opaque:
             opaque.add(p)
+            if p.rsplit("/", 1)[-1] == "conftest.py":
+                conf_dirs.append(p.rsplit("/", 1)[0] + "/" if "/" in p else "")
         if c.fixtures:
             fixture_files.add(p)
     # A file read by path taints the units of each Python reader that name it (a
@@ -318,15 +330,18 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             reason = "not a Python test file"
         elif t in blind:
             reason = "reaches a change the name match cannot see"
+        elif any(t.startswith(d) for d in conf_dirs):
+            reason = "a conftest.py over it changed in module-level code"
         elif t in fixture_files:
-            reason = "a fixture changed"
+            reason = "an autouse fixture or pytest hook changed"
         else:
             for c in _ancestor_conftests(t) + [t]:
                 if c != t and c not in head_src:
                     continue
                 m = conftest_mods.setdefault(c, parse(head_src[c]))
-                if m is not None and any(u.fixture and u.binds & tainted for u in m.units.values()):
-                    reason = f"fixture in {c} reaches a change"
+                if m is not None and any(u.binds & tainted and (u.fixture or "pytestmark" in u.binds)
+                                         for u in m.units.values()):
+                    reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
                     break
         if reason is None:
             picked, reason = pick_tests(t, head_src[t], tainted)

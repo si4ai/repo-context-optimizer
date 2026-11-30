@@ -79,6 +79,12 @@ def m():
 """
 
 
+USES_M = b"""
+
+def test_m(m):
+    assert m == 1
+"""
+
 RUNS_SCRIPT = b"""
 import subprocess
 
@@ -148,8 +154,20 @@ def test_whole_file_fallbacks():
                 TESTS + INDIRECT)
     assert ind.whole == (("tests/test_lib.py", "parametrize indirect="),)
     conf = CONFTEST
-    fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), extra={"tests/conftest.py": conf})
-    assert fx.whole == (("tests/test_lib.py", "fixture in tests/conftest.py reaches a change"),)
+    # a plain fixture is matched by the argument that asks for it
+    fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + USES_M, extra={"tests/conftest.py": conf})
+    assert fx.nodes == ("tests/test_lib.py::test_m", "tests/test_lib.py::test_mul") and fx.whole == ()
+    # an autouse fixture runs for every test under it
+    auto = conf.replace(b"@pytest.fixture", b"@pytest.fixture(autouse=True)")
+    fx = _pick(LIB, LIB.replace(b"a * b", b"b * a"), extra={"tests/conftest.py": auto})
+    assert fx.whole == (("tests/test_lib.py",
+                         "autouse fixture, hook or pytestmark in tests/conftest.py reaches a change"),)
+    # a changed conftest.py with module-level code runs every test under it whole
+    n = select_nodes(["tests/conftest.py"], ["tests/test_lib.py"], ["tests/conftest.py"],
+                     {"tests/conftest.py": conf, "tests/test_lib.py": TESTS},
+                     {"tests/conftest.py": conf + b"\nsys.path.insert(0, 'x')\n", "tests/test_lib.py": TESTS},
+                     {})
+    assert n.whole == (("tests/test_lib.py", "a conftest.py over it changed in module-level code"),)
     # a non-Python change the test runs by path from module-level code
     head = {"lib.py": LIB, "tests/test_lib.py": TESTS + RUNS_SCRIPT}
     n = select_nodes(["ci/run.sh"], ["tests/test_lib.py"], ["ci/run.sh", "tests/test_lib.py"],
