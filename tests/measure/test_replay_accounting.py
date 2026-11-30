@@ -69,7 +69,7 @@ def test_no_replay_only_freshness_warning(tmp_path):
     # used to add "N files differ" and a "# warning: changed since" line
     from rco.measure.replay import pack_text_at
     repo, root, u, s, h = _history(tmp_path)
-    text = pack_text_at(repo, u, ["app/user.py"])
+    text = pack_text_at(repo, u, ["app/user.py"], base=root)  # replay's base: the parent
     import json
     built = json.loads(text)["built"]
     assert built == {"source": "git", "head": u, "behind": 0, "differs": []}

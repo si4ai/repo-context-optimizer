@@ -7,7 +7,7 @@
 #
 # Prints a JSON list of the map's node objects, the same list as
 # `rco map --list`, `--search` or `--get`. Nodes are walked depth first
-# over trees[].nodes[] and their children. get is always a list: names
+# over trees[].nodes[], then parts[].nodes[], and their children. get is always a list: names
 # collide. Without the script: $map = Get-Content map.json -Raw | ConvertFrom-Json
 param(
     [parameter(mandatory = $true, position = 0)][validateset('list', 'search', 'get')][string]$op,
@@ -31,6 +31,9 @@ function Get-MapNodes($nodes, [string]$where) {
 }
 
 $pairs = @(foreach ($t in @($m.trees)) { if ($null -ne $t) { Get-MapNodes $t.nodes '' } })
+if ($m.psobject.properties['parts']) {
+    $pairs += @(foreach ($f in @($m.parts)) { if ($null -ne $f) { Get-MapNodes $f.nodes $f.path } })
+}
 $found = switch ($op) {
     'list' {
         if ($key -eq '') { $pairs }

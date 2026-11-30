@@ -233,14 +233,10 @@ def test_measure_and_replay_agree_on_a_fixture_commit(tmp_path):
         "pkg/b.py": "from pkg.a import X\n\n\ndef run() -> int:\n    return X + 1\n",
     })
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
-    pack = tmp_path / "map.json"
-    assert cli.main(["map", head, "--repo", str(repo), "--for", "pkg/b.py",
-                     "--out", str(pack)]) == Exit.OK
-    pack_text = pack.read_text()
-    name, count = metrics.counter()
-    # last=1 would include the initial commit too? last is count of code commits.
-    # Use since=base of the second commit's parent.
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
+    # replay maps the commit against its parent (cards 1360, 1390), so measure gets that map
+    pack_text = replay_mod.pack_text_at(repo, head, ["pkg/b.py"], base=parent)
+    name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack_text, count, name)
     recs = replay_mod.replay(repo, last=1, max_files=200,
                              count=count, tokenizer=name)

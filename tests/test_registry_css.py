@@ -24,7 +24,7 @@ def test_pack_for_a_stylesheet_outlines_its_imports_with_no_derived_prose(tmp_pa
              "web/pdf_viewer.css": (":root {\n  --page-margin: 1px auto -8px;\n}\n"
                                     ".pdfViewer .page {\n  direction: ltr;\n}\n" + "/* pad */\n" * 400)}
     repo, sha = fixture.make_repo(tmp_path / "r", files)
-    md = pack_markdown(pack(repo, sha, ["web/viewer.css"]), "web/viewer.css")
+    md = pack_markdown(pack(repo, sha, ["web/viewer.css"]), "web/viewer.css").split("\n## Own files")[0]
     assert "module web/pdf_viewer.css (css)" in md
     assert "  .pdfViewer .page\n" in md and "  --page-margin = 1px auto -8px" in md
     assert "#toolbar" not in md  # the --for file is not outlined

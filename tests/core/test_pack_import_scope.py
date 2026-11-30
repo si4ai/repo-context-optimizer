@@ -36,8 +36,11 @@ def test_for_outlines_imported_files_only(tmp_path):
     assert {"x0", "x5", "y0", "y5"} <= names
     assert "pkg/a/g.py" not in _paths(p)  # no other file of F's module
     assert "pkg/a/f.py" not in _paths(p)  # no Tree for F itself
-    text = pack_markdown(p, "pkg/a/f.py")
+    text = pack_markdown(p, "pkg/a/f.py").split("\n## Own files")[0]  # card 1390: the --for file is under Own files
     assert "def g0" not in text and "def f_main" not in text
+    (part,) = p.parts  # card 1390: F's own nodes, outline only (no base)
+    assert part.path == "pkg/a/f.py" and part.changed is None
+    assert "f_main" in {c.name for n in part.nodes for c in n.children}
 
 
 def test_whole_repo_map_holds_every_tree_without_for(tmp_path):
@@ -83,7 +86,7 @@ def test_for_follows_same_folder_script_import(tmp_path):
     p = pack(repo, sha, ["tools/run.py"], fit_to_imports=False)
     assert "tools/helper.py" in _paths(p)
     assert "tools/run.py" not in _paths(p)
-    text = pack_markdown(p, "tools/run.py")
+    text = pack_markdown(p, "tools/run.py").split("\n## Own files")[0]  # card 1390: the --for file is under Own files
     assert "def f" in text and "def main" not in text
 
 
@@ -92,7 +95,7 @@ def test_for_follows_same_folder_import_inside_a_package(tmp_path):
     p = pack(repo, sha, ["pkg/mod.py"], fit_to_imports=False)
     assert "pkg/sibling.py" in _paths(p)
     assert "pkg/mod.py" not in _paths(p)
-    text = pack_markdown(p, "pkg/mod.py")
+    text = pack_markdown(p, "pkg/mod.py").split("\n## Own files")[0]  # card 1390: the --for file is under Own files
     assert "def g" in text and "def use" not in text
 
 
@@ -101,10 +104,10 @@ def test_for_follows_same_folder_relative_import(tmp_path):
     p = pack(repo, sha, ["pkg/rel.py"], fit_to_imports=False)
     assert "pkg/sibling.py" in _paths(p)
     assert "pkg/rel.py" not in _paths(p)
-    text = pack_markdown(p, "pkg/rel.py")
+    text = pack_markdown(p, "pkg/rel.py").split("\n## Own files")[0]  # card 1390: the --for file is under Own files
     assert "def g" in text and "def use" not in text
     p2 = pack(repo, sha, ["pkg/rel.py"], fit_to_imports=False)
-    assert pack_markdown(p2, "pkg/rel.py") == text
+    assert pack_markdown(p2, "pkg/rel.py").split("\n## Own files")[0] == text
 
 
 def test_same_folder_import_packs_are_byte_identical(tmp_path):

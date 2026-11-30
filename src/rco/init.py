@@ -52,6 +52,7 @@ AGENT_BLOCK = """\
 ## rco: look up the map before the code
 - Run `rco update` once per checkout.
 - Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
 - The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco update` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
