@@ -105,8 +105,9 @@ def read_sources(repo: Path, ents: Sequence[gitread.Entry],
             if hit is not None:
                 memo.store("file_nodes", _nodes_key(src, False), hit)
                 known.add(e.path)
-    data = gitread.read_blobs(repo, [e.blob for e in ents
-                                     if e.path not in links and e.path not in known])
+    from rco.core.reader import GitSource
+    data = GitSource(repo).read([e.blob for e in ents
+                                 if e.path not in links and e.path not in known])
     return {e.path: SourceFile(e.path, e.blob,
                                b"" if e.path in links or e.path in known else data[e.blob])
             for e in ents}
@@ -150,25 +151,30 @@ def _file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
     return memo.cached("file_nodes", _nodes_key(src, link), load_or_compute)
 
 
-def nodes_of_blob(repo: Path, path: str, blob: str, sources=None) -> tuple[Node, ...]:
-    """The nodes of one non-link file by blob id: from this run or the facts store when held,
-    else read from git (or from sources, a Sources of the same commit) and computed (card 1582)."""
+def keep_file_nodes(path: str, blob: str, link: bool, nodes: tuple[Node, ...]) -> None:
+    """Keep nodes computed elsewhere (OutlineReader) as _file_nodes would: in this run's memo
+    and in the facts store's file-node rows."""
     from rco.core import memo
+    from rco.store import StoreConflict
     from rco.store.facts import active as facts_active
-    store = facts_active()
-    hit = None
     if memo.active():
-        key = (path, blob, False)
-        if memo.has("file_nodes", key):
-            return memo.cached("file_nodes", key, lambda: ())
-    if store is not None:
-        hit = store.get(blob, path, extract.versions(), False)
-    if hit is not None:
-        if memo.active():
-            memo.store("file_nodes", (path, blob, False), hit)
-        return hit
-    data = sources[path] if sources is not None else gitread.read_blobs(repo, [blob])[blob]
-    return _file_nodes(SourceFile(path, blob, data), False)
+        memo.store("file_nodes", (path, blob, link), nodes)
+    store = facts_active()
+    if store is not None and blob:
+        try:
+            store.put(blob, path, extract.versions(), link, nodes)
+        except StoreConflict:
+            pass
+
+
+def nodes_of_blob(repo: Path, path: str, blob: str, sources=None) -> tuple[Node, ...]:
+    """The nodes of one non-link file by blob id, through OutlineReader: from this run or the
+    facts store when held, else read through the reader (or from sources, a Sources of the
+    same commit) and computed (cards 1582, 1594)."""
+    from rco.core.outline import OutlineReader
+    from rco.core.reader import BaseReader, GitSource
+    reader = sources.reader if sources is not None else BaseReader(GitSource(repo))
+    return reader.like(OutlineReader).nodes(repo, path, blob, sources, False)
 
 
 def build_tree(module: Module, files: Sequence[SourceFile],
