@@ -31,7 +31,7 @@ from typing import Sequence
 
 from rco.core import build, canon, forest, gitread, imports, memo, modules, textio
 from rco.core.reader import GitSource
-from rco.core.contract import call_sites, changed_names, first_use
+from rco.core.contract import call_sites, first_use
 from rco.core.forest_model import (BuiltFrom, CallSite, FilePart, ForestEntry, Pack, ProseSource,
                                    estimate_tokens, is_stale, pack_to_obj)
 from rco.core.model import Kind, Map, Node, Tree
