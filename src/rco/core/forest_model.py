@@ -7,13 +7,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from rco.core.canon import (canonical_json, node_from_obj, node_to_obj, sha256_tag, tree_from_obj,
-                            tree_to_obj)
+from rco.core import mapjson
+from rco.core.canon import canonical_json, sha256_tag
 from rco.core.model import Node, Tree
 
 SCHEMA_FOREST = "rco.forest/1"
 SCHEMA_FORESTHASH = "rco.foresthash/1"
-SCHEMA_PACK = "rco.agentmap/1"  # rco map (card 1388); rco.map/1 stays the full Map of rco tree
+SCHEMA_PACK = "rco.agentmap/2"  # rco map (card 1388); rco.map/1 stays the full Map of rco tree
+# /2: lines, inherited module, hash, one extractors list (core/mapjson.py)
 SCHEMA_UPDATE = "rco.update/1"
 
 # Mined prose has no model; its fingerprint uses these fixed values.
@@ -27,8 +28,8 @@ _ENTRY_KEYS = frozenset({"id", "layer", "depends_on", "used_by", "entry_points",
                          "owns", "tree_hash", "prose"})
 _OWNS_KEYS = frozenset({"commands", "tables", "routes"})
 _PROSE_KEYS = frozenset({"text", "source", "tree_hash", "prompt_version", "model_id"})
-_PACK_KEYS = frozenset({"schema", "sha", "used", "forest", "trees", "stale", "notes",
-                        "built", "calls", "parts"})
+_PACK_KEYS = frozenset({"schema", "sha", "used", "forest", "extractors", "trees", "stale",
+                        "notes", "built", "calls", "parts"})
 _PART_KEYS = frozenset({"path", "base", "nodes", "changed", "removed"})
 _CALL_KEYS = frozenset({"path", "line", "name", "text"})
 _BUILT_KEYS = frozenset({"source", "head", "behind", "differs"})
@@ -301,13 +302,35 @@ def forest_from_obj(o: object) -> Forest:
     return Forest(str(o["sha"]), entries, tuple(sorted(str(n) for n in o.get("notes", []))))
 
 
+def _map_entry(e: ForestEntry) -> dict:
+    """A forest entry as the map writes it: the TreeHash is `hash`, in the prose too."""
+    o = entry_to_obj(e)
+    o["hash"] = o.pop("tree_hash")
+    if "prose" in o:
+        o["prose"]["hash"] = o["prose"].pop("tree_hash")
+    return o
+
+
+def _entry_from_map(o: object) -> ForestEntry:
+    o = dict(_strict(o, _ENTRY_KEYS - {"tree_hash"} | {"hash"}, "forest entry"))
+    if "hash" in o:
+        o["tree_hash"] = o.pop("hash")
+    if isinstance(o.get("prose"), dict):
+        o["prose"] = dict(o["prose"])
+        if "hash" in o["prose"]:
+            o["prose"]["tree_hash"] = o["prose"].pop("hash")
+    return entry_from_obj(o)
+
+
 def pack_to_obj(p: Pack) -> dict:
+    exts = mapjson.common_extractors(p.trees)
     return {
         "schema": SCHEMA_PACK,
         "sha": p.sha,
         "used": p.used,
-        "forest": [entry_to_obj(e) for e in p.forest],
-        "trees": [tree_to_obj(t) for t in p.trees],
+        "forest": [_map_entry(e) for e in p.forest],
+        "extractors": [list(e) for e in exts],
+        "trees": [mapjson.tree_to_obj(t, exts) for t in p.trees],
         "stale": list(p.stale),
         "notes": list(p.notes),
         "built": None if p.built is None else {
@@ -315,7 +338,8 @@ def pack_to_obj(p: Pack) -> dict:
             "behind": p.built.behind, "differs": list(p.built.differs)},
         "calls": [{"path": c.path, "line": c.line, "name": c.name, "text": c.text}
                   for c in p.calls],
-        "parts": [{"path": f.path, "base": f.base, "nodes": [node_to_obj(n) for n in f.nodes],
+        "parts": [{"path": f.path, "base": f.base,
+                   "nodes": [mapjson.node_to_obj(n) for n in f.nodes],
                    "changed": None if f.changed is None else [list(c) for c in f.changed],
                    "removed": [list(r) for r in f.removed]} for f in p.parts],
     }
@@ -325,10 +349,11 @@ def pack_from_obj(o: object) -> Pack:
     o = _exact(o, _PACK_KEYS, "pack")
     if o.get("schema") != SCHEMA_PACK:
         raise ValueError(f"pack: schema must be {SCHEMA_PACK}")
+    exts = tuple((str(a), str(b)) for a, b in o["extractors"])
     return Pack(
         sha=str(o["sha"]), used=int(o["used"]),
-        forest=tuple(entry_from_obj(e) for e in o["forest"]),
-        trees=tuple(tree_from_obj(t) for t in o["trees"]),
+        forest=tuple(_entry_from_map(e) for e in o["forest"]),
+        trees=tuple(mapjson.tree_from_obj(t, exts) for t in o["trees"]),
         stale=tuple(str(x) for x in o["stale"]),
         notes=tuple(str(x) for x in o["notes"]),
         built=_built_from_obj(o["built"]),
@@ -341,7 +366,7 @@ def _part_from_obj(o: object) -> FilePart:
     o = _exact(o, _PART_KEYS, "pack part")
     ch = o["changed"]
     return FilePart(path=str(o["path"]), base=None if o["base"] is None else str(o["base"]),
-                    nodes=tuple(node_from_obj(n) for n in o["nodes"]),
+                    nodes=tuple(mapjson.node_from_obj(n) for n in o["nodes"]),
                     changed=None if ch is None else tuple(tuple(str(x) for x in c) for c in ch),
                     removed=tuple(tuple(str(x) for x in r) for r in o["removed"]))
 
