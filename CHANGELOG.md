@@ -60,6 +60,15 @@
 
 ### changed
 
+- `rco init` writes the workflow with Node 24 action pins: checkout v7.0.1,
+  setup-python v7.1.0 and cache v6.1.0, the same shas this repo's CI uses.
+  The old pins (v4.4.0, v5.6.0, v4.3.0) run on Node 20 and made a cold
+  adopter's first run print a deprecation warning (card 1230, measured from
+  each action's `action.yml`).
+- The wheel metadata has an `Adopting rco` project URL, and the README links the
+  adopting guide by absolute URL, so the PyPI page reaches the one guide a cold
+  adopter needs (card 1230, fix-forward A; the other four fix-forwards were
+  already in the guides).
 - `rco map` with worker processes no longer scans each file a second time
   for its import edges: the workers hand their scans back (card 1437), and
   Go edges find a package's file from one index instead of walking every
@@ -73,6 +82,19 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+
+### docs
+
+- The README's planned row names each language card (1368, 1371, 1426 to 1428),
+  and its fallback row says how a dropped language is recorded, with the four
+  fields of the concept taxonomy (card 1370). Tests pin the card ids, the four
+  field names, and that a planned language is not also in the supported table.
+- `docs/baseline/map-era-baseline.md`: `rco baseline` and `--grep` since
+  2026-11-01 on this repo, the-mill and md2xarticle, with the gaps the command
+  cannot measure (cards 1405 and 1341).
+- `docs/baseline/lang-measurement.md`: the pinned repository set, fallback
+  bytes per extension, test-selection misses per language, and the measured
+  cause of the shell result (card 1423).
 
 ### tests
 
