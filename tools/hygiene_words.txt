@@ -1177,3 +1177,8 @@ component
 fake
 darwin
 world
+
+conn
+matcher
+sink
+walk
