@@ -67,7 +67,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG")
+# TZ and the locale change what date, collation and text tests see in every language
+COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ", "env:LC_ALL",
+          "env:LANG")
 NONE = "none"  # the record's env tag when the environment is not detected
 PROBE_TIMEOUT = 120  # seconds per cmd: probe
 _PLAIN = ("os", "arch", "libc", "os_version", "container")

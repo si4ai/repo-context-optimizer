@@ -69,6 +69,17 @@ C, C++ and COBOL move after 0.2.0.
   `env:CARGO_PROFILE_*` hashes every set variable whose name matches,
   with its value, for flag families that have no one name.
 
+- Rust and Go env defaults cover what the card 1422 env check saw change
+  test results with the digest unchanged (card 1433). Rust: the rustdoc
+  flags, the target, `RUSTC` and its wrappers, `RUSTC_BOOTSTRAP`,
+  `RUSTUP_TOOLCHAIN`, every `CARGO_TARGET_*_*`, `CARGO_PROFILE_*` and
+  `CARGO_UNSTABLE_*` variable, and cargo's config files outside the tree
+  (`probe:rust`), where a flag variable set but empty is told apart from
+  unset, since cargo then drops `build.rustflags`. A crate with no
+  committed `Cargo.lock` keys on `cargo metadata`, so it can skip instead
+  of always running. Go: the cgo flags, `CXX`, `GOARM`, `GO386`,
+  `GOFIPS140`, `GODEBUG` and `GOWORK`. Every run: `TZ`, `LC_ALL`, `LANG`.
+
 ### added
 
 - Rust import edges follow each crate's module tree the way rustc builds
