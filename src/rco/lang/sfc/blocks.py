@@ -33,14 +33,14 @@ def script_part(path: str, text: str) -> tuple[str, bool]:
     clean = _no_comments(text)
     spans: list[tuple[int, int]] = []
     ts = False
+    markup = 0  # where markup starts: after an Astro file's frontmatter, so a "<script>" in its code is code
     if path.endswith(".astro"):
         fm = _FRONTMATTER.match(clean)
         if fm:
             spans.append((fm.start("body"), fm.end("body")))
             ts = True
-    for m in _SCRIPT.finditer(clean):
-        if spans and m.start() < spans[0][1]:
-            continue  # a "<script>" written inside the frontmatter's code
+            markup = fm.end()
+    for m in _SCRIPT.finditer(clean, markup):
         spans.append((m.start("body"), m.end("body")))
         ts = ts or bool(_LANG_TS.search(m.group("attrs")))
     return _keep(text, spans), ts

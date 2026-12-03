@@ -123,6 +123,11 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
+# JS/TS declaration shapes for the call graph; Vue, Svelte and Astro components share them
+JS_DECLS = (r"function\s*\*?\s*{n}\s*[(<]",
+            r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
+            r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]")
+
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
@@ -179,9 +184,7 @@ _SPECS: tuple[Language, ...] = (
         manifests=("package.json",), root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
         build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
-        decls=(r"function\s*\*?\s*{n}\s*[(<]",
-               r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
-               r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]"),
+        decls=JS_DECLS,
         fn_words={"js": "function ", "ts": "function "},
     ),
     Language(
@@ -257,6 +260,7 @@ _SPECS: tuple[Language, ...] = (
         # Never a test file; their tests run under the JS/TS row's environment.
         name="sfc", exts=SFC_EXT, extractor=SfcExtractor(), index=sfc_index, edges=sfc_edges,
         build_files=("svelte.config.*", "astro.config.*", "vue.config.*"),
+        decls=JS_DECLS,
         fn_words={"vue": "function ", "svelte": "function ", "astro": "function "},
     ),
     Language(

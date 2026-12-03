@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CASES = ("same_env_skips", "runtime", "implementation", "runtime_var", "os", "arch", "libc",
          "os_version", "container", "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
 
-# a test file rco recognizes for each language; css, sh and sql have none
+# a test file rco recognizes for each language; css, sfc, sh and sql have none
 TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
@@ -46,7 +46,7 @@ TEST_FILE = {
 PROBE_RUNS = {"ruby": ["gem list"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
-SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
