@@ -64,6 +64,19 @@ C, C++ and COBOL move after 0.2.0.
   record after the tests), down from four times. `probe:LANG` runs a
   language's own probe function, for an environment one command line
   cannot read.
+- Java, Kotlin, C# and Swift environments (card 1422, from the real-tool
+  check): `probe:java` reads `$JAVA_HOME/bin/java -version` (Gradle and
+  Maven start that JDK, not PATH's), every `ORG_GRADLE_PROJECT_*` variable
+  and the Gradle user home's `gradle.properties` and `init.d`, and
+  `GRADLE_OPTS`, `MAVEN_OPTS` and `MAVEN_ARGS` are defaults. Gradle and
+  NuGet locks count only when every project has its own: the root's, or one
+  project's, no longer stands in for the rest. Maven, which has no lock, is
+  keyed on `mvn dependency:list` and `mvn --version` instead of always
+  running (a SNAPSHOT from outside the build stays not detected). C# adds
+  `dotnet --list-runtimes`, the roll-forward, host-environment and
+  globalization variables, and without locks the set `dotnet restore`
+  resolves (`dotnet list package --format json`). Swift without a committed
+  `Package.resolved` is keyed on the pins `swift package resolve` writes.
 
 - `[tests.env]` `env:NAME` takes a `*` pattern (card 1433):
   `env:CARGO_PROFILE_*` hashes every set variable whose name matches,

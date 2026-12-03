@@ -157,6 +157,15 @@ class TestEnv:
     component calls with the working tree top and a command runner (argv ->
     stdout and stderr, or None), for a language whose environment one command
     line cannot read; it returns the bytes to hash, or None when not detected.
+    projects: for a language whose lock is per project (Gradle, NuGet), a
+    function from the tree's paths to its project directories ('' is the
+    root): the tree keys the resolved set only when each has one of `locks`
+    in it, and one project's lock (or the root's) does not stand in for
+    another's; an empty set falls back to a lock at the root. resolved: a
+    function `lock:LANG` calls when no lock keys the set, with the working
+    tree top, the command runner and the tree's paths, for a resolved set one
+    command line cannot read (Maven, NuGet restore, SwiftPM); it returns the
+    bytes to hash, or None when not detected.
     """
 
     __test__ = False
@@ -165,6 +174,8 @@ class TestEnv:
     locks: tuple[str, ...] = ()
     installed: tuple[str, ...] = ()
     probe: Callable[..., bytes | None] | None = None
+    projects: Callable[[Sequence[str]], set[str]] | None = None
+    resolved: Callable[..., bytes | None] | None = None
 
 
 @dataclass(frozen=True)

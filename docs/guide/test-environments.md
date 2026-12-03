@@ -16,23 +16,23 @@ Every run: `os`, `arch` and `libc` (Python's `platform` module; musl and non-Lin
 - Otherwise rco checks whether it is in a container: `/.dockerenv`, `/run/.containerenv`, the `container` variable (systemd-nspawn, podman), a container runtime in PID 1's cgroup (docker, kubepods, libpod, crio, containerd, lxc), or `/etc/hostname`, `/etc/hosts` or `/etc/resolv.conf` mounted from a runtime's directory. Inside one, podman's `/run/.containerenv` gives `imageid` (or an `image` with a digest). With none of these, the run is not in a container and the value is `none`, which is a value: the run stays detected and can skip.
 - In a container whose image rco cannot name (Docker writes an empty `/.dockerenv`, Kubernetes sets no image variable), `container` is not detected: the record says `envnone` and every test runs. Set `RCO_CONTAINER_IMAGE`, or replace the defaults with `[tests.env] components` without `container` and add the variable you keep the image in as `env:NAME`.
 
-Then, for each language with a source file or a manifest in the tree (not only test files: Rust keeps unit tests inline, Django in `tests.py`; files under `fixtures`, `fixture`, `testdata`, `test_data`, `__fixtures__`, `__snapshots__`, `vendor`, `third_party` and `node_modules` do not count), its runtime probes and its resolved dependencies. A `cmd:` probe runs without a shell in the working tree top and hashes stdout and stderr (without Go's `go: downloading` lines, and with the working tree's absolute path read as `<top>`, so two checkouts of one tree agree). An `env:` variable that is set but empty counts as unset. A lock file at the tree root (the root manifest's own lock, or a workspace's one lock) is already keyed by the tree; a lock in a fixture or in one sub-package is not the project's lock and does not count; without one, the installed set is probed, and a language with no such probe is not detected.
+Then, for each language with a source file or a manifest in the tree (not only test files: Rust keeps unit tests inline, Django in `tests.py`; files under `fixtures`, `fixture`, `testdata`, `test_data`, `__fixtures__`, `__snapshots__`, `vendor`, `third_party` and `node_modules` do not count), its runtime probes and its resolved dependencies. A `cmd:` probe runs without a shell in the working tree top and hashes stdout and stderr (without Go's `go: downloading` lines, and with the working tree's absolute path read as `<top>`, so two checkouts of one tree agree). An `env:` variable that is set but empty counts as unset. A lock file at the tree root (the root manifest's own lock, or a workspace's one lock) is already keyed by the tree; a lock in a fixture or in one sub-package is not the project's lock and does not count; Gradle and NuGet keep a lock beside each project (a directory with a build file or project file; for Gradle also a `src/main` or `src/test` source set), so for them the tree keys the dependencies only when every project has its own lock: the root's lock, or one project's, does not stand in for another's. Without a lock that keys them, the language's resolved set is read (Maven, `dotnet restore`, SwiftPM) or its installed set is probed, and a language with neither is not detected.
 
 | Language | Runtime and implementation | Lock in the tree | No lock in the tree |
 |---|---|---|---|
-| `csharp` | `dotnet --version` | `packages.lock.json` | not detected: runs |
+| `csharp` | `dotnet --version` (the SDK, after `global.json`), `dotnet --list-runtimes` (the runtimes a test host rolls forward onto), `env:DOTNET_ROLL_FORWARD`, `env:DOTNET_ROLL_FORWARD_TO_PRERELEASE` (which runtime runs the tests), `env:DOTNET_ENVIRONMENT`, `env:ASPNETCORE_ENVIRONMENT` (the host environment, so `appsettings.{Environment}.json`), `env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, `env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY` (culture data: casing, sorting, formatting) | `packages.lock.json` in every project's directory | `dotnet restore`, then `dotnet list package --include-transitive --format json` (SDK 7.0.200 or later) for the one root solution, else each project; a restore or list that fails is not detected: runs |
 | `css` | nothing: its tests run under another language | - | - |
 | `go` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC` (build tags through `GOFLAGS`) | `go.sum` | `go list -m all` |
-| `java` | `java -version` (the vendor shows GraalVM, Temurin) | `gradle.lockfile` | not detected: runs (Maven has no lock; add a component) |
+| `java` | `java -version` (the vendor shows GraalVM, Temurin), `probe:java` (`$JAVA_HOME/bin/java -version`, the JDK Gradle and Maven start; every `ORG_GRADLE_PROJECT_*` variable; the Gradle user home's `gradle.properties` and `init.d` scripts), `env:GRADLE_OPTS`, `env:MAVEN_OPTS`, `env:MAVEN_ARGS` | `gradle.lockfile` in every Gradle project's directory | Maven (`pom.xml` at the root): `mvn --version` and `mvn dependency:list` (or `./mvnw`), so a version range that moves reruns; a SNAPSHOT from outside the build, no `mvn`, or Gradle without locks is not detected: runs |
 | `js` | `node --version` | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb` | `npm ls --all --json` |
-| `kotlin` | `java -version` | `gradle.lockfile` | not detected: runs |
+| `kotlin` | `java -version`, `probe:java`, `env:GRADLE_OPTS`, `env:MAVEN_OPTS`, `env:MAVEN_ARGS` (the same as `java`; a tree with both reads them once) | `gradle.lockfile` in every Gradle project's directory | as `java`: Maven's `mvn dependency:list`; Gradle without locks is not detected: runs |
 | `php` | `php -v`, `php -m` (loaded extensions) | `composer.lock` | `composer show --no-interaction` |
 | `python` | `python -c` printing the implementation (CPython, PyPy), `sys.version` and every installed distribution | none needed: the probe lists the installed set | the same probe |
 | `ruby` | `ruby -v` | `Gemfile.lock` | `gem list` |
 | `rust` | `rustc -vV` (version, host triple, LLVM), `env:RUSTFLAGS`, `env:CARGO_ENCODED_RUSTFLAGS`, `env:CARGO_BUILD_RUSTFLAGS` | `Cargo.lock` | not detected: runs |
 | `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
-| `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
+| `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | `swift package resolve`, then the pins of the `Package.resolved` it writes (revision, version or branch); a package without `Package.swift` at the root (an Xcode project, CocoaPods) is not detected: runs |
 
 The probes run the program first on `PATH`, which in the generated workflow is the matrix leg's runtime. A probe that is missing, exits nonzero or times out (120 s) makes the environment not detected: the record says `envnone`, and no record skips a run there.
 
@@ -42,21 +42,21 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 
 | Language | `same_env_skips` | `runtime` | `implementation` | `runtime_var` | `os` | `arch` | `libc` | `os_version` | `container` | `lock_in_tree` | `installed_set` | `matrix_leg` | `env_var` | `undetectable` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `csharp` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `csharp` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (`dotnet list package`) | yes | yes | yes |
 | `css` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `go` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `java` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `java` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes (Maven `dependency:list`) | yes | yes | yes |
 | `js` | yes | yes | n/a (Node only; Bun and Deno are not detected) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `kotlin` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `kotlin` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes (Maven `dependency:list`) | yes | yes | yes |
 | `php` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `python` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `ruby` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `sh` | yes | n/a (no shell test pattern) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `sql` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
-| `swift` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `swift` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (`swift package resolve` pins) | yes | yes | yes |
 
-`n/a` means the component does not exist for that language with the defaults; `test_docs_matrix_matches` fails when this table and the test disagree. `runtime_var` sets each `env:` variable in the language's defaults, one at a time, and asserts that each changes the digest. `installed_set` for a language with no installed-set probe asserts that the environment is not detected (`envnone`) and the tests run.
+`n/a` means the component does not exist for that language with the defaults; `test_docs_matrix_matches` fails when this table and the test disagree. `runtime_var` sets each `env:` variable in the language's defaults, one at a time, and asserts that each changes the digest. `installed_set` for a language with no installed-set probe asserts that the environment is not detected (`envnone`) and the tests run; for Java, Kotlin, C# and Swift it commits the build manifest (`pom.xml`, a `.csproj`, `Package.swift`) and moves the resolved set the build tool reports. Named cases next to the matrix cover a lock in every Gradle and NuGet project, JAVA_HOME's JDK, `ORG_GRADLE_PROJECT_*` and the Gradle user home, Maven SNAPSHOTs, `dotnet list` problems and Swift pins.
 
 How Validator reruns it:
 
@@ -68,7 +68,9 @@ Mutation check: drop one component from one language's `TestEnv` in `src/rco/reg
 
 These change test results but are not in the default digest. Add them in `rco.toml` when they matter, or let the matrix leg carry them:
 
-- Another runtime than the default probe: Bun or Deno instead of Node (`cmd:bun --version`), a JDK picked by Gradle toolchains, a .NET SDK pinned in `global.json` but not on `PATH`.
+- Another runtime than the default probe: Bun or Deno instead of Node (`cmd:bun --version`), a JDK picked by Gradle toolchains (or `org.gradle.java.home` in the tree's `gradle.properties` is keyed by the tree, but not the JDK it names), a .NET SDK pinned in `global.json` but not on `PATH`, the Xcode SDK version (`cmd:xcodebuild -version`).
+- A Gradle build without locks (add `dependencyLocking` and commit every project's `gradle.lockfile`), Maven plugin versions the POM does not pin beyond what `mvn --version` implies, and locks that a build configures for some configurations only.
+- MSBuild reads every environment variable as a property: add the ones your build reads (`env:Configuration`).
 - Native and system libraries and compilers that a build links: `cmd:gcc --version`, `cmd:clang --version`, `cmd:pkg-config --modversion openssl`.
 - Cargo features, Go build tags, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
 - A lock file the install writes and git does not keep: `file:PATH`.
