@@ -73,8 +73,14 @@ class Store(Protocol):
         require_trees: write nothing and return False when a row's Tree is not
         stored, checked in the same transaction. True otherwise."""
 
-    def put_prose(self, module: str, prose: Prose) -> None:
-        """Keyed by (module, prose.tree_hash); a rewrite replaces it and becomes newest; the same prose again is a no-op."""
+    def put_prose(self, module: str, prose: Prose, *, published: str | None = None) -> bool:
+        """Keyed by (module, prose.tree_hash); a rewrite replaces it and becomes newest; the same prose again is a no-op.
+
+        published: a pointer name. Write only if that pointer still shows
+        module at prose.tree_hash, checked in the same transaction as the
+        write; otherwise write nothing and return False. A late write for a
+        superseded TreeHash would otherwise become the newest prose and make
+        the module read stale. True when the prose is stored."""
 
     def get_prose(self, module: str, tree_hash: str | None = None) -> Prose | None:
         """Exact TreeHash, or with None the most recently written prose for module."""
@@ -151,14 +157,19 @@ class MemoryStore:
             self.index[sha] = rows
             return True
 
-    def put_prose(self, module: str, prose: Prose) -> None:
+    def put_prose(self, module: str, prose: Prose, *, published: str | None = None) -> bool:
         prose_from_obj(prose_to_obj(prose))  # same validation as a backend round trip
         with self._lock:
+            if published is not None and not any(
+                    r.module == module and r.tree_hash == prose.tree_hash
+                    for r in self.index.get(self.pointers.get(published, ""), ())):
+                return False
             have = self.prose.get((module, prose.tree_hash))
             if have is not None and have[1] == prose:
-                return  # idempotent: the same prose again keeps its place
+                return True  # idempotent: the same prose again keeps its place
             self._seq += 1
             self.prose[(module, prose.tree_hash)] = (self._seq, prose)
+            return True
 
     def get_prose(self, module: str, tree_hash: str | None = None) -> Prose | None:
         if tree_hash is not None:

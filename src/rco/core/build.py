@@ -59,6 +59,22 @@ def _extract_job(arg: tuple[str, str, bytes, bool]) -> tuple[str, str, bool, tup
     return path, blob, link, _compute_file_nodes(SourceFile(path, blob, data), link)
 
 
+def _extract_job_pooled(arg: tuple[str, str, bytes, bool]
+                        ) -> tuple[str, str, bool, tuple[Node, ...], tuple[tuple[str, object], ...]]:
+    """
+    _extract_job in a worker process, plus the source scans it made (card 1437).
+
+    The main process keeps them in its memo, so the edge rules that read the
+    same text later (file_edges) do not scan it again. Each scan goes back as
+    (lang, Scan); its key text is Scan.text, so the text is not sent twice.
+    """
+    from rco.core import memo
+    with memo.scope():
+        path, blob, link, nodes = _extract_job(arg)
+        scans = tuple((key[1], value) for key, value in memo.entries("scan"))
+    return path, blob, link, nodes, scans
+
+
 def _compute_file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
     return tuple(_sorted(redact.redact_node(n)) for n in nodes_for(src, link))
 
@@ -165,7 +181,14 @@ def _fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None
                 continue
         jobs.append((src.path, src.blob, src.data, link))
     workers = coord.worker_count(len(jobs))
-    results = coord.run_jobs(_extract_job, jobs, workers)
+    if workers > 0 and memo.active():
+        pooled = coord.run_jobs(_extract_job_pooled, jobs, workers)
+        for *_, scans in pooled:
+            for lang, scan in scans:
+                memo.store("scan", (scan.text, lang), scan)
+        results = [r[:4] for r in pooled]
+    else:
+        results = coord.run_jobs(_extract_job, jobs, workers)
     from contextlib import nullcontext
     writer = store.batch() if store is not None else nullcontext()
     with writer:

@@ -631,3 +631,138 @@ def test_a_cargo_config_outside_the_tree_does_not_skip(tmp_path, monkeypatch):
     moved = [a.name for a, b in zip(before.components, after.components) if a.sha != b.sha]
     assert moved == ["probe:rust"], moved
     check(repo, c0, c1, rec.name(), skips=False)
+
+
+# The default inventory, written out here and not read from the registry (card 1422,
+# Validator's fold finding): every case above is built from the registry's own list,
+# so dropping a component also dropped its case. These tables are the guard. Each
+# entry must still be in the defaults; an entry the registry adds does not fail here.
+# A `cmd:` entry matches a component with more arguments after it (the go env list).
+INVENTORY = {
+    "csharp": ("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
+               "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
+               "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
+               "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "lock:csharp"),
+    "docker": ("probe:docker",),
+    "go": ("cmd:go version", "cmd:go env", "env:GODEBUG", "env:GOWORK", "lock:go"),
+    "java": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
+             "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:java"),
+    "js": ("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
+    "kotlin": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
+               "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:kotlin"),
+    "php": ("cmd:php -v", "cmd:php -m", "cmd:php -r", "env:PHP_INI_SCAN_DIR", "env:PHPRC",
+            "env:XDEBUG_MODE", "env:XDEBUG_CONFIG", "lock:php"),
+    "python": ("probe:python", "env:PYTHONHASHSEED", "env:PYTHONOPTIMIZE", "env:PYTHONPATH",
+               "env:PYTEST_ADDOPTS"),
+    "ruby": ("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
+             "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE", "lock:ruby"),
+    "rust": ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS", "env:CARGO_BUILD_RUSTFLAGS",
+             "env:RUSTDOCFLAGS", "env:CARGO_ENCODED_RUSTDOCFLAGS", "env:CARGO_BUILD_RUSTDOCFLAGS",
+             "env:CARGO_BUILD_TARGET", "env:CARGO_BUILD_RUSTC", "env:CARGO_BUILD_RUSTC_WRAPPER",
+             "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
+             "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
+             "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust", "lock:rust"),
+    "swift": ("cmd:swift --version", "lock:swift"),
+}
+INVENTORY_COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ",
+                    "env:LC_ALL", "env:LANG")
+# the lock file names that key the resolved set from the tree, and the installed-set
+# probes a language reads when none is in the tree: a command line, or a function (`fn`)
+INVENTORY_LOCKS = {
+    "csharp": ("packages.lock.json",), "go": ("go.sum",), "java": ("gradle.lockfile",), "kotlin": ("gradle.lockfile",),
+    "js": ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
+           "deno.lock"),
+    "php": ("composer.lock",), "ruby": ("Gemfile.lock",), "rust": ("Cargo.lock",), "swift": ("Package.resolved",),
+}
+INVENTORY_INSTALLED = {
+    "csharp": "fn", "go": "cmd:go list -m all", "java": "fn", "kotlin": "fn", "js": "fn",
+    "php": "cmd:composer show --no-interaction", "ruby": "fn",
+    "rust": "cmd:cargo metadata --format-version 1 --quiet", "swift": "fn",
+}
+
+
+def _in_defaults(want: str, names) -> bool:
+    return any(c == want or (want.startswith("cmd:") and c.startswith(want + " ")) for c in names)
+
+
+@pytest.mark.parametrize("lang", sorted(INVENTORY))
+def test_each_default_component_is_pinned_by_name(lang):
+    names = env.default_components([TEST_FILE.get(lang) or SOURCE_FILE[lang]])
+    missing = [w for w in INVENTORY[lang] if not _in_defaults(w, names)]
+    assert not missing, f"{lang}: dropped from the defaults: {missing}"
+    te = pick(lang).test_env
+    assert set(INVENTORY_LOCKS.get(lang, ())) <= set(te.locks), f"{lang}: lock files dropped"
+    want = INVENTORY_INSTALLED.get(lang)
+    if want == "fn":
+        assert te.installed_probe is not None, f"{lang}: installed-set probe dropped"
+    elif want:
+        assert want in te.installed, f"{lang}: installed probe {want} dropped"
+
+
+def test_each_common_component_is_pinned_by_name():
+    missing = [w for w in INVENTORY_COMMON if w not in env.COMMON]
+    assert not missing, f"dropped from COMMON: {missing}"
+
+
+def _fake_runner(monkeypatch, moved: dict[str, bytes], seen: list[str]):
+    """Every command prints `v1 <argv>` unless `moved` names it; `seen` collects what ran."""
+    def run(argv, cwd):
+        line = " ".join(argv)
+        seen.append(line)
+        return moved.get(line, b"v1 " + line.encode())
+    monkeypatch.setattr(env, "_run", run)
+
+
+def _tree_of(tmp_path, lang: str, lock: str | None) -> tuple[Path, str]:
+    repo = tmp_path / lang
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    files = {TEST_FILE[lang]: "x\n"}
+    if lock:
+        files[lock] = "v1\n"
+    return repo, write(repo, files, "a test file")
+
+
+# the plain command lines the digest must read, one at a time (a probe function's
+# own commands are in test_env_js_ruby_php.py and test_envprobe.py)
+RUNTIME_COMMANDS = {
+    "csharp": ("cmd:dotnet --version", "cmd:dotnet --list-runtimes"), "go": ("cmd:go version", "cmd:go env"),
+    "js": ("cmd:node --version",), "php": ("cmd:php -v", "cmd:php -m", "cmd:php -r"),
+    "ruby": ("cmd:ruby -v",), "rust": ("cmd:rustc -vV",), "swift": ("cmd:swift --version",),
+}
+LOCK_OF = {"csharp": "packages.lock.json", "go": "go.sum", "js": "package-lock.json", "php": "composer.lock",
+           "ruby": "Gemfile.lock", "rust": "Cargo.lock", "swift": "Package.resolved"}
+
+
+@pytest.mark.parametrize(("lang", "want"), [(lg, c) for lg, cs in RUNTIME_COMMANDS.items() for c in cs],
+                         ids=[f"{lg}-{c[4:]}" for lg, cs in RUNTIME_COMMANDS.items() for c in cs])
+def test_each_runtime_command_alone_moves_the_digest(tmp_path, monkeypatch, lang, want):
+    """Dropping `php -m` or `dotnet --list-runtimes` keeps every other component, so
+    the digest stays put when only that tool's output changes: it must not."""
+    repo, c1 = _tree_of(tmp_path, lang, LOCK_OF[lang])
+    seen: list[str] = []
+    _fake_runner(monkeypatch, {}, seen)
+    before = env.detect(repo, c1)
+    ran = [s for s in seen if s == want[4:] or s.startswith(want[4:] + " ")]
+    assert ran, f"{lang}: `{want[4:]}` was never run"
+    assert before.digest is not None, before.undetected
+    for line in ran:
+        _fake_runner(monkeypatch, {line: b"v2 changed"}, [])
+        assert env.detect(repo, c1).digest not in (None, before.digest), line
+
+
+@pytest.mark.parametrize(("lang", "want"), [
+    ("go", "go list -m all"), ("php", "composer show --no-interaction"),
+    ("rust", "cargo metadata --format-version 1 --quiet")])
+def test_the_installed_probe_keys_a_tree_with_no_lock(tmp_path, monkeypatch, lang, want):
+    """With no lock in the tree the resolved set comes from one command. With that
+    command gone the tree is not detected and runs: safe, and the matrix case for it
+    passes. So it is asserted here that the tree is detected and the command moves it."""
+    repo, c1 = _tree_of(tmp_path, lang, None)
+    seen: list[str] = []
+    _fake_runner(monkeypatch, {}, seen)
+    before = env.detect(repo, c1)
+    assert want in seen, f"{lang}: `{want}` was never run"
+    assert before.digest is not None, f"{lang}: no lock and no installed probe: {before.undetected}"
+    _fake_runner(monkeypatch, {want: b"v2 changed"}, [])
+    assert env.detect(repo, c1).digest not in (None, before.digest)
