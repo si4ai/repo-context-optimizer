@@ -6,7 +6,7 @@ import json
 from rco import cli
 from rco.core import build, canon, fixture, gitread
 from rco.core.output import Exit
-from rco.core.pack import MIN_BUDGET, pack
+from rco.core.pack import pack
 from rco.store import MemoryStore
 from rco.core.update import update
 from rco.prose import flags as prose_flags
@@ -35,9 +35,9 @@ def test_small_python_repo_pack_and_diff(tmp_path, capsys):
     b = fixture.commit(repo, {
         "pkg/core.py": "def run(x: int, y: int = 0) -> int:\n    return x + y\n",
     }, "change sig")
-    assert cli.main(["pack", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo)]) == Exit.OK
     capsys.readouterr()
-    assert cli.main(["pack", "--repo", str(repo), "--for", "pkg/core.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/core.py"]) == Exit.OK
     capsys.readouterr()
     assert cli.main(["diff", "--repo", str(repo), a, b]) == Exit.FINDINGS
     capsys.readouterr()
@@ -61,17 +61,17 @@ def test_polyglot_bundled_parsers_and_unknown_language_outline(tmp_path):
     assert "error" not in dict(paths["native/demo.zig"].attrs)
     names = {n.name for t in m.trees for _, n in walk(t)}
     assert {"main", "Main"} <= names
-    assert cli.main(["pack", "--repo", str(repo)]) == 0
+    assert cli.main(["map", "--repo", str(repo)]) == 0
 
 
-def test_large_layout_budget_and_incremental_extract(tmp_path):
+def test_large_layout_whole_map_and_incremental_extract(tmp_path):
     files = {f"m{i:02d}/__init__.py": f'"""module {i}."""\nVALUE = {i}\n' for i in range(24)}
     files["app/__init__.py"] = '"""app."""\n'
     files["app/core.py"] = "def run() -> int:\n    return 0\n"
     repo, a = fixture.make_repo(tmp_path / "large", files)
-    p = pack(repo, a, budget=MIN_BUDGET)
-    assert p.used <= MIN_BUDGET
-    assert p.trimmed  # a 24-module forest cannot all fit in the smallest budget
+    p = pack(repo, a)
+    assert len(p.trees) == 25  # card 1388: no budget, so no Tree is cut
+    assert not hasattr(p, "trimmed") and not hasattr(p, "budget")
     store = MemoryStore()
     first = update(repo, store, a)
     assert first.swapped and first.extracted
@@ -108,10 +108,10 @@ def test_empty_repo_empty_pack_exit_0(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / "empty", {})
     p = pack(repo, sha)
     assert p.forest == () and p.trees == () and p.stale == ()
-    assert cli.main(["pack", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo)]) == Exit.OK
 
 
-def test_name_in_tree_flags_in_pack_and_check(tmp_path, capsys):
+def test_name_in_tree_flags_in_pack_and_check(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / "flags", SMALL)
     store = MemoryStore()
     update(repo, store, sha)
@@ -125,27 +125,23 @@ def test_name_in_tree_flags_in_pack_and_check(tmp_path, capsys):
     assert "[name flags: nope_here]" in text
     findings = prose_name_findings(store, m)
     assert any(f.key == "prose:pkg:nope_here" for f in findings)
-    # write the map and the store to the repo so the CLI check sees it
     from rco.store.sqlite import open_repo_store
+    from rco.ci.check import check as check_map
     sql = open_repo_store(repo)
     update(repo, sql, sha)
     sql.put_prose("pkg", Prose("uses `nope_here`.", ProseSource.MINED, canon.tree_hash(pkg)))
-    map_path = tmp_path / "map.json"
-    map_path.write_bytes(canon.canonical_json(canon.map_to_obj(m)))
-    code = cli.main(["check", "--repo", str(repo), "--format", "json", str(map_path)])
-    out = capsys.readouterr().out
-    assert code == Exit.FINDINGS
-    obj = json.loads(out)
-    assert any(f["key"] == "prose:pkg:nope_here" for f in obj["findings"])
+    rep = check_map(repo, sha, m, sql)
+    assert rep.exit_code() is Exit.FINDINGS
+    assert any(f.key == "prose:pkg:nope_here" for f in rep.findings)
 
 def test_no_commit_repo_empty_tree_and_forest_exit_0(tmp_path, capsys):
     repo = tmp_path / "empty"
     repo.mkdir()
     fixture.git(repo, "init", "-q", "-b", "main")
-    assert cli.main(["tree", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["tree", "--repo", str(repo), "--format", "markdown"]) == Exit.OK
     tree_out = capsys.readouterr()
     assert "modules=0" in tree_out.out and "not a commit" not in tree_out.err
-    assert cli.main(["forest", "--repo", str(repo)]) == Exit.OK
+    assert cli.main(["forest", "--repo", str(repo), "--format", "markdown"]) == Exit.OK
     forest_out = capsys.readouterr()
     assert "rco forest" in forest_out.out and "not a commit" not in forest_out.err
     # an explicit bad ref is still a usage error
@@ -154,7 +150,7 @@ def test_no_commit_repo_empty_tree_and_forest_exit_0(tmp_path, capsys):
 
 def test_tree_unmatched_for_warns_and_keeps_exit_0(tmp_path, capsys):
     repo, _ = fixture.make_repo(tmp_path / "r", SMALL)
-    code = cli.main(["tree", "--repo", str(repo), "--for", "no/such/file.py"])
+    code = cli.main(["tree", "--repo", str(repo), "--for", "no/such/file.py", "--format", "markdown"])
     out = capsys.readouterr()
     assert code == Exit.OK
     assert "modules=0" in out.out

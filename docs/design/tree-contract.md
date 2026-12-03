@@ -12,7 +12,7 @@ calls and zero network, and needs only the standard library plus git. The
 same SHA in always gives the same bytes out.
 
 Out of scope for Phase 1: the store (SQLite under `.rco/`), the pointer,
-`rco update`, the Forest, import edges, `rco pack`, and `rco triage`.
+`rco map --preload`, the Forest, import edges, `rco map`, and `rco merge-check`.
 Phase 1 computes every result on the fly from git.
 
 ## 1. Module layout
@@ -99,6 +99,8 @@ class Node:
     doc: str = ""             # first docstring or comment line; informational, redacted
     attrs: tuple[tuple[str, str], ...] = ()   # shape extras, sorted by key, unique keys
     children: tuple[Node, ...] = ()           # sorted with node_sort_key
+    line_begin: int | None = None             # 1-based start; omitted from TreeHash
+    line_end: int | None = None               # inclusive end; omitted from TreeHash
 
 @dataclass(frozen=True, slots=True)
 class SourceFile:
@@ -126,9 +128,11 @@ class Map:
     notes: tuple[str, ...] = ()   # e.g. "skipped submodule vendor/x"; sorted
 ```
 
-No node carries line numbers, timestamps or absolute paths. Line numbers
-belong to the caller index of `rco diff` (step 6), which is not part of any
-Tree.
+Nodes may carry `line_begin` / `line_end` (1-based, inclusive) so an agent
+can open only that range (card 1392). They are omitted from TreeHash, so a
+body-only edit still keeps the same TreeHash. Nodes still carry no
+timestamps or absolute paths. The caller index of `rco diff` (step 6) is
+separate and is not part of any Tree.
 
 ### Ordering
 
@@ -180,7 +184,7 @@ def canonical_json(obj) -> bytes:
                       ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 def sha256_tag(b: bytes) -> str:      # "sha256:" + hexdigest
-def tree_hash(t: Tree) -> str:        # sha256_tag(canonical_json(tree_to_obj(t) minus "module_hash"))
+def tree_hash(t: Tree) -> str:        # sha256 of tree_to_obj minus module_hash and line ranges
 def module_hash(module: Module, blobs: dict[str, str],
                 extractors: tuple[tuple[str, str], ...]) -> str:
     return sha256_tag(canonical_json({
@@ -189,8 +193,9 @@ def module_hash(module: Module, blobs: dict[str, str],
         "extractors": [list(e) for e in extractors]}))
 ```
 
-TreeHash leaves out `module_hash`, so an edit to a function body moves
-ModuleHash but not TreeHash; only a contract change moves TreeHash.
+TreeHash leaves out `module_hash` and `line_begin` / `line_end`, so an
+edit to a function body moves ModuleHash (and may move the line range)
+but not TreeHash; only a contract change moves TreeHash.
 
 In JSON, `attrs` becomes an object and `extractors` a list of
 `[name, version]` pairs. The commit SHA appears only in the Map, never in
@@ -269,6 +274,10 @@ and returns `[]`.
   and the SQL extractor is `rco/lang/sql/extract.py`. Names, versions and
   order are unchanged.
 
+- Adding a language: start from `lang/go/` and see `lang/__init__.py`. The
+  LANGUAGE spec lives in `rco/registry.py` (a base spec with per-language
+  overrides). A language folder holds only what is truly different about it.
+
 Rules every extractor follows. Tests enforce them:
 
 1. **Pure.** Output depends only on `src.path` and `src.data`: no file
@@ -279,7 +288,9 @@ Rules every extractor follows. Tests enforce them:
    Several extractors can claim the same file (`.py` is claimed by
    python, routes and cli). Their nodes are concatenated, and duplicate
    FILE error nodes collapse into one.
-3. **No line numbers and no positions** anywhere in a Node.
+3. **Line ranges are optional on a Node** (`line_begin` / `line_end`,
+   from the language's source positions; Python uses `ast.lineno` /
+   `end_lineno`). They are informational and are omitted from TreeHash.
 4. **Top-level nodes set `path`; children leave it as `""`.**
 5. Strings come out raw. `build.py` applies `redact.redact_node`
    centrally, after extraction and before hashing. Extractors never redact.
@@ -385,8 +396,6 @@ Phase 1 commands:
 | Command | Report | Exit 1 when |
 |---|---|---|
 | `rco tree [SHA] [--for PATHS...]` | the Map (`rco.map/1`) | never |
-| `rco check MAP or FOREST [SHA]` | `rco.check/1` | any finding |
-| `rco check --selftest` | planted-drift result (`rco.selftest/2`) | any planted drift missed |
 | `rco diff [BASE] [HEAD]` | `rco.diff/1` | any added, removed or changed shape |
 
 `SHA` defaults to `HEAD`. `rco diff` defaults follow the README:
@@ -409,7 +418,7 @@ compares the result with the given map. `extra` means the map claims a node
 the code does not have. `missing` means the code has a node the map lacks.
 `changed` means the key is the same but the shape differs. `stale` means
 the module hash or the SHA does not match. When the file is an
-`rco.forest/1`, `rco check` compares that Forest's edges with the Forest
+`rco.forest/1`, the checker (the `rco check` command was removed in 0.1.9, card 1398) compares that Forest's edges with the Forest
 computed from the code (`rco forest`) and reports `edge` findings. Findings are sorted by
 `(path, key, status)`. The self-test builds the map from
 `fixture.DRIFT_FILES` (a wheel-safe in-memory fixture in `src/rco/core/fixture.py`) and plants these errors: remove a flag, rename a
@@ -475,8 +484,8 @@ the PR says why.
 - Change a signature and see a different TreeHash.
 - Run the same contract at two different commit SHAs and get identical
   TreeHash and ModuleHash.
-- Check that no key or value in a Map holds a line number. The test pattern
-  `"line"` must not appear in any node key.
+- Python nodes in a Map carry `line_begin` / `line_end`. No other key
+  contains `"line"`. TreeHash still ignores those fields.
 
 ## Amendments after the freeze
 
@@ -589,6 +598,69 @@ Applied in 0.2.0 (card 1365):
   guards each function with `function_exists`. Attrs record `abstract`,
   `final`, `static` and `readonly` where present.
 
+Applied in 0.2.0 (card 1366):
+
+- Applied: a `ruby` extractor (`rco/lang/ruby/extract.py`) for `.rb` and
+  `.rake` files on its own pass of the scanner (`engine.py`, lang `ruby`:
+  `#` and `=begin`/`=end` comments, `'`, `"` and backtick strings with
+  `#{...}`, `%q`/`%w`/`%i`/`%r` and other percent literals, `/regex/`
+  where an operand is expected, heredocs, `?x` characters and the text
+  after `__END__` are masked). Ruby closes blocks with `end`, so the depth
+  counts keyword blocks: `class`, `module`, `def` (not an endless
+  `def x = ...`), `do`, `begin`, `case`, `for` and a statement-start
+  `if`/`unless`/`while`/`until` (not a trailing modifier). Each class or
+  module is a CLASS (`kind` is `class` or `module`; a superclass is the sig
+  `< Base`) named by its full constant path (`A::B::C`); a module that only
+  holds other classes or modules is a namespace and adds no node. Children:
+  METHOD (`def x`; `def self.x` and a `class << self` method are named
+  `self.x`; an `alias` or `alias_method` has an `alias` attr), FIELD
+  (`attr_reader`, `attr_writer`, `attr_accessor`; the `access` attr) and
+  CONSTANT (`NAME = value`). A top-level `def` is a FUNCTION. Public means
+  not private: a bare `private` hides the rest of the body (not
+  `def self.x`), and `private def x`, `private :x`, `private_class_method`
+  and `private_constant` hide what they name; `protected` members are
+  shown. Magic comments (`# frozen_string_literal: true`) are never a doc.
+
+Applied in 0.2.0 (card 1367):
+
+- Applied: a `swift` extractor (`rco/lang/swift/extract.py`) on the same
+  scanner (`engine.py`, lang `swift`: nested block comments, `"` and `"""`
+  strings with `\(...)` interpolation, raw `#"..."#` strings with any
+  number of `#`, and backtick names are masked; `'` starts no string).
+  Declarations are read in order, so attributes (`@available(...)`),
+  modifiers, `#if` blocks and signatures over several lines work. Top-level
+  functions, `let` and `var` are children of the SRCMODULE (as in Go).
+  Children: CLASS (`kind` is `class`, `struct`, `enum`, `protocol`,
+  `actor`, `extension`, `typealias` or `associatedtype`), FUNCTION
+  (top-level `func`, `macro`), METHOD (`func`, `init`, `subscript`), FIELD
+  (`var`, `let`, enum cases with their associated values) and CONSTANT (a
+  top-level or `static` `let`). `extension X` is a CLASS named `X` of kind
+  `extension`; extensions with the same header in one file merge. A
+  protocol requirement keeps its `{ get set }`. Public means `open`,
+  `public` or `package`; a protocol member, an enum case, and a member of
+  a `public extension` with no access word of its own take the
+  container's access; an extension is shown when it is public, has a
+  public member, or adds a conformance and is not `private` or
+  `fileprivate`. Attrs record `static`, `class`, `final`, `override`,
+  `mutating`, `convenience`, `required`, `nonisolated`, `lazy`, `weak`,
+  `optional`, `indirect` and `let` where present.
+
+Applied in 0.2.0 (card 1369):
+
+- Applied: a `css` extractor (`rco/lang/css/extract.py`) on the same scanner
+  (`engine.py`, lang `css`: only `/* */` comments, so `//` in
+  `url(http://...)` is text; strings end at a newline). One FIELD per
+  top-level statement, named by a rule's selector list or an at-rule's
+  prelude (`@media (...)`, `@keyframes name`, `@import url(x.css)`,
+  `@layer a, b`), so the pack derives no prose doc for a selector. Custom
+  properties (`--name`) declared in a top-level `:root`, `:host` or `html`
+  rule, or in such a rule directly inside a top-level at-rule, are CONSTANT
+  nodes with their value (whitespace folded, `!important` dropped, `...`
+  past 80 characters). The first node of a name wins. Rules nested in a
+  block (CSS nesting, rules inside `@media`) are not read. Every top-level
+  statement is public. CSS declares no functions, so its spec has no
+  `decls` and no call graph.
+
 Applied in 0.1.2 (modules from manifests and an override file):
 
 - Applied: `module_of(path, layout=None)` and `group(paths, layout=None)`
@@ -607,13 +679,16 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
   commit object that `gitread.snapshot` writes for the index or the
   working tree, with fixed author, committer and dates; BASE defaults to
   HEAD. Readers still see only git objects (section 5).
-- Applied: `rco affected [BASE] [HEAD] [--staged|--worktree] [--ignore
+- Applied: `rco tests [BASE] [HEAD] [--staged|--worktree] [--ignore
   GLOB] [--list]` reports `rco.affected/1` (`base`, `head`, `changed`,
   `files`, `tests`, `run_all`, `reasons`) and always exits 0.
 - Applied (card 1235 step 1): `rco.affected/1` adds `select` (`all`,
   `tests` or `none`), `by_path` (changed path to the code files that name
   its file name) and `docs` (changed docs no code file names, which select
   nothing). Test config and infra set `run_all` even when they are code.
+- Applied (card 1410): `rco tests` adds `nodes`, `whole` and `scans`
+  (changed path to the Python files that walk or glob its directory). A
+  comment, a docstring or a fixture tree a file writes does not name a file.
 - Applied: `rco init` reports `rco.init/1` (`steps`: `path`, `action` in
   wrote, kept, removed or absent, `detail`) and always exits 0. It never
   overwrites a file; `--remove-hooks` deletes only a hook carrying rco's
@@ -621,10 +696,18 @@ Applied in 0.1.2 (staged and working-tree input, test selection):
 
 Applied in 0.1.2 (check against real outputs):
 
-- Applied: `rco live [SHA] [--schema FILE] [--openapi FILE] [--help-text
+- Applied: `rco verify [SHA] [--schema FILE] [--openapi FILE] [--help-text
   CMD=FILE]` reports `rco.live/1` (`sha`, `sources`, `findings` with
   status `missing` or `extra`), exit 1 on any finding. It compares
   captured outputs and never runs repo code: a schema dump parsed by the
   SQL extractor (tables, views, column names), OpenAPI or Swagger JSON
   paths and methods (path parameters normalized), and a `--help` text's
   long flags for one COMMAND node.
+
+Applied in card 1392 (modules are nodes; line ranges):
+
+- Applied: `Node` gains optional `line_begin` / `line_end` (1-based,
+  inclusive). The Python extractor (version 2) fills them from `ast`
+  `lineno` / `end_lineno`. Schema stays `rco.tree/1`; the keys are
+  omitted when unset. TreeHash leaves them out, so a body-only edit
+  still keeps the same TreeHash. Other extractors may add ranges later.

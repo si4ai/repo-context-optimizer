@@ -2,7 +2,10 @@
 """Recompute rco-metrics.json files under the card 1351 with/without definition.
 
 Each input directory holds one fetched rco-report artifact: rco-metrics.json
-and pack.md. The git repo must contain that file's base and head SHAs.
+and map.json (the `rco map` JSON; card 1388). Artifacts from before card 1388
+hold pack.md markdown instead, which this rco no longer reads; the numbers
+already recomputed from those stay as measured. The git repo must contain
+that file's base and head SHAs.
 
     python tools/recompute_pipeline_meter.py \
         --metrics-dir DIR --repo REPO --out docs/baseline/pipeline-meter-47.md
@@ -25,16 +28,15 @@ def _rows(metrics_dir: Path, repo: Path) -> list[dict]:
     skipped: list[str] = []
     for d in sorted(p for p in metrics_dir.iterdir() if p.is_dir()):
         src = d / "rco-metrics.json"
-        pack_path = d / "pack.md"
+        map_path = d / "map.json"
         if not src.is_file():
             skipped.append(d.name)
             continue
         old = json.loads(src.read_text())
-        pack_text = pack_path.read_text() if pack_path.is_file() else ""
-        budget = old.get("pack_budget") or 12000
+        map_text = map_path.read_text() if map_path.is_file() else ""
         new = metrics.write_metrics(
             repo, old["base_sha"], old["head_sha"], int(old["pr"]),
-            pack_text, int(budget), count, tokenizer,
+            map_text, count, tokenizer,
         )
         rows.append({
             "artifact": d.name,
@@ -48,11 +50,9 @@ def _rows(metrics_dir: Path, repo: Path) -> list[dict]:
             "ratio": new["ratio_tokens"],
             "without_tokens": new["without_rco"]["tokens"],
             "with_tokens": new["with_rco"]["tokens"],
-            "pack_tokens": new["with_rco"].get("pack_tokens"),
+            "map_tokens": new["with_rco"].get("map_tokens"),
             "changed_tokens": new["with_rco"].get("changed_tokens"),
-            "pack_skipped": new["with_rco"].get("pack_skipped"),
-            "pack_overrun": new.get("pack_overrun") or 0,
-            "pack_used": new.get("pack_used"),
+            "map_skipped": new["with_rco"].get("map_skipped"),
             "tokenizer": tokenizer,
         })
     return rows, skipped
@@ -62,8 +62,7 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
     ratios = [r["ratio"] for r in rows if r["ratio"] is not None]
     old_ratios = [r["old_ratio"] for r in rows if r["old_ratio"] is not None]
     worse = [r for r in rows if r["ratio"] is not None and r["ratio"] > 1]
-    over = [r for r in rows if r["pack_overrun"] > 0]
-    skipped_packs = [r for r in rows if r["pack_skipped"]]
+    skipped_maps = [r for r in rows if r["map_skipped"]]
     unique_prs = sorted({r["pr"] for r in rows})
 
     def med(xs: list[float]) -> float:
@@ -90,8 +89,8 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
         "```",
         "",
         "`DIR` is a directory of fetched `rco-report` artifacts (each child has",
-        "`rco-metrics.json` and `pack.md`). The clone must contain those base and",
-        "head commits. This does not bump the-mill's rco pin.",
+        "`rco-metrics.json` and `map.json`). The clone must contain those base and",
+        "head commits. This does not bump the-mill's pin of rco.",
         "",
         "## Summary",
         "",
@@ -100,8 +99,7 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
         f"- median ratio (old, pack alone): {med(old_ratios):.4f}",
         f"- median ratio (new, pack plus changed files): {med(ratios):.4f}",
         f"- ratio above 1 (pack plus changed costs more than without): {len(worse)}",
-        f"- pack tokens over budget: {len(over)}",
-        f"- skipped packs (ties): {len(skipped_packs)}",
+        f"- skipped maps (ties): {len(skipped_maps)}",
     ]
     if skipped:
         out.append(f"- input dirs with no `rco-metrics.json` (omitted): {len(skipped)}")
@@ -116,47 +114,30 @@ def _md(rows: list[dict], skipped: list[str], repo_name: str) -> str:
         out.append("None of these artifacts has a new ratio above 1.")
     else:
         out += [
-            "| artifact | pr | head | ratio | with | without | pack | changed | overrun |",
-            "|---|---:|---|---:|---:|---:|---:|---:|---:|",
+            "| artifact | pr | head | ratio | with | without | pack | changed |",
+            "|---|---:|---|---:|---:|---:|---:|---:|",
         ]
         for r in worse:
             out.append(
                 f"| `{r['artifact']}` | {r['pr']} | `{sh(r['head_sha'])}` | "
                 f"{r['ratio']:.4f} | {r['with_tokens']} | {r['without_tokens']} | "
-                f"{r['pack_tokens']} | {r['changed_tokens']} | {r['pack_overrun']} |"
-            )
-    out += [
-        "",
-        "## Pack tokens over budget",
-        "",
-    ]
-    if not over:
-        out.append("None of these artifacts has `pack_overrun` above 0.")
-    else:
-        out += [
-            "| artifact | pr | head | used | budget overrun | ratio |",
-            "|---|---:|---|---:|---:|---:|",
-        ]
-        for r in over:
-            out.append(
-                f"| `{r['artifact']}` | {r['pr']} | `{sh(r['head_sha'])}` | "
-                f"{r['pack_used']} | {r['pack_overrun']} | {r['ratio']:.4f} |"
+                f"{r['map_tokens']} | {r['changed_tokens']} |"
             )
     out += [
         "",
         "## Every artifact",
         "",
-        "| artifact | pr | head | old ratio | new ratio | without | with | pack | changed | skipped | overrun |",
-        "|---|---:|---|---:|---:|---:|---:|---:|---:|---|---:|",
+        "| artifact | pr | head | old ratio | new ratio | without | with | pack | changed | skipped |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for r in rows:
         old = "" if r["old_ratio"] is None else f"{r['old_ratio']:.4f}"
         new = "" if r["ratio"] is None else f"{r['ratio']:.4f}"
-        skip = "yes" if r["pack_skipped"] else "no"
+        skip = "yes" if r["map_skipped"] else "no"
         out.append(
             f"| `{r['artifact']}` | {r['pr']} | `{sh(r['head_sha'])}` | "
             f"{old} | {new} | {r['without_tokens']} | {r['with_tokens']} | "
-            f"{r['pack_tokens']} | {r['changed_tokens']} | {skip} | {r['pack_overrun']} |"
+            f"{r['map_tokens']} | {r['changed_tokens']} | {skip} |"
         )
     out.append("")
     return "\n".join(out)

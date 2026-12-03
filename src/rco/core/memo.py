@@ -44,3 +44,15 @@ def cached(table: str, key: object, compute: Callable[[], T]) -> T:
         return t[key]  # type: ignore[return-value]
     value = t[key] = compute()
     return value
+
+
+def has(table: str, key: object) -> bool:
+    """True when a scope is active and table[key] is already cached."""
+    return _tables is not None and key in _tables.get(table, ())
+
+
+def store(table: str, key: object, value: object) -> None:
+    """Keep value for key while a scope is active; no-op outside a scope."""
+    if _tables is None:
+        return
+    _tables.setdefault(table, {})[key] = value

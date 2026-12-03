@@ -9,9 +9,9 @@ from rco.core.output import Exit
 
 def test_registry_sorted_and_complete():
     names = [e.name for e in extract.EXTRACTORS]
-    assert names == sorted(names) == ["cli", "csharp", "go", "java", "js", "kotlin", "php", "python", "routes",
-                                      "rust",
-                                      "shell", "sql"]
+    assert names == sorted(names) == ["cli", "csharp", "css", "go", "java", "js", "kotlin", "php", "python", "routes",
+                                      "ruby", "rust",
+                                      "shell", "sql", "swift"]
     vers = extract.versions()
     assert vers == tuple(sorted(vers))
     assert "redact" in dict(vers)
@@ -31,15 +31,14 @@ def test_cli_usage_exit_2(capsys):
     assert cli.main(["nope"]) == Exit.USAGE
     assert cli.main(["check"]) == Exit.USAGE
 
-def test_readme_names_landed_diff_and_output_contract():
-    """The commands section must not call rco diff or the output contract unimplemented."""
-    text = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+def test_commands_doc_names_landed_diff_and_output_contract():
+    """The commands doc must not call rco diff or the output contract unimplemented."""
+    text = (Path(__file__).resolve().parents[1] / "docs" / "commands.md").read_text(encoding="utf-8")
     assert "Nothing below is implemented yet" not in text
-    shipped = text.split("## Commands", 1)[1].split("\n## ", 1)[0]
-    assert "rco diff" in shipped and "have landed" in shipped
+    shipped = text.split("# Commands", 1)[1].split("\n## ", 1)[0]
     assert "output contract" in shipped.lower()
-    assert "rco pack" in shipped and "rco update" in shipped and "have landed" in shipped
-    assert "rco triage" in shipped and "rco notice" in shipped and "have landed" in shipped
+    for name in ("map", "tree", "forest", "diff", "tests", "merge-check", "baseline", "verify", "init"):
+        assert f"`rco {name}`" in shipped, name
     assert "not implemented yet" not in shipped
 
 

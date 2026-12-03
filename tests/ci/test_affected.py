@@ -1,4 +1,4 @@
-"""rco affected (test selection from a diff) and the staged / working-tree snapshots."""
+"""rco tests (test selection from a diff) and the staged / working-tree snapshots."""
 import json
 
 from rco import cli
@@ -135,30 +135,32 @@ def test_affected_maps_a_script_a_test_runs_by_path(tmp_path, capsys):
     s2 = fixture.commit(repo, {"ci/notice.sh": "echo bye\n"})
     r = affected(repo, s1, s2)
     assert r.tests == ("tests/test_notice.py",) and r.select == "tests"
-    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
     assert obj["select"] == "tests" and obj["by_path"] == {"ci/notice.sh": ["tests/test_notice.py"]}
-    assert cli.main(["affected", "--repo", str(repo), s1, s2]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "markdown"]) == Exit.OK
     assert "## Read by path (1)" in capsys.readouterr().out
+    assert cli.main(["tests", "--repo", str(repo), s1, s2]) == Exit.OK
+    assert json.loads(capsys.readouterr().out) == obj  # card 1394: JSON by default
 
 
 def test_affected_cli_list_and_json(tmp_path, capsys):
     repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
     s2 = fixture.commit(repo, {"data.csv": "y\n"})
-    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
     assert capsys.readouterr().out.split() == ["tests/test_cli.py", "tests/test_other.py",
                                                "web/a.test.ts"]
-    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--ignore", "*.csv", "--list",
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--ignore", "*.csv", "--list",
                      ]) == Exit.OK
     assert capsys.readouterr().out == "\n"
-    assert cli.main(["affected", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
-    assert obj["schema"] == "rco.affected/1" and obj["run_all"] is True and obj["select"] == "all"
+    assert obj["schema"] == "rco.tests/1" and obj["run_all"] is True and obj["select"] == "all"
     s3 = fixture.commit(repo, {"README.md": "z\n"})
-    assert cli.main(["affected", "--repo", str(repo), s2, s3, "--format", "json"]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s2, s3, "--format", "json"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
     assert obj["select"] == "none" and obj["tests"] == [] and obj["docs"] == ["README.md"]
-    assert cli.main(["affected", "--repo", str(repo), s2, s3]) == Exit.OK
+    assert cli.main(["tests", "--repo", str(repo), s2, s3, "--format", "markdown"]) == Exit.OK
     assert "**No tests needed.**" in capsys.readouterr().out
 
 
@@ -237,3 +239,62 @@ def test_infra_files_under_every_fixture_directory_are_test_data():
             assert not is_infra(f"x/{d}/app/{name}"), (d, name)
     for d in ("test", "tests"):
         assert is_infra(f"x/{d}/app/pom.xml"), d
+
+
+def test_a_name_two_files_share_needs_the_directory_too():
+    """card 1410: code naming the root README does not read docs/README.md."""
+    paths = ["README.md", "docs/README.md", "tests/test_a.py", "src/fx.py", "tests/test_b.py"]
+    src = {"src/fx.py": b'FILES = {"README.md": "x"}\n',
+           "tests/test_a.py": b'ROOT / "docs" / "README.md"\n',
+           "tests/test_b.py": b'open("docs/README.md")\n'}
+    assert readers_by_path(["docs/README.md"], [src], paths) == {
+        "docs/README.md": ("tests/test_a.py", "tests/test_b.py")}
+    # src/fx.py only writes a README.md into a fixture tree (card 1410)
+    assert readers_by_path(["README.md"], [src], paths) == {
+        "README.md": ("tests/test_a.py", "tests/test_b.py")}
+    # a name only one file has keeps the plain name match
+    assert readers_by_path(["docs/setup.md"], [{"t.py": b"setup.md"}], ["docs/setup.md"]) == {
+        "docs/setup.md": ("t.py",)}
+
+
+def test_prose_and_written_fixture_names_do_not_read_a_file():
+    """card 1410: a docs-only change selected 105 test files, because a fixture module
+    every test imports wrote a README.md into a tmp tree. A comment, a docstring, a
+    dict key or `tmp_path / name` in a file that builds no repo path is not a read."""
+    paths = ["README.md", "docs/guide.md"]
+    src = {
+        "src/fixture.py": b'FILES = {"README.md": "# fixture"}\n\n\ndef make(tmp_path):\n'
+                          b'    (tmp_path / "README.md").write_text("x")\n',
+        "tests/test_prose.py": b'"""Checks what README.md says."""\n# see README.md\n\n\n'
+                               b'def test_x():\n    """README.md."""\n',
+        "tests/test_reads.py": b'from pathlib import Path\n\nROOT = Path(__file__).parents[1]\n'
+                               b'DOCS = {"README.md": "top"}\n\n\ndef test_x():\n'
+                               b'    assert all((ROOT / k).exists() for k in DOCS)\n',
+        "tests/test_cwd.py": b'def test_x(tmp_path):\n    assert open("README.md").read()\n',
+        "tests/test_spelled.py": b'def test_x(tmp_path):\n    run(["check", "docs/guide.md"])\n',
+    }
+    assert readers_by_path(["README.md", "docs/guide.md"], [src], paths) == {
+        "README.md": ("tests/test_cwd.py", "tests/test_reads.py"),
+        "docs/guide.md": ("tests/test_spelled.py",)}
+
+
+def test_a_new_module_selects_the_tests_that_walk_its_directory():
+    """card 1410: release went red after a new src module, because the test that
+    scans every module under src/ for language branches imports none of them."""
+    scan = (b'from pathlib import Path\n\nSRC = Path(__file__).resolve().parents[1] / "src" / "pkg"\n\n\n'
+            b'def test_no_branches():\n    for p in SRC.rglob("*.py"):\n        assert p.read_text()\n')
+    tmp = b'def test_tmp(tmp_path):\n    assert not list(tmp_path.rglob("*.py"))\n'
+    docs = b'import os\n\n\ndef test_docs():\n    assert os.listdir("docs")\n'
+    head = {"tests/test_scan.py": scan, "tests/test_tmp.py": tmp, "tests/test_docs.py": docs,
+            "src/pkg/new.py": b"def f():\n    return 1\n"}
+    paths = [*head, "docs/a.md"]
+    s = selection(["src/pkg/new.py"], paths, [{}], sources=[{}, head])
+    assert s.tests == ("tests/test_scan.py",) and not s.run_all
+    assert s.scans == (("src/pkg/new.py", ("tests/test_scan.py",)),)
+    s = selection(["docs/a.md"], paths, [{}], sources=[{}, head])
+    assert s.tests == ("tests/test_docs.py",) and s.docs == ()
+    # a scan only adds: a data file no code names still runs everything
+    data = {"tests/test_data.py": b'from pathlib import Path\n\n\ndef test_d():\n'
+                                  b'    assert list(Path("tests/data").iterdir())\n'}
+    s = selection(["tests/data/x.bin"], ["tests/data/x.bin", *data], [{}], sources=[{}, data])
+    assert s.run_all and s.tests == ("tests/test_data.py",)

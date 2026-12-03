@@ -1,0 +1,897 @@
+"""Function-level test selection: the pytest node IDs a change can reach (card 1410).
+
+`rco tests` first picks test files through the import graph (rco.ci.affected).
+This module narrows each selected Python test file to its test functions:
+
+1. Changed symbols. Each changed `.py` file is parsed at BASE and HEAD and
+   cut into units: a function, a method, a class's own body, an import alias,
+   a module-level assignment. A unit whose AST differs (or that exists on one
+   side only) is changed, and the names it binds are the changed symbols.
+   Line moves and comments change nothing. Module-level code that is none of
+   these (a call, a loop, an `if` other than `if __name__ == "__main__"`) cannot be
+   cut into names, so its file is opaque.
+2. Reach. Every unit in the files the import graph selected names what it
+   uses: names, attributes, argument names (fixtures), import aliases, and
+   identifier-shaped strings (`monkeypatch.setattr(m, "fn")`). A unit that
+   uses a tainted name taints the names it binds, until nothing changes. The
+   match is by name, not by type, so it can select too much, never too little
+   for code that names what it calls. A method is matched only as an attribute
+   (`x.run`, not a bare `run`), and it taints its class only when something
+   that does not name it runs it: a dunder, or a base from outside the repo
+   (`argparse`, `ast`). An import uses the names it takes, not its module path.
+   A dropped in-repo import reaches past its file only through an importer
+   that takes the name from it. A deleted or renamed test file seeds nothing:
+   no code imports a test.
+3. Tests. pytest's default collection: `test*` functions, `test*` methods of
+   `Test*` classes (or of any class whose bases name `TestCase`). A test whose
+   own uses (body, decorators, fixtures by argument name) hit a tainted name is
+   selected as `path::test_fn` or `path::Class::test_fn`. A tainted non-test
+   member of a test class (setup, a class attribute, a fixture method) selects
+   the class as `path::Class`.
+
+A file read by path (`ci/run.sh`, `tools/words.txt`, `docs/setup.md`) is a
+changed symbol in each Python reader: the units whose text names it bind
+changed names, so only the tests that reach those units run. So is a file
+in a directory a unit walks or globs (`SRC.rglob("*.py")`, see tree_scans):
+the units that walk it are changed.
+
+A test file falls back to the whole file when the name match cannot see the
+change: it reaches through the import graph an opaque change (a changed
+non-Python code file nobody reads by path, a changed conftest.py, a file that
+does not parse, unresolvable module-level code) or a reader that names a
+changed file in module-level code or is not Python (a name in a comment or
+the module docstring is not a read); a changed or
+tainted autouse fixture, `pytest_` hook or module `pytestmark` is in its scope
+(its own file or an ancestor conftest.py; a plain fixture is matched by the
+argument name that asks for it);
+it imports by a computed name (`importlib`, `__import__`); it uses
+`indirect=` parametrize; it is not Python. Test config and infra
+(pyproject.toml, pytest.ini, a top-level conftest.py, ...) already make the
+answer run-all upstream, and every test file is then listed whole.
+"""
+from __future__ import annotations
+
+import ast
+import fnmatch
+import posixpath
+import re
+from dataclasses import dataclass, field
+from typing import Iterable, Mapping, Sequence
+
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+_DYNAMIC = re.compile(rb"\bimport_module\b|\b__import__\b|\bimportlib\b|\brunpy\b")
+_INDIRECT = re.compile(rb"\bindirect\s*=")
+_SCAN_HINT = re.compile(rb"\b(?:rglob|glob|iglob|iterdir|walk|listdir|scandir)\s*\(")
+
+
+@dataclass(slots=True)
+class Unit:
+    """One cut of a module: the names it binds, what it uses, its AST for comparison."""
+    key: str
+    binds: frozenset[str]
+    uses: set[str] = field(default_factory=set)
+    dump: str = ""
+    fixture: bool = False
+    module: str | None = None  # an import: the module it names ("" when relative)
+    requests: set[str] = field(default_factory=set)  # argument names: fixtures it may ask for
+    provides: bool = False  # a pytest fixture (any @fixture), asked for by its name
+    strs: list[str] = field(default_factory=list)  # string constants it runs (no docstrings)
+
+
+@dataclass(slots=True)
+class Module:
+    units: dict[str, Unit]
+    opaque: bool  # module-level code that is not a def, class, import or assignment
+
+
+def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
+    """Names a unit uses. A name the unit itself assigns is local, not a use (a
+    `global` or `nonlocal` one stays). outside: aliases of modules outside the repo
+    (`pytest`, `json`); an attribute of one (`pytest.fixture`, `json.get`) is theirs.
+
+    A bare name is `name`; an attribute is `.name`. A method is reached only as an
+    attribute (`self.run`, `cmd.run`): a bare `run` is the module's own (a helper, an
+    import), never a method. A string or a keyword may be either, so it is both."""
+    out: set[str] = set()
+    stores: set[str] = set()
+    shared: set[str] = set()
+    for n in ast.walk(node):
+        if isinstance(n, ast.Name):
+            (stores if isinstance(n.ctx, ast.Store) else out).add(n.id)
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            shared.update(n.names)
+        elif isinstance(n, ast.Attribute):
+            if not (isinstance(n.value, ast.Name) and n.value.id in outside):
+                out.add("." + n.attr)
+        elif isinstance(n, ast.arg):
+            stores.add(n.arg)  # a parameter is local; a fixture request is Unit.requests
+        elif isinstance(n, ast.keyword) and n.arg:
+            out |= {n.arg, "." + n.arg}
+        elif isinstance(n, ast.ImportFrom):
+            # the names it takes from the module, not the module path: `from rco.core
+            # import redact` uses `redact`; a name that happens to be `rco` or `core`
+            # elsewhere is not what it imports. `import a.b` binds a module, and a
+            # change inside it reaches its users through the attributes they name.
+            out.update(a.name for a in n.names if a.name != "*")
+            out.update(a.asname for a in n.names if a.asname)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _IDENT.fullmatch(n.value):
+            out |= {n.value, "." + n.value}
+    return (out - (stores - shared)) | (out & shared)
+
+
+def _uses(node: ast.AST) -> set[str]:
+    """Every name node uses, bare or as an attribute (`pytest.fixture` is `fixture`)."""
+    return {n.lstrip(".") for n in _uses_in(node)}
+
+
+def _reach(binds: Iterable[str]) -> set[str]:
+    """The uses that reach what binds bind: a module-level `f` is reached as `f` and
+    as `mod.f`; a method `.m` only as an attribute."""
+    return {u for b in binds for u in ((b,) if b.startswith(".") else (b, "." + b))}
+
+
+def _requests(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    a = fn.args
+    return {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs)}
+
+
+# hooks that only report: they cannot change what a test does
+_REPORT_HOOKS = ("pytest_terminal_summary", "pytest_sessionfinish", "pytest_unconfigure",
+                 "pytest_report_", "pytest_addoption", "pytest_warning_recorded")
+
+
+def _is_fixture(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Code pytest runs for tests that do not name it: an autouse fixture or a pytest_ hook.
+
+    A plain fixture is not: a test asks for it by argument name (or a usefixtures
+    string), and that name is one of the test's uses.
+    """
+    if fn.name.startswith("pytest_"):
+        return not fn.name.startswith(_REPORT_HOOKS)
+    return any("fixture" in (u := _uses(d)) and "autouse" in u for d in fn.decorator_list)
+
+
+def _main_guard(stmt: ast.stmt) -> bool:
+    t = stmt.test if isinstance(stmt, ast.If) else None
+    return (isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and t.left.id == "__name__")
+
+
+def _targets(stmt: ast.stmt) -> list[str] | None:
+    """Names a module-level assignment binds, or None when it binds something else."""
+    if isinstance(stmt, ast.Assign):
+        tgts = stmt.targets
+    elif isinstance(stmt, (ast.AnnAssign, ast.AugAssign)):
+        tgts = [stmt.target]
+    else:
+        return None
+    names: list[str] = []
+    for t in tgts:
+        elts = t.elts if isinstance(t, (ast.Tuple, ast.List)) else [t]
+        for e in elts:
+            if not isinstance(e, ast.Name):
+                return None
+            names.append(e.id)
+    return names
+
+
+def _add(units: dict[str, Unit], key: str, binds: Iterable[str], node: ast.AST,
+         fixture: bool = False, outside: frozenset[str] = frozenset()) -> None:
+    u = units.get(key)
+    if u is None:
+        u = units[key] = Unit(key, frozenset(binds), fixture=fixture)
+    u.uses |= _uses_in(node, outside)
+    u.dump += ast.dump(node)
+    u.strs += _strings(node)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        u.requests |= _requests(node)
+        u.provides = u.provides or any("fixture" in _uses(d) for d in node.decorator_list)
+    u.fixture = u.fixture or fixture
+
+
+def _docstrings(node: ast.AST) -> set[int]:
+    """ids of the bare string statements under node (docstrings): prose, not text code runs."""
+    return {id(n.value) for n in ast.walk(node)
+            if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
+
+
+class _NoProse(ast.NodeTransformer):
+    """Drops docstrings; with written=True also the file names a file writes, not reads:
+    dict keys (`{"README.md": "# x"}`, a fixture tree) and names joined onto a
+    parameter (`tmp_path / "README.md"`)."""
+
+    def __init__(self, written: bool = False) -> None:
+        self.written = written
+        self.params: list[set[str]] = []
+
+    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+        if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            return ast.Pass()
+        return self.generic_visit(node)
+
+    def _fn(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> ast.AST:
+        self.params.append(set().union(*self.params[-1:], _requests(node) if not isinstance(node, ast.Lambda)
+                                       else {a.arg for a in node.args.args}))
+        try:
+            return self.generic_visit(node)
+        finally:
+            self.params.pop()
+
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_Lambda = _fn
+
+    def visit_Dict(self, node: ast.Dict) -> ast.AST:
+        if self.written:
+            node.keys = [ast.Constant("") if isinstance(k, ast.Constant) and isinstance(k.value, str) else k
+                         for k in node.keys]
+        return self.generic_visit(node)
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
+        if (self.written and isinstance(node.op, ast.Div) and isinstance(node.right, ast.Constant)
+                and self._param(node.left)):
+            node.right = ast.Constant("")
+        return self.generic_visit(node)
+
+    def _param(self, e: ast.AST) -> bool:
+        while isinstance(e, ast.BinOp) and isinstance(e.op, ast.Div):
+            e = e.left
+        return isinstance(e, ast.Name) and bool(self.params) and e.id in self.params[-1]
+
+
+def code_text(text: bytes, written: bool = False) -> bytes | None:
+    """Python source without comments and docstrings (what runs), or None when it does
+    not parse. written: also drop the file names it only writes (see _NoProse)."""
+    try:
+        return ast.unparse(_NoProse(written).visit(ast.parse(text))).encode()
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+
+
+def _strings(node: ast.AST) -> list[str]:
+    skip = _docstrings(node)
+    return [n.value for n in ast.walk(node)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
+
+
+def _outside(tree: ast.Module, roots: frozenset[str] | None) -> frozenset[str]:
+    """Top-level import aliases of modules outside the repo (none when roots is None)."""
+    if roots is None:
+        return frozenset()
+    out: set[str] = set()
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Import):
+            out |= {a.asname or a.name.split(".")[0] for a in stmt.names
+                    if a.name.split(".")[0] not in roots}
+        elif isinstance(stmt, ast.ImportFrom) and not stmt.level and stmt.module \
+                and stmt.module.split(".")[0] not in roots:
+            out |= {a.asname or a.name for a in stmt.names}
+    return frozenset(out)
+
+
+# Bases that call no method of a subclass by a name the subclass's users never write.
+_STRUCTURAL = frozenset({"typing", "typing_extensions", "abc", "enum", "dataclasses", "collections.abc"})
+
+
+def _implicit(name: str) -> bool:
+    """A dunder or sunder method: Python or a base runs it (`Box()` runs `__init__`,
+    `Enum` runs `_missing_`) where the caller names only the class."""
+    return len(name) > 2 and name.startswith("_") and name.endswith("_")
+
+
+def _hosted(cls: ast.ClassDef, tree: ast.Module, roots: frozenset[str] | None) -> bool:
+    """Whether a base from outside the repo may call the class's methods by convention
+    (`ast.NodeTransformer` runs `visit_Expr`, `argparse.ArgumentParser` runs `error`).
+    A base imported from typing, abc, enum or dataclasses is structural; a builtin
+    (`object`, `Exception`) or an in-repo base runs no method of its own accord.
+    roots None treats every imported base as a host."""
+    imported: dict[str, str] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Import):
+            imported |= {a.asname or a.name.split(".")[0]: a.name for a in stmt.names}
+        elif isinstance(stmt, ast.ImportFrom) and not stmt.level and stmt.module:
+            imported |= {a.asname or a.name: stmt.module for a in stmt.names}
+    for b in (*cls.bases, *(k.value for k in cls.keywords)):
+        while isinstance(b, (ast.Attribute, ast.Subscript, ast.Call)):
+            b = b.value if not isinstance(b, ast.Call) else b.func
+        mod = imported.get(b.id) if isinstance(b, ast.Name) else None
+        if mod is None or mod in _STRUCTURAL:
+            continue
+        if roots is None or mod.split(".")[0] not in roots:
+            return True
+    return False
+
+
+def parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
+    """A module cut into units, or None when it does not parse. roots: see change."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    out = _outside(tree, roots)
+    units: dict[str, Unit] = {}
+    opaque = False
+    body = tree.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+        body = body[1:]  # the module docstring
+    for stmt in body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _add(units, f"def:{stmt.name}", [stmt.name], stmt, _is_fixture(stmt), out)
+        elif isinstance(stmt, ast.ClassDef):
+            own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, [], stmt.decorator_list,
+                               getattr(stmt, "type_params", []))
+            _add(units, f"class:{stmt.name}", [stmt.name], own, outside=out)
+            hosted = _hosted(stmt, tree, roots)
+            for m in stmt.body:
+                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    # a method binds its own name; its callers name it. It binds its class
+                    # too only when code that does not name it calls it (see _implicit)
+                    binds = ["." + m.name, *([stmt.name] if hosted or _implicit(m.name) else [])]
+                    _add(units, f"def:{stmt.name}.{m.name}", binds, m, _is_fixture(m), out)
+                else:
+                    _add(units, f"class:{stmt.name}", [stmt.name], m, outside=out)
+        elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            for a in stmt.names:
+                bound = a.asname or a.name.split(".")[0]
+                one = (ast.ImportFrom(stmt.module, [a], stmt.level) if isinstance(stmt, ast.ImportFrom)
+                       else ast.Import([a]))
+                _add(units, f"import:{bound}", [bound], one)
+                units[f"import:{bound}"].module = (
+                    "" if isinstance(stmt, ast.ImportFrom) and stmt.level else
+                    (stmt.module if isinstance(stmt, ast.ImportFrom) else a.name) or "")
+        elif (names := _targets(stmt)) is not None:
+            _add(units, "assign:" + ",".join(names), names, stmt, outside=out)
+        elif _main_guard(stmt) or isinstance(stmt, ast.Pass):
+            continue  # a script entry point: tests import the module, they do not run it
+        else:
+            opaque = True
+            _add(units, "module", [], stmt, outside=out)
+    return Module(units, opaque)
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    names: frozenset[str]  # symbols bound by changed units
+    fixtures: bool  # a changed unit is an autouse fixture or a pytest_ hook
+    opaque: bool  # the change cannot be cut into names
+    reexports: frozenset[str] = frozenset()  # of names: bound by a changed in-repo import only
+
+
+def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None = None) -> Change:
+    """What changed in one Python file between BASE and HEAD.
+
+    roots: top-level module names in the repo. A changed import of any other
+    module (stdlib, a dependency) changes only the units of this file that use
+    it; an in-repo or relative import may be re-exported, so its name is changed.
+    None treats every import as in-repo.
+    """
+    a = parse(base, roots) if base is not None else Module({}, False)
+    b = parse(head, roots) if head is not None else Module({}, False)
+    if a is None or b is None:
+        return Change(frozenset(), False, True)
+    names: set[str] = set()
+    imported: set[str] = set()
+    fixtures = False
+    opaque = False
+    for key in a.units.keys() | b.units.keys():
+        ua, ub = a.units.get(key), b.units.get(key)
+        if ua is not None and ub is not None and ua.dump == ub.dump:
+            continue
+        if key == "module":
+            opaque = True
+            continue
+        for u in (ua, ub):
+            if u is None:
+                continue
+            if roots is not None and u.module and u.module.split(".")[0] not in roots:
+                for m in (a, b):  # an outside import: its users in this file changed
+                    for v in m.units.values():
+                        if v.module is None and v.uses & u.binds:
+                            names |= v.binds
+                            fixtures = fixtures or v.fixture
+                continue
+            if u.module is not None:
+                imported |= u.binds
+                for m in (a, b):  # its users in this file changed with it
+                    for v in m.units.values():
+                        if v.module is None and v.uses & _reach(u.binds):
+                            names |= v.binds
+                            fixtures = fixtures or v.fixture
+            names |= u.binds
+            fixtures = fixtures or u.fixture
+    own = {n for m in (a, b) for u in m.units.values() if u.module is None for n in u.binds}
+    return Change(frozenset(names), fixtures, opaque, frozenset(imported - own))
+
+
+def _dotted(path: str) -> str:
+    """The module a repo .py file is imported as (src/ layout too; a package's __init__)."""
+    parts = path.removesuffix(".py").split("/")
+    if parts[0] in ("src", "lib") and len(parts) > 1:
+        parts = parts[1:]
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _takes(text: bytes, path: str, name: str) -> bool:
+    """Whether a file may take name from the module at path: `from mod import name`
+    or `*` (a relative import counts: it is not resolved), or `x.name` (any
+    attribute: the match is by name)."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return True
+    mod = _dotted(path)
+    for n in ast.walk(tree):
+        if (isinstance(n, ast.ImportFrom) and (n.level or n.module == mod)
+                and any(a.name in (name, "*") for a in n.names)):
+            return True
+        if isinstance(n, ast.Attribute) and n.attr == name:
+            return True
+    return False
+
+
+def fixture_names(modules: Iterable[Module]) -> set[str]:
+    return {n.lstrip(".") for m in modules for u in m.units.values() if u.provides for n in u.binds}
+
+
+def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | None = None) -> set[str]:
+    """Every name whose unit reaches a seed name, to a fixed point: through what it
+    uses, or a fixture it asks for by argument name (fixtures: every fixture name;
+    default, the fixtures defined in modules)."""
+    tainted = _reach(seed)
+    modules = list(modules)
+    fx = fixture_names(modules) if fixtures is None else fixtures
+    units = [(u, _reach(u.binds)) for m in modules for u in m.units.values() if u.binds]
+    grew = True
+    while grew:
+        grew = False
+        asked = {t.lstrip(".") for t in tainted} & fx  # a fixture, method or not, is asked for by name
+        for u, reach in units:
+            if not reach <= tainted and (u.uses & tainted or u.requests & asked):
+                tainted |= reach
+                grew = True
+    return tainted
+
+
+def _test_class(c: ast.ClassDef) -> bool:
+    if c.name.startswith("Test"):
+        return not any(isinstance(m, ast.FunctionDef) and m.name == "__init__" for m in c.body)
+    return any("TestCase" in _uses(b) for b in c.bases)
+
+
+def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] | None = None,
+               fixtures: set[str] | None = None) -> tuple[list[str], str | None]:
+    """(node IDs in one test file that use a tainted name, or a whole-file reason)."""
+    if _DYNAMIC.search(text):
+        return [path], "imports by a computed name"
+    if _INDIRECT.search(text):
+        return [path], "parametrize indirect="
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return [path], "does not parse"
+    out_mods = _outside(tree, roots)
+    own = parse(text, roots)
+    fx = (fixtures or set()) | (fixture_names([own]) if own is not None else set())
+
+    def _uses(node: ast.AST) -> set[str]:
+        got = _uses_in(node, out_mods)
+        for f in ast.walk(node):
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                got |= _requests(f) & fx
+        return got
+    out: list[str] = []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if stmt.name.startswith("test") and _uses(stmt) & tainted | ({stmt.name} & tainted):
+                out.append(f"{path}::{stmt.name}")
+        elif isinstance(stmt, ast.ClassDef) and _test_class(stmt):
+            tests = [m for m in stmt.body
+                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
+            rest = [m for m in stmt.body if m not in tests]
+            own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, rest, stmt.decorator_list,
+                               getattr(stmt, "type_params", []))
+            if _uses(own) & tainted or {"." + m.name for m in rest if hasattr(m, "name")} & tainted:
+                out.append(f"{path}::{stmt.name}")
+                continue
+            out += [f"{path}::{stmt.name}::{m.name}" for m in tests
+                    if _uses(m) & tainted or "." + m.name in tainted]
+    return out, None
+
+
+def _root(path: str) -> str:
+    """The top-level module name a repo .py file is imported under (src/ layout too)."""
+    parts = path.split("/")
+    if parts[0] in ("src", "lib") and len(parts) > 1:
+        parts = parts[1:]
+    return parts[0].removesuffix(".py")
+
+
+def _ancestor_conftests(path: str) -> list[str]:
+    parts = path.split("/")[:-1]
+    return ["/".join(parts[:i] + ["conftest.py"]) for i in range(len(parts) + 1)]
+
+
+def _closure(start: Iterable[str], rev: Mapping[str, set[str]]) -> set[str]:
+    seen: set[str] = set()
+    work = list(start)
+    while work:
+        p = work.pop()
+        if p not in seen:
+            seen.add(p)
+            work.extend(rev.get(p, ()))
+    return seen
+
+
+@dataclass(frozen=True, slots=True)
+class Nodes:
+    nodes: tuple[str, ...]  # pytest node IDs, a whole file where it fell back
+    whole: tuple[tuple[str, str], ...]  # test file -> why it runs whole
+
+
+def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[str],
+                 base_src: Mapping[str, bytes], head_src: Mapping[str, bytes],
+                 rev: Mapping[str, set[str]],
+                 by_path: Mapping[str, Sequence[str]] = {},
+                 scans: Mapping[str, Sequence[str]] = {}) -> Nodes:
+    """Narrow the selected test files to node IDs; pure, for tests.
+
+    files: changed files plus everything that imports them (the file-level reach).
+    rev: imported path -> paths that import it, at BASE and HEAD.
+    scans: changed path -> Python files that walk or glob its directory (tree_scans).
+    """
+    py = [p for p in changed if p.endswith(".py")]
+    opaque: set[str] = {p for p in changed if not p.endswith(".py")}
+    conf_dirs: list[str] = []  # a changed conftest.py whose change has no names: its whole directory
+    names: set[str] = set()
+    local: dict[str, set[str]] = {}  # a changed test file's names: no other file imports a test
+    fixture_files: set[str] = set()
+    roots = frozenset(_root(q) for src in (base_src, head_src) for q in src if q.endswith(".py"))
+    tests_set = set(tests)
+    from rco.ci.affected import is_test
+    for p in py:
+        if p not in head_src and is_test(p):
+            continue  # a deleted (or renamed) test file: no code imports a test, its names reach nothing
+        c = change(base_src.get(p), head_src.get(p), roots)
+        # a name only imported (`from rco.core.output import UsageError` dropped) is
+        # still the module's it came from; it reaches past this file only through an
+        # importer that takes it from here
+        kept = c.names - {n for n in c.reexports
+                          if not any(_takes(src[i], p, n) for i in rev.get(p, ())
+                                     for src in (base_src, head_src) if i in src)}
+        if p in tests_set and p in head_src and (m := parse(head_src[p])) is not None:
+            local[p] = taint(kept, [parse(head_src[p], roots) or m])
+        else:
+            names |= kept
+        if c.opaque:
+            opaque.add(p)
+            if p.rsplit("/", 1)[-1] == "conftest.py":
+                conf_dirs.append(p.rsplit("/", 1)[0] + "/" if "/" in p else "")
+        if c.fixtures:
+            fixture_files.add(p)
+    # A file read by path taints the units of each Python reader that name it (a
+    # constant, a helper, a test); a reader that names it outside any unit, or is
+    # not Python, is opaque. The importers of the file read are not its readers.
+    readers: set[str] = set()
+    for p in changed:
+        name = p.rsplit("/", 1)[-1]
+        for r in by_path.get(p, ()):
+            m = parse(head_src[r], roots) if r.endswith(".py") and r in head_src else None
+            if m is None:
+                readers.add(r)
+                continue
+            # named only in a comment or the module docstring: nothing runs that text
+            hits = [u for u in m.units.values() if any(name in t for t in u.strs)]
+            if any(not u.binds for u in hits):
+                readers.add(r)
+            for u in hits:
+                names |= u.binds
+                fixture_files |= {r} if u.fixture else set()
+    # A file that walks the directory a changed path lies in: the units that walk
+    # it are changed in that file (its own tests only, when it is a test file).
+    scan_whole: dict[str, str] = {}
+    for p in changed:
+        for r in scans.get(p, ()):
+            if r not in head_src:
+                continue
+            keys = {s.key for s in scanned(p, tree_scans(r, head_src[r], head_src))}
+            m = parse(head_src[r], roots)
+            binds = {n for k in keys if m is not None and k in m.units for n in m.units[k].binds}
+            if m is None or "module" in keys:
+                if r in tests_set:
+                    scan_whole[r] = f"walks the directory of {p} in module-level code"
+                else:
+                    readers.add(r)
+            elif r in tests_set:
+                local.setdefault(r, set()).update(binds)
+            else:
+                names |= binds
+    read = opaque & set(by_path)  # its importers still see it (a sourced script)
+    start = (opaque - read) | readers | {i for p in read for i in rev.get(p, ())}
+    blind = _closure(start, rev)
+    modules = [m for p in files if p.endswith(".py") and p in head_src
+               and (m := parse(head_src[p], roots)) is not None]
+    confs = {c: parse(head_src[c], roots) for t in tests for c in _ancestor_conftests(t)
+             if c in head_src}
+    fx = fixture_names([*modules, *(m for m in confs.values() if m is not None)])
+    for p in local:
+        m = parse(head_src[p], roots)
+        local[p] = taint(local[p], [m], fx | fixture_names([m])) if m is not None else local[p]
+    tainted = taint(names, [*modules, *(m for m in confs.values() if m is not None)], fx)
+    out: list[str] = []
+    whole: list[tuple[str, str]] = []
+    conftest_mods: dict[str, Module | None] = {}
+    for t in tests:
+        reason = None
+        if not t.endswith(".py") or t not in head_src:
+            reason = "not a Python test file"
+        elif t in scan_whole:
+            reason = scan_whole[t]
+        elif t in blind:
+            reason = "reaches a change the name match cannot see"
+        elif any(t.startswith(d) for d in conf_dirs):
+            reason = "a conftest.py over it changed in module-level code"
+        elif t in fixture_files:
+            reason = "an autouse fixture or pytest hook changed"
+        else:
+            for c in _ancestor_conftests(t) + [t]:
+                if c != t and c not in head_src:
+                    continue
+                m = conftest_mods.setdefault(c, parse(head_src[c], roots))
+                # the unit's own reach, not its name: every conftest has a pytest_configure
+                if m is not None and any((u.fixture or "pytestmark" in u.binds)
+                                         and (u.uses & tainted
+                                              or u.requests & {x.lstrip(".") for x in tainted} & fx)
+                                         for u in m.units.values()):
+                    reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
+                    break
+        if reason is None:
+            picked, reason = pick_tests(t, head_src[t], tainted | local.get(t, set()), roots, fx)
+            if reason is None:
+                out += picked
+                continue
+        out.append(t)
+        whole.append((t, reason))
+    return Nodes(tuple(sorted(set(out))), tuple(whole))
+
+
+# --- Paths a Python file resolves inside the repo (card 1410) ---------------------
+#
+# A test that walks the source tree (`SRC.rglob("*.py")`, `os.walk(ROOT / "src")`)
+# reads files it never names, so a new module reaches it through no import and
+# no name. The paths are read off the AST: `__file__` and what is derived from it
+# (`.parent`, `.parents[k]`, `.resolve()`, `/ "src"`, `os.path.dirname`,
+# `os.path.join`), `Path()`, `Path("rel")` and `Path.cwd()` (pytest runs at the
+# repo root), through module-level and local names. A path built from a
+# parameter (`tmp_path`) is not the repo's.
+
+_SCAN_ATTRS = {"rglob": None, "glob": None, "iterdir": "*", "walk": "*"}
+_SCAN_FUNCS = {"walk", "listdir", "scandir"}  # os.*
+_GLOB_FUNCS = {"glob", "iglob"}  # glob.*
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    key: str  # the unit (as parse cuts it) that walks the tree
+    root: str  # repo-relative directory it walks ("" is the repo root)
+    pattern: str  # file-name pattern ("*" for every file)
+
+
+def _join(base: str | None, part: str) -> str | None:
+    if base is None:
+        return None
+    out = posixpath.normpath(posixpath.join(base, part)) if part else base
+    return None if out == ".." or out.startswith("../") or out.startswith("/") else ("" if out == "." else out)
+
+
+def _up(p: str | None, k: int = 1) -> str | None:
+    for _ in range(k):
+        if p is None or p == "":
+            return None  # above the repo
+        p = p.rsplit("/", 1)[0] if "/" in p else ""
+    return p
+
+
+def _fname(f: ast.AST) -> str:
+    return getattr(f, "id", getattr(f, "attr", ""))
+
+
+def _repo_path(e: ast.AST, here: str, env: Mapping[str, str]) -> str | None:
+    """The repo-relative path e evaluates to, or None when it is not one (or unknown)."""
+    if isinstance(e, ast.Name):
+        return here if e.id == "__file__" else env.get(e.id)
+    if isinstance(e, ast.Attribute):
+        if e.attr == "__file__" and isinstance(e.value, ast.Name):
+            return env.get("__file__:" + e.value.id)  # an imported in-repo module (_modules)
+        if e.attr == "parent":
+            return _up(_repo_path(e.value, here, env))
+        return None
+    if isinstance(e, ast.Subscript) and isinstance(e.value, ast.Attribute) and e.value.attr == "parents" \
+            and isinstance(e.slice, ast.Constant) and isinstance(e.slice.value, int):
+        return _up(_repo_path(e.value.value, here, env), e.slice.value + 1)
+    if isinstance(e, ast.BinOp) and isinstance(e.op, ast.Div):
+        base = _repo_path(e.left, here, env)
+        r = e.right
+        if isinstance(r, ast.Constant) and isinstance(r.value, str):
+            return _join(base, r.value)
+        sub = _repo_path(r, here, env) if base is not None else None
+        return None if sub is None else _join(base, sub)
+    if isinstance(e, ast.Call):
+        f, name = e.func, _fname(e.func)
+        if isinstance(f, ast.Attribute) and name in ("resolve", "absolute", "expanduser", "joinpath"):
+            p = _repo_path(f.value, here, env)
+            for a in e.args if name == "joinpath" else ():
+                p = _join(p, a.value) if isinstance(a, ast.Constant) and isinstance(a.value, str) else None
+            return p
+        if name in ("cwd", "getcwd"):
+            return ""
+        if name in ("Path", "PurePath", "PosixPath"):
+            p: str | None = ""
+            for a in e.args:
+                if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                    p = _join(p, a.value)
+                else:
+                    sub = _repo_path(a, here, env)
+                    p = None if sub is None else (sub if p == "" else _join(p, sub))
+            return p
+        if name in ("dirname", "abspath", "realpath", "normpath") and e.args:
+            p = _repo_path(e.args[0], here, env)
+            return _up(p) if name == "dirname" else p
+        if name == "join" and e.args and isinstance(f, ast.Attribute) and _fname(f.value) == "path":
+            p = _repo_path(e.args[0], here, env)
+            for a in e.args[1:]:
+                p = _join(p, a.value) if isinstance(a, ast.Constant) and isinstance(a.value, str) else None
+            return p
+        if name == "str" and len(e.args) == 1:
+            return _repo_path(e.args[0], here, env)
+    return None
+
+
+def _env(stmts: Iterable[ast.AST], here: str, env: dict[str, str]) -> dict[str, str]:
+    """env plus every simple `name = <repo path>` assignment under stmts, in order."""
+    env = dict(env)
+    for s in stmts:
+        for n in ast.walk(s):
+            if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+                tgts = n.targets if isinstance(n, ast.Assign) else [n.target]
+                p = _repo_path(n.value, here, env)
+                for t in tgts:
+                    if isinstance(t, ast.Name):
+                        if p is None:
+                            env.pop(t.id, None)
+                        else:
+                            env[t.id] = p
+    return env
+
+
+def _split_glob(pat: str) -> tuple[str, str]:
+    """`src/**/*.py` -> ("src", "*.py"): the fixed directory, then the file-name pattern."""
+    parts = pat.split("/")
+    fixed = []
+    for part in parts[:-1]:
+        if any(c in part for c in "*?["):
+            break
+        fixed.append(part)
+    return "/".join(fixed), parts[-1] or "*"
+
+
+def _scans_in(node: ast.AST, here: str, env: Mapping[str, str]) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for n in ast.walk(node):
+        if not isinstance(n, ast.Call):
+            continue
+        f, name = n.func, _fname(n.func)
+        if isinstance(f, ast.Attribute) and name in _SCAN_ATTRS and not (
+                isinstance(f.value, ast.Name) and f.value.id in ("os", "glob")):
+            root = _repo_path(f.value, here, env)
+            if root is None:
+                continue
+            pat = _SCAN_ATTRS[name]
+            if pat is None:
+                a = n.args[0] if n.args else None
+                pat = a.value if isinstance(a, ast.Constant) and isinstance(a.value, str) else "*"
+            sub, pat = _split_glob(pat)
+            out.append((_join(root, sub) or "", pat))
+        elif name in _SCAN_FUNCS and isinstance(f, ast.Attribute) and _fname(f.value) == "os":
+            a = n.args[0] if n.args else None
+            root = ("" if a is None else _join("", a.value) if isinstance(a, ast.Constant)
+                    and isinstance(a.value, str) else _repo_path(a, here, env))
+            if root is not None:
+                out.append((root, "*"))
+        elif name in _GLOB_FUNCS and n.args and (isinstance(f, ast.Name) or _fname(getattr(f, "value", f)) == "glob"):
+            a = n.args[0]
+            if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                sub, pat = _split_glob(a.value)
+                out.append((_join("", sub) or "", pat))
+            elif isinstance(a, ast.Call) and _fname(a.func) == "join" and a.args:
+                root = _repo_path(a.args[0], here, env)
+                rest = [x.value for x in a.args[1:] if isinstance(x, ast.Constant) and isinstance(x.value, str)]
+                if root is not None:
+                    sub, pat = _split_glob("/".join(rest) if len(rest) == len(a.args) - 1 else "*")
+                    out.append((_join(root, sub) or "", pat))
+    return [(r, p) for r, p in out if r is not None]
+
+
+def _cut(tree: ast.Module) -> list[tuple[str, ast.AST]]:
+    """(unit key, node) as parse cuts a module (the docstring and entry point left out)."""
+    out: list[tuple[str, ast.AST]] = []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out.append((f"def:{stmt.name}", stmt))
+        elif isinstance(stmt, ast.ClassDef):
+            for m in stmt.body:
+                key = (f"def:{stmt.name}.{m.name}" if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
+                       else f"class:{stmt.name}")
+                out.append((key, m))
+        elif isinstance(stmt, (ast.Import, ast.ImportFrom)) or _main_guard(stmt):
+            continue
+        elif (names := _targets(stmt)) is not None:
+            out.append(("assign:" + ",".join(names), stmt))
+        else:
+            out.append(("module", stmt))
+    return out
+
+
+def _modules(tree: ast.Module, paths: Iterable[str]) -> dict[str, str]:
+    """`__file__:<alias>` -> repo path of each top-level import of an in-repo module
+    (`Path(pkg.__file__).parent`); paths: the repo's files."""
+    have = set(paths)
+    out: dict[str, str] = {}
+    for stmt in tree.body:
+        pairs: list[tuple[str, str]] = []
+        if isinstance(stmt, ast.Import):
+            pairs = [(a.asname or a.name.split(".")[0], a.name if a.asname else a.name.split(".")[0])
+                     for a in stmt.names]
+        elif isinstance(stmt, ast.ImportFrom) and stmt.module and not stmt.level:
+            pairs = [(a.asname or a.name, f"{stmt.module}.{a.name}") for a in stmt.names]
+        for alias, dotted in pairs:
+            d = dotted.replace(".", "/")
+            for cand in (f"{pre}{d}{suf}" for pre in ("", "src/", "lib/") for suf in ("/__init__.py", ".py")):
+                if cand in have:
+                    out["__file__:" + alias] = cand
+                    break
+    return out
+
+
+def tree_scans(path: str, text: bytes, paths: Iterable[str] = ()) -> list[Scan]:
+    """The directories in the repo a Python file walks or globs, by unit.
+    paths: the repo's files, to resolve `pkg.__file__` of an imported module."""
+    if not _SCAN_HINT.search(text):
+        return []
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    env = _env([s for s in tree.body if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                                             ast.ClassDef))], path, _modules(tree, paths))
+    out: list[Scan] = []
+    for key, node in _cut(tree):
+        local = _env(node.body, path, env) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else env
+        out += [Scan(key, r, p) for r, p in _scans_in(node, path, local)]
+    return out
+
+
+def reads_repo(path: str, text: bytes) -> bool:
+    """Whether a Python file builds a path inside the repo (from `__file__`, `Path("x")`,
+    `Path.cwd()`) and so may read a file it names; a file that only builds paths from
+    its arguments (`tmp_path / "README.md"`) names files it writes, not ours."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return True
+    env = _env([s for s in tree.body if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                                             ast.ClassDef))], path, {})
+    if env:
+        return True
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and _repo_path(n, path, env) is not None:
+            return True
+        if isinstance(n, ast.Call) and _fname(n.func) == "open" and n.args \
+                and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str):
+            return True
+        if isinstance(n, ast.Name) and n.id == "__file__" or isinstance(n, ast.Attribute) and n.attr == "__file__":
+            return True
+    return False
+
+
+def scanned(path: str, scans: Iterable[Scan]) -> list[Scan]:
+    """The scans that see a changed path (it lies under the root and matches the pattern)."""
+    name = path.rsplit("/", 1)[-1]
+    return [s for s in scans if (s.root == "" or path.startswith(s.root + "/"))
+            and fnmatch.fnmatchcase(name, s.pattern)]

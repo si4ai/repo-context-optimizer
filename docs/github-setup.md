@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.1.8` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.1.9` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
 
 The lines below are defaults to adapt, not fixed rules. This project uses an independent Validator that passes and merges pull requests, and by default authors do not merge their own PRs; another repository can pick a different passer.
 
@@ -41,6 +41,8 @@ One active ruleset targeting the default branch. Do not allow bypass for desk ap
 
 Report-only jobs belong in this list only when a failure means "the check did not run", not "the check found something". Never wrap a report job in `|| echo`; that hides crashes and makes a dead checker look green.
 
+For the test job itself, `rco init --ci-tests` writes one that runs only the tests `rco tests` selects and never reruns tests on a tree that already passed, so a merge queue, or the push after a squash, rebase or merge commit, does not repeat a pull request's tests ([adopting rco](guide/adopting-rco.md#ci-that-runs-only-the-tests-that-matter-once-per-tree)). This repository's own `pytest` job does the same with `rco tests --passed`.
+
 Add a merge queue only when the repo needs one, that is, when several PRs land on the default branch close together and each must pass against the others. Then: merge commit, group when all required checks are green, a generous check timeout, and a `merge_group` trigger on every workflow that has a required job. Without a queue, requiring the branch to be up to date is optional: it catches semantic conflicts at the cost of one update per merge.
 
 Keep a second ruleset or tag protection for release tags (`v*`) if you publish them: no updates, no deletions, no force-pushes.
@@ -49,8 +51,8 @@ Keep a second ruleset or tag protection for release tags (`v*`) if you publish t
 
 These jobs are report-only: keep them off the required checks and out of the merge-queue gate.
 
-- `rco init` writes `.github/workflows/rco.yml` with one job, `rco`. On a pull request it writes `rco diff`, `rco affected`, `rco drift` (when `pins/` exists) and the cross-PR notice (`python -m rco.notice_report`) to the job summary. On a push to the default branch it runs `rco update --name <branch>`. It has no `merge_group` trigger, so a queue does not wait for it.
-- The notice ships in the wheel; there is nothing to copy. Its private-repository limit (the checkout drops its token) is in [adopting rco](guide/adopting-rco.md#setup-t0-rco-init).
+- `rco init` writes `.github/workflows/rco.yml` with one job, `rco`. On a pull request it writes `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the same base to the job summary. On a push to the default branch it runs `rco map --preload --name <branch>`. It has no `merge_group` trigger, so a queue does not wait for it.
+- The cross-PR check ships in the wheel; there is nothing to copy. Its private-repository limit (the checkout drops its token) is in [adopting rco](guide/adopting-rco.md#setup-t0-rco-init).
 - Do not copy this repository's `drift_report`, `notice_report`, `diff_affected_report` and `update_store` jobs; the `rco` job covers them.
 
 ## Validator GitHub App

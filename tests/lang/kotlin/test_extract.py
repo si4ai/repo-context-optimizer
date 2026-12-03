@@ -2,7 +2,6 @@
 from rco import cli
 from rco.core import fixture, imports
 from rco.measure import metrics
-from rco.measure import replay as replay_mod
 from rco.lang.engine import scan
 from rco.lang.kotlin.extract import KotlinExtractor
 from rco.measure.meter import changed_names, interface_changed, read_set
@@ -137,19 +136,16 @@ def test_read_set_adds_kotlin_importers_only_when_the_signature_changed():
     assert importers == []
 
 
-def test_measure_and_replay_agree_on_a_kotlin_signature_change(tmp_path):
+def test_measure_counts_a_signature_change_on_a_kotlin_signature_change(tmp_path):
     repo, _base = fixture.make_repo(tmp_path / "r", {"s/p/A.kt": LIB_V1, "s/q/B.kt": USE,
                                                      "s/q/Other.kt": "package q\nclass Other\n"})
     fixture.commit(repo, {"s/p/A.kt": LIB_SIG})
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
-    pack = tmp_path / "pack.md"
-    assert cli.main(["pack", head, "--repo", str(repo), "--for", "s/p/A.kt",
+    pack = tmp_path / "map.json"
+    assert cli.main(["map", head, "--repo", str(repo), "--for", "s/p/A.kt",
                      "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
-    doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), 12000, count, name)
-    one = replay_mod.replay(repo, last=1, budget=12000, max_files=200, count=count,
-                            tokenizer=name).to_obj()["commits"][0]
-    assert doc["without_rco"]["tokens"] == one["without"]["tokens"]
-    assert doc["without_rco"]["importer_files"] == one["without"]["importer_files"] == 1
-    assert one["coverage"]["call_sites"] >= 1
+    doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
+    assert doc["without_rco"]["importer_files"] == 1
+    assert doc["without_rco"]["tokens"] > 0

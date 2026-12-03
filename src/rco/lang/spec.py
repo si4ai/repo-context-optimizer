@@ -22,6 +22,7 @@ files (and, through rco.registry, rco.toml).
 """
 from __future__ import annotations
 
+import fnmatch
 import re
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar, Mapping, Protocol, Sequence
@@ -67,7 +68,7 @@ class EntryRule(Protocol):
 
 
 class TestRule(Protocol):
-    """Is the file at these path parts a test (README "rco affected")?"""
+    """Is the file at these path parts a test (README "rco tests")?"""
 
     def __call__(self, parts: list[str]) -> bool: ...
 
@@ -87,6 +88,62 @@ def never(parts: list[str]) -> bool:
     return False
 
 
+def matches_test(parts: list[str], patterns: tuple[str, ...]) -> bool:
+    """True when a path's parts match any is_test pattern (data, not a per-language function).
+
+    Patterns are `kind:value`:
+    - `name:GLOB` - the basename matches the glob
+    - `stemprefix:S` / `stemsuffix:S` - the basename without its last suffix
+    - `dir:NAME` / `dirci:NAME` - a directory component equals NAME (dirci: without case)
+    - `dirsuffix:S` - a directory component ends with S
+    - `dirsuffix+:S` - ends with S and is not exactly S
+    - `parent:NAME` - the immediate parent directory is NAME
+    - `dotpart:N:VAL` - `name.split(".")[N]` is VAL, and the name has more than two parts
+    """
+    if not parts or not patterns:
+        return False
+    name, dirs = parts[-1], parts[:-1]
+    parent = dirs[-1] if dirs else ""
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    dots = name.split(".")
+    for pat in patterns:
+        kind, _, rest = pat.partition(":")
+        if kind == "name" and fnmatch.fnmatch(name, rest):
+            return True
+        if kind == "stemprefix" and stem.startswith(rest):
+            return True
+        if kind == "stemsuffix" and stem.endswith(rest):
+            return True
+        if kind == "dir" and rest in dirs:
+            return True
+        if kind == "dirci" and rest.lower() in {d.lower() for d in dirs}:
+            return True
+        if kind == "dirsuffix" and any(d.endswith(rest) for d in dirs):
+            return True
+        if kind == "dirsuffix+" and any(d.endswith(rest) and d != rest for d in dirs):
+            return True
+        if kind == "parent" and parent == rest:
+            return True
+        if kind == "dotpart":
+            idx_s, _, val = rest.partition(":")
+            idx = int(idx_s)
+            if len(dots) > 2 and -len(dots) <= idx < len(dots) and dots[idx] == val:
+                return True
+    return False
+
+
+@dataclass(frozen=True)
+class TestPatterns:
+    """An is_test rule stored as patterns; Language.is_test stays callable."""
+
+    __test__ = False
+
+    patterns: tuple[str, ...]
+
+    def __call__(self, parts: list[str]) -> bool:
+        return matches_test(parts, self.patterns)
+
+
 @dataclass(frozen=True)
 class Language:
     """Every algorithm rco runs for one language; today's are the only entries."""
@@ -101,7 +158,7 @@ class Language:
     manifests: tuple[str, ...] = ()  # file names index reads
     manifest_suffixes: tuple[str, ...] = ()  # file suffixes index reads
     root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
-    is_test: TestRule = never
+    is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
     decls: tuple[str, ...] = ()  # declaration shapes for the call graph; {n} is the name
     calls: CallRule = default_calls

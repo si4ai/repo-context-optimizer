@@ -1,11 +1,13 @@
 """--help text and stderr progress labels for 0.1.3 wording fixes."""
+import re
+
 from rco import cli
 from rco.core import fixture
 from rco.core.output import Exit
 
 
 def test_help_names_positionals_and_requires_branches(capsys):
-    assert cli.main(["pack", "--help"]) == 0
+    assert cli.main(["map", "--help"]) == 0
     pack = capsys.readouterr().out
     assert "commit (default: HEAD)" in pack
     assert "paths whose imported files get outlined" in pack
@@ -20,30 +22,17 @@ def test_help_names_positionals_and_requires_branches(capsys):
     diff = capsys.readouterr().out
     assert "base commit" in diff and "head commit" in diff
 
-    assert cli.main(["plan", "--help"]) == 0
-    plan = capsys.readouterr().out
-    # two BRANCH positionals, so the first is required
-    assert "BRANCH BRANCH" in plan
-    assert "usage: rco plan" in plan
-    # not the old all-optional form as the only branch marker
-    assert "[BRANCH ...]" not in plan.split("options:")[0] or "BRANCH BRANCH" in plan
-
-    assert cli.main(["triage", "--help"]) == 0
-    tri = capsys.readouterr().out
-    usage = tri.split("options:")[0]
-    assert "BRANCH" in usage and "[BRANCH ...]" not in usage.replace("BRANCH [BRANCH ...]", "")
+    assert cli.main(["merge-check", "--help"]) == 0
+    mc = capsys.readouterr().out
+    assert "usage: rco merge-check" in mc
+    usage = mc.split("options:")[0]
     # nargs=+ shows BRANCH [BRANCH ...] (first required), not [BRANCH ...] alone
     assert "BRANCH [BRANCH ...]" in usage or "BRANCH BRANCH" in usage
-
-    assert cli.main(["notice", "--help"]) == 0
-    note = capsys.readouterr().out
-    usage = note.split("options:")[0]
-    assert "BRANCH [BRANCH ...]" in usage or "BRANCH BRANCH" in usage
-    assert usage.count("[BRANCH ...]") == 0 or "BRANCH [BRANCH ...]" in usage
+    assert "--order" in mc and "--onto" in mc and "--base" in mc and "--head" in mc
 
 
-def test_plan_triage_notice_progress_uses_the_command_name(tmp_path, capsys):
-    repo, base = fixture.make_repo(tmp_path / "r", {
+def test_merge_check_progress_uses_the_command_name(tmp_path, capsys):
+    repo, _base = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/a.py": "def run() -> int:\n    return 1\n",
         "pkg/b.py": "from pkg.a import run\n\n\ndef main() -> int:\n    return run()\n",
@@ -53,30 +42,72 @@ def test_plan_triage_notice_progress_uses_the_command_name(tmp_path, capsys):
     fixture.git(repo, "switch", "-q", "main")
     fixture.commit(repo, {"pkg/a.py": "def run(x: int = 0) -> int:\n    return x\n"})
 
-    assert cli.main(["plan", "main", "other", "--repo", str(repo)]) in (0, 1)
+    assert cli.main(["merge-check", "--order", "main", "other", "--repo", str(repo)]) in (0, 1)
     err = capsys.readouterr().err
-    assert "rco plan:" in err
+    assert "rco merge-check:" in err
     assert "rco diff:" not in err
+    assert "rco plan:" not in err
 
-    assert cli.main(["triage", "other", "--onto", "main", "--repo", str(repo)]) in (0, 1)
+    assert cli.main(["merge-check", "other", "--onto", "main", "--repo", str(repo)]) in (0, 1)
     err = capsys.readouterr().err
-    assert "rco triage:" in err
+    assert "rco merge-check:" in err
     assert "rco diff:" not in err
+    assert "rco triage:" not in err
 
-    assert cli.main(["notice", "other", "--base", base, "--head", "main", "--repo", str(repo)]) == 0
-    err = capsys.readouterr().err
-    assert "rco notice:" in err
-    assert "rco diff:" not in err
+
+def test_old_command_names_are_usage_errors(capsys):
+    for cmd in ("triage", "notice", "plan"):
+        assert cli.main([cmd, "main"]) == Exit.USAGE
+        err = capsys.readouterr().err
+        assert "invalid choice" in err and cmd in err
+        assert cli.main([cmd, "--help"]) == Exit.USAGE
+        capsys.readouterr()
+
+
+def test_update_is_a_usage_error_naming_map_preload(tmp_path, capsys):
+    # card 1403: the update command folded into `rco map --preload`; no alias.
+    for argv in (["update"], ["update", "HEAD", "--name", "main"], ["update", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco map --preload" in err and "rco update" in err, (argv, err)
+    assert not (tmp_path / ".rco").exists()
+
+
+def test_live_is_a_usage_error_naming_verify(tmp_path, capsys):
+    # card 1402: live is renamed verify; no alias.
+    for argv in (["live"], ["live", "--schema", "x.sql"], ["live", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco verify" in err and "rco live" in err, (argv, err)
+
+
+def test_verify_help_lists_exactly_its_flags(capsys):
+    assert cli.main(["verify", "--help"]) == Exit.OK
+    flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
+    assert flags == {"--help", "--schema", "--openapi", "--help-text", "--repo", "--format", "--out"}
+
+
+def test_affected_is_a_usage_error_naming_tests(tmp_path, capsys):
+    # card 1400: affected is renamed tests; no alias.
+    for argv in (["affected"], ["affected", "--list"], ["affected", "--help"]):
+        assert cli.main([*argv, "--repo", str(tmp_path)]) == Exit.USAGE, argv
+        err = capsys.readouterr().err
+        assert "rco tests" in err and "rco affected" in err, (argv, err)
+
+
+def test_tests_help_lists_exactly_its_flags(capsys):
+    assert cli.main(["tests", "--help"]) == Exit.OK
+    flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
+    assert flags == {"--help", "--staged", "--worktree", "--ignore", "--list", "--passed",
+                     "--record", "--repo", "--format", "--out"}
 
 
 def test_missing_branches_name_the_command(capsys):
     # argparse required-arg errors should name the subcommand.
-    for cmd in ("triage", "notice", "plan"):
-        assert cli.main([cmd]) == Exit.USAGE
-        err = capsys.readouterr().err
-        assert err.startswith(f"rco {cmd}:"), err
-        assert "the following arguments are required: BRANCH" in err
-
+    assert cli.main(["merge-check"]) == Exit.USAGE
+    err = capsys.readouterr().err
+    assert err.startswith("rco merge-check:"), err
+    assert "the following arguments are required: BRANCH" in err
 
 
 def test_pack_summary_matches_the_for_pack(capsys):

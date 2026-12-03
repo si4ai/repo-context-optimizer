@@ -1,0 +1,144 @@
+# Commands
+
+rco has nine commands: `rco map`, `rco tree`, `rco forest`, `rco diff`, `rco tests`, `rco merge-check`, `rco baseline`, `rco verify` and `rco init`. Every command prints JSON by default (card 1394); `--format markdown` renders the same object. Every command also takes `--repo PATH` (default `.`), `--format json|markdown` and `--out FILE`. The [output contract](design/output-contract.md#output-contract) applies to every command. Defaults match the [quick start](design/zero-config.md#just-works).
+
+Removed in 0.1.9, each now a usage error: `pack` (now `map`), `update` (now `map --preload`), `replay` (now `baseline`), `affected` (now `tests`), `live` (now `verify`), `triage`, `notice` and `plan` (now `merge-check`), and `pin`, `drift`, `check`, `contract` and `metrics` (deleted; `diff` compares the contract of two commits).
+
+## `rco map [SHA] [--for FILES] [--list [KIND|PATH] | --search REGEX | --get NAME] [--preload] [--clear] [--name NAME]`
+
+- Output is JSON (schema `rco.agentmap/1`), like every command's (card 1394); `--format markdown` renders the same object.
+- `SHA` defaults to `HEAD`. A repository with no commits still yields an empty map and exit 0.
+- `--for` is optional. If omitted, the map is the whole-repo Forest plus every Tree at the commit as stored (`trees`, the same Tree JSON `rco map --preload` stores and `rco tree` prints). If present, the map is the Forest entries of the modules that own those paths and of their one-hop modules (depends on and used by), and the signatures of the files the `--for` files import (one hop in the file import graph, across module boundaries). The `--for` files' own nodes are in `parts`, not in `trees` (see below). Imported files are ranked nearest first (imported by more `--for` files, then nearer by directory, then by path). A `--for` path that matches no module is a warning on stderr; the command still exits 0.
+- When the `--for` files import no other file in the repo and have no call sites, the map is one note, `nothing to add for these files: they import no other file in the repo; look up their parts`, plus `parts`, and exits 0.
+- There is no size cap and nothing is cut. `used` is the estimated tokens of the JSON the command emits (tiktoken `o200k_base` when the `tokens` extra is installed, otherwise characters / 3.5, rounded up), measured from that JSON.
+- `built` says where the map came from: `source` (`store`, `git` or `worktree`), `head`, `behind` (commits behind HEAD, or null when not on HEAD's history) and `differs` (working-tree paths that differ; with `--for`, only paths in the owning modules). With `source` `worktree`, those edits are already in the map. The command still exits 0.
+- `parts` (card 1390) has one entry per `--for` file: `path`, `base`, `nodes` (the file's nodes as in its Tree: signatures, docs and children, never the body), `changed` and `removed`. With a base (HEAD for a working-tree map; `rco baseline` passes the commit's parent), `changed` lists the nodes that are new or whose object (kind, name, sig, doc, attrs) differs from base, and `removed` the ones that are gone, each as its names from the file's top node down (`["pkg.a", "Job", "run"]`). With no base (a clean map), `base` and `changed` are null and the part is the outline. A body-only edit changes no node, since nodes carry no body or line range yet. The agent looks parts up instead of reading the file top to bottom, and opens the file only to edit there.
+- `--list`, `--search` and `--get` look nodes up in that same map and print a JSON list (card 1391). Each item is a node object as it is in the map's Trees (`kind`, `name`, `path`, `sig`, `doc`, `attrs`, `children`), found by walking `trees[].nodes[]`, then `parts[].nodes[]`, and their `children` depth first. `--list` returns every node; `--list KIND` (a kind some node has, such as `function`, `method`, `class`, `flag`) or `--list PATH` (a file or directory; a child node belongs to its parent's file) filters it. `--search REGEX` returns the nodes whose name matches (Python `re.search`); `--get NAME` returns the nodes with exactly that name, always as a list, since names collide (`run`, `to_obj`, `--repo`). Use one of the three at a time; they combine with `--for` and `SHA`. Child nodes carry no `path` of their own. With no rco code, [`map-lookup.py`](guide/examples/map-lookup.py), [`map-lookup.ps1`](guide/examples/map-lookup.ps1) and [`map-lookup.sh`](guide/examples/map-lookup.sh) (jq) do the same three on the JSON.
+- Known limit: the check runs when the map is built. A map saved to a file and read later still shows the commit and the HEAD it was built at; compare those with the current HEAD yourself.
+
+The map is looked up; raw files are fetched on demand.
+
+Which command reads and writes what:
+
+```mermaid
+flowchart LR
+    G[git history] --> MP[rco map]
+    MP -->|Trees, Forest, filled on read| ST[(cache in .rco/)]
+    PL[rco map --preload] -->|Trees, Forest, pointer| ST
+    ST --> MP
+    G --> DF[rco diff]
+    DF -->|contract changes| MC[rco merge-check]
+    B[open branches] --> MC
+    MP --> A[agent]
+    MC -->|conflicts, affected branches| A
+```
+
+### The cache: lazy fill, `--preload` and `--clear` (card 1403)
+
+- Plain `rco map` fills the cache as it reads: when the store lacks a commit's Trees, it builds them from git, saves the missing ones (content-addressed, so a rerun writes nothing new) and indexes the commit. It never moves a pointer.
+- `--preload [--name NAME]` does the same work ahead of time for `SHA` (default `HEAD`), moves the named pointer (default `main`) to it and drains the queue of mined prose. It replaces the old update command. Twice is the same as once. It prints the preload report in the map's format (JSON by default). The post-merge hook from `rco init --hooks` and the CI job from `rco init` run it.
+- `--clear [--name NAME]` empties this repo's cache: Trees, prose and the named pointer, or every pointer without `--name`. It never touches git or source files. The next `rco map` refills lazily, `--preload` actively. `--clear --preload` clears, then preloads.
+
+## `rco tree [SHA] [--for PATHS]`
+
+`SHA` defaults to `HEAD`. Prints the Map (the Trees) of that commit. `--for` limits the Map to the modules that own those paths; a path that matches no module is a warning on stderr, and the command still exits 0. A repository with no commits yields an empty Map (`modules=0`) and exit 0.
+
+## `rco forest [SHA]`
+
+`SHA` defaults to `HEAD`. Prints the computed Forest of that commit. A repository with no commits yields an empty Forest and exit 0.
+
+## `rco diff [BASE] [HEAD]`
+
+`BASE` defaults to the merge-base of the repository's default branch and `HEAD`. `HEAD` defaults to `HEAD`.
+
+Lists added, removed, and changed signatures, flags, columns, and routes. For each changed class, function, method, field, or constant, it lists callers as `file:line`. A caller counts only when it resolves to that symbol. In Python, that means through imports, `self`, an annotation, an assignment from a constructor or from a function whose declared return type is the class, or a constructor keyword. An attribute on a receiver rco cannot resolve is not counted, so in Python rco can miss a caller but never invents one. In JS/TS, Go, Rust, shell, and PowerShell, a top-level name counts as a whole-word use in the defining file or in a file that imports it (for Go, also the same package), and a member counts as `.name` (or `::name` in Rust) on any receiver in those files; that can invent a caller, for example `cfg.timeout` in a file that imports a class with a `timeout` field.
+
+`rco diff --staged [BASE]` diffs the index and `rco diff --worktree [BASE]` diffs the working tree (tracked changes plus untracked files that are not ignored). With either flag, `BASE` defaults to `HEAD`. rco still reads only git objects. It first writes the index or working tree as a commit object with fixed author, committer, and dates, so the same content always gives the same SHA. Only loose objects are written: no ref moves, and the real index is never touched.
+
+## `rco tests [BASE] [HEAD] [--staged | --worktree] [--ignore GLOB] [--list]`
+
+Renamed from `affected` (card 1400); flags and behavior are the same, and the `rco.toml` section follows the new name.
+
+Selects tests from a diff. A test is picked when it changed itself or reaches a changed file through in-repo imports in any supported language. Imports are read at both `BASE` and `HEAD`, so a test that imported a deleted file is still picked. Python imports also resolve from the importing file's own directory, as pytest sees them. A changed nested `conftest.py` picks every test under its directory.
+
+A changed file is also picked up by path: any code file whose text names its file name (a test that runs `ci/report.sh` or opens `data/cases.json`) counts as a reader, and the tests that are or import that reader are picked. This is a text match on the file name, so it can pick too many tests, never too few, for files named in full.
+
+Docs (`*.md`, `*.rst`, `*.adoc`, `LICENSE` and the like, anything under `docs/` or `doc/`) that no code file names pick nothing, so a docs-only change needs no tests. Files under a test directory (`tests/`, `fixtures/`, `testdata/`, ...) are never docs. Test config and infra (`pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, `pytest.ini`, a top-level `conftest.py`, requirements and lock files, `package.json`, `go.mod`, `Cargo.toml`, `Makefile`, `rco.toml`, `.github/workflows/`, and each language's build files such as `*.csproj`, `*.sln`, `*.props`, `build.gradle(.kts)`, `settings.gradle(.kts)`, `pom.xml`, `composer.json`, even when a code file names one) sets `run_all`. An infra file under `fixtures/`, `testdata/`, `test_data/`, `golden/` or `__tests__/` is test data; one under `test/` or `tests/` is not. Any other file that is not code and that no code file names sets `run_all` too. Each reason is listed. `--ignore GLOB` drops paths that you know no test reads. `--staged` and `--worktree` work as in `rco diff`.
+
+For CI, `--format json` gives `select`: `all` (run every test), `tests` (run the `tests` list) or `none` (skip the test job), plus `by_path` (each changed file and the code files that name it in code, not in a comment, a docstring or a fixture tree they write), `scans` (each changed file and the Python files that walk or glob its directory, such as a test that checks every module under `src/`) and `docs` (changed docs that picked nothing). The JSON report also has `nodes`, the pytest node IDs (`path::test_fn`, `path::Class::test_fn`) whose code reaches a changed function, class, import or module-level name, and `whole`, each test file that runs whole and why (card 1410); a selected test file no node reached, such as one whose change is a class attribute or a module-level `pytestmark`, runs whole. `--list` prints those node IDs and whole files, one per line, and every test file when `run_all` is set. With `select` of `none` the list is empty, and `pytest $(rco tests --list)` then runs everything, which is safe; to skip, read `select`. Imports computed at run time, and files opened by a computed name or a glob of a directory rco cannot resolve from `__file__`, `Path()` or `os.path`, are not seen. Test files are `test_*.py`, `*_test.py`, `*_test.go`, `*.test.*`, `*.spec.*`, anything under `__tests__/`, `.rs` files directly in a `tests/` directory, Java `*Test.java`, `*Tests.java`, `*IT.java`, `*TestCase.java`, `Test*.java` and `.java` files under `test/` or `tests/`, C# `*Test.cs`, `*Tests.cs`, `*TestCase.cs`, `*Fixture.cs` and `.cs` files under `test/`, `tests/` or a `*.Tests` project directory, Kotlin `*Test.kt`, `*Tests.kt`, `*IT.kt`, `*TestCase.kt`, `*Spec.kt` and `.kt` files under `test/`, `tests/` or a `*Test` source set such as `jvmTest/`, and PHP `*Test.php`, `*Tests.php`, `*TestCase.php` and `.php` files under `tests/` or `test/`. Always exits 0.
+
+Never rerun tests on code that already passed (`--record`, `--passed`): `rco tests --record [HEAD]` prints a record of a commit's tree and parents, `rco-passed-<tree>[-<parent>[-<parent>]]` (JSON adds `tree` and `parents`). CI saves it after the tests pass on that commit. `rco tests BASE HEAD --passed RECORD` (repeatable) reads records back: when a record's tree is `HEAD`'s tree, nothing is selected (`select` is `none`, `changed` is empty); otherwise the diff starts at the nearest record tree that is in the repo or that rebuilds exactly from its two parents with `git merge-tree` (a pull request's merge commit, which no branch keeps); otherwise `BASE`..`HEAD` as usual. The JSON adds `passed`: `mode` (`skip`, `incremental` or `full`), `tree`, `reason` and `records`. Keyed on the tree, it works for squash, rebase and merge commits, a merge queue, and the push after a merge. `--passed` does not combine with `--staged` or `--worktree`. `rco init --ci-tests` writes a workflow that does all of this; see [adopting rco](guide/adopting-rco.md#ci-that-runs-only-the-tests-that-matter-once-per-tree).
+
+## `rco merge-check BRANCH... [--onto TARGET] [--base BASE] [--head HEAD] [--order]`
+
+One command for the old triage, notice and plan (card 1397). It never merges, rebases or pushes anyone's branch.
+
+- **Default (the check).** Per `BRANCH`: text conflicts onto `--onto` (default: the default branch), and whether the branch uses something this PR changed (`--base`..`--head`; `--base` defaults to the merge-base, `--head` to `HEAD`). A branch with no changed file and no changed contract used is reported `clean`; otherwise the report carries a structural brief (example below). Works with one branch. Exit 1 only on a text conflict; affected-branch findings do not change the exit code. Callers are found with the same qualified index as `rco diff`, in Python, JS/TS, Go, Rust, shell, and PowerShell. CLI, SQL, and route changes show up as files changed on both sides.
+- **`--order`** (two or more branches). Each pair is compared against that pair's own merge-base, unless `--base` is given, in which case every pair uses that commit. For each ordered pair (A, B) it reports what A changes that B uses:
+
+- **files changed on both:** where a textual merge can conflict.
+- **uses:** lines in B's changed files that reference a symbol whose contract A changed or removed, resolved by the same qualified index as `rco diff` (Python, JS/TS, Go, Rust, shell, PowerShell). A symbol A only added is not a use.
+- **module dependencies:** a module B changed that depends, in B's Forest, on a module where A changed or removed a contract, when no use above explains it.
+- **tests:** test files that reach both A's and B's changed files through in-repo imports (the `rco tests` graph at BASE, A, and B). Run them on the merged result.
+- **stacked:** B already has all of A's commits.
+
+The merge order puts B after A when B uses, depends on, or is stacked on A, layered like the Forest. A cycle is listed, and its branches share a layer. Changed files that are not code are listed per branch, because who reads them is unknown. Every report ends with what the plan cannot prove: a function body changed under an unchanged contract (only the shared tests see it), references the index does not resolve (calls across languages, dynamic dispatch, run-time imports, positional constructor arguments), and the fact that a clean pair is no proof the merged result works. Exit 1 when any pair has a finding.
+
+An unchanged contract can still hide a behavior change, so tests still run (`rco tests` picks which).
+
+## `rco baseline [--last N] [--since DATE] [--pr N] [--grep] [--max-files N]`
+
+A per-commit token estimate on this repo, from its own history (card 1396). Nothing is replayed and no agent runs.
+
+- The unit is the files each commit changed, nothing else: no import neighbors, no callers.
+- With no flags, rco's estimate is the outlined changed parts of those files (`rco map --for` them against the commit's parent; see `parts` above), not the full files.
+- `--grep` estimates one fixed run over the same files instead: `ctags -x` of the changed files plus a grep for those tag names inside them. Same commits, same skip rules, same JSON shape, so the two outputs can be compared commit by commit.
+- `--last N` (default 10) and `--since DATE` pick the non-merge commits that changed code (a bare `YYYY-MM-DD` means midnight local time; `--last` still caps the count when both are given). Over a window this is the roll-up the old `metrics summary` gave.
+- `--pr N` uses the commits of pull request N (its base..head), with the shared `--repo`. This is what the old `metrics measure` did, and the `rco init --metrics` CI step runs it.
+- `--max-files N` (default 50) skips commits that change more code files than that. Root commits (also the oldest commit of a shallow clone) are skipped too, and both are counted.
+- Output is JSON you look up per commit: `commits[]` by `sha`, plus a summary. Tokens are tiktoken `o200k_base` with the `tokens` extra, otherwise an estimate labelled as one. Every number carries the git sha it was measured at. Exit 0, or 2 when no commit qualifies.
+
+## `rco verify [SHA] [--schema FILE] [--openapi FILE] [--help-text CMD=FILE]...`
+
+Renamed from `live` (card 1402); flags and behavior are the same.
+
+Checks the map against real outputs that you captured. rco never runs repo code, so you capture what the running system says and pass in the files:
+
+- `--schema` takes a SQL schema dump (`pg_dump --schema-only`, `sqlite3 db .schema`). Tables, views, and column names are compared; column types are not, because dumps spell them differently.
+- `--openapi` takes an OpenAPI or Swagger JSON document, compared against the routes. Path parameters match in any spelling (`{id}`, `<int:id>`, `:id`), and an `ANY` route matches every method.
+- `--help-text "tool run=run-help.txt"` takes a captured `tool run --help`, compared against that command's long flags.
+
+`missing` means the live output has something the map lacks. `extra` means the map claims something the live output lacks. Exit 1 on any finding.
+
+Nothing runs it automatically: `rco init` does not add it to CI. On this repo's own CLI it reported false positives from help text, and it does not compare subcommands (see [the `8730f35` comparison](baseline/main-8730f35-compare.md#other-commands-at-8730f35)).
+
+## `rco init [--hooks] [--remove-hooks] [--no-config] [--no-ci] [--metrics] [--agents]`
+
+One-step setup. It writes only files that don't exist yet, never overwrites one, and reports each file as wrote or kept. Everything it writes names only the nine current commands (card 1401):
+
+- `rco.toml` with every setting commented out, so nothing changes until you edit it.
+- `.github/workflows/rco.yml`. On a pull request, it puts `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the same base into the job summary. On a push to the default branch, it runs `rco map --preload` with the store cached. Actions are pinned to full SHAs. It fails only on exit 2 or 3. With `--metrics`, the pull-request job also runs `rco baseline --pr` and uploads the `rco-report` artifact.
+- With `--ci-tests`: `.github/workflows/rco-tests.yml`, a pytest job on pull requests, the merge queue and pushes to the default branch that runs only what `rco tests` selects and never reruns tests on a tree that already passed (`--record` and `--passed` above).
+- With `--hooks`, a `post-merge` hook in git's hooks directory (`core.hooksPath` is honored). After a pull or merge it runs `rco map --preload --name <branch>` in the background, and it always exits 0, even without `rco` on `PATH`. If another post-merge hook is already there, it is kept, and you add the line by hand. `--remove-hooks` deletes the hook only if rco wrote it.
+- With `--agents`, a short marked block at the top of each agent instruction file, telling the agent to run `rco map --for FILE...` before it reads code and to look parts up instead of reading files top to bottom, and after a compaction to rerun `rco map --for FILE...` instead of rereading the files. `AGENTS.md` is created if it is missing. `CLAUDE.md` gets `@AGENTS.md` inside the block (an agent that reads `CLAUDE.md` skips `AGENTS.md` when both exist), and `GEMINI.md` and `.github/copilot-instructions.md` get the block, but only when they already exist. The block sits between `<!-- rco:begin (rco init --agents) -->` and `<!-- rco:end -->`, after any `---` frontmatter, so a size cap cuts the end of your text and not the pointer. A rerun changes nothing (`kept: current`); rco only ever edits between those markers, keeps the file's line endings, and leaves a block with no end marker alone. A file over 16 KiB gets a warning (devin reads the first 16 KiB; codex caps at 32 KiB). The report names the marked `AGENTS.md` block's size in tokens, using the same estimate as `rco map` (tiktoken `o200k_base`, or characters / 3.5). With `.aider.conf.yml` that does not read `AGENTS.md`, the report asks you to add `read: [AGENTS.md]` by hand. With a `.cursor/` directory and no `.cursor/environment.json`, it writes one whose `install` line pins this rco version and runs `rco map --preload`. Setup per platform and size caps are in [`docs/guide/cloud-agents.md`](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/cloud-agents.md).
+
+
+## Structural brief (example)
+
+The brief is generated from the contract diff and the caller index. It is not written by a model.
+
+```markdown
+### STRUCTURAL UPDATE REQUIRED
+Module `auth_service` in the target branch updated its interface contracts.
+
+#### Contract changes (upstream):
+- REMOVED: `validateToken(token: string): boolean`
++ ADDED: `validateToken(token: string, options?: AuthOptions): Promise<AuthResult>`
+
+#### Impacted files in your branch:
+- `src/controllers/user_controller.ts` (calls `validateToken`)
+
+#### Task:
+Update callers in `src/controllers/user_controller.ts` to match the new `AuthResult` signature.
+Do not re-read or modify unaffected modules.
+```

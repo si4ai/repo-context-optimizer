@@ -13,8 +13,8 @@ def test_ts_import_of_package_json_does_not_crash(tmp_path, capsys):
         ),
         "app/package.json": '{"name": "app"}\n',
     })
-    p = pack(repo, _sha, ["app/main.ts"], 12000)
+    p = pack(repo, _sha, ["app/main.ts"])
     text = pack_markdown(p, "app/main.ts")
     assert all(n.path != "app/package.json" for t in p.trees for n in t.nodes)
     assert "app/package.json" not in text
-    assert cli.main(["pack", "--repo", str(repo), "--for", "app/main.ts"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--for", "app/main.ts"]) == Exit.OK

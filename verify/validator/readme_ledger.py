@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """readme_ledger: every README promise -> probe -> PASS / FAIL / UNTESTABLE.
 
+The promises live in README.md and in the docs the README sections moved to (SPEC_DOCS).
+A quote is found in any of them; the report line is a number for README.md and path:number
+for a moved doc.
+
   python3 verify/validator/readme_ledger.py [--ref HEAD] [--repo DIR] [--out DIR]
       [--offline] [--check-runs] [--red-on FAIL,UNTESTABLE,STALE]
-A claim with no probe is UNTESTABLE. A claim whose quote is no longer in README.md is STALE
+A claim with no probe is UNTESTABLE. A claim whose quote is no longer in README.md or SPEC_DOCS is STALE
 (update claims.yaml). By default every status but PASS is a finding; --red-on narrows the
 statuses that give exit 1 (CI passes --red-on FAIL, so only a false claim is red).
 Exit 0 = no red status, 1 = a red status, 2 = error.
@@ -23,6 +27,11 @@ sys.dont_write_bytecode = True
 import spin_gate  # noqa: E402
 
 CTX: dict = {}
+# the README sections that moved out of README.md, whose text the claims still quote
+SPEC_DOCS = ("docs/commands.md", *(f"docs/design/{n}.md" for n in (
+    "zero-config", "concepts", "fingerprints", "incremental-update", "output-contract", "secrets",
+    "storage-backends", "metrics", "roadmap", "verification", "open-questions", "merge-planning",
+    "prior-art", "process")))
 
 
 def git(*a, cwd=None, ok=False):
@@ -51,7 +60,7 @@ def defaults_consistent(t: Path):
 
 
 def sample_pack_tokens(t: Path):
-    m = re.search(r"#### Pack output \(example\).*?```markdown\n(.*?)```", CTX["readme"], re.S)
+    m = re.search(r"#{3,4} Pack output \(example\).*?```markdown\n(.*?)```", CTX["readme"], re.S)
     c = re.search(r"This sample is about (\d+) estimated tokens", CTX["readme"])
     if not m or not c:
         return ("FAIL", "sample block or its token claim not found")
@@ -116,11 +125,19 @@ def hidden_code_every_event(t: Path):
     probs = []
     if "pull_request" not in on: probs.append("no pull_request trigger")
     if "push" not in on: probs.append("no push trigger")
-    if "if" in job: probs.append(f"job has if: {job['if']}")
-    if "needs" in job: probs.append(f"job needs {job['needs']} (could be skipped)")
-    push = (on.get("push") or {}).get("branches")
-    note = f"; note: push trigger is limited to {push}, so 'every push' means pushes to those branches" if push else ""
-    return ("PASS" if not probs else "FAIL", ("unconditional job on pull_request, push, merge_group" if not probs else str(probs)) + note)
+    needs = job.get("needs")
+    if needs != "select" and needs != ["select"]:
+        probs.append(f"job needs {needs!r}, want select")
+    cond = str(job.get("if") or "")
+    if "needs.select.outputs.hidden_code_report == 'true'" not in cond:
+        probs.append(f"job if is {cond!r}, want path-selected on hidden_code_report")
+    toml_jobs = _map_jobs(t)
+    if "hidden_code_report" not in toml_jobs:
+        probs.append("ci/test-select.toml does not select hidden_code_report")
+    return (
+        "PASS" if not probs else "FAIL",
+        ("path-selected from ci/test-select.toml on pull_request and push" if not probs else str(probs)),
+    )
 
 
 def hidden_code_exit(t: Path):
@@ -158,17 +175,38 @@ def no_generated_committed(t: Path):
     return ("PASS", "no .rco/, Tree/Forest JSON or sqlite files tracked") if not hits else ("FAIL", str(hits[:5]))
 
 
+def _map_jobs(t: Path):
+    import tomllib
+    jobs = set()
+    for r in tomllib.loads((t / "ci/test-select.toml").read_text()).get("rule", []):
+        jobs |= set(r.get("jobs", []))
+    return jobs
+
+
+def _select_outputs(t: Path):
+    """All select-job outputs in every workflow that runs ci/test_select.py.
+
+    The map's jobs live in more than one workflow: pytest and the reports
+    in ci.yml, config_tamper in validator.yml, copy_matches_shared in
+    hygiene_gate.yml.
+    """
+    out = set()
+    for p in sorted((t / ".github/workflows").glob("*.yml")):
+        wf = yaml.safe_load(p.read_text()) or {}
+        sel = (wf.get("jobs") or {}).get("select") or {}
+        if "ci/test_select.py" not in json.dumps(sel):
+            continue
+        out |= set(sel.get("outputs") or {})
+    return out
+
+
 def ci_green_and_selects(t: Path):
     ci = _ci(t)
     sel = json.dumps(ci["jobs"].get("select", {}))
-    toml_jobs = set()
-    import tomllib
-    for r in tomllib.loads((t / "ci/test-select.toml").read_text()).get("rule", []):
-        toml_jobs |= set(r.get("jobs", []))
-    # Compare the map to the select job's declared outputs, not to every
-    # job gated on those outputs. package is gated on outputs.pytest on
-    # purpose and is kept out of ci/test-select.toml.
-    select_outputs = set((ci["jobs"].get("select") or {}).get("outputs") or {})
+    toml_jobs = _map_jobs(t)
+    # Compare the map to the union of select outputs across workflows,
+    # not to ci.yml alone and not to every job gated on those outputs.
+    select_outputs = _select_outputs(t)
     probs = []
     if "ci/test_select.py" not in sel: probs.append("select job does not run ci/test_select.py")
     if toml_jobs != select_outputs: probs.append(f"map jobs {sorted(toml_jobs)} != select outputs {sorted(select_outputs)}")
@@ -229,48 +267,48 @@ def _events(work: Path):
 def events_update_creates(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        if (w / ".rco").exists(): return ("FAIL", ".rco exists before update")
-        p = rco("update")
+        if (w / ".rco").exists(): return ("FAIL", ".rco exists before map --preload")
+        p = rco("map", "--preload")
         ev = _events(w)
-        if p.returncode != 0 or len(ev) != 1: return ("FAIL", f"update exit {p.returncode}, {len(ev)} lines: {p.stderr[-200:]}")
+        if p.returncode != 0 or len(ev) != 1: return ("FAIL", f"map --preload exit {p.returncode}, {len(ev)} lines: {p.stderr[-200:]}")
         e = ev[0]
-        ok = e.get("cmd") == "update" and e.get("exit") == 0 and e.get("store") == head
-        return ("PASS", "update created .rco/events.jsonl: cmd=update exit=0 store=HEAD") if ok else ("FAIL", f"first line {e}")
+        ok = e.get("cmd") == "map" and e.get("exit") == 0 and e.get("store") == head
+        return ("PASS", "map --preload created .rco/events.jsonl: cmd=map exit=0 store=HEAD") if ok else ("FAIL", f"first line {e}")
 
 
 def events_runs_append(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update")
-        rco("pack", "--for", "pkg/mod.py")
-        after_pack = _events(w)
-        rco("check", "forest")
-        after_check = _events(w)
+        rco("map", "--preload")
+        rco("map", "--for", "pkg/mod.py")
+        after_map = _events(w)
+        rco("diff", "HEAD", "HEAD")
+        after_diff = _events(w)
         required = {"v", "run", "ts", "cmd", "exit", "store", "head", "ms", "for"}
         optional = {"for_cut"}
-        pack_keys = {"pack_tokens", "pack_budget", "pack_skipped", "pack_overrun"}
+        map_keys = {"map_tokens", "map_skipped"}  # card 1388: no budget fields
         probs = []
-        if [e.get("cmd") for e in after_pack] != ["update", "pack"]: probs.append(f"after pack: {[e.get('cmd') for e in after_pack]}")
-        elif after_pack[1].get("for") != ["pkg/mod.py"] or after_pack[1].get("exit") != 0: probs.append(f"pack line {after_pack[1]}")
-        if len(after_check) != 3 or after_check[-1].get("cmd") != "check": probs.append(f"check did not append: {len(after_check)} lines")
-        for e in after_check:
+        if [e.get("cmd") for e in after_map] != ["map", "map"]: probs.append(f"after map: {[e.get('cmd') for e in after_map]}")
+        elif after_map[1].get("for") != ["pkg/mod.py"] or after_map[1].get("exit") != 0: probs.append(f"map line {after_map[1]}")
+        if len(after_diff) != 3 or after_diff[-1].get("cmd") != "diff": probs.append(f"diff did not append: {len(after_diff)} lines")
+        for e in after_diff:
             keys = set(e)
             missing = required - keys
-            extra = keys - required - optional - pack_keys
+            extra = keys - required - optional - map_keys
             if missing or extra:
                 probs.append(f"line cmd={e.get('cmd')} keys {sorted(keys)}")
-            elif e.get("cmd") == "pack":
-                if not pack_keys <= keys:
-                    probs.append(f"pack line missing {sorted(pack_keys - keys)}")
-            elif keys & pack_keys:
+            elif e.get("cmd") == "map" and e.get("for") is not None:  # a map read, not --preload
+                if not map_keys <= keys:
+                    probs.append(f"map line missing {sorted(map_keys - keys)}")
+            elif keys & map_keys:
                 probs.append(f"{e.get('cmd')} line has pack keys")
-        return ("PASS", "update, pack, check each append one line; pack lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
+        return ("PASS", "map --preload, map, diff each append one line; map lines include pack token fields") if not probs else ("FAIL", "; ".join(probs))
 
 
 def events_help_version_add_no_line(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update")
+        rco("map", "--preload")
         before = _events(w)
         p_help = rco("--help")
         p_ver = rco("--version")
@@ -285,27 +323,28 @@ def events_help_version_add_no_line(t: Path):
 def events_not_written_without_rco_dir(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        p1 = rco("pack", "--for", "pkg/mod.py"); rco("check", "forest")
-        if p1.returncode != 0: return ("FAIL", f"pack exit {p1.returncode}")
-        return ("PASS", "pack and check in a tree with no .rco/ left no .rco/") if not (w / ".rco").exists() else ("FAIL", f".rco appeared: {sorted(x.name for x in (w / '.rco').iterdir())}")
+        p1 = rco("map", "--for", "pkg/mod.py"); p2 = rco("diff", "HEAD", "HEAD")
+        if p1.returncode != 0: return ("FAIL", f"map exit {p1.returncode}")
+        if p2.returncode not in (0, 1): return ("FAIL", f"diff exit {p2.returncode}")
+        return ("PASS", "map and diff in a tree with no .rco/ left no .rco/") if not (w / ".rco").exists() else ("FAIL", f".rco appeared: {sorted(x.name for x in (w / '.rco').iterdir())}")
 
 
 def readonly_commands_create_no_store(t: Path):
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
         (w / ".rco").mkdir()
-        rco("pack", "--for", "pkg/mod.py"); rco("check", "forest")
+        rco("map", "--for", "pkg/mod.py"); rco("diff", "HEAD", "HEAD")
         dbs = sorted(x.name for x in (w / ".rco").iterdir() if x.name.startswith("rco.db"))
-        return ("PASS", "pack and check beside an empty .rco/ created no rco.db") if not dbs else ("FAIL", f"store files appeared: {dbs}")
+        return ("PASS", "map and diff beside an empty .rco/ created no rco.db") if not dbs else ("FAIL", f"store files appeared: {dbs}")
 
 
 def no_events_table(t: Path):
     import sqlite3
     with tempfile.TemporaryDirectory() as td:
         w = Path(td) / "w"; rco, head = _fixture(t, w)
-        rco("update"); rco("pack", "--for", "pkg/mod.py")
+        rco("map", "--preload"); rco("map", "--for", "pkg/mod.py")
         db = w / ".rco/rco.db"
-        if not db.is_file(): return ("FAIL", "no rco.db after update")
+        if not db.is_file(): return ("FAIL", "no rco.db after map --preload")
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
             tables = sorted(r[0] for r in con.execute("select name from sqlite_master where type='table'"))
@@ -341,18 +380,22 @@ def _run(a, red) -> int:
     sha = git("rev-parse", a.ref).strip(); short = sha[:8]
     log = git("rev-list", "--reverse", sha).split()
     CTX.update(ref=a.ref, sha=sha, short=short, offline=a.offline, check_runs=a.check_runs, files=git("ls-tree", "-r", "--name-only", sha).split("\n"),
-               readme=git("show", f"{sha}:README.md"), first=log[0], third=log[min(2, len(log) - 1)])
-    lines = CTX["readme"].splitlines()
+               first=log[0], third=log[min(2, len(log) - 1)])
+    docs = [("README.md", git("show", f"{sha}:README.md"))]
+    docs += [(d, git("show", f"{sha}:{d}", ok=True)) for d in SPEC_DOCS]
+    docs = [(d, text) for d, text in docs if text is not None]
+    CTX["readme"] = "\n".join(text for _, text in docs)
+    lines = [(d if d != "README.md" else "", i + 1, l) for d, text in docs for i, l in enumerate(text.splitlines())]
     claims = yaml.safe_load((HERE / "claims.yaml").read_text())
     rows = []
     with tempfile.TemporaryDirectory() as td:
         t = Path(td)
         tarfile.open(fileobj=io.BytesIO(subprocess.run(["git", "archive", sha], cwd=REPO, capture_output=True, check=True).stdout)).extractall(t, filter="data")
         for c in claims:
-            hit = [i + 1 for i, l in enumerate(lines) if c["quote"] in l]
+            hit = [f"{d}:{n}" if d else n for d, n, l in lines if c["quote"] in l]
             line = hit[0] if hit else None
             if not hit:
-                st, det = "STALE", "quote no longer in README.md: update claims.yaml"
+                st, det = "STALE", "quote no longer in README.md or its moved docs: update claims.yaml"
             elif not c.get("probe"):
                 st, det = "UNTESTABLE", f"no probe yet ({c['kind']}: needs rco code)" if c["kind"] == "planned" else "no probe yet"
             else:

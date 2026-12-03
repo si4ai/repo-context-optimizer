@@ -1,4 +1,4 @@
-"""Card 1318: the real `rco update` command is rerun-safe, kill-safe and concurrency-safe.
+"""Card 1318: the real `rco map --preload` command (was `rco update`) is rerun-safe, kill-safe and concurrency-safe.
 
 These tests start real processes (the CLI, and a child that SIGKILLs itself
 at a crash point), unlike tests/test_update_props.py, which runs in-process.
@@ -17,6 +17,7 @@ import pytest
 
 from rco.prose import drain_queue
 from rco.store.sqlite import SqliteStore
+from rco.core.pack import preload_edges
 from rco.core.update import update
 from .update_history import make_history
 
@@ -77,6 +78,7 @@ def reference(tmp: Path, shas: list[str]) -> bytes:
     s = SqliteStore(tmp / "ref.db")
     update(repo, s, shas[1])
     update(repo, s, shas[4])
+    preload_edges(repo, s, shas[4])  # rco map --preload stores the edges of what it published
     drain_queue(repo, s)
     return s.dump()
 
@@ -95,18 +97,18 @@ def healthy(repo: Path, why: str) -> None:
         assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok", why
     finally:
         con.close()
-    p = rco(repo, "pack", "--format", "json")
-    assert p.returncode == 0, f"{why}: rco pack exited {p.returncode}: {p.stderr.decode()}"
+    p = rco(repo, "map")
+    assert p.returncode == 0, f"{why}: rco map exited {p.returncode}: {p.stderr.decode()}"
     obj = json.loads(p.stdout)
     assert obj["stale"] == [], f"{why}: stale modules {obj['stale']}"
-    assert not any("built from git" in n for n in obj["notes"]), f"{why}: pack not from the store"
+    assert not any("built from git" in n for n in obj["notes"]), f"{why}: map not from the store"
 
 
 def test_cli_update_twice_equals_once(tmp_path):
     repo, shas = make_history(tmp_path / "r")
     publish(repo, shas[1])
     for i in (1, 2):
-        p = rco(repo, "update")
+        p = rco(repo, "map", "--preload")
         assert p.returncode == 0, f"run {i}: {p.stderr.decode()}"
     assert dump(repo) == reference(tmp_path, shas), "two CLI updates differ from one clean run"
     healthy(repo, "after two CLI updates")
@@ -119,23 +121,23 @@ def test_kill_then_rerun(tmp_path, point):
     publish(repo, shas[1])
     code = die_at(repo, point, shas[4])
     assert code == -signal.SIGKILL, f"killed at {point}: child exited {code}, not by SIGKILL"
-    p = rco(repo, "update")
+    p = rco(repo, "map", "--preload")
     assert p.returncode == 0, f"rerun after a kill at {point}: {p.stderr.decode()}"
     assert dump(repo) == reference(tmp_path, shas), \
-        f"killed at {point}, then rco update: store differs from a clean single run"
-    healthy(repo, f"killed at {point}, then rco update")
+        f"killed at {point}, then rco map --preload: store differs from a clean single run"
+    healthy(repo, f"killed at {point}, then rco map --preload")
 
 
 def test_concurrent_updates(tmp_path):
     repo, shas = make_history(tmp_path / "r")
     publish(repo, shas[1])
-    procs = [subprocess.Popen([sys.executable, "-m", "rco", "update", sha, "--repo", str(repo)],
+    procs = [subprocess.Popen([sys.executable, "-m", "rco", "map", "--preload", sha, "--repo", str(repo)],
                               env=ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
              for sha in (shas[2], "HEAD", "HEAD")]
     outs = [p.communicate(timeout=120) for p in procs]
     for p, (_, err) in zip(procs, outs):
-        assert p.returncode == 0, f"concurrent rco update exited {p.returncode}: {err.decode()}"
-    p = rco(repo, "update")
+        assert p.returncode == 0, f"concurrent rco map --preload exited {p.returncode}: {err.decode()}"
+    p = rco(repo, "map", "--preload")
     assert p.returncode == 0, f"update after the race: {p.stderr.decode()}"
     s = SqliteStore(_db(repo))
     ref = SqliteStore(tmp_path / "ref2.db")

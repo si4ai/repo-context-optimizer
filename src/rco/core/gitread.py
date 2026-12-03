@@ -63,6 +63,13 @@ def resolve(repo: Path, rev: str) -> str:
 
 
 def ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
+    """The entries at sha. Cached inside memo.scope(); uncached otherwise (card 1373)."""
+    from rco.core import memo
+    key = (str(Path(repo).resolve()), sha)
+    return memo.cached("ls_tree", key, lambda: _ls_tree(repo, sha))
+
+
+def _ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
     out = _git(repo, "ls-tree", "-r", "-z", "--full-tree", sha)
     entries = []
     for rec in out.split(b"\0"):
@@ -75,9 +82,29 @@ def ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
 
 
 def read_blobs(repo: Path, blobs: Iterable[str]) -> dict[str, bytes]:
+    """Bytes for each blob id. Cached per id inside memo.scope() (card 1373)."""
     want = sorted(set(blobs))
     if not want:
         return {}
+    from rco.core import memo
+    if not memo.active():
+        return _read_blobs(repo, want)
+    got: dict[str, bytes] = {}
+    missing: list[str] = []
+    for oid in want:
+        if memo.has("blob", oid):
+            got[oid] = memo.cached("blob", oid, lambda: b"")
+        else:
+            missing.append(oid)
+    if missing:
+        fetched = _read_blobs(repo, missing)
+        for oid, data in fetched.items():
+            memo.store("blob", oid, data)
+            got[oid] = data
+    return got
+
+
+def _read_blobs(repo: Path, want: list[str]) -> dict[str, bytes]:
     out = _git(repo, "cat-file", "--batch", stdin=("\n".join(want) + "\n").encode())
     got: dict[str, bytes] = {}
     i = 0
@@ -132,6 +159,22 @@ def snapshot(repo: Path, which: str) -> str:
 
 def merge_base(repo: Path, a: str, b: str) -> str:
     return _git(repo, "merge-base", a, b).decode().strip()
+
+
+def merge_conflicts(repo: Path, ours: str, theirs: str) -> tuple[str, ...]:
+    """Files git leaves conflicted when merging theirs into ours, () when it merges
+    cleanly: `git merge-tree --write-tree`, so a file both sides changed in
+    different places is no conflict. Nothing is written to a ref or the work tree."""
+    cmd = ["git", "-C", str(repo), "-c", "core.quotepath=off", "merge-tree", "--write-tree",
+           "--name-only", "--no-messages", "-z", ours, theirs]
+    p = subprocess.run(cmd, capture_output=True, env=_env())
+    if p.returncode == 0:
+        return ()
+    if p.returncode != 1:
+        err = p.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise UsageError(f"git merge-tree failed: {err[0] if err else p.returncode}")
+    names = p.stdout.split(b"\0")[1:]
+    return tuple(sorted({n.decode("utf-8", "surrogateescape") for n in names if n}))
 
 
 def default_branch(repo: Path) -> str:

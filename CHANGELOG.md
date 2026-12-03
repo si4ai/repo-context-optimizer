@@ -1,14 +1,8 @@
 # Changelog
 
-## Unreleased (0.2.0)
+## Unreleased
 
-### added
-
-- a deterministic TF-IDF plus logistic regression concept model, scored
-  against the no-ML `names` baseline on the same held-out splits:
-  structured micro F1 is 0.424 against 0.602, and flat is 0.343 against
-  0.489, so no concept is marked dropped. the trainer and the model file
-  stay out of the rco package; no new dependency (card 1376)
+Target release: 0.2.1.
 
 - a one-change-at-a-time A/B of the concept model (card 1377): a
   train-only validation split, L2 grid, inverse-frequency weights, and
@@ -16,6 +10,73 @@
   pick. held-out flat micro F1 is 0.499 against `names` 0.489; structured
   is 0.580 against 0.602. Nothing is dropped; the trainer stays out of
   the rco package
+
+## 0.1.9 - 2026-11-30
+
+The nine commands are `map`, `tree`, `forest`, `diff`, `tests`,
+`merge-check`, `baseline`, `verify` and `init`. The former names
+(`pack`, `affected`, `live`, `metrics`, `update`) are usage errors that
+name the current commands. CI selects pytest with `rco tests` and
+path-selected jobs; SPIN and the README ledger run only when a release
+branch folds into main. Java, C#, Kotlin, PHP, Ruby, CSS and Swift join
+the shipped languages.
+
+### added
+
+- CI never reruns tests on code that already passed. `rco tests --record`
+  prints `rco-passed-<tree>[-<parent>[-<parent>]]` for a commit; CI saves
+  it after the tests pass. `rco tests BASE HEAD --passed RECORD...`
+  selects nothing when a record's tree is HEAD's tree, otherwise only the
+  tests for the diff from the nearest green tree (a PR's tested merge
+  commit, which no branch keeps, is rebuilt from its parents with `git
+  merge-tree`), otherwise BASE..HEAD; the JSON adds `passed`. Keyed on
+  the git tree, so squash, rebase and merge commits, the merge queue and
+  the push after a merge all reuse a pass. `rco init --ci-tests` writes
+  `.github/workflows/rco-tests.yml` that does it; this repo's pytest job
+  does the same. PR #190's merge-queue run ran 934 tests in 4m45s after
+  its pull request had passed them; with that record, `--passed` selects
+  48 test files (197 test IDs) there, as the base had moved 6 files. In
+  the queue the lookup finds the PR head from the queue commit's second
+  parent or the PR number in the queue branch name (`pull-requests:
+  read`).
+- `rco tests` selects test functions: the JSON report adds `nodes`, the
+  pytest node IDs (`path::test_fn`, `path::Class::test_fn`) whose code
+  reaches a changed function, class, import or module-level name, and
+  `whole`, each test file that runs whole and why (a fixture, conftest,
+  module-level code, a computed import, `indirect=` parametrize, a
+  non-Python change). `--list` prints those node IDs one per line, so
+  `pytest $(rco tests --list)` and `rco tests --list --out FILE` then
+  `pytest @FILE` run exactly them; run-all lists every test file, and a
+  docs-only change prints an empty line (card 1410)
+- `rco tests` selects every test that walks or globs the directory a
+  changed file lies in (`SRC.rglob("*.py")`, `os.walk(ROOT / "src")`), read
+  off the AST from `__file__`, `Path()` and `os.path`, and the JSON adds
+  `scans`. A new module no longer skips the test that checks every module
+  (card 1410)
+- `rco tests` precision: a comment or docstring that names a file is not a
+  read, and in a file that builds no path inside the repo neither is a dict
+  key or `tmp_path / name` (a fixture tree it writes). A docs-only change
+  on release/0.1.9 went from 105 test files (654 nodes) to 14 (45) (card 1410)
+- `rco tests` precision: a method is reached only as an attribute (`x.run`,
+  not a bare `run`), and taints its class only when code that does not name
+  it runs it (a dunder, or a base from outside the repo such as
+  `argparse.ArgumentParser`). An import uses the names it takes, not its
+  module path. A deleted or renamed test file seeds nothing, and an import a
+  file drops reaches past it only through an importer that takes the name
+  from it. For 587cb33 (a lookup moved into core/maplookup.py and its test
+  file renamed) the nodes went from 313 to 172 (card 1415)
+- `rco pack --for` adds a Call sites section: the first use, in each file
+  that imports a --for file, of every public name of that file whose
+  contract changed. On a working tree the change is measured against
+  HEAD; `rco replay` measures it against the commit's parent. Importers
+  that hold a call site count toward the scaled budget, and the lines are
+  cut after Tree nodes. A pack with no changed public name is unchanged
+  (card 1360)
+- a deterministic TF-IDF plus logistic regression concept model, scored
+  against the no-ML `names` baseline on the same held-out splits:
+  structured micro F1 is 0.424 against 0.602, and flat is 0.343 against
+  0.489, so no concept is marked dropped. the trainer and the model file
+  stay out of the rco package; no new dependency (card 1376)
 
 - Java: signatures in the Tree (classes, interfaces, enums, records,
   annotations, methods, constructors, fields and constants, public and
@@ -46,20 +107,246 @@
   `composer.json`, `composer.lock` and `phpunit.xml` as build files and
   `*Test.php` or `tests/` files as tests. The replay on
   laravel/framework is in `docs/baseline/lang-php.md` (#118, card 1365)
+- Ruby: signatures in the Tree (classes and modules by full constant path,
+  methods, `self.` methods, attributes, aliases and constants; not
+  private) and edges from `require_relative`, `require`, `autoload` and
+  `load` with literal paths (load paths from `lib/`, the gemspec
+  `require_paths`, and `$LOAD_PATH` or `-I` entries in the Gemfile,
+  gemspec or Rakefile) and from constants resolved by Ruby's lexical
+  lookup, so the pack, `rco replay` and `rco metrics measure` see Ruby
+  files and their importers; `rco affected` treats `Gemfile`,
+  `Gemfile.lock`, `*.gemspec`, `Rakefile` and `.rspec` as build files and
+  `*_spec.rb`, `*_test.rb`, `spec/` or `test/` files as tests. A
+  hand-written scanner, no new dependency. The replay on rubocop/rubocop
+  (33% median saving, 0 losses over 317 commits) is in
+  `docs/baseline/lang-ruby.md` (card 1366)
+- Swift: signatures in the Tree (classes, structs, enums and their cases,
+  protocols, actors, extensions, typealiases, functions, initializers,
+  subscripts and properties; `open`, `public` and `package` only) and
+  edges through SwiftPM targets read from Package.swift as text (no Swift
+  is run): `import M` and `@testable import M` reach the files of target
+  M that declare a name the file uses, and files of one module reach each
+  other by the names they declare, so the pack, `rco replay` and `rco
+  metrics measure` see Swift files and their importers; `rco affected`
+  treats `Package.swift`, `Package.resolved`, `*.podspec` and the like as
+  build files and `*Tests.swift` or `Tests/` files as tests. The replay on
+  Alamofire/Alamofire (66% median saving, 0 losses over 100 commits) is in
+  `docs/baseline/lang-swift.md` (card 1367)
+- CSS: top-level selectors and at-rules (`@media`, `@keyframes`, `@import`
+  and the like) and `:root` custom properties in the Tree, one line each,
+  and edges from `@import` and `url()` of another stylesheet relative to
+  the file, so the pack, `rco replay` and `rco metrics measure` see `.css`
+  files and the stylesheets they import. A hand-written scanner, no new
+  dependency. `rco affected` now reads a changed `.css` file as code: it
+  selects the tests that reach it by imports or name its file, where a
+  stylesheet no code file named used to select every test. The replay
+  (0 losses; 36.7% median saving CSS only on mozilla/pdf.js `web/*.css`,
+  0.0% on the-mill Wall stylesheets, which import nothing) is in
+  `docs/baseline/lang-css.md` (card 1369)
 - `rco affected`: an infra file under `test_data/` or `__tests__/` is test
   data too (as under `fixtures/`, `testdata/` and `golden/`) (#118, card 1365)
 - `rco affected`: a changed build file selects every test for each language
   (`*.csproj`, `*.sln`, `*.props`, `build.gradle(.kts)`, `pom.xml` and the
   like), even when a source file only names it; a test walks every language
   in `LANG_OF` so a new one has to list its build files (#116, card 1363)
+- Nodes carry an optional `module` (the path as a dotted name, or a first
+  comment line `module: name`). `rco map --search` and `--get` also match
+  that field, and the node objects include `line_begin` / `line_end`
+  (card 1392)
+- `rco map --list [KIND|PATH]`, `--search REGEX` and `--get NAME` look
+  nodes up in the map and print a JSON list of the node objects as they
+  are in its Trees, walking `trees[].nodes[]` and their children. `--get`
+  is always a list, because names collide. `map-lookup.py`,
+  `map-lookup.ps1` and `map-lookup.sh` (jq) in docs/guide/examples do the
+  same three on the JSON with no rco code. The agent block says the map is
+  JSON to look up, not text to grep (card 1391)
+- `rco map --for` holds `parts`, one per `--for` file: its nodes (never the
+  body) and, against a base (HEAD for a working-tree map, the parent in
+  replay), which nodes `changed` or were `removed`. The skip note keeps the
+  parts and now says to look them up. `--list`, `--search`, `--get` and the
+  map-lookup scripts walk `parts` too. The agent block says not to read a
+  source file top to bottom (card 1390)
+- JSON is the default output of every command, not only `rco map`;
+  `--format markdown` renders the same report. `rco affected --list` still
+  prints one test path per line, and exit codes do not change. The
+  `rco init` CI job asks for markdown where it writes the job summary
+  (card 1394)
+- No older shapes are read: a map JSON (`rco.agentmap/1`) without
+  `notes`, `built`, `calls` or `parts`, or a part without each of its keys,
+  is an error, not a default. `--list`, `--search`, `--get` and the
+  map-lookup scripts need `trees` and `parts` (cards 1388, 1390, 1391)
+- The map counters are named for the map: `map_tokens` and `map_skipped`
+  on the events line and in rco-metrics.json, `map_events` in
+  `rco metrics bypass`. The old `pack_*` names are gone, with no alias
+  (card 1388 follow-up)
 
 ### fixed
+
+- `rco tests`: a selected test file that no test function reached (a
+  changed class attribute, a module-level `pytestmark`) runs whole. It is
+  in `nodes` and `whole` and in `--list`, which is never empty when
+  `select` is "tests", so a job that runs `pytest $(rco tests --list)`
+  cannot pass on zero tests.
+- `rco map` after `rco map --preload` reads the module edges from the store
+  instead of parsing every file's imports again, which was most of a map built
+  from the store. `--preload` stores them (and a map that fills the store
+  lazily does too). On this repo at `30d1562`, `rco map --search build_map`
+  with a fresh facts cache went from about 2.0 s to 0.45 s after `--preload`
+  (card 1416)
+- `rco merge-check --order` takes each branch's changes from its merge-base
+  with `--onto` (default: the default branch), not from each pair's
+  merge-base, so target commits between two cut points no longer make a
+  false cycle; a pair's text verdict is `git merge-tree`'s conflicted files
+  (`conflicts`), and a file both changed in different places stays listed
+  under `overlap` without failing the pair (card 1406)
+- The wheel smoke treats `rco pin`, `rco drift`, `rco check` and `rco contract`
+  as usage errors. The events ledger probes `map` and `diff` instead of
+  `pack` and `check` (card 1398)
+- `config_tamper` fails only when the head config hides a hidden-code
+  finding. A watched-file touch is still printed, but it is not a
+  failure on its own, so a legitimate edit of `ci.yml` or
+  `test-select.toml` can be green (PRs 136, 156, 161)
+
+- `rco pack --for` no longer skips or over-trims the outline at a small
+  budget: when half the imported tokens is under 128, it packs at the
+  minimum budget of 128 instead of a one-line no-op, owner Forest lines
+  are cut before imported signatures, and a tight budget cuts the last
+  descendant of a tree node rather than the whole node, so the closest
+  signatures still fit (card 1384)
+- `rco merge-check --onto` decides text conflicts with `git merge-tree
+  --write-tree`: a file both sides changed in different places no longer
+  fails the check, each branch lists the `conflicts` git reports, and the
+  output carries conflicted files and uses only, with a count in place of
+  the contract change lists (#148 onto release: 557 bytes, was 106,748)
+  (card 1407)
+- `rco pack --for` follows same-folder imports: an absolute import of a
+  sibling file (a script-style `import helper` beside the importer, or
+  `import sibling` inside a package) is outlined the same way a dotted
+  package import is (card 1385)
+- `rco live --help-text "CMD=FILE"` reads the flags of every map node named
+  CMD, so a command named in a dispatch table and defined in a Command
+  class (flags from `add_arguments` and the base class) no longer reports
+  each real flag as missing; `rco map` against a fresh `rco map --help`
+  reports nothing (card 1408)
+- `rco pack` on the current HEAD includes uncommitted working-tree edits
+  (tracked changes plus untracked files that are not ignored) via a
+  worktree snapshot, so a mid-change pack outlines the code the agent is
+  editing; a pack of an older SHA is unchanged. Prose from the store is
+  still attached for unchanged modules (card 1382)
+- `rco map --list`, `--search` and `--get` say where each node is: a
+  result carries its file as `path` (a nested node takes its nearest
+  ancestor's) next to `line_begin` / `line_end`, so an agent opens it with
+  no grep; the map itself is unchanged, and the example scripts return the
+  same lists (card 1409)
 
 - `tools/concept_train.py train --apply-drops` reads
   `drop_decisions` from the run, so it no longer raises
   `NameError` and can update taxonomy.json (card 1376)
+- `rco map` fills the store lazily: when a store exists and lacks a
+  commit's Trees, a plain read saves them and then the sha index, never a
+  pointer, and never creates a store. `rco map --preload [COMMIT] [--name]`
+  does the work of `rco update`, and `rco map --clear [--name]` empties the
+  store in one transaction. The index write and the pointer swap each check,
+  in the same transaction, that every Tree they name is stored, so a clear
+  racing a preload or a fill no longer leaves a pointer or index naming
+  deleted Trees, and a preload of an already published commit rebuilds lost
+  Trees (SPIN cells code019 P11, clear_on_019 P2 and P12; card 1403)
+- Python `importlib.import_module` calls that pass the module as
+  `name=` or `package=` are resolved as imports (card 1380)
 
 ### changed
+
+- `rco merge-check` JSON is `rco.merge-check/2`: its parts are `onto`
+  (`rco.merge-check.onto/1`) and `uses` (`rco.merge-check.uses/1`, was the
+  `notice` key with `rco.notice/2`), and `--order` is `rco.merge-check.order/1`
+  (was `rco.plan/1`). `onto.clean` is the one verdict per branch; the `uses`
+  part has `uses_changes` in place of a second `clean` that could say true
+  next to `onto.clean: false` for the same branch (card 1417)
+- `rco metrics` and every subcommand (`measure`, `summary`, `bypass`,
+  `check`) are usage errors, with no aliases. `rco init --metrics` still
+  writes `rco-metrics.json` from `rco baseline --pr` and uploads the
+  artifact; it no longer calls `metrics check`. `src/rco/measure/bypass.py`
+  and `metrics.check_file` are gone. The library in `rco.measure.metrics`
+  (write, summarize, `check` of a document) stays, as do the events log
+  writer and `rco baseline` (card 1399)
+- `rco init` writes only current command names. The pull-request job runs
+  `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
+  into the same base (listed with `gh api --paginate`, fetched as
+  `pr/N`; a failed listing or fetch exits 3, no other PR writes a note);
+  the cross-PR notice step is gone from the written workflow. The
+  `--metrics` step runs `rco baseline --pr` only. A test runs init with
+  each flag and checks every `rco <command>` it wrote against the cli
+  registry (card 1401)
+- `rco affected` is renamed `rco tests`, with the same flags and behavior;
+  `rco affected` is a usage error naming `rco tests`, with no alias. The
+  JSON report schema follows the command: `rco.tests/1` (was
+  `rco.affected/1`). The rco.toml section is `[tests]`; an old `[affected]`
+  section still reads, with a warning on stderr, and setting both is a
+  usage error. `rco init` writes `rco tests` and `# [tests]`. The module
+  stays `rco.ci.affected` (card 1400)
+- `rco live` is renamed `rco verify`, with the same flags and behavior;
+  `rco live` is a usage error naming `rco verify`, with no alias. The JSON
+  report schema follows the command: `rco.verify/1` (was `rco.live/1`). The
+  module stays `rco.ci.live` (card 1402)
+- `rco update` is a usage error naming `rco map --preload`, which does the
+  same work. `rco init` writes `rco map --preload` in the post-merge hook,
+  the push job and the Cursor install line; this repo's update_store job,
+  the agent block, the cloud-agents guide and the Validator README checks
+  use it too. `rco init --hooks` rewrites the `rco update` run line in a
+  post-merge hook an older `rco init` wrote (found by its marker); a hook
+  rco did not write is never changed (card 1403)
+- `rco pin`, `rco drift`, `rco check` and `rco contract` are usage errors,
+  with no aliases. `rco diff` is unchanged. `src/rco/ci/pin.py`, the
+  `check` command, the `pins/` folder and `docs/design/pin-contract.md`
+  are gone. `rco init` no longer runs a drift step. The planted-drift
+  self-test stays in `rco.ci.check`, which `rco live` and the forest
+  still use for findings (card 1398)
+
+- README rewritten as a product page: what rco saves and where it costs
+  more, a 30-second start, a command table, a languages summary and how
+  rco is built. The spec sections moved, text unchanged apart from heading
+  levels and links, to `docs/design/`; the per-command sections to
+  `docs/commands.md`. New `docs/support-matrix.md`, `docs/architecture.md`
+  (with a layer diagram) and `docs/baseline/main-8730f35-compare.md`.
+  Every figure names the rco git sha it was measured at: pack figures at
+  `8730f35`, which has 13 commits where rco cost more than reading the
+  files (same-folder imports, card 1385); language figures at the sha
+  each was measured at. `docs/baseline/v0.1.8-compare.md` stays as the
+  previous comparison. The README agent section matches `AGENT_BLOCK`.
+  `tests/test_readme.py` caps the README at 150 lines, checks that every
+  `rco` command it names exists, and checks the links in these docs;
+  `tests/test_architecture.py` checks the architecture page against the
+  CLI and the source tree. The README ledger (`verify/validator`) now
+  finds its quotes in the moved docs too.
+- pack caches the import graph, call index, refs and token counts in the
+  same user-cache store as per-file extract facts, keyed on the content
+  of their inputs and a version (card 1373 step 3). a cold fill of the
+  store uses one sqlite transaction, not one commit per file, and takes
+  the write lock only to write what the run computed, at its end, so a
+  second rco on the same store does not wait for the first; a write lock
+  not granted in time means the run goes on without the cache. leftover
+  uncached files are parsed by a coordinator; worker count follows how
+  many files are not yet stored, and drops to none when the store is
+  warm. `RCO_WORKERS` sets 1, 4 or 8 workers (0 or 1 means in-process);
+  a value that is not a whole number is a usage error (exit 2).
+  pack and replay stay byte-identical at 1, 4 and 8 workers.
+
+- per-file extract facts are cached in a SQLite file in the user cache
+  directory, keyed on blob sha, path and extractor versions (card 1373
+  step 2). `build_map` (and so pack, tree, check, update and the other
+  build users) reads a hit and writes back what it computed. The
+  per-checkout pointer, sha index and events log stay in `.rco/`. New
+  cache directories are created 0700. When the facts file cannot be
+  created, opened or written (read-only home, a cache path that is a
+  file, a corrupt file), the command notes it on stderr and runs without
+  it, with the same output and exit code.
+
+- `rco pack` (card 1373 step 1): `ls-tree` and `cat-file` results are cached
+  per run inside `memo.scope()`, so a pack reads each tree and blob once;
+  `rco pack` opens a scope, and `rco replay` already had one. The budget cut
+  still picks the same nodes as remasuring after every drop (binary search
+  on the cut count, then the same hop put-back); pack and replay output stay
+  byte-identical.
 
 - Source layout, step 1 of 3 (card 1372): each language besides Python and
   SQL is a package under `rco/lang/<language>/` (its extractor, its import edge rule
@@ -84,6 +371,17 @@
   the frozen model and output contract are re-taken at their new paths.
   Output is byte-identical on the same replay and per-file checks as step 1
   (#120, card 1372)
+- `rco pack` is renamed `rco map`, with no alias: `rco pack` and `rco
+  outline` are usage errors. `rco map` prints JSON by default (schema
+  `rco.agentmap/1`); `--format markdown` renders the same object. Without
+  `--for`, the map holds every Tree at the commit as stored. The token
+  budget is gone: no `--budget` on map, `rco replay` or `rco metrics
+  measure`, no cuts, no hop or trimmed lines, no budget header or footer,
+  and no `budget`, `pack_budget` or `pack_overrun` fields. `used`, replay
+  and `rco metrics measure` count the JSON the map emits, not markdown;
+  `rco metrics measure --pack FILE` is now `--map FILE` and reads that
+  JSON. The `rco init` agent block and the `--metrics` job say `rco map`.
+  Numbers measured earlier with a 12000 budget stay as measured (card 1388)
 - Source layout, step 3 of 3 (card 1372): each command is a `Spec` in
   `rco/commands/` (its name, help, its own arguments and its run, side by
   side); `rco/cli.py` only parses and routes through one `ROUTES` table.
@@ -103,6 +401,33 @@
   `src/rco`. The sdist ships every test package. Output is byte-identical
   on the same replay and per-file checks, with Python's import edges
   compared too (card 1372)
+- Sharing pass after the 1372 layout (cards 1378, 1379, 1380, 1381):
+  language specs fold into one table in `rco/registry.py` as a base
+  spec with per-language overrides, and `is_test` is patterns;
+  `extract.py` and `edges.py` stay in each language folder. Shared
+  path and package import resolvers take separators and roots as
+  data. Commands share a `Command` base and a `ReportCommand` middle
+  class for `--repo`, `--format` and `--out`. Specs are read-only,
+  with no module-level mutable state. Help text stays byte-identical.
+  Output is byte-identical on the same replay and per-file checks as
+  the 1372 layout steps (cards 1378-1381)
+
+### process and docs
+
+- `docs/github-setup.md` is an adopter how-to for four optional CI
+  patterns: pin rco 0.1.9 or later, wire `rco tests` into pytest (with
+  the full-suite fallback), skip jobs by path so required checks
+  report skipped, run slow whole-repo checks once per fold into main,
+  and arm auto-merge only when the target ruleset requires the
+  always-running checks. Each section says when it applies. This
+  repository is the example; the text links to the workflow files
+  rather than copying them
+
+- CI path-selects jobs and runs pytest on the nodes `rco tests` selects.
+  SPIN and the README ledger run only on a fold of a `release/**` branch
+  into main, or on `workflow_dispatch` (#179)
+- ci_gate judges the newest run of each workflow, not a run a body edit
+  cancelled, and does not wait for pr_text on merge_group (#180, #191)
 
 ## 0.1.8 - 2026-11-27
 

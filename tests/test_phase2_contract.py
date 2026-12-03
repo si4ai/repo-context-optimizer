@@ -6,7 +6,7 @@ import pytest
 
 from rco import cli
 from rco.core.canon import canonical_json
-from rco.core.forest_model import (Forest, ForestEntry, HopLine, Owns, Pack, Prose, ProseSource,
+from rco.core.forest_model import (Forest, ForestEntry, Owns, Pack, Prose, ProseSource,
                                    estimate_tokens, forest_from_obj, forest_hash, forest_to_obj,
                                    is_stale, pack_from_obj, pack_to_obj)
 from rco.core.model import Kind, Node, Tree
@@ -60,8 +60,7 @@ def test_staleness_is_computed():
 
 def test_pack_roundtrip():
     t = Tree("pkg", H1, (("python", "1"),), (Node(Kind.FUNCTION, "run", "pkg/a.py", "() -> int"),))
-    p = Pack("a" * 40, 8000, 12, _forest().entries, (t,), (HopLine("util", "helpers"),),
-             ("big",), ("pkg",))
+    p = Pack("a" * 40, 12, _forest().entries, (t,), ("pkg",), notes=("a note",))
     assert pack_from_obj(pack_to_obj(p)) == p
     assert estimate_tokens("") == 0 and estimate_tokens("abcde") >= 1
 
@@ -133,6 +132,6 @@ def test_stubs_import(mod):
 
 
 def test_phase2_commands_are_wired(capsys):
-    for cmd in ("update", "pack", "forest"):
+    for cmd in ("map", "forest"):
         assert cli.main([cmd, "--help"]) == Exit.OK
         assert "not implemented" not in capsys.readouterr().out

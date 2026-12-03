@@ -3,33 +3,30 @@
 One file per pull request, rco-metrics.json, compares what an agent would
 read without rco (every changed file at the head, plus the in-repo files
 those import, one hop, plus the files that import a changed file whose
-public signature changed) with what it reads with rco (the `rco pack --for
-CHANGED` markdown plus the changed files, the files the agent still opens).
-A skipped pack is a tie. Both sides are counted in bytes and in tokens of one
+public signature changed) with what it reads with rco (the `rco map --for
+CHANGED` JSON plus the changed files, the files the agent still opens).
+A skipped map is a tie. Both sides are counted in bytes and in tokens of one
 tokenizer. The with/without definition is shared with `rco replay` in
 `rco.measure.meter.read_set` (cards 1351 and 1359). The file schema is an integer 1, the same document the-mill
 already uploads, so a roll-up can mix sources.
 
-    rco metrics measure --base SHA --head SHA --pr N --pack pack.md \\
-        --out rco-metrics.json --format json
-    rco metrics check rco-metrics.json
-    rco metrics summary DIR_OR_FILE...
-    rco metrics summary DIR --json
+    metrics.write_metrics(...) writes one rco-metrics.json file.
+    metrics.summarize(paths) rolls many of those files up.
+    metrics.check(doc) reports missing or wrong-typed fields on a
+    rco.baseline/1 document.
 """
 from __future__ import annotations
 
 import json
-import os
-import re
 import statistics
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
 from rco import __version__
 from rco.core import gitread
-from rco.measure.meter import arms, interface_changed, merge_graphs, pack_is_skipped, read_set
+from rco.measure.meter import (arms, interface_changed, map_object, merge_graphs, map_is_skipped,
+                               read_set)
 from rco.core.imports import file_graph
 from rco.core.output import Exit, UsageError, note
 
@@ -40,39 +37,6 @@ FIELDS = ("schema", "pr", "base_sha", "head_sha", "rco_version", "tokenizer",
           "changed_files", "without_rco", "with_rco", "ratio_tokens")
 SIDE_FIELDS = ("files", "bytes", "tokens")
 METRICS_NAME = "rco-metrics.json"
-_PACK_USED = re.compile(r"^# budget used: ~(\d+) / (\d+) estimated tokens", re.M)
-
-
-def pack_footer(text: str) -> tuple[int | None, int | None]:
-    """used and budget from a pack markdown footer; (None, None) if absent."""
-    m = _PACK_USED.search(text or "")
-    if not m:
-        return None, None
-    return int(m.group(1)), int(m.group(2))
-
-
-def announce_pack_budget(used: int | None, budget: int) -> None:
-    """Write the pack footer to the job summary, and warn in CI on overrun.
-
-    When GITHUB_STEP_SUMMARY is set, append the same `# budget used:` line
-    pack.md already ends with. An overrun also prints a GitHub workflow
-    warning. `rco metrics measure` calls this so the init --metrics
-    workflow needs no inline python.
-    """
-    if used is None:
-        return
-    line = f"# budget used: ~{used} / {budget} estimated tokens"
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        try:
-            with open(summary, "a", encoding="utf-8") as fh:
-                fh.write(line + "\n")
-        except OSError as e:
-            note(f"could not write job summary: {e}")
-    if used > budget and (summary or os.environ.get("GITHUB_ACTIONS")):
-        print(f"::warning title=rco pack budget::{line}", file=sys.stderr, flush=True)
-
-
 def estimate(text: str) -> int:
     """rco's own estimate (characters / 4), the fallback count."""
     return len(text) // 4
@@ -101,15 +65,16 @@ def _interface_paths(changed: Sequence[str], base_blobs: Mapping[str, bytes],
 
 
 def measure(changed: Sequence[str], graph: Mapping[str, Sequence[str]],
-            blobs: Mapping[str, bytes], pack_text: str,
+            blobs: Mapping[str, bytes], map_text: str,
             count: Callable[[str], int],
             base_blobs: Mapping[str, bytes] | None = None,
             importer_graph: Mapping[str, Sequence[str]] | None = None) -> dict:
     """Both sides of the comparison; files not in blobs (deleted) are skipped.
 
     `without` is the changed files, plus one import hop, plus importers of
-    files whose public signature changed (card 1359). `with` is the pack plus
-    the changed files (card 1351). A skipped pack is a tie.
+    files whose public signature changed (card 1359). `with` is the `rco map`
+    JSON text (map_text, counted as given; card 1388) plus the changed files
+    (card 1351). A skipped map is a tie.
     """
     present = [p for p in changed if p in blobs]
     interface = (_interface_paths(changed, base_blobs, blobs)
@@ -124,13 +89,13 @@ def measure(changed: Sequence[str], graph: Mapping[str, Sequence[str]],
     def text(paths: list[str]) -> str:
         return "".join(blobs[p].decode("utf-8", "replace") for p in paths)
 
-    skipped = pack_is_skipped(pack_text)
-    pack_tokens = 0 if skipped else count(pack_text)
+    skipped = map_is_skipped(map_object(map_text))
+    map_tokens = 0 if skipped else count(map_text)
     importer_tokens = count(text(importers))
     without, with_ = arms(
         changed_tokens=count(text(present)),
         imported_tokens=count(text(imported)),
-        pack_tokens=pack_tokens,
+        map_tokens=map_tokens,
         skipped=skipped,
         n_changed=len(present),
         n_imported=len(imported),
@@ -139,7 +104,7 @@ def measure(changed: Sequence[str], graph: Mapping[str, Sequence[str]],
     )
     without_bytes = sum(len(blobs[p]) for p in reads)
     with_bytes = (without_bytes if skipped
-                  else len(pack_text.encode("utf-8")) + sum(len(blobs[p]) for p in present))
+                  else len(map_text.encode("utf-8")) + sum(len(blobs[p]) for p in present))
     without = {**without, "bytes": without_bytes,
                "importer_files": len(importers), "importer_tokens": importer_tokens}
     with_ = {**with_, "bytes": with_bytes}
@@ -155,8 +120,8 @@ def _regular(entries: Sequence[gitread.Entry]) -> dict[str, str]:
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
 
 
-def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
-                  budget: int, count: Callable[[str], int], tokenizer: str) -> dict:
+def write_metrics(repo: Path, base: str, head: str, pr: int, map_text: str,
+                  count: Callable[[str], int], tokenizer: str) -> dict:
     """Build the schema-1 document for one pull request at two resolved SHAs."""
     base_sha = gitread.resolve(repo, base)
     head_sha = gitread.resolve(repo, head)
@@ -182,9 +147,6 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
     raw = gitread.read_blobs(repo, (tree[p] for p in want))
     blobs = {p: raw[tree[p]] for p in want}
     base_blobs = dict(base_code)
-    used, footer_budget = pack_footer(pack_text)
-    pack_budget = budget if footer_budget is None else footer_budget
-    overrun = 0 if used is None else max(0, used - pack_budget)
     doc = {
         "schema": SCHEMA,
         "pr": pr,
@@ -192,20 +154,61 @@ def write_metrics(repo: Path, base: str, head: str, pr: int, pack_text: str,
         "head_sha": head_sha,
         "rco_version": __version__,
         "tokenizer": tokenizer,
-        "pack_budget": pack_budget,
-        "pack_overrun": overrun,
-        **measure(changed, graph, blobs, pack_text, count,
+        **measure(changed, graph, blobs, map_text, count,
                     base_blobs=base_blobs, importer_graph=merge_graphs(graph, base_graph)),
     }
-    if used is not None:
-        doc["pack_used"] = used
     return doc
 
 
 def check(doc: object) -> list[str]:
-    """A list of missing or wrong-typed fields; empty when the file is usable."""
+    """A list of missing or wrong-typed fields; empty when the file is usable.
+
+    `check` accepts only `rco.baseline/1` (card 1396). There is no
+    schema-1 compatibility path. The `metrics check` command is gone (card 1399).
+    """
     if not isinstance(doc, dict):
         return ["not a JSON object"]
+    if doc.get("schema") != "rco.baseline/1":
+        if "schema" not in doc:
+            return ["missing schema"]
+        return [f"schema {doc.get('schema')!r} != 'rco.baseline/1'"]
+    return _check_baseline(doc)
+
+
+def _check_baseline(doc: dict) -> list[str]:
+    need = ("schema", "rco_version", "method", "tokenizer", "commits", "summary")
+    bad = [f"missing {k}" for k in need if k not in doc]
+    commits = doc.get("commits")
+    if not isinstance(commits, list):
+        if "commits" in doc:
+            bad.append("commits not a list")
+    else:
+        for i, c in enumerate(commits):
+            if not isinstance(c, dict):
+                bad.append(f"commits[{i}] not an object")
+                continue
+            if not isinstance(c.get("sha"), str) or not c.get("sha"):
+                bad.append(f"commits[{i}].sha not a sha")
+            if not isinstance(c.get("tokens"), int):
+                bad.append(f"commits[{i}].tokens not an int")
+            if not isinstance(c.get("files"), int):
+                bad.append(f"commits[{i}].files not an int")
+    summary = doc.get("summary")
+    if not isinstance(summary, dict):
+        if "summary" in doc:
+            bad.append("summary not an object")
+    else:
+        if not isinstance(summary.get("n"), int):
+            bad.append("summary.n not an int")
+        if not isinstance(summary.get("median_tokens"), (int, float)):
+            bad.append("summary.median_tokens not a number")
+    if doc.get("method") not in ("rco", "grep") and "method" in doc:
+        bad.append(f"method {doc.get('method')!r} is not rco or grep")
+    return bad
+
+
+def _check_schema1(doc: dict) -> list[str]:
+    """Fields of a schema-1 metrics document (used by summarize, not `check`)."""
     bad = [f"missing {k}" for k in FIELDS if k not in doc]
     for side in ("without_rco", "with_rco"):
         s = doc.get(side)
@@ -231,7 +234,7 @@ def load_file(path: Path) -> dict:
         doc = json.loads(text)
     except ValueError as e:
         raise UsageError(f"unreadable metrics {path}: not JSON: {e}") from None
-    bad = check(doc)
+    bad = _check_schema1(doc)
     if bad:
         raise UsageError(f"unreadable metrics {path}: {bad[0]}")
     return doc
@@ -398,43 +401,22 @@ class MetricsReport:
             f"{self.doc['without_rco']['tokens']} / {self.doc['with_rco']['tokens']}",
             f"- ratio: {_fmt_ratio(ratio if isinstance(ratio, (int, float)) else None)}",
         ]
-        overrun = self.doc.get("pack_overrun") or 0
-        if overrun:
-            used = self.doc.get("pack_used")
-            budget = self.doc.get("pack_budget")
-            lines.append(
-                f"- warning: pack used ~{used} / {budget} estimated tokens (over budget)"
-            )
         return "\n".join(lines) + "\n"
 
     def exit_code(self) -> Exit:
         return Exit.OK
 
 
-def check_file(path: Path) -> Exit:
-    """Exit 1 unless the metrics file is present and complete."""
-    if not path.is_file() or path.stat().st_size == 0:
-        note(f"{path} missing or empty")
-        return Exit.FINDINGS
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as e:
-        note(f"{path}: not JSON: {e}")
-        return Exit.FINDINGS
-    except OSError as e:
-        note(f"{path}: {e}")
-        return Exit.FINDINGS
-    bad = check(doc)
-    for b in bad:
-        note(f"{path}: {b}")
-    return Exit.FINDINGS if bad else Exit.OK
-
-
-def read_pack(path: str | None) -> str:
-    """The rco pack markdown given to metrics measure --pack; "" without one."""
+def read_map(path: str | None) -> str:
+    """The `rco map` JSON given to metrics measure --map; "" without one or for an empty file."""
     if not path:
         return ""
     try:
-        return Path(path).read_text(encoding="utf-8")
+        text = Path(path).read_text(encoding="utf-8")
     except OSError as e:
-        raise UsageError(f"unreadable pack {path}: {e}") from None
+        raise UsageError(f"unreadable map {path}: {e}") from None
+    try:
+        map_object(text)
+    except ValueError as e:
+        raise UsageError(f"{path} is not rco map JSON: {e}") from None
+    return text

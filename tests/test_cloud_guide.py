@@ -30,7 +30,7 @@ def test_example_json():
     raw = (EXAMPLES / "cursor-environment.json").read_bytes()
     assert raw == canonical_json({"install": cursor_install_line()}) + b"\n"
     assert json.loads(raw) == {
-        "install": f"pip install repo-context-optimizer=={__version__} && rco update"}
+        "install": f"pip install repo-context-optimizer=={__version__} && rco map --preload"}
     text = GUIDE.read_text(encoding="utf-8")
     assert raw.decode().strip() in text
     assert text.count(f"repo-context-optimizer=={__version__}") >= 2
@@ -41,7 +41,7 @@ def test_guide_rco_commands_exist():
     sub = next(a for a in cli.make_parser()._actions if hasattr(a, "choices") and a.choices)
     names = set(sub.choices)
     used = set(re.findall(r"(?:`|&& |^)rco ([a-z]+)", GUIDE.read_text(encoding="utf-8"), re.M))
-    assert {"update", "pack"} <= used
+    assert "map" in used and "update" not in used and "pack" not in used
     assert used <= names, used - names
     assert "agents" in sub.choices["init"].format_help()
 

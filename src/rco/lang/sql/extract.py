@@ -41,6 +41,7 @@ from pathlib import PurePosixPath
 from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
+from rco.core.module_name import file_module, leading_comment, stamp_module
 
 
 class _ParseError(Exception):
@@ -742,14 +743,16 @@ def parse(path: str, text: str) -> list[Node]:
 
 class SqlExtractor:
     name: ClassVar[str] = "sql"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.lower().endswith(".sql")
 
     def extract(self, src: SourceFile) -> list[Node]:
+        text = src.text()
+        mod = file_module(src.path, leading_comment(text))
         try:
-            return parse(src.path, src.text())
+            return stamp_module(parse(src.path, text), mod)
         except Exception:  # never raise: a bad file is a FILE error node
-            return [Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
-                         attrs=(("error", "parse"),))]
+            return stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
+                         attrs=(("error", "parse"),))], mod)

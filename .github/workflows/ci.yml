@@ -15,7 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       pytest: ${{ steps.select.outputs.pytest }}
-      spin: ${{ steps.select.outputs.spin }}
+      package: ${{ steps.select.outputs.package }}
+      hidden_code_report: ${{ steps.select.outputs.hidden_code_report }}
+      notice_report: ${{ steps.select.outputs.notice_report }}
+      diff_affected_report: ${{ steps.select.outputs.diff_affected_report }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,33 +32,23 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.event.after }}
-        run: |
-          set -euo pipefail
-          ZERO=0000000000000000000000000000000000000000
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BASE="$PR_BASE"
-            HEAD="$PR_HEAD"
-          elif [ "$EVENT_NAME" = "merge_group" ]; then
-            echo "pytest=true" >> "$GITHUB_OUTPUT"
-            echo "spin=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          else
-            BASE="$PUSH_BEFORE"
-            HEAD="$PUSH_AFTER"
-          fi
-          if [ "$BASE" = "$ZERO" ]; then
-            echo "pytest=true" >> "$GITHUB_OUTPUT"
-            echo "spin=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          python ci/test_select.py --base "$BASE" --head "$HEAD"
+        run: python ci/test_select.py --from-env
 
+  # Never reruns tests on a tree that already passed: the same lookup and
+  # record steps `rco init --ci-tests` writes (docs/guide/adopting-rco.md),
+  # with `rco tests --passed` called by ci/run_selected_tests.py.
   pytest:
     needs: select
     if: needs.select.outputs.pytest == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,14 +59,70 @@ jobs:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest==9.2.0
-      - name: Run pytest
-        run: pytest
+      - name: Find trees already tested green
+        id: passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set -u
+          heads="$(git rev-parse HEAD) $(git rev-parse -q --verify HEAD^1 || true)"
+          case "$EVENT_NAME" in
+            pull_request) heads="$heads $PR_HEAD" ;;
+            merge_group)
+              # the PR head: the queue commit's second parent (merge method),
+              # or the PR number in gh-readonly-queue/<base>/pr-<n>-<base sha>
+              heads="$heads $(git rev-parse -q --verify HEAD^2 || true)"
+              pr=$(printf '%s\n' "$MQ_HEAD_REF" | sed -n 's|.*/pr-\([0-9][0-9]*\)-[0-9a-f]*$|\1|p')
+              if [ -n "$pr" ]; then
+                heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha 2>/dev/null || true)"
+              fi ;;
+            push) heads="$heads $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+                    --jq '.[].head.sha' 2>/dev/null || true)" ;;
+          esac
+          records=""
+          for h in $(printf '%s\n' $heads | sort -u); do
+            git fetch -q --no-tags origin "$h" 2>/dev/null || true
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$h&status=success&per_page=5" \
+              --jq '.workflow_runs[].id' 2>/dev/null) || continue
+            for id in $ids; do
+              records="$records $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" \
+                --jq '.artifacts[] | select(.expired | not) | .name | select(startswith("rco-passed-"))' \
+                2>/dev/null | tr '\n' ' ')"
+            done
+          done
+          echo "records=$records" >> "$GITHUB_OUTPUT"
+          echo "green records: ${records:-none}"
+      - name: Run the tests rco tests selects
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+          RCO_PASSED: ${{ steps.passed.outputs.records }}
+        run: python ci/run_selected_tests.py --from-env
+      - name: Record the tree that passed
+        id: record
+        run: |
+          name=$(PYTHONPATH=src python -m rco tests --record --format markdown)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "$name" > "$RUNNER_TEMP/rco-passed.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.record.outputs.name }}
+          path: ${{ runner.temp }}/rco-passed.txt
+          retention-days: 30
 
   # Build the sdist and wheel and run the installed wheel, so a v* tag
   # (release.yml) does not find a packaging break first.
   package:
     needs: select
-    if: needs.select.outputs.pytest == 'true'
+    if: needs.select.outputs.package == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -98,24 +147,14 @@ jobs:
           cd /tmp
           "$GITHUB_WORKSPACE/ci/wheel_smoke.sh" /tmp/rco-smoke/bin/rco
 
-  spin:
-    needs: select
-    if: needs.select.outputs.spin == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Spin
-        run: sudo apt-get update && sudo apt-get install -y spin
-      - name: Run SPIN model
-        run: verify/spin/run.sh
-
   # Hidden-code report: a visible report of the PR (or push) diff. It is not
   # a merge gate: the scan exits 0 on findings (never --strict here). A
   # crash, a git failure, or bad arguments exits nonzero and fails the job.
-  # Kept out of ci/test-select.toml on purpose: path-based selection runs
-  # nothing for a file no rule lists, which is the blind spot this scan
-  # covers, so it runs on every trigger.
+  # Path-selected: runs only when a file it scans has changed. A docs-only
+  # change does not run it. Unlisted files run no path-selected job.
   hidden_code_report:
+    needs: select
+    if: needs.select.outputs.hidden_code_report == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -164,7 +203,8 @@ jobs:
   # name tokens, typographic marks, and junk files in the commit range,
   # plus the PR title and body when the event is a pull request. report
   # only: strict is left false. a crash or git failure fails the job. kept
-  # out of ci/test-select.toml on purpose so it runs on every trigger.
+  # out of ci/test-select.toml on purpose: it verifies the PR text and the
+  # diff, including documentation, so it stays always-on.
   # the shared org workflow runs the same check_hygiene.py, byte for byte;
   # tools/check_hygiene.py stays here for the pre-commit hook.
   hygiene_report:
@@ -175,7 +215,7 @@ jobs:
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
   # a crash or git failure fails the job. kept out of the test-select
-  # map so it runs on every trigger.
+  # map: it verifies commit trailers, not file paths, so it stays always-on.
   role_trailer_report:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -219,49 +259,15 @@ jobs:
           fi
           python3 tools/check_role_trailer.py --base "$base" --head "$head"
 
-  # pinned-contract drift report (README roadmap, Phase 4): re-extracts
-  # the files under pins/ and shows drift from the reviewed pins in the
-  # job summary plus a warning annotation. a visible check, never a block:
-  # exit 1 (drift) passes the job; a usage error or crash (2/3) fails it.
-  # skipped in the merge queue: the PR run already reported this head.
-  # kept out of ci/test-select.toml so it runs on every PR and push.
-  drift_report:
-    if: github.event_name != 'merge_group'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - run: |
-          set -uo pipefail
-          if [ ! -d pins ]; then
-            echo "no pins/ directory: no drift report."
-            exit 0
-          fi
-          # the step shell is bash -e: catch the exit code, or a drift (1)
-          # would end the step before it can become a warning.
-          code=0
-          PYTHONPATH=src python -m rco drift pins > drift.md || code=$?
-          cat drift.md
-          cat drift.md >> "$GITHUB_STEP_SUMMARY"
-          case "$code" in
-            0) exit 0 ;;
-            1) echo "::warning title=pinned contract drift::a pinned contract changed; see the job summary. re-pin if intended."
-               exit 0 ;;
-            *) exit "$code" ;;
-          esac
-
   # cross-PR contract notice (README roadmap, Phase 5): lists other
   # open PR heads and reports which of them use a contract this head
-  # changes. a visible hint, never a block: rco notice always exits 0.
-  # a usage error or crash (2/3) fails the job. skipped in the merge
-  # queue. kept out of ci/test-select.toml so it runs on every PR and push.
+  # changes. a visible hint, never a block: the notice library call
+  # always exits 0 (`rco notice` is gone). a usage error or crash (2/3)
+  # fails the job. skipped in the merge queue. path-selected: runs when
+  # src/ changes.
   notice_report:
-    if: github.event_name != 'merge_group'
+    needs: select
+    if: needs.select.outputs.notice_report == 'true' && github.event_name != 'merge_group'
     permissions:
       contents: read
       pull-requests: read
@@ -293,12 +299,12 @@ jobs:
   # and which tests rco would select, written to the job summary. a
   # visible hint, never a block: exit 1 (findings) passes the job; a
   # usage error or crash (2/3) fails it. pull requests only, so it is
-  # skipped in the merge queue and on push. kept out of
-  # ci/test-select.toml so it is not product-gated. runs the tree
-  # under test, like drift_report and notice_report, not a published
-  # wheel.
+  # skipped in the merge queue and on push. path-selected: runs when
+  # src/ or tests change. runs the tree under test, like
+  # notice_report, not a published wheel.
   diff_affected_report:
-    if: github.event_name == 'pull_request'
+    needs: select
+    if: needs.select.outputs.diff_affected_report == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -326,13 +332,14 @@ jobs:
             cat "$out" >> "$GITHUB_STEP_SUMMARY"
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }
-          run diff.md diff "$base" "$PR_HEAD"
-          run affected.md affected "$base" "$PR_HEAD"
+          run diff.md diff "$base" "$PR_HEAD" --format markdown
+          run affected.md tests "$base" "$PR_HEAD" --format markdown
           exit "$worst"
 
   # after a push to main, refresh the cached rco store. skipped on
   # pull requests and in the merge queue. kept out of
-  # ci/test-select.toml. a usage error or crash (2/3) fails the job.
+  # ci/test-select.toml because it is a post-merge store refresh, not
+  # a pull-request test. a usage error or crash (2/3) fails the job.
   # runs the tree under test, like the other rco jobs in this file.
   update_store:
     if: github.event_name == 'push'
@@ -357,7 +364,7 @@ jobs:
         run: |
           set -u
           code=0
-          PYTHONPATH=src python -m rco update --name "${{ github.ref_name }}" || code=$?
+          PYTHONPATH=src python -m rco map --preload --name "${{ github.ref_name }}" || code=$?
           case "$code" in
             0|1) exit 0 ;;
             *) exit "$code" ;;

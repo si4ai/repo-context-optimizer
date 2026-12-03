@@ -1,9 +1,14 @@
-# SPIN model of `rco update`
+# SPIN model of `rco map --preload` (was `rco update`), lazy fill and `rco map --clear`
 
-This is a model of the update protocol described in `../../README.md`, in the sections "Fingerprints", "Incremental update after each merge" and "Verification". There is no rco code yet, so this checks the design, not an implementation.
+CI does not run this model on card pull requests or on pushes to a release branch. Validator runs it once per fold, as part of the Pass, via `verify/validator/spin_gate.py` in the `readme_ledger` job (a pull request from `release/**` into `main`, or `workflow_dispatch`).
 
-- `rco_update.pml`: the model. Variants are chosen with `-D` switches (`GUARD`, `TOUCH`, `STALE`, `QAFTER`, and for property 8 `PCRASH` and `QFROM`), and the property with `-DPROP=n`.
+This is a model of the publish protocol described in `../../docs/design/`, in the files `fingerprints.md`, `incremental-update.md` and `verification.md` (the sections "Fingerprints", "Incremental update after each merge" and "Verification" of the old README). The protocol was first modelled before any code existed; its code is now `src/rco/core/update.py`.
+
+Card 1403 folds `rco update` into `rco map --preload` (same work: publish the Trees of a commit, move the named pointer, drain the prose queue) and adds `rco map --clear`. Cards 1388 and 1403 make plain `rco map` fill missing Trees lazily on read, without moving a pointer. In this model the process that publishes is called the preloader. P1 to P8 below check the preload protocol, and the map cells (section "map --preload, --clear and lazy fill" below) add a `rco map` reader and `--clear` (P9 to P12).
+
+- `rco_update.pml`: the model. It keeps its file name because `verify/validator/` reads it by path. Variants are chosen with `-D` switches (`GUARD`, `TOUCH`, `STALE`, `QAFTER`, for property 8 `PCRASH` and `QFROM`, and for the map cells `NU`, `PROSE`, `READER`, `LAZY`, `CLEAR`, `TXCHECK` and the mutant switches), and the property with `-DPROP=n`.
 - `run.sh`: runs every property against every variant. Safety properties use `spin -a`, `gcc -DSAFETY`, `./pan`, and then `-DREACH ./pan -i` to get the shortest trail. Liveness properties use `gcc` and `./pan -a`. It writes `results/summary.txt` and `results/<variant>-P<n>/` (`pan.log` plus `trail-events.txt` for each failure). Each cell is compared to the results table below; the script exits nonzero when any cell differs, or when spin or the C compiler fails.
+- `results/summary.txt` holds P1 to P8, the set `verify/validator/spin_gate.py` gates. `results/map-summary.txt` holds the map cells.
 - Tool: Spin Version 6.5.1 (20 December 2019).
 
 ## What is modeled
@@ -17,14 +22,14 @@ This is a model of the update protocol described in `../../README.md`, in the se
   | m1 | c0   | c0   | c1 (internal change, same TreeHash) | c2 (contract change) |
 
 - **Merger:** queues job `OLD->NEW` for each merge. It can also re-deliver one earlier job at any later point, which models a duplicate run such as a webhook retry alongside CI.
-- **Two concurrent updaters:** they can interleave in any order, so updates race and old updates can finish late. Each one runs these steps:
+- **Two concurrent preloaders** (`rco map --preload`, `rco update` until card 1403)**:** they can interleave in any order, so updates race and old updates can finish late. Each one runs these steps:
   1. Map the changed modules.
   2. Re-extract their Trees into the content-addressed store.
   3. Mark the Forest stale and queue a prose rewrite when the TreeHash changed, or copy the Forest forward when it didn't.
   4. Write the `commit SHA -> module hashes` index entry.
   5. Write the pointer last.
 
-  An updater can crash at any step before the pointer write (at most one crash per run).
+  A preloader can crash at any step before the pointer write (at most one crash per run).
 - **One asynchronous Forest prose rewriter:** it reads the pointer, writes prose for that SHA's TreeHash, and clears the stale flag.
 
 Variants:
@@ -39,6 +44,8 @@ Variants:
 ## Results
 
 These are from a full run of `./run.sh`. "States" is the number of states stored by the plain run; a failing run stops at the first error.
+
+Last run: 2026-11-29 against `release/0.1.9` at `b6ca0f4`, with 51 checks, every one as expected, and the same state counts as before the map cells were added.
 
 | property | a | b | b-cas | fixed |
 |---|---|---|---|---|
@@ -100,9 +107,60 @@ The shortest trail for each failure is in `results/<variant>-P<n>/trail-events.t
 ## Limits
 
 - The history is linear. Rebased or force-pushed history, which the README's Verification section lists, isn't modeled. The next step would add a non-descendant SHA and check that the guard refuses it.
-- The store and the index are modeled as never losing data, and partial writes inside one Tree aren't modeled.
+- Apart from `rco map --clear` (map cells only), the store and the index are modeled as never losing data, and partial writes inside one Tree aren't modeled.
 - The debounced rewrite is modeled as one queue entry per contract change. Debouncing would only merge entries.
 - Each pack read is atomic. A pack that reads the pointer and the Forest in separate steps would need a snapshot read, such as the Forest keyed by SHA.
+
+## map --preload, --clear and lazy fill (cards 1388, 1403)
+
+Last run: 2026-11-29 against `release/0.1.9` at `b6ca0f4`, with `./run.sh`. The results are in `results/map-summary.txt`.
+
+What these cells add to the preload model:
+
+- **One `rco map` reader** of a merged SHA (any of sha1 to sha3, chosen nondeterministically). It reads the sha index, then each Tree in its own step, as `_map_from_store` in `src/rco/core/pack.py` does. Any miss means it builds the map from git.
+  - `LAZY=0` is the code on `release/0.1.9`: the reader writes nothing.
+  - `LAZY=1` is the lazy fill from cards 1388 and 1403 (design target, code pending): a reader that built from git saves the missing Trees, then the sha index. It never moves a pointer.
+- **One `rco map --clear`** (`CLEAR=1`, card 1403, design target, code pending 1403). It runs at any point and deletes the Trees, the index, the prose and the pointer. The pointer value 255 in trails means "no pointer". `--clear --preload` is the interleaving where the clear runs first. It isn't a separate cell.
+- **`TXCHECK`:** `0` is the preload code on `release/0.1.9`. It checks that every Tree of NEW is in the store once, before the index write, and doesn't re-check at the index write or the CAS. `1` is a proposed fix: the index write and the pointer CAS each run in one transaction that first checks NEW's Trees are stored. A preload that finds them gone re-extracts them, and a lazy fill skips the index.
+- The bounds are 3 merges, 2 modules, **1 preloader** (2 preloaders with a reader and a clear ran out of memory at 8 GB; preloader races are covered by P1 to P8), at most 1 crash and 1 duplicate (P4: no crash). There's no prose rewriter (`PROSE=0`), since P9 to P12 don't read prose. Prose after a kill is P8.
+
+Properties:
+
+- **P9:** a map read never returns a map that is missing a module of its SHA.
+- **P10:** the pointer only ever names a SHA that a preload CAS published. Lazy fill and `--clear` never point it at a SHA.
+- **P11** (no clear)**:** once a map read of a SHA finishes, that SHA's Trees are in the store, which is the lazy fill.
+- **P12:** the sha index never names a Tree that the store lacks.
+- P1, P2 and P4 are rerun with the reader. P2 now reads "the pointer is absent or its Trees are stored". Under `GUARD=2`, P1 holds by construction, because the CAS is the forward check. After a clear, the pointer is absent and the next preload of any SHA sets it again, which is fine for a cache.
+
+| variant | flags | P1 | P2 | P4 | P9 | P10 | P11 | P12 |
+|---|---|---|---|---|---|---|---|---|
+| `code019` | reader `LAZY=0`, no clear (code on release/0.1.9) | PASS (442,818) | PASS (442,818) | PASS (127,549) | PASS (442,818) | PASS (447,687) | **FAIL** (6) | PASS (442,818) |
+| `design_noclear` | `LAZY=1 TXCHECK=1`, no clear | PASS (1,024,522) | PASS (1,024,522) | PASS (309,718) | PASS (1,024,522) | PASS (1,034,145) | PASS (1,113,233) | PASS (1,024,522) |
+| `design` | `LAZY=1 TXCHECK=1 CLEAR=1` | PASS (5,882,161) | PASS (5,882,161) | - | PASS (5,882,161) | PASS (5,939,092) | - | PASS (5,882,161) |
+| `clear_on_019` | `LAZY=1 TXCHECK=0 CLEAR=1` (clear next to the 0.1.9 preload) | - | **FAIL** (414,585) | - | PASS (8,591,404) | PASS (8,678,671) | - | **FAIL** (363,652) |
+| `mut_partial` | `design` + `RPARTIAL=1` | - | - | - | **FAIL** (1,431,009) | - | - | - |
+| `mut_lazyptr` | `design` + `LAZYPTR=1` | - | - | - | - | **FAIL** (20) | - | - |
+| `mut_lazyorder` | `design` + `LAZYORD=1` | - | - | - | - | - | - | **FAIL** (11) |
+| `mut_clearsplit` | `design` + `CLEARATOM=0` | - | **FAIL** (5) | - | - | - | - | - |
+
+"-" means the cell isn't run. P4 and P11 assume no clear: a clear legitimately empties the store, so they're run without one. Each mutant fails the property it targets, so P2, P9, P10 and P12 aren't tautologies of the model. For P11, `code019` itself is the failing witness.
+
+The shortest trail for each failure is in `results/<variant>-P<n>/trail-events.txt`:
+
+- **code019 P11 (drift: no lazy fill on release/0.1.9):** a map at sha3 before any preload of sha3 builds from git and saves nothing. The output is still correct, but the store stays cold until a preload. Card 1403 says "plain `rco map` keeps lazy fill (1388)", but `pack.pack` on `release/0.1.9` says "else build from git, writing nothing".
+- **clear_on_019 P2 (clear against the 0.1.9 preload code):** the preload for sha1 stores its Trees, passes the Trees check and writes the index. Then a clear deletes everything, including the pointer. The preload's CAS from "no pointer" to sha1 succeeds, so the pointer names sha1 while its Trees are gone. In the code, a later `rco map --preload` of the same SHA returns "already published" at the top of `update()` and never rebuilds the Trees. Only a lazy fill or another clear repairs it. With `TXCHECK=1` (`design`), P2 passes.
+- **clear_on_019 P12:** the same race on the index. A lazy fill (or a preload) saves one Tree, a clear runs, and the index is then written over a store that is missing a Tree. `_map_from_store` tolerates this, because it falls back to git, so the cost is a cold cache, not a wrong map.
+- **mut_partial P9:** the reader reads sha1's index, a clear runs, and the reader's Tree reads miss. Without the fall-back to git, the map would lack a module. The fall-back in `_map_from_store` ("incomplete in this store: build from git instead") is what keeps P9 true.
+- **mut_lazyptr P10:** a reader that publishes the SHA it read moves the pointer to sha3, which no preload has published.
+- **mut_lazyorder P12:** a lazy fill that writes the index before its Trees exposes an index entry whose Trees aren't stored.
+- **mut_clearsplit P2:** a clear that deletes the Trees before the pointer leaves the pointer naming sha0 with no Trees. The clear must be one transaction, or at least delete the pointer first.
+
+### Code alignment on release/0.1.9
+
+- **What matches the code:** the preload work (`src/rco/core/update.py`: check every module, index, forward-only CAS, queue after the CAS, queue derived from staleness) is variant `fixed`/`code1318`, under its old command name `rco update`. Plain `rco map` reads the index and then each Tree, falls back to git on any miss (P9), and never writes the pointer (P10). Without a clear, the index never names a missing Tree (P12, `code019`).
+- **What drifted from the decided design:** plain `rco map` doesn't lazy-fill (P11 FAILs on `code019`). `rco update` is still a command, and `rco map --preload` and `--clear` don't exist yet (card 1403).
+- **Design target, code pending 1403:** `--clear` and lazy fill. With the 0.1.9 preload, a concurrent clear can leave the pointer naming a SHA without Trees, and a re-preload then won't repair it (`clear_on_019` P2). The modelled fix is that the index write and the CAS re-check NEW's Trees in the same transaction (`TXCHECK=1`), and that the clear is one transaction.
+- **What is not modelled:** more than one pointer name (`--clear` without `--name` deletes all of them, and the model has one). `--clear` racing with a second preloader (the bounds above). Prose freshness with a clear. The `rco update` usage error.
 
 ## Forest freshness
 

@@ -1,6 +1,11 @@
 # Test-selection map.
 # List a path pattern here to have matching files tested.
-# A file that matches no rule runs no tests.
+# A file that matches no rule runs no path-selected job.
+# Jobs that verify pull-request text or commit trailers (hygiene,
+# pr_text, role_trailer) are not in this map: they stay always-on.
+# spin and readme_ledger are not in this map: they run only during
+# Validator's Pass (workflow_dispatch on validator.yml), not on
+# card pull requests.
 #
 # Schema:
 #   [[rule]]
@@ -13,21 +18,8 @@
 # union of jobs from every rule whose paths it matches.
 # Unknown job names are an error (enforced by ci/test_select.py).
 
-[[rule]]
-paths = [
-  "verify/spin/*.pml",
-  "verify/spin/run.sh",
-]
-jobs = ["spin"]
-
 # tests/test_check_hygiene.py and tests/test_check_role_trailer.py
 # are included by tests/**/*.py below.
-[[rule]]
-paths = [
-  "verify/spin/run.sh",
-]
-jobs = ["pytest"]
-
 [[rule]]
 paths = [
   "src/**/*.py",
@@ -36,6 +28,8 @@ paths = [
   "tests/fixtures/**",
   "tests/golden/**",
   "pyproject.toml",
+  ".gitattributes",
+  "verify/spin/run.sh",
 ]
 jobs = ["pytest"]
 
@@ -43,14 +37,70 @@ jobs = ["pytest"]
 paths = [
   "ci/test_select.py",
   "ci/test-select.toml",
+  "ci/run_selected_tests.py",
   "ci/check_dist.py",
   "ci/wheel_smoke.sh",
+  "ci/ci_gate.py",
+  ".github/workflows/ci.yml",
+  ".github/workflows/ci_gate.yml",
+  ".github/workflows/hygiene_gate.yml",
+  ".github/workflows/validator.yml",
   ".github/workflows/release.yml",
 ]
 jobs = ["pytest"]
 
+# The wheel and sdist check the packaged tree, not the test suite.
 [[rule]]
 paths = [
-  ".github/workflows/ci.yml",
+  "src/**",
+  "pyproject.toml",
+  "MANIFEST.in",
+  "LICENSE",
+  "ci/check_dist.py",
+  "ci/wheel_smoke.sh",
+  ".github/workflows/release.yml",
 ]
-jobs = ["pytest", "spin"]
+jobs = ["package"]
+
+# Watched by verify/validator/config_tamper.py, plus the check itself.
+[[rule]]
+paths = [
+  "ci/hidden-code.toml",
+  "ci/test-select.toml",
+  ".github/workflows/ci.yml",
+  ".github/workflows/validator.yml",
+  "tools/check_hidden_code.py",
+  "verify/validator/config_tamper.py",
+]
+jobs = ["config_tamper"]
+
+# Hidden-code scan of the diff: only the kinds of files it checks.
+[[rule]]
+paths = [
+  "src/**",
+  "tools/**",
+  "ci/**",
+  ".github/**",
+  "tests/**",
+  "verify/validator/**",
+]
+jobs = ["hidden_code_report"]
+
+[[rule]]
+paths = [
+  "src/**",
+]
+jobs = ["notice_report", "diff_affected_report"]
+
+[[rule]]
+paths = [
+  "tests/**/*.py",
+]
+jobs = ["diff_affected_report"]
+
+[[rule]]
+paths = [
+  "tools/check_hygiene.py",
+  ".github/workflows/hygiene_gate.yml",
+]
+jobs = ["copy_matches_shared"]

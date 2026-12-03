@@ -7,19 +7,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from rco.core.canon import canonical_json, sha256_tag, tree_from_obj, tree_to_obj
-from rco.core.model import Tree
+from rco.core.canon import (canonical_json, node_from_obj, node_to_obj, sha256_tag, tree_from_obj,
+                            tree_to_obj)
+from rco.core.model import Node, Tree
 
 SCHEMA_FOREST = "rco.forest/1"
 SCHEMA_FORESTHASH = "rco.foresthash/1"
-SCHEMA_PACK = "rco.pack/1"
+SCHEMA_PACK = "rco.agentmap/1"  # rco map (card 1388); rco.map/1 stays the full Map of rco tree
 SCHEMA_UPDATE = "rco.update/1"
 
 # Mined prose has no model; its fingerprint uses these fixed values.
 MINED_PROMPT_VERSION = "mined/1"
 MINED_MODEL_ID = ""
 PROSE_CAP = 300  # characters, every prose source
-DEFAULT_BUDGET = 12000  # tokens (o200k, or characters / 3.5); interim, see README
 DEFAULT_POINTER = "main"
 
 _FOREST_KEYS = frozenset({"schema", "sha", "notes", "modules"})
@@ -27,8 +27,10 @@ _ENTRY_KEYS = frozenset({"id", "layer", "depends_on", "used_by", "entry_points",
                          "owns", "tree_hash", "prose"})
 _OWNS_KEYS = frozenset({"commands", "tables", "routes"})
 _PROSE_KEYS = frozenset({"text", "source", "tree_hash", "prompt_version", "model_id"})
-_PACK_KEYS = frozenset({"schema", "sha", "budget", "used", "forest", "trees", "hop",
-                        "trimmed", "stale", "notes", "built"})
+_PACK_KEYS = frozenset({"schema", "sha", "used", "forest", "trees", "stale", "notes",
+                        "built", "calls", "parts"})
+_PART_KEYS = frozenset({"path", "base", "nodes", "changed", "removed"})
+_CALL_KEYS = frozenset({"path", "line", "name", "text"})
 _BUILT_KEYS = frozenset({"source", "head", "behind", "differs"})
 
 
@@ -80,21 +82,25 @@ class Forest:
 
 
 @dataclass(frozen=True, slots=True)
-class HopLine:
-    """A module shown as its name and one line."""
+class CallSite:
+    """The first use of a changed public name of a --for file in a file that imports it (card 1360)."""
 
-    id: str
-    line: str
+    path: str  # the importer
+    line: int  # 1-based
+    name: str  # the changed public name, as rco.core.contract.changed_names gives it
+    text: str  # that source line, stripped
 
 
 @dataclass(frozen=True, slots=True)
 class BuiltFrom:
     """Where a pack came from, computed when it was built (card 1315).
 
-    source is "store" or "git"; head is HEAD at build time (None without a
+    source is "store", "git", or "worktree" (a pack built from a worktree
+    snapshot of the current HEAD); head is HEAD at build time (None without a
     commit); behind counts commits from the pack's SHA to HEAD (None when the
     SHA is not on HEAD's history); differs lists working-tree paths that
-    differ from the pack's SHA (tracked changes plus untracked files).
+    differ from the named commit (tracked changes plus untracked files). When
+    source is "worktree" those paths are already in the pack, not a warning.
     """
 
     source: str
@@ -104,22 +110,38 @@ class BuiltFrom:
 
 
 @dataclass(frozen=True, slots=True)
+class FilePart:
+    """A --for file's parts in the map (card 1390): its outlined nodes, not its text.
+
+    changed and removed name nodes by their names from the file's top node
+    down (["pkg.b", "Job", "run"]); a node is changed when its object (kind,
+    name, sig, doc, attrs, not its children) differs from base or it is new.
+    changed is None when there is no base. A body-only edit changes no node.
+    """
+
+    path: str
+    base: str | None
+    nodes: tuple[Node, ...]
+    changed: tuple[tuple[str, ...], ...] | None = None
+    removed: tuple[tuple[str, ...], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Pack:
     sha: str
-    budget: int  # estimated tokens
-    used: int  # estimated tokens of the rendered markdown
+    used: int  # estimated tokens of the JSON `rco map` emits (card 1388)
     forest: tuple[ForestEntry, ...]
     trees: tuple[Tree, ...]  # with --for: one Tree per imported file, nearest first (card 1340)
-    hop: tuple[HopLine, ...]  # one import hop out, name and one line
-    trimmed: tuple[str, ...]  # every module or node cut for budget, in cut order
     stale: tuple[str, ...]  # module ids whose prose TreeHash != current TreeHash
     notes: tuple[str, ...] = ()
     built: BuiltFrom | None = None
+    calls: tuple[CallSite, ...] = ()  # with --for and a base: call sites in importers (card 1360)
+    parts: tuple[FilePart, ...] = ()  # with --for: the --for files' parts (card 1390)
 
 
 @dataclass(frozen=True, slots=True)
 class UpdateResult:
-    """What one `rco update` did. A refused swap is not an error (exit 0)."""
+    """What one `rco map --preload` did. A refused swap is not an error (exit 0)."""
 
     name: str  # pointer name
     old: str | None  # pointer value read at start
@@ -154,7 +176,7 @@ _enc_failed = False
 
 
 def estimate_tokens(text: str) -> int:
-    """Tokens of pack text (card 1343): o200k_base when tiktoken is installed,
+    """Tokens of map text (card 1343): o200k_base when tiktoken is installed,
     otherwise characters / 3.5, rounded up (a conservative stand-in)."""
     global _enc, _enc_failed
     if _enc is None and not _enc_failed:
@@ -163,9 +185,30 @@ def estimate_tokens(text: str) -> int:
             _enc = tiktoken.get_encoding("o200k_base")
         except Exception:
             _enc_failed = True
-    if _enc is not None:
-        return len(_enc.encode(text, disallowed_special=()))
-    return (len(text) * 2 + 6) // 7 if text else 0
+    method = "tiktoken o200k_base" if _enc is not None else "characters / 3.5"
+    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    store = facts_active()
+    key = None
+    if store is not None:
+        import hashlib
+        key = layer_key("tokens", method, hashlib.sha256(text.encode("utf-8")).hexdigest())
+        hit = store.get_layer("tokens", key)
+        if hit is not None:
+            import json
+            return int(json.loads(bytes(hit)))
+    n = len(_enc.encode(text, disallowed_special=())) if _enc is not None else (
+        (len(text) * 2 + 6) // 7 if text else 0)
+    if store is not None and key is not None:
+        from rco.store import StoreConflict
+        from rco.core.canon import canonical_json
+        try:
+            store.put_layer("tokens", key, canonical_json(n))
+        except StoreConflict:
+            hit = store.get_layer("tokens", key)
+            if hit is not None:
+                import json
+                return int(json.loads(bytes(hit)))
+    return n
 
 
 def token_method() -> str:
@@ -182,6 +225,15 @@ def _strict(o: object, allowed: frozenset[str], what: str) -> dict:
     extra = set(o) - allowed
     if extra:
         raise ValueError(f"{what}: unknown keys {sorted(extra)}")
+    return o
+
+
+def _exact(o: object, keys: frozenset[str], what: str) -> dict:
+    """Every key, no more: an older shape is an error, not a default."""
+    o = _strict(o, keys, what)
+    missing = keys - set(o)
+    if missing:
+        raise ValueError(f"{what}: missing keys {sorted(missing)}")
     return o
 
 
@@ -253,34 +305,51 @@ def pack_to_obj(p: Pack) -> dict:
     return {
         "schema": SCHEMA_PACK,
         "sha": p.sha,
-        "budget": p.budget,
         "used": p.used,
         "forest": [entry_to_obj(e) for e in p.forest],
         "trees": [tree_to_obj(t) for t in p.trees],
-        "hop": [{"id": h.id, "line": h.line} for h in p.hop],
-        "trimmed": list(p.trimmed),
         "stale": list(p.stale),
         "notes": list(p.notes),
         "built": None if p.built is None else {
             "source": p.built.source, "head": p.built.head,
             "behind": p.built.behind, "differs": list(p.built.differs)},
+        "calls": [{"path": c.path, "line": c.line, "name": c.name, "text": c.text}
+                  for c in p.calls],
+        "parts": [{"path": f.path, "base": f.base, "nodes": [node_to_obj(n) for n in f.nodes],
+                   "changed": None if f.changed is None else [list(c) for c in f.changed],
+                   "removed": [list(r) for r in f.removed]} for f in p.parts],
     }
 
 
 def pack_from_obj(o: object) -> Pack:
-    o = _strict(o, _PACK_KEYS, "pack")
+    o = _exact(o, _PACK_KEYS, "pack")
     if o.get("schema") != SCHEMA_PACK:
         raise ValueError(f"pack: schema must be {SCHEMA_PACK}")
     return Pack(
-        sha=str(o["sha"]), budget=int(o["budget"]), used=int(o["used"]),
+        sha=str(o["sha"]), used=int(o["used"]),
         forest=tuple(entry_from_obj(e) for e in o["forest"]),
         trees=tuple(tree_from_obj(t) for t in o["trees"]),
-        hop=tuple(HopLine(str(h["id"]), str(h["line"])) for h in o["hop"]),
-        trimmed=tuple(str(x) for x in o["trimmed"]),
         stale=tuple(str(x) for x in o["stale"]),
-        notes=tuple(str(x) for x in o.get("notes", [])),
-        built=_built_from_obj(o.get("built")),
+        notes=tuple(str(x) for x in o["notes"]),
+        built=_built_from_obj(o["built"]),
+        calls=tuple(_call_from_obj(c) for c in o["calls"]),
+        parts=tuple(_part_from_obj(f) for f in o["parts"]),
     )
+
+
+def _part_from_obj(o: object) -> FilePart:
+    o = _exact(o, _PART_KEYS, "pack part")
+    ch = o["changed"]
+    return FilePart(path=str(o["path"]), base=None if o["base"] is None else str(o["base"]),
+                    nodes=tuple(node_from_obj(n) for n in o["nodes"]),
+                    changed=None if ch is None else tuple(tuple(str(x) for x in c) for c in ch),
+                    removed=tuple(tuple(str(x) for x in r) for r in o["removed"]))
+
+
+def _call_from_obj(o: object) -> CallSite:
+    o = _strict(o, _CALL_KEYS, "pack call")
+    return CallSite(path=str(o["path"]), line=int(o["line"]), name=str(o["name"]),
+                    text=str(o["text"]))
 
 
 def _built_from_obj(o: object) -> BuiltFrom | None:
