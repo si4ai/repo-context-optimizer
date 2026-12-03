@@ -31,8 +31,8 @@ from tests.ci.test_passed import git, write
 
 ROOT = Path(__file__).resolve().parents[2]
 
-CASES = ("same_env_skips", "runtime", "implementation", "os", "arch", "libc", "container",
-         "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
+CASES = ("same_env_skips", "runtime", "implementation", "runtime_var", "os", "arch", "libc",
+         "os_version", "container", "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
 
 # a test file rco recognizes for each language; css, sh and sql have none
 TEST_FILE = {
@@ -48,7 +48,7 @@ IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk Graa
                   "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
 SHIPPED = sorted({lang.name for lang in LANGUAGES}
                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
-COMMON_CASES = {"same_env_skips", "os", "arch", "libc", "container", "matrix_leg", "env_var",
+COMMON_CASES = {"same_env_skips", "os", "arch", "libc", "os_version", "container", "matrix_leg", "env_var",
                 "undetectable"}
 IMAGE = "registry.example/ci@sha256:" + "1" * 64
 
@@ -58,15 +58,38 @@ def _applies(lang: str) -> set[str]:
     if te is None:
         return set(COMMON_CASES)
     out = COMMON_CASES | {"runtime", "lock_in_tree", "installed_set"}
+    if _env_vars(te):
+        out |= {"runtime_var"}
     return out | ({"implementation"} if lang in IMPLEMENTATION else set())
+
+
+def _env_vars(te) -> list[str]:
+    """The variables a language's defaults read (`env:NAME` in its runtime)."""
+    return [c.partition(":")[2] for c in te.runtime if c.startswith("env:")] if te else []
 
 
 APPLIES = {lang: _applies(lang) for lang in SHIPPED}
 MATRIX = [(lang, case) for lang in SHIPPED for case in CASES if case in APPLIES[lang]]
 
 
+PROBE = "<probe script>"
+
+
 def _argv(component: str) -> str:
-    return " ".join(shlex.split(component.partition(":")[2]))
+    """The faked command line a component runs; `probe:LANG` runs `python -c SCRIPT`
+    (PATH's python first: the fallback and venv runs are in test_envprobe)."""
+    kind, _, arg = component.partition(":")
+    if kind == "probe":
+        return f"{arg} -c {PROBE}"
+    return " ".join(shlex.split(arg))
+
+
+def _key(argv, known) -> str:
+    """The command line as World keys it; a probe function's `-c SCRIPT` reads as PROBE."""
+    argv = list(argv)
+    if " ".join(argv) not in known and len(argv) == 3 and argv[1] == "-c":
+        argv[2] = PROBE
+    return " ".join(argv)
 
 
 class World:
@@ -75,16 +98,19 @@ class World:
     def __init__(self, monkeypatch, lang: str):
         self.mp, self.lang = monkeypatch, lang
         te = pick(lang).test_env if lang in TEST_FILE else None
-        self.runtime = [_argv(c) for c in te.runtime] if te else []
+        self.runtime = [_argv(c) for c in te.runtime if not c.startswith("env:")] if te else []
+        self.vars = _env_vars(te)
         self.installed = [_argv(c) for c in te.installed] if te else []
         self.out = {a: b"v1 " + a.encode() for a in (*self.runtime, *self.installed)}
-        self.mp.setattr(env, "_run", lambda argv, cwd: self.out.get(" ".join(argv)))
-        self.plat = {"system": "Linux", "machine": "x86_64", "libc_ver": ("glibc", "2.39")}
+        self.mp.setattr(env, "_run", lambda argv, cwd: self.out.get(_key(argv, self.out)))
+        self.plat = {"system": "Linux", "machine": "x86_64", "libc_ver": ("glibc", "2.39"),
+                     "release": "6.8.0-1017-azure", "mac_ver": ("", ("", "", ""), ""),
+                     "win32_ver": ("", "", "", "")}
         for k in self.plat:
             self.mp.setattr(env.platform, k, lambda k=k: self.plat[k])
         self.files: dict[str, str] = {}  # host files the container check reads: none, not in one
         self.mp.setattr(env, "_read", lambda path: self.files.get(path))
-        for name in ("RCO_TESTS_LEG", "RCO_MATRIX_FLAG", env.IMAGE_VAR, "container"):
+        for name in ("RCO_TESTS_LEG", "RCO_MATRIX_FLAG", env.IMAGE_VAR, "container", *self.vars):
             self.mp.delenv(name, raising=False)
 
 
@@ -144,6 +170,14 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         r = affected(repo, c1, c2, passed=[rec.name()])
         assert r.passed.mode != "skip" and r.select == "all", r.passed
         return
+    if case == "runtime_var":
+        for var in w.vars:  # each default variable, alone, changes the key
+            monkeypatch.setenv(var, "1")
+            after = env.detect(repo, c1)
+            assert before.digest is not None and after.digest not in (None, before.digest), var
+            assert check(repo, c0, c1, rec.name(), skips=False).mode == "full"
+            monkeypatch.delenv(var)
+        return
     if case == "undetectable":
         if w.runtime:
             del w.out[w.runtime[0]]
@@ -161,6 +195,8 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
     elif case in ("os", "arch", "libc"):
         key = {"os": "system", "arch": "machine", "libc": "libc_ver"}[case]
         w.plat[key] = {"system": "Darwin", "machine": "arm64", "libc_ver": ("", "")}[key]
+    elif case == "os_version":
+        w.plat["release"] = "6.11.0-1018-azure"  # a runner image upgrade under one label
     elif case == "container":
         w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
         monkeypatch.setenv(env.IMAGE_VAR, IMAGE)

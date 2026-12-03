@@ -8,6 +8,7 @@ part of the environment moved.
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ import pytest
 from rco.ci import env, passed
 from rco.ci.affected import affected
 from rco.core.output import UsageError
-from rco.registry import LANGUAGES
+from rco.registry import LANGUAGES, pick as pick_lang
 from tests.ci.test_passed import git, merge, pr_record, setup, write
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -310,3 +311,80 @@ def test_docs_table_lists_what_each_language_feeds_the_digest():
             assert shown in row, (lang.name, shown)
         if te.locks and not te.installed:
             assert "not detected" in row, lang.name
+
+
+@pytest.mark.parametrize(("paths", "lang"), [
+    (["src/lib.rs"], "rust"),  # unit tests inline under #[cfg(test)]
+    (["Cargo.toml"], "rust"),
+    (["polls/models.py", "polls/tests.py"], "python"),  # Django's tests.py
+    (["checks/check_api.py"], "python"),
+    (["pyproject.toml"], "python"),
+    (["lib/index.js", "test/index.js"], "js"),  # mocha's test/*.js
+    (["package.json"], "js"),
+])
+def test_a_language_is_in_scope_by_its_sources_and_manifests(paths, lang):
+    assert lang in env.tree_languages(paths)
+    probes = env.default_components(paths)
+    assert pick_lang(lang).test_env.runtime[0] in probes
+
+
+@pytest.mark.parametrize("path", ["tests/fixtures/sample.rs", "testdata/a.go", "vendor/x/y.js",
+                                  "node_modules/a/index.js", "src/__snapshots__/a.py"])
+def test_fixture_and_vendored_files_are_not_the_project_language(path):
+    assert env.tree_languages([path]) == []
+
+
+def test_go_downloading_lines_do_not_change_a_probe(tmp_path):
+    code = ("import sys; sys.stdout.write('go1.22\\n'); "
+            "sys.stderr.write('go: downloading example.com/m v1.0.0\\n' if len(sys.argv) > 1 else '')")
+    first = env._run([sys.executable, "-c", code, "x"], tmp_path)
+    again = env._run([sys.executable, "-c", code], tmp_path)
+    assert first is not None and first == again
+
+
+def test_probe_component_is_checked():
+    assert "probe: takes one of" in env.check_component("probe:cobol")
+
+
+@pytest.mark.parametrize("lock", ["test/fixtures/app/package-lock.json",  # a fixture's lock
+                                  "packages/one/package-lock.json"])  # one sub-package's lock
+def test_a_lock_below_the_root_does_not_key_the_project(tmp_path, monkeypatch, lock):
+    repo = tmp_path / "js"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    c = write(repo, {"package.json": "{}\n", "src/a.js": "export const a = 1\n", lock: "{}\n"}, "js")
+    runtime(monkeypatch, {"node": b"v22.1.0", "npm": b'{"dependencies": {"x": "1.0.0"}}'})
+    rec = passed.record(repo, c).name()
+    assert pick(repo, c, c, [rec])[2] == "skip"
+    runtime(monkeypatch, {"node": b"v22.1.0", "npm": b'{"dependencies": {"x": "1.1.0"}}'})
+    assert pick(repo, c, c, [rec])[2] == "full"  # the root's installed set drifted
+
+
+def test_the_checkout_path_does_not_change_a_probe(tmp_path):
+    code = "import os; print('problems in', os.getcwd())"
+    one, two = tmp_path / "a" / "repo", tmp_path / "b" / "repo"
+    one.mkdir(parents=True)
+    two.mkdir(parents=True)
+    a, b = env._run([sys.executable, "-c", code], one), env._run([sys.executable, "-c", code], two)
+    assert a is not None and a == b and b"<top>" in a
+
+
+def test_an_empty_variable_counts_as_unset(tmp_path, monkeypatch):
+    monkeypatch.delenv("RCO_EMPTY_FLAG", raising=False)
+    unset = env.probe("env:RCO_EMPTY_FLAG", tmp_path, [])
+    monkeypatch.setenv("RCO_EMPTY_FLAG", "")
+    assert env.probe("env:RCO_EMPTY_FLAG", tmp_path, []) == unset
+    monkeypatch.setenv("RCO_EMPTY_FLAG", "-C debuginfo=0")
+    assert env.probe("env:RCO_EMPTY_FLAG", tmp_path, []) != unset
+
+
+def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
+    files = {"/etc/os-release": 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n'}
+    monkeypatch.setattr(env, "_read", files.get)
+    monkeypatch.setattr(env.platform, "release", lambda: "6.8.0-1017-azure")
+    first = env.probe("os_version", Path("."), [])
+    assert "ubuntu 24.04" in env.os_version()
+    files["/etc/os-release"] = 'ID=ubuntu\nVERSION_ID="22.04"\n'  # same kernel, older image
+    assert env.probe("os_version", Path("."), []) != first
+    monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))
+    assert "15.1" in env.os_version()

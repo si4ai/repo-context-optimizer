@@ -342,8 +342,20 @@ jobs:
           if [ -z "$base" ]; then python -m pytest; exit; fi  # a root commit: every test
           set -- tests "$base" HEAD
           for r in $RECORDS; do set -- "$@" --passed "$r"; done
-          rco "$@" --format markdown >> "$GITHUB_STEP_SUMMARY"
-          selected=$(rco "$@" --list)
+          # one rco tests call (one environment detection): the json gives the
+          # summary and the selection
+          rco "$@" --format json > "$RUNNER_TEMP/rco-tests.json"
+          python - "$RUNNER_TEMP/rco-tests.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          p = d.get("passed") or {{}}
+          print("rco tests %s..%s: select %s, %d test nodes; pass record: %s" % (
+              d["base"][:12], d["head"][:12], d["select"], len(d["nodes"]), p.get("mode", "none")))
+          for r in d["reasons"]:
+              print("- run all: " + r)
+          PY
+          selected=$(python -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["nodes"]))' \
+            "$RUNNER_TEMP/rco-tests.json")
           if [ -z "$(printf '%s' "$selected" | tr -d '[:space:]')" ]; then
             echo "rco tests: no tests to run"
           else
@@ -353,8 +365,9 @@ jobs:
       - name: Record the tree that passed
         id: record
         run: |
-          echo "name=$(rco tests --record --format markdown)" >> "$GITHUB_OUTPUT"
+          # detected once, after the tests: the environment they finished in
           rco tests --record --format markdown > "$RUNNER_TEMP/rco-passed.txt"
+          echo "name=$(cat "$RUNNER_TEMP/rco-passed.txt")" >> "$GITHUB_OUTPUT"
       - uses: {_UPLOAD}
         with:
           name: ${{{{ steps.record.outputs.name }}}}

@@ -153,7 +153,10 @@ class TestEnv:
     output is hashed). locks: lock file names; when one is in the tree, the
     tree already keys the resolved dependencies. installed: probes for the
     resolved set when no lock is in the tree; none means it is not detected
-    and a pass record never skips.
+    and a pass record never skips. probe: a function the `probe:LANG`
+    component calls with the working tree top and a command runner (argv ->
+    stdout and stderr, or None), for a language whose environment one command
+    line cannot read; it returns the bytes to hash, or None when not detected.
     """
 
     __test__ = False
@@ -161,6 +164,7 @@ class TestEnv:
     runtime: tuple[str, ...]
     locks: tuple[str, ...] = ()
     installed: tuple[str, ...] = ()
+    probe: Callable[..., bytes | None] | None = None
 
 
 @dataclass(frozen=True)
