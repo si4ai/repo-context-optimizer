@@ -100,6 +100,15 @@
 
 ### tests
 
+- Tests pin the 0.2.0 JVM leftovers: Gradle without a lock in every
+  project (V5a, V5c) and a Maven SNAPSHOT from outside the build (V6)
+  stay not detected and run; every project locked (V5b) skips; a second
+  .NET runtime with the same SDK (C4) still goes full (card 1441). The
+  after harness was re-run on Linux, windows-latest (run 47185476642),
+  macos-latest (arm64) and macos-15-intel (run 47189252674): V5a, V5c
+  and V6 were envnone/full, V5b skipped, V3 JAVA_HOME and Swift S0-S2
+  matched on both macOS runners, and C4 was not re-installed on the
+  runners (the unit test pins it).
 - tests/test_selection_fixtures.py: every language the README lists with
   test selection has a fixture in tests/fixtures/select/ whose failing
   tests were measured by running its own suite, and `rco tests` must miss
