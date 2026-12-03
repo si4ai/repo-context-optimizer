@@ -6,9 +6,10 @@ from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import _container
-from rco.lang.engine import Scan, doc_before, norm
+from rco.lang.engine import Scan, doc_before as _doc_before, norm
 
-COBOL_EXT = tuple(e for x in (".cob", ".cbl", ".cobol", ".cpy", ".copy") for e in (x, x.upper()))
+# registry suffixes are exact, so each case spelling (.cbl, .CBL, .Cbl) is listed
+COBOL_EXT = tuple(e for x in (".cob", ".cbl", ".cobol", ".cpy", ".copy") for e in (x, x.upper(), "." + x[1:].capitalize()))
 COPYBOOK_EXT = (".cpy", ".copy", ".CPY", ".COPY")
 
 _DIRECTIVE = re.compile(r"(?:>>\s*SOURCE\s+(?:FORMAT\s+)?(?:IS\s+)?|\$\s*SET\s+SOURCEFORMAT\s*[(\"']*\s*)"
@@ -106,7 +107,7 @@ def source(text: str) -> tuple[str, Scan]:
         at = _strings(ln, lo, hi, nc, code, pos) if hi > lo else None
         if at is not None:
             end = pos + len(ln[:hi].rstrip())
-            comments.append((pos + at + 2, end) if end > pos + at + 2 else (pos + at, end))
+            comments.append((pos + at, end))
             for k in range(pos + at, pos + n):
                 nc[k] = code[k] = " "
         pos += len(ln) + 1
@@ -126,19 +127,29 @@ def _sentences(code: str, lo: int, hi: int):
         i = m.end()
 
 
+def doc_before(s: Scan, at: int) -> str:
+    """The comment line above a unit; a trailing comment on the previous line is that line's."""
+    for a, b in reversed(s.comments):
+        if b <= at:
+            if s.text[s.text.rfind("\n", 0, a) + 1:a].strip(" \t0123456789") and s.text[b:at].count("\n") <= 1:
+                return ""
+            break
+    return _doc_before(s, at).lstrip("> ")
+
+
 def _col(text: str, at: int) -> int:
     return at - (text.rfind("\n", 0, at) + 1)
 
 
 def _data(s: Scan, lo: int, hi: int, section: str, out: list[Node]) -> None:
-    """Top-level data items of code[lo:hi]: the smallest level there (77 always), a group with its next level."""
+    """Level 01 and 77 items of code[lo:hi] as fields with their PIC; a group has no PIC and says so."""
     items: list[tuple[int, int, str, str]] = []  # (level, start, name, sig)
     for a, b in _sentences(s.code, lo, hi):
         m = _ENTRY_LINE.match(s.code[a:b])
         if not m or not m.group("n"):
             continue
         lvl = int(m.group("lvl"))
-        if lvl in (66, 88) or lvl > 49 and lvl != 77:
+        if lvl > 49 and lvl != 77:
             continue
         name = s.nc[a + m.start("n"):a + m.end("n")]
         if name.upper() == "FILLER":
@@ -150,30 +161,13 @@ def _data(s: Scan, lo: int, hi: int, section: str, out: list[Node]) -> None:
         if o := _OCCURS.search(rest):
             sig.append("OCCURS " + norm(o.group("n")))
         items.append((lvl, a, name, " ".join(sig)))
-    if not items:
-        return
-    top = min((lv for lv, *_ in items if lv != 77), default=77)
     attrs = (("section", section),) if section else ()
-    i = 0
-    while i < len(items):
-        lv, a, name, sig = items[i]
-        i += 1
-        if lv != top and lv != 77:
+    for k, (lvl, a, name, sig) in enumerate(items):
+        if lvl not in (1, 77):
             continue
-        kids: list[Node] = []
-        sub = None
-        while lv != 77 and i < len(items) and items[i][0] > top and items[i][0] != 77:
-            clv, _, cname, csig = items[i]
-            sub = clv if sub is None else sub
-            if clv == sub:
-                kids.append(Node(Kind.FIELD, cname, sig=csig))
-            i += 1
-        doc = doc_before(s, a)
-        if kids and not sig:
-            out.append(Node(Kind.CLASS, name, doc=doc, attrs=tuple(sorted(attrs + (("kind", "record"),))),
-                            children=tuple(kids)))
-        else:
-            out.append(Node(Kind.FIELD, name, sig=sig, doc=doc, attrs=attrs))
+        group = lvl == 1 and k + 1 < len(items) and items[k + 1][0] not in (1, 77)
+        out.append(Node(Kind.FIELD, name, sig=sig, doc=doc_before(s, a),
+                        attrs=tuple(sorted(attrs + ((("group", "1"),) if group else ())))))
 
 
 def _paragraphs(s: Scan, lo: int, hi: int, fixed: bool, out: list[Node]) -> None:
@@ -253,7 +247,7 @@ class CobolExtractor:
     name: ClassVar[str] = "cobol"
     version: ClassVar[str] = "1"
 
-    def handles(self, path: str) -> bool:
+    def claims(self, path: str) -> bool:
         return path.endswith(COBOL_EXT)
 
     def extract(self, src: SourceFile) -> list[Node]:

@@ -1,0 +1,93 @@
+{
+ "lang": "cobol",
+ "setup": [],
+ "tests": {
+  "tests/TESTTAX.cbl": "cobc -x -I copy -o t_tax tests/TESTTAX.cbl src/TAXCALC.cbl 2>&1 && ./t_tax",
+  "tests/TESTSHOW.cbl": "cobc -x -I copy -o t_show tests/TESTSHOW.cbl src/SHOW.cbl 2>&1 && ./t_show",
+  "tests/TESTBILL.cbl": "cobc -x -I copy -o t_bill tests/TESTBILL.cbl src/BILLING.cbl src/TAXCALC.cbl src/FEECALC.cbl 2>&1 && ./t_bill"
+ },
+ "mutations": [
+  {
+   "file": "copy/RATES.cpy",
+   "old": "TAX-RATE        PIC 99 VALUE 10",
+   "new": "TAX-RATE        PIC 99 VALUE 11",
+   "failed": [
+    "tests/TESTBILL.cbl",
+    "tests/TESTTAX.cbl"
+   ]
+  },
+  {
+   "file": "copy/RATES.cpy",
+   "old": "FEE-RATE        PIC 99 VALUE 5",
+   "new": "FEE-RATE        PIC 99 VALUE 6",
+   "failed": [
+    "tests/TESTBILL.cbl"
+   ]
+  },
+  {
+   "file": "copy/LAYOUT.cpy",
+   "old": "'TOT='",
+   "new": "'TOT:'",
+   "failed": [
+    "tests/TESTSHOW.cbl"
+   ]
+  },
+  {
+   "file": "src/BILLING.cbl",
+   "old": "LK-AMOUNT + WS-TAX + WS-FEE",
+   "new": "LK-AMOUNT + WS-TAX",
+   "failed": [
+    "tests/TESTBILL.cbl"
+   ]
+  },
+  {
+   "file": "src/SHOW.cbl",
+   "old": "MOVE LK-AMOUNT TO PL-AMOUNT.",
+   "new": "MOVE 0 TO PL-AMOUNT.",
+   "failed": [
+    "tests/TESTSHOW.cbl"
+   ]
+  },
+  {
+   "file": "src/TAXCALC.cbl",
+   "old": "/ 100",
+   "new": "/ 10",
+   "failed": [
+    "tests/TESTBILL.cbl",
+    "tests/TESTTAX.cbl"
+   ]
+  },
+  {
+   "file": "src/FEECALC.cbl",
+   "old": "PROGRAM-ID. FEECALC.",
+   "new": "PROGRAM-ID. FEECALX.",
+   "failed": [
+    "tests/TESTBILL.cbl"
+   ]
+  },
+  {
+   "file": "src/BILLING.cbl",
+   "old": "CALL \"TAXCALC\"",
+   "new": "CALL \"TAXCALX\"",
+   "failed": [
+    "tests/TESTBILL.cbl"
+   ]
+  },
+  {
+   "file": "tests/TESTBILL.cbl",
+   "old": "NOT = 230",
+   "new": "NOT = 231",
+   "failed": [
+    "tests/TESTBILL.cbl"
+   ]
+  },
+  {
+   "file": "tests/TESTSHOW.cbl",
+   "old": "NOT = 'TOT=00042'",
+   "new": "NOT = 'TOT=00043'",
+   "failed": [
+    "tests/TESTSHOW.cbl"
+   ]
+  }
+ ]
+}

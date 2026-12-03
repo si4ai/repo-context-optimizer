@@ -164,6 +164,8 @@ _SPECS: tuple[Language, ...] = (
         name="cobol", exts=COBOL_EXT, extractor=CobolExtractor(), index=cobol_index, edges=cobol_edges,
         test_env=COBOL_ENV, is_test=TestPatterns(COBOL_TEST_PATTERNS),
         fn_words={"cobol": ""},
+        # tests driven by a script or a COBOL test framework read no COPY or CALL of the code they run
+        ci_infra=r"\b(?:cobolcheck|cobol-check|zunit|runtest|bats|pytest|prove)\b",
     ),
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
