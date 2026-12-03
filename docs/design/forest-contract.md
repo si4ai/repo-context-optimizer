@@ -314,7 +314,7 @@ step-0 follow-up PR, sent to every open step first.
   (`http:`, `data:`, `chrome:`), a `//` or `/` path, a template, or a path
   not in the repo adds no edge. Class and id use from HTML, JS and TS files
   is not linked.
-  Rust (0.2.1, card 1424): each crate's module tree is built the way rustc
+  Rust (0.2.0, card 1424): each crate's module tree is built the way rustc
   builds it, from every crate root Cargo knows: `src/lib.rs` (or `[lib]
   path`), `src/main.rs`, `src/bin/*`, `build.rs`, the `path` of every
   `[[bin]]`, `[[test]]`, `[[example]]` and `[[bench]]`, and `tests/*`,

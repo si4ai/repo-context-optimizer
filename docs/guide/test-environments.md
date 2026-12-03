@@ -23,7 +23,7 @@ Then, for each language with a test file in the tree, its runtime probes and its
 | `php` | `php -v`, `php -m` (loaded extensions) | `composer.lock` | `composer show --no-interaction` |
 | `python` | `python -c` printing the implementation (CPython, PyPy), `sys.version` and every installed distribution | none needed: the probe lists the installed set | the same probe |
 | `ruby` | `ruby -v` | `Gemfile.lock` | `gem list` |
-| `rust` | `rustc -vV` (version, host triple, LLVM) | `Cargo.lock` | not detected: runs |
+| `rust` | `rustc -vV` (version, host triple, LLVM), `env:RUSTFLAGS`, `env:CARGO_ENCODED_RUSTFLAGS`, `env:CARGO_BUILD_RUSTFLAGS` | `Cargo.lock` | not detected: runs |
 | `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
