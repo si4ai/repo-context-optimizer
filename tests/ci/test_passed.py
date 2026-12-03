@@ -285,13 +285,17 @@ def test_generated_workflow_never_skips_a_selection_with_no_test_node(tmp_path):
 
 
 def test_generated_workflow_runs_the_failing_file_for_a_class_attribute_change(tmp_path):
-    """Card 1419's repro with the real rco: K=2 to K=0 in a test class."""
+    """Card 1419's repro with the real rco: K=2 to K=0 in a test class.
+
+    Since card 1421 a class-body change selects that class's node id, so pytest is
+    given `tests/test_b.py::TestB` (it runs the class's tests, the failing ones), not
+    the whole file. What matters is that something runs: the old workflow ran nothing."""
     repo, s = setup(tmp_path)
     git(repo, "checkout", "-q", "main")
     cls = "from app.b import b\n\nclass TestB:\n    K = {}\n\n    def test_b(self):\n        assert b() == self.K\n"
     c0 = write(repo, {"tests/test_b.py": cls.format(2)}, "class")
     c1 = write(repo, {"tests/test_b.py": cls.format(0)}, "attribute")
-    assert run_selection_step(tmp_path, repo, None, c0, c1) == ["tests/test_b.py"]
+    assert run_selection_step(tmp_path, repo, None, c0, c1) == ["tests/test_b.py::TestB"]
 
 
 GH_STUB = """#!/usr/bin/env python3
