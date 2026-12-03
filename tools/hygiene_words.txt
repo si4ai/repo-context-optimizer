@@ -984,7 +984,6 @@ ownership
 specs
 # card 1372 step 4
 leaner
-spec
 copyright
 custom
 define
@@ -1051,7 +1050,6 @@ replay
 minor
 # restack merge commits
 restack
-swift
 # card 1386 (readme product page)
 acceptance
 adopters
@@ -1113,10 +1111,7 @@ terms
 caveats
 comparison
 # ordinary words in the product README and support matrix
-nov
-jun
 isolated
-alamofire
 beside
 head
 total
@@ -1221,3 +1216,27 @@ hello
 lonely
 never
 number
+# code names in the selection fixtures, tests/fixtures/select (card 1425)
+assembly
+cents
+compile
+exe
+failed
+fatal
+harness
+long
+math
+microsoft
+minitest
+money
+mul
+rate
+reflection
+reporting
+round
+scale
+sdk
+sprintf
+sum
+tax
+units

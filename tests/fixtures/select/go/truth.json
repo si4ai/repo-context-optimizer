@@ -1,0 +1,46 @@
+{
+ "lang": "go",
+ "setup": [],
+ "tests": {
+  "calc/add_test.go": "go test -count=1 calc/add_test.go $(ls $(dirname calc/add_test.go)/*.go | grep -v _test.go)",
+  "calc/mul_test.go": "go test -count=1 calc/mul_test.go $(ls $(dirname calc/mul_test.go)/*.go | grep -v _test.go)",
+  "show/show_test.go": "go test -count=1 show/show_test.go $(ls $(dirname show/show_test.go)/*.go | grep -v _test.go)",
+  "units/units_test.go": "go test -count=1 units/units_test.go $(ls $(dirname units/units_test.go)/*.go | grep -v _test.go)"
+ },
+ "mutations": [
+  {
+   "file": "calc/add.go",
+   "old": "a + b",
+   "new": "a + b + 1",
+   "failed": [
+    "calc/add_test.go",
+    "calc/mul_test.go",
+    "show/show_test.go"
+   ]
+  },
+  {
+   "file": "calc/mul.go",
+   "old": "i < b",
+   "new": "i <= b",
+   "failed": [
+    "calc/mul_test.go"
+   ]
+  },
+  {
+   "file": "show/show.go",
+   "old": "<%d>",
+   "new": "[%d]",
+   "failed": [
+    "show/show_test.go"
+   ]
+  },
+  {
+   "file": "units/units.go",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "units/units_test.go"
+   ]
+  }
+ ]
+}

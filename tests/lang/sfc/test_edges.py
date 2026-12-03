@@ -54,3 +54,18 @@ def test_a_ts_file_reaches_a_component_by_its_full_name():
 
 def test_a_file_with_no_script_has_no_edges():
     assert _edges({"Plain.vue": "<template><p>hi</p></template>\n"}, "Plain.vue") == ()
+
+
+def test_an_unimported_component_selects_no_test_and_does_not_run_all(tmp_path):
+    import sys
+    from pathlib import Path
+    from rco.ci.affected import affected
+    from rco.core import fixture
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from tools import select_truth
+    src = select_truth.files("sfc")  # tests/fixtures/select/sfc: Lonely.vue is imported by nothing
+    repo, base = fixture.make_repo(tmp_path / "sfc", src)
+    head = fixture.commit(repo, select_truth.mutate(src, {"file": "src/Lonely.vue", "old": "nobody", "new": "no one"}),
+                          message="lonely")
+    got = affected(repo, base, head)
+    assert not got.run_all and got.tests == ()
