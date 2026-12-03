@@ -23,6 +23,10 @@ from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
 from rco.lang.csharp import testenv as csharp_testenv
+from rco.lang.cobol.edges import TEST_PATTERNS as COBOL_TEST_PATTERNS
+from rco.lang.cobol.edges import _cobol as cobol_edges
+from rco.lang.cobol.edges import index as cobol_index
+from rco.lang.cobol.extract import COBOL_EXT, CobolExtractor
 from rco.lang.docker.edges import calls as docker_calls
 from rco.lang.docker.edges import edges as docker_edges
 from rco.lang.docker.edges import index as docker_index
@@ -119,9 +123,19 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
+COBOL_ENV = TestEnv(("cmd:cobc --version", "env:COB_COPY_DIR", "env:COBCPY", "env:COB_LIBRARY_PATH",
+                     "env:COB_CFLAGS", "env:COB_LDFLAGS", "env:COB_LIBS", "env:COB_CONFIG_DIR",
+                     "env:COB_PRE_LOAD"))
+
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
+    Language(
+        # programs, paragraphs and data items give the Tree; COPY, CALL and CICS LINK/XCTL the edges
+        name="cobol", exts=COBOL_EXT, extractor=CobolExtractor(), index=cobol_index, edges=cobol_edges,
+        test_env=COBOL_ENV, is_test=TestPatterns(COBOL_TEST_PATTERNS),
+        fn_words={"cobol": ""},
+    ),
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
         test_env=CSHARP_ENV,

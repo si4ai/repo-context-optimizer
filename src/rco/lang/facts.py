@@ -42,6 +42,8 @@ class RepoFacts:
     py_index: Mapping[str, str] = field(default_factory=dict)  # dotted Python module -> path
     rb_load_paths: tuple[str, ...] = ()  # Ruby load path directories (lib/, gemspec require_paths, -I)
     rb_consts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Ruby constant path -> files
+    cobol_books: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # COBOL upper-case stem -> files
+    cobol_programs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # PROGRAM-ID -> COBOL files
     docker_contexts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Dockerfile -> Compose build contexts
 
 
