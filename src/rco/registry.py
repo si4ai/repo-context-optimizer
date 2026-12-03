@@ -171,7 +171,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         # a contract: graphql-codegen clients and their callers link it (rco.lang.stubs)
         name="graphql", exts=GRAPHQL_EXT, extractor=GraphqlExtractor(), index=graphql_index, edges=graphql_edges,
-        manifests=CODEGEN_NAMES, calls=_no_calls, contract=True,
+        manifests=CODEGEN_NAMES, build_files=CODEGEN_NAMES, calls=_no_calls, contract=True,
     ),
     Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,

@@ -222,7 +222,11 @@ class Language:
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""
         if self.byte_edges is not None:
-            return self.byte_edges(path, data, f, local)
-        got = self.edges(path, data.decode("utf-8-sig", errors="replace"), f)
-        got.discard(path)
-        return tuple(sorted(got))
+            got = self.byte_edges(path, data, f, local)
+        else:
+            got = self.edges(path, data.decode("utf-8-sig", errors="replace"), f)
+            got.discard(path)
+            got = tuple(sorted(got))
+        from rco.lang.stubs.edges import stub_edges
+        extra = stub_edges(path, data, f, got, local)
+        return tuple(sorted(extra.union(got))) if extra else tuple(got)

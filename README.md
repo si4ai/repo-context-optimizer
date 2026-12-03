@@ -134,7 +134,6 @@ flowchart LR
 ```
 
 The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties it, and entries are keyed by content, so a rerun writes nothing new. Exit codes, JSON fields and examples are in [docs/commands.md](docs/commands.md).
-
 ## Languages, repo types and upcoming work
 
 | Status ([per language](#languages)) | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
@@ -148,7 +147,6 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
 | ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |
-
 ## How rco is built
 
 ```mermaid
@@ -162,7 +160,6 @@ flowchart TB
 ```
 
 Deterministic, one design for every language, checked in CI and with SPIN, and measured with losses counted: [docs/architecture.md](docs/architecture.md) has why, the layers and the module behind each command. Design, roadmap and process: [docs/design/](docs/design/).
-
 ## Documentation and license
 
 [Commands](docs/commands.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md). MIT; see [LICENSE](LICENSE).
