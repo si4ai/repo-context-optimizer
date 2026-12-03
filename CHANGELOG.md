@@ -17,6 +17,30 @@ Four changes ship in 0.2.0:
 
 C, C++ and COBOL move after 0.2.0.
 
+### fixed
+
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
+- A prose write for a module's superseded TreeHash no longer becomes its
+  newest prose (card 1354). Two `rco map --preload` runs at once could
+  leave a module reading stale with nothing queued to repair it, which made
+  `test_concurrent_updates` fail about 3 times in 100 under load (4 of 128
+  runs); the store now writes drained prose only while the pointer still
+  shows that TreeHash, in the write's own transaction (0 of 192 runs after).
+- The workflow `rco init --ci-tests` writes runs nothing only when `rco tests`
+  says select none (card 1419). A selection with no test node runs its test
+  files, and one with neither runs every test; before, an empty node list ran
+  zero tests and recorded the tree green. The CI job summary now says why a
+  pass record did not skip a run, and the job log lists the environment
+  digest and its components before and after the tests (card 1420).
+- `os_version` in the environment digest no longer includes the kernel
+  (`platform.release()`) (card 1420). It still keys on the Linux
+  distribution and release from `/etc/os-release`, and the macOS and
+  Windows versions. A distro release change still reruns the tests.
+
 ### changed
 
 - The environment test matrix no longer drops a component's test when the
@@ -63,9 +87,11 @@ C, C++ and COBOL move after 0.2.0.
   directories do not count), and `rco init` writes those defaults. Only a
   lock file at the tree root keys the dependencies: a lock in a fixture or
   in one sub-package no longer stands in for the project's. A new
-  every-run component, `os_version`, keys on the kernel or OS release, the
-  macOS and Windows versions and `/etc/os-release`, so a runner image
-  upgrade under the same label runs the tests. Probe output drops Go's
+  every-run component, `os_version`, keys on the macOS and Windows versions
+  and `/etc/os-release` `ID` and `VERSION_ID`, so a runner image upgrade
+  under the same label runs the tests. The kernel (`platform.release()`) is
+  not included: GitHub's pull_request and merge_group jobs often land on
+  different kernel builds of the same image (card 1420). Probe output drops Go's
   `go: downloading` lines and reads the checkout's absolute path as
   `<top>`, and an empty variable counts as unset, so these no longer
   rerun tests for nothing. The workflow `rco init --ci-tests` writes
