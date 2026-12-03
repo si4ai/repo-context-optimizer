@@ -174,7 +174,7 @@ def test_record_and_passed_on_the_command_line(tmp_path, capsys):
     assert cli.main(["tests", m, "--record", "--format", "markdown", "--repo", str(repo)]) == 0
     rec = capsys.readouterr().out.strip()
     assert rec == "-".join(("rco-passed-" + git(repo, "rev-parse", m + "^{tree}"),
-                            s["b0"], s["h2"]))
+                            s["b0"], s["h2"], "env" + passed.detect(repo, m).tag))
     queue = merge(repo, s["b0"], s["h2"])
     assert cli.main(["tests", s["b0"], queue, "--passed", rec, "--repo", str(repo)]) == 0
     out = json.loads(capsys.readouterr().out)
@@ -338,7 +338,8 @@ def test_a_record_tree_in_the_repo_is_used_without_parents(tmp_path):
     repo, s = setup(tmp_path)
     tree = git(repo, "rev-parse", s["b0"] + "^{tree}")
     sha = squash(repo, s["b1"], s["h2"])
-    assert pick(repo, s["b1"], sha, ["rco-passed-" + tree])[2] == "incremental"
+    tag = passed.detect(repo, sha).tag
+    assert pick(repo, s["b1"], sha, [f"rco-passed-{tree}-env{tag}"])[2] == "incremental"
 
 
 def test_parse_takes_only_full_lowercase_shas_and_at_most_two_parents():
@@ -346,10 +347,15 @@ def test_parse_takes_only_full_lowercase_shas_and_at_most_two_parents():
     assert passed.parse(f"rco-passed-{t}") == passed.Record(t)
     assert passed.parse(f"rco-passed-{t}-{p}-{p}") == passed.Record(t, (p, p))
     assert passed.parse("rco-passed-" + "c" * 64) == passed.Record("c" * 64)
+    e = "0123456789abcdef"
+    assert passed.parse(f"rco-passed-{t}-{p}-env{e}") == passed.Record(t, (p,), e)
+    assert passed.parse(f"rco-passed-{t}-envnone") == passed.Record(t, (), "none")
+    assert passed.Record(t, (p, p), e).name() == f"rco-passed-{t}-{p}-{p}-env{e}"
     for bad in (f"rco-passed-{t}-{p}-{p}-{p}",  # three parents: octopus
                 "rco-passed-" + "A" * 40, "rco-passed-" + "a" * 39, "rco-passed-" + "a" * 41,
                 "rco-passed-" + "g" * 40, f"rco-passed-{t}x", f"rco-passed-x{t}",
-                f"rco-passed-{t}--{p}", "rco-passed-", ""):
+                f"rco-passed-{t}--{p}", "rco-passed-", "",
+                f"rco-passed-{t}-env{e[:-1]}", f"rco-passed-{t}-envNONE", f"rco-passed-env{e}"):
         assert passed.parse(bad) is None, bad
 
 

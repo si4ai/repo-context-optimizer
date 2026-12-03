@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### changed
+
+- A pass record is keyed on the git tree and the test environment (card
+  1422): `rco tests --record` prints
+  `rco-passed-<tree>[-<parent>[-<parent>]]-env<digest>`, and
+  `rco tests --passed` uses only records with this run's digest, so a pass
+  on Python 3.11 never skips the same tree on 3.13. The digest covers os,
+  arch, libc, the matrix leg (`RCO_TESTS_LEG`) and, for each language with
+  tests in the tree, its runtime probe and resolved dependencies
+  ([test environments](docs/guide/test-environments.md) has the table per
+  language). rco.toml `[tests.env]` adds or replaces components. A
+  component rco cannot read makes the record `envnone`, and nothing is
+  skipped. Records from 0.1.x carry no digest and are not used: the first
+  run after the upgrade runs the usual selection. `rco init --ci-tests`
+  writes a matrix workflow (os, Python version) with one record per leg.
+  `tests/ci/test_env_matrix.py` checks every shipped language against
+  each component (runtime, implementation, os, arch, libc, lock, installed
+  set, matrix leg, opted-in env var, undetectable): a change never skips,
+  the same environment does.
+
 ## 0.1.9 - 2026-11-30
 
 The nine commands are `map`, `tree`, `forest`, `diff`, `tests`,

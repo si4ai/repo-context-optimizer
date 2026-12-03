@@ -57,9 +57,10 @@ class Tests(ReportCommand):
         a.add_argument("--passed", action="append", default=None, metavar="RECORD",
                        help="a tree already tested green, as `rco tests --record` printed it "
                             "(repeatable): select from the nearest one, or nothing when HEAD's "
-                            "tree is one")
+                            "tree is one; only records from this environment count")
         a.add_argument("--record", action="store_true",
-                       help="print HEAD's record for --passed (its tree and parents), and stop")
+                       help="print HEAD's record for --passed (its tree, parents and environment "
+                            "digest), and stop")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
@@ -69,7 +70,10 @@ class Tests(ReportCommand):
             from rco.ci import passed
             if args.snapshot or args.passed is not None:
                 raise UsageError("--record takes no --passed, --staged or --worktree")
-            return passed.RecordReport(passed.record(repo, args.head or args.base))
+            from rco.ci.env import detect
+            rev = args.head or args.base or "HEAD"
+            env = detect(repo, rev)
+            return passed.RecordReport(passed.record(repo, rev, env), env)
         if args.passed is not None and args.snapshot:
             raise UsageError("--passed compares commits, not --staged or --worktree")
         ignore = (*config.load(repo).tests_ignore, *args.ignore)
