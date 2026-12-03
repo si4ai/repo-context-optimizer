@@ -43,7 +43,7 @@ expect 2 "$rco" no-such-command
 # Phase 2 commands, once the wheel has them
 if "$rco" map --help > /dev/null 2>&1; then
   expect 0 "$rco" map
-  grep -q '"schema":"rco.agentmap/1"' out.txt
+  grep -q '"schema":"rco.agentmap/2"' out.txt
   expect 0 "$rco" map --for pkg/core.py
   expect 2 "$rco" pack
 fi
