@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### fixed
+
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
