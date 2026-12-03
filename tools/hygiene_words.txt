@@ -1133,9 +1133,6 @@ cmd
 oops
 already
 passed
-upcoming
-union
-
 # language matrix in the product README and PyPI keywords
 css
 django
@@ -1168,3 +1165,5 @@ development
 intended
 audience
 developers
+upcoming
+union

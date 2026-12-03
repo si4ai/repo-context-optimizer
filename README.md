@@ -131,12 +131,15 @@ flowchart LR
 
 The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties it, and entries are keyed by content, so a rerun writes nothing new. Exit codes, JSON fields and examples are in [docs/commands.md](docs/commands.md).
 
-## Upcoming work, fallback and repo types
+## Languages, repo types and upcoming work
 
-Shipped and partial languages are in the [language matrix](#languages) above.
+The per-language detail is in the [language matrix](#languages) above.
 
 | Status | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
 |---|---|---|
+| ✅ shipped in 0.1.9 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
+| ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
+| 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
 | 🗓️ upcoming, 0.2.0 | Languages: C and C++, COBOL | not measured |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
