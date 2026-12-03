@@ -1,6 +1,8 @@
 """Determinism and hashing of build_map (tree-contract, Determinism tests)."""
 from pathlib import Path
 
+import pytest
+
 from rco.core import build, canon, fixture, modules
 from rco.core.model import Module, SourceFile
 
@@ -73,7 +75,10 @@ def test_lfs_pointer_symlink_and_submodule(tmp_path):
     repo, _ = fixture.make_repo(tmp_path / "r", {
         "big.bin": b"version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n",
     })
-    (repo / "link").symlink_to("big.bin")
+    try:
+        (repo / "link").symlink_to("big.bin")
+    except (OSError, NotImplementedError):
+        pytest.skip("os.symlink is refused on this OS (Windows needs Developer Mode or admin)")
     sub, subsha = fixture.make_repo(tmp_path / "sub", {"x.txt": "x\n"})
     fixture.git(repo, "add", "link")
     fixture.git(repo, "update-index", "--add", "--cacheinfo", f"160000,{subsha},vendor/sub")

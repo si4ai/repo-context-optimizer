@@ -48,6 +48,19 @@
   order. The events line records `planned`, `compared`, `flags` and
   `flagged`, and `docs/design/merge-planning.md` says how the weekly count
   of claim-time flags is read.
+- Vue, Svelte and Astro components (`.vue`, `.svelte`, `.astro`; card
+  1426). The JS/TS scanner and import rule read each `<script>` block and
+  an Astro file's frontmatter; `src=` blocks and `<style>` `@import` add
+  edges, and a `component` node lists props and events. `rco tests`
+  follows imports through components: on element-plus `8eb137f`, 30
+  touched `.vue` files missed 121 test files that `vitest related` lists
+  before (12 of 30 probes; 4 more ran every test) and none after; on
+  skeleton `d1739ef`, 25 `.svelte` files missed 700 before and none
+  after. The selection fixture tests/fixtures/select/sfc (vitest with
+  Vue, Svelte and Astro) misses none of its 9 mutations' failing tests;
+  release/0.2.1 missed 3 and ran every test for 3. Replay, component
+  files only: element-plus 30.3%, starlight 12.8%, skeleton 4.5% (median
+  of arms).
 
 ### fixed
 
@@ -79,6 +92,15 @@
   failed poll instead of failing the gate (card 1435). It failed twice on
   #202 on a dropped connection; a real API error such as a 401 or 404 still
   fails at once.
+- JavaScript env digest (card 1440): with no committed lock, Yarn
+  Plug'n'Play's `.pnp.cjs` and the files of a package linked from outside
+  the tree (`npm link`, `pnpm link`) are read, so a PnP resolution change
+  or a linked package's code edit at the same version reruns the tests
+  (J18, J19, J20: false skip before, full after). A Bun-only or Deno-only
+  runner with no `node` on PATH stays detected (J16, J17: envnone before,
+  skip after) and its version still moves the digest; `node --version`
+  moves from its own `cmd:` component into `probe:js`, so 0.2.0 JS records
+  do not match once.
 - A prose write for a module's superseded TreeHash no longer becomes its
   newest prose (card 1354). Two `rco map --preload` runs at once could
   leave a module reading stale with nothing queued to repair it, which made
@@ -96,6 +118,14 @@
 
 ### changed
 
+- `rco map`, `rco tests` and `rco merge-check` print a measured record
+  line on stderr (`rco: map 4.1k tok vs 38k (12 files)`,
+  `rco: tests 14/212` or `rco: tests run_all N/N (reason)`,
+  `rco: merge-check 0 overlaps`), always, including when `.rco/` exists.
+  `rco map` compares tokens of `parts` against the `--for` files, not
+  whole-JSON `used`. `rco tests` JSON keeps `all_tests`. The agent block
+  from `rco init --agents` asks a desk to paste the line into the PR
+  body.
 - `rco map` with worker processes no longer scans each file a second time
   for its import edges: the workers hand their scans back (card 1437), and
   Go edges find a package's file from one index instead of walking every
@@ -109,9 +139,22 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+- CI: a `windows-latest` job (`pytest_windows`) runs the tests `rco tests`
+  selects, with the same path map as the ubuntu `pytest` job. It is not a
+  required check: `continue-on-error` is set, and `ci_gate` ignores it
+  until the job is green and stable (card 1225).
 
 ### tests
 
+- Tests pin the 0.2.0 JVM leftovers: Gradle without a lock in every
+  project (V5a, V5c) and a Maven SNAPSHOT from outside the build (V6)
+  stay not detected and run; every project locked (V5b) skips; a second
+  .NET runtime with the same SDK (C4) still goes full (card 1441). The
+  after harness was re-run on Linux, windows-latest (run 47185476642),
+  macos-latest (arm64) and macos-15-intel (run 47189252674): V5a, V5c
+  and V6 were envnone/full, V5b skipped, V3 JAVA_HOME and Swift S0-S2
+  matched on both macOS runners, and C4 was not re-installed on the
+  runners (the unit test pins it).
 - tests/test_selection_fixtures.py: every language the README lists with
   test selection has a fixture in tests/fixtures/select/ whose failing
   tests were measured by running its own suite, and `rco tests` must miss
@@ -121,6 +164,9 @@
   `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
   that CI installs, and skips the parse check with a reason when yaml is
   not importable.
+- Symlink tests skip with a reason when `os.symlink` is refused (Windows
+  needs Developer Mode or admin). `tests/test_spin_run.py` skips when
+  `bash` is not on PATH (card 1225).
 
 ### added
 

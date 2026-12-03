@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CASES = ("same_env_skips", "runtime", "implementation", "runtime_var", "os", "arch", "libc",
          "os_version", "container", "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
 
-# a test file rco recognizes for each language; css, sh and sql have none
+# a test file rco recognizes for each language; css, sfc, sh and sql have none
 TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
@@ -44,10 +44,12 @@ TEST_FILE = {
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
+# the runtime command a probe function runs first: what the runtime cases move
+RUNTIME_RUNS = {"js": ["node --version"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
 SOURCE_FILE = {"css": "web/site.css", "graphql": "api/schema.graphql", "proto": "api/shop.proto",
-              "pyi": "pkg/foo.pyi", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+              "pyi": "pkg/foo.pyi", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
@@ -123,7 +125,8 @@ class World:
     def __init__(self, monkeypatch, lang: str):
         self.mp, self.lang = monkeypatch, lang
         te = pick(lang).test_env if lang in TEST_FILE else None
-        self.runtime = [_argv(c) for c in te.runtime if not c.startswith("env:")] if te else []
+        self.runtime = (RUNTIME_RUNS.get(lang, []) + [_argv(c) for c in te.runtime if not c.startswith("env:")]
+                        if te else [])
         self.vars = _env_vars(te)
         self.installed = ([_argv(c) for c in te.installed] + PROBE_RUNS.get(lang, [])) if te else []
         self.out = {a: b"v1 " + a.encode() for a in (*self.runtime, *self.installed)}
@@ -300,6 +303,50 @@ def test_gradle_keys_the_set_only_with_a_lock_in_every_project(tmp_path, monkeyp
     repo, c = _tree(tmp_path, {**files, **{p: "empty=\n" for p in locked}})
     lock = {x.name: x.sha for x in env.detect(repo, c).components}["lock:java"]
     assert (lock is not None) == keyed  # unlocked Gradle has no resolved-set probe: runs
+
+
+GRADLE_V5 = {"settings.gradle": "include 'app', 'lib'\n", "build.gradle": "\n", "app/build.gradle": "\n",
+             "app/src/test/java/ATest.java": "class ATest {}\n", "lib/build.gradle": "\n",
+             "lib/src/main/java/L.java": "class L {}\n"}
+
+
+@pytest.mark.parametrize(("case", "locked", "mode"), [
+    ("V5a", ("gradle.lockfile",), "full"),  # root locked, app/ and lib/ not: envnone, runs
+    ("V5c", ("lib/gradle.lockfile",), "full"),  # only lib/ locked: envnone, runs
+    ("V5b", ("gradle.lockfile", "app/gradle.lockfile", "lib/gradle.lockfile"), "skip"),  # every project
+])
+def test_envcheck_v5_unlocked_gradle_runs_and_fully_locked_skips(tmp_path, monkeypatch, case, locked, mode):
+    """Card 1441 pins the 0.2.0 after table (/workspace/bui70/notes/after.md): Gradle
+    without a lock in every project is not detected and runs; every project locked skips."""
+    World(monkeypatch, "java")
+    repo, c = _tree(tmp_path, {**GRADLE_V5, **{p: "empty=\n" for p in locked}})
+    rec = passed.record(repo, c)
+    assert (rec.env == env.NONE) == (mode == "full"), case
+    assert affected(repo, c, c, passed=[rec.name()]).passed.mode == mode, case
+
+
+def test_envcheck_v6_a_maven_snapshot_from_outside_runs(tmp_path, monkeypatch):
+    """Card 1441: a SNAPSHOT from outside the build can change bytes under one version."""
+    w = World(monkeypatch, "java")
+    repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
+    w.out.update({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list":
+                  b"[INFO] --- dependency:3.7.0:list (default-cli) @ app ---\n"
+                  b"[INFO]    org.example:lib:jar:1.0-SNAPSHOT:test\n"})
+    rec = passed.record(repo, c)
+    assert rec.env == env.NONE
+    assert affected(repo, c, c, passed=[rec.name()]).passed.mode == "full"
+
+
+def test_envcheck_c4_a_second_dotnet_runtime_with_the_same_sdk_runs(tmp_path, monkeypatch):
+    """Card 1441 keeps C4: a runtime a test host can roll forward onto moves the digest."""
+    w = World(monkeypatch, "csharp")
+    repo, c = _tree(tmp_path, {"Foo.csproj": "<Project/>\n", "packages.lock.json": "{}\n",
+                               "tests/FooTests.cs": "class FooTests {}\n"})
+    w.out["dotnet --list-runtimes"] = b"Microsoft.NETCore.App 8.0.12 [/usr/share/dotnet/shared/Microsoft.NETCore.App]\n"
+    rec = passed.record(repo, c)
+    assert rec.env != env.NONE and affected(repo, c, c, passed=[rec.name()]).passed.mode == "skip"
+    w.out["dotnet --list-runtimes"] += b"Microsoft.NETCore.App 9.0.0 [/usr/share/dotnet/shared/Microsoft.NETCore.App]\n"
+    assert affected(repo, c, c, passed=[rec.name()]).passed.mode == "full"
 
 
 @pytest.mark.parametrize(("locked", "keyed"), [
@@ -605,7 +652,7 @@ INVENTORY = {
     "go": ("cmd:go version", "cmd:go env", "env:GODEBUG", "env:GOWORK", "lock:go"),
     "java": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
              "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:java"),
-    "js": ("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
+    "js": ("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
     "kotlin": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
                "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:kotlin"),
     "php": ("cmd:php -v", "cmd:php -m", "cmd:php -r", "env:PHP_INI_SCAN_DIR", "env:PHPRC",

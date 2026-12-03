@@ -3,6 +3,8 @@
 
 A needed job that is failure or cancelled fails the gate. Jobs that
 never run (path or event selection) show as skipped and are ok.
+Advisory jobs (ADVISORY_JOBS) may be red or still running; they never
+fail the gate and the waiter does not block on them.
 """
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ EXPECTED = ("CI", "hygiene_gate", "Validator checks", "pr_text")
 SELF_WORKFLOW = "ci_gate"
 OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
+# Card 1225: not a required check until the job is green and stable.
+ADVISORY_JOBS = ("pytest_windows",)
 
 
 def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
@@ -39,6 +43,8 @@ def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
         name = job["name"]
         conclusion = (job.get("conclusion") or "").lower()
         results[name] = conclusion or (job.get("status") or "")
+        if name in ADVISORY_JOBS:
+            continue
         if conclusion in BAD:
             bad.append(f"{name}={conclusion}")
         elif conclusion and conclusion not in OK:
@@ -180,6 +186,8 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
         if run.get("status") not in ("completed",):
             reasons.append(f"run {name}={run.get('status')}")
     for job in jobs:
+        if (job.get("name") or "") in ADVISORY_JOBS:
+            continue
         status = (job.get("status") or "").lower()
         if status and status != "completed":
             reasons.append(f"job {job.get('name')}={status}")
