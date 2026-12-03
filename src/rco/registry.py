@@ -14,6 +14,8 @@ Adding a language: start from `lang/go/` and see `lang/__init__.py`.
 """
 from __future__ import annotations
 
+import fnmatch
+import re
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
@@ -21,6 +23,12 @@ from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
 from rco.lang.csharp import testenv as csharp_testenv
+from rco.lang.docker.edges import calls as docker_calls
+from rco.lang.docker.edges import edges as docker_edges
+from rco.lang.docker.edges import index as docker_index
+from rco.lang.docker.env import probe as docker_probe
+from rco.lang.docker.extract import DockerExtractor
+from rco.lang.docker.parse import NAMES as DOCKER_NAMES
 from rco.lang.css.edges import _css as css_edges
 from rco.lang.css.edges import calls as css_calls
 from rco.lang.css.edges import index as css_index
@@ -126,6 +134,13 @@ _SPECS: tuple[Language, ...] = (
     Language(
         name="css", exts=CSS_EXT, extractor=CssExtractor(), index=css_index, edges=css_edges,
         calls=css_calls,
+    ),
+    Language(
+        # picked by file name; a change selects every test when CI uses containers (rco.lang.docker)
+        name="docker", exts=(), names=DOCKER_NAMES, extractor=DockerExtractor(), index=docker_index,
+        edges=docker_edges, calls=docker_calls,
+        test_env=TestEnv(("probe:docker",), probe=docker_probe),
+        ci_infra=r"(?i)\b(?:docker|podman|buildah|kaniko|testcontainers)\b",
     ),
     Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
@@ -242,6 +257,10 @@ _SPECS: tuple[Language, ...] = (
 LANGUAGES: tuple[Language, ...] = tuple(sorted(_SPECS, key=lambda x: x.name))
 LANG_OF: dict[str, str] = {e: lang.name for lang in LANGUAGES for e in lang.exts}
 _TABLE: dict[tuple[str, str], Language] = {(ANY, lang.name): lang for lang in LANGUAGES}
+# file name globs, checked before the suffix; one regex so a path that matches none costs one match
+_NAMED: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(fnmatch.translate(g)), lang.name) for lang in LANGUAGES for g in lang.names)
+_ANY_NAMED = re.compile("|".join(rx.pattern for rx, _ in _NAMED) or r"(?!)")
 
 
 # the language whose names resolve by dotted module path (its PYMODULE nodes carry no lang attr)
@@ -251,7 +270,10 @@ SIDE_FILES: frozenset[str] = frozenset(f for lang in LANGUAGES for f in lang.sid
 
 
 def lang_of(path: str) -> str:
-    """The language id of a path by its suffix; "" for a file rco reads no code in."""
+    """The language id of a path by its file name, then its suffix; "" for a file rco reads no code in."""
+    name = path.rsplit("/", 1)[-1]
+    if _ANY_NAMED.match(name):
+        return next(lang for rx, lang in _NAMED if rx.match(name))
     return LANG_OF.get(PurePosixPath(path).suffix, "")
 
 

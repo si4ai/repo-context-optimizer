@@ -599,6 +599,14 @@ validator
 value
 values
 vec
+compose
+containerfile
+digest
+dockerfile
+dockerfiles
+instr
+jenkinsfile
+lead
 verb
 verbs
 verify
