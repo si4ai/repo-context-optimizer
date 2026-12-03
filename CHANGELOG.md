@@ -80,6 +80,15 @@
   failed poll instead of failing the gate (card 1435). It failed twice on
   #202 on a dropped connection; a real API error such as a 401 or 404 still
   fails at once.
+- JavaScript env digest (card 1440): with no committed lock, Yarn
+  Plug'n'Play's `.pnp.cjs` and the files of a package linked from outside
+  the tree (`npm link`, `pnpm link`) are read, so a PnP resolution change
+  or a linked package's code edit at the same version reruns the tests
+  (J18, J19, J20: false skip before, full after). A Bun-only or Deno-only
+  runner with no `node` on PATH stays detected (J16, J17: envnone before,
+  skip after) and its version still moves the digest; `node --version`
+  moves from its own `cmd:` component into `probe:js`, so 0.2.0 JS records
+  do not match once.
 - A prose write for a module's superseded TreeHash no longer becomes its
   newest prose (card 1354). Two `rco map --preload` runs at once could
   leave a module reading stale with nothing queued to repair it, which made

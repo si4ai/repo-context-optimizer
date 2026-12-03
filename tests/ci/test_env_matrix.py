@@ -44,6 +44,8 @@ TEST_FILE = {
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
+# the runtime command a probe function runs first: what the runtime cases move
+RUNTIME_RUNS = {"js": ["node --version"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
 SOURCE_FILE = {"css": "web/site.css", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
@@ -121,7 +123,8 @@ class World:
     def __init__(self, monkeypatch, lang: str):
         self.mp, self.lang = monkeypatch, lang
         te = pick(lang).test_env if lang in TEST_FILE else None
-        self.runtime = [_argv(c) for c in te.runtime if not c.startswith("env:")] if te else []
+        self.runtime = (RUNTIME_RUNS.get(lang, []) + [_argv(c) for c in te.runtime if not c.startswith("env:")]
+                        if te else [])
         self.vars = _env_vars(te)
         self.installed = ([_argv(c) for c in te.installed] + PROBE_RUNS.get(lang, [])) if te else []
         self.out = {a: b"v1 " + a.encode() for a in (*self.runtime, *self.installed)}
@@ -647,7 +650,7 @@ INVENTORY = {
     "go": ("cmd:go version", "cmd:go env", "env:GODEBUG", "env:GOWORK", "lock:go"),
     "java": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
              "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:java"),
-    "js": ("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
+    "js": ("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
     "kotlin": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
                "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:kotlin"),
     "php": ("cmd:php -v", "cmd:php -m", "cmd:php -r", "env:PHP_INI_SCAN_DIR", "env:PHPRC",
