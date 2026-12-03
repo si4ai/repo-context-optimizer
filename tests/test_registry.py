@@ -7,7 +7,7 @@ from rco.lang.spec import Language
 
 def test_every_language_has_one_entry_for_the_any_repo_type_and_sorted_names():
     names = [lang.name for lang in registry.LANGUAGES]
-    assert names == sorted(names) == ["csharp", "css", "docker", "go", "java", "js", "kotlin", "php", "python", "ruby", "rust", "sfc", "sh", "swift"]
+    assert names == sorted(names) == ["c", "csharp", "css", "docker", "go", "java", "js", "kotlin", "php", "python", "ruby", "rust", "sfc", "sh", "swift"]
     for lang in registry.LANGUAGES:
         assert registry.pick(lang.name) is lang
         assert registry.pick(lang.name, registry.ANY) is lang
