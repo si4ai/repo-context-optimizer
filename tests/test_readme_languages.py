@@ -7,7 +7,7 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 CONCEPTS = DOCS / "design" / "concepts.md"
 MATRIX = DOCS / "support-matrix.md"
 LANG_IDS = {lang.name for lang in LANGUAGES}  # Docker is picked by file name, not a suffix
-NAME = {"docker": "Docker", "js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
+NAME = {"c": "C and C++", "docker": "Docker", "js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
         "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "ruby": "Ruby", "sh": "shell",
         "sql": "SQL", "swift": "Swift"}
 
@@ -52,7 +52,7 @@ def test_readme_planned_row_names_each_language_card():
 
 
 def test_readme_dropped_row_uses_the_taxonomy_fields():
-    row = next(r for r in _readme_rows() if r.startswith("| ⚪ dropped"))
+    row = next(r for r in _readme_rows() if r.startswith("| ⚪ fallback, dropped"))
     taxonomy = (DOCS / "baseline" / "concepts.md").read_text(encoding="utf-8")
     for field in ("dropped_reason", "evidence", "dropped_on", "revisit_when"):
         assert field in taxonomy and field in row, field
@@ -62,6 +62,6 @@ def test_a_planned_language_is_not_also_in_the_supported_table():
     rows = _readme_rows()
     planned = next(r for r in rows if r.startswith("| 🗓️ planned"))
     supported = [r.split("|")[1].strip() for r in rows if "Trees" in r.split("|")[2]]
-    for name in ("C and C++", "COBOL", "Vue", "Svelte", "Astro", "Protocol Buffers"):
+    for name in ("COBOL", "Vue", "Svelte", "Astro", "Protocol Buffers"):
         assert name in planned
         assert not any(s.startswith(name) for s in supported), f"{name} is planned and supported"

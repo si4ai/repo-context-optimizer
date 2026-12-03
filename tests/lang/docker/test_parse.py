@@ -35,3 +35,25 @@ def test_yaml_maps_sequences_flow_and_skipped_block_text():
     assert s["ports"] == ["80:80"] and s["labels"] == {"a": "b", "c": "d"} and "run" not in s
     assert s["list"] == ["one", {"two": "2", "three": "3"}]
     assert doc["x-common"] == {"a": "1"}
+
+
+def test_yaml_anchors_aliases_and_merge_keys():
+    """Compose files share `x-` blocks through anchors (card 1430); an alias is the anchored value."""
+    doc = yaml_load("x-build: &build\n  context: ./api\n  dockerfile: Dockerfile.dev\n"
+                    "x-env: &env\n  env_file: [.env]\nx-img: &img nginx:1.27\n"
+                    "services:\n  api:\n    build: *build\n"
+                    "  worker:\n    <<: *env\n    build:\n      <<: *build\n      target: worker\n"
+                    "  web:\n    image: *img\n    env_file: own.env\n    <<: [*env, *build]\n"
+                    "    ports:\n      - &p 80:80\n      - *p\n  ghost:\n    build: *missing\n")
+    s = doc["services"]
+    assert s["api"]["build"] == {"context": "./api", "dockerfile": "Dockerfile.dev"}
+    assert s["worker"] == {"build": {"target": "worker", "context": "./api", "dockerfile": "Dockerfile.dev"},
+                           "env_file": [".env"]}
+    # a key the mapping sets itself wins over a merged one, wherever the `<<` is
+    assert s["web"]["image"] == "nginx:1.27" and s["web"]["env_file"] == "own.env"
+    assert s["web"]["context"] == "./api" and s["web"]["ports"] == ["80:80", "80:80"]
+    assert s["ghost"]["build"] is None  # an alias with no anchor reads as nothing, never a guess
+    # the anchor alone on the line below its key (apache/airflow's docker-compose.yaml)
+    doc = yaml_load("x-common:\n  &common\n  image: app:1\n  env_file:\n    - .env\n"
+                    "services:\n  a:\n    <<: *common\n    depends_on: [db]\n")
+    assert doc["services"]["a"] == {"depends_on": ["db"], "image": "app:1", "env_file": [".env"]}
