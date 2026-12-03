@@ -299,7 +299,11 @@ def merge_check(repo: Path, branches: Sequence[str], onto: str | None = None,
                 base: str | None = None, head: str | None = None,
                 progress: str = "rco merge-check") -> MergeCheckReport:
     _need(branches, "merge-check")
-    return MergeCheckReport(
+    rep = MergeCheckReport(
         triage(repo, branches, onto, progress=progress),
         notice(repo, base, head, branches, progress=progress),
     )
+    from rco.core.record import note_merge_check, overlap_paths
+    note_merge_check(overlap_paths(*(b.overlap for b in rep.onto.branches),
+                                   *(b.overlap for b in rep.uses.branches)))
+    return rep
