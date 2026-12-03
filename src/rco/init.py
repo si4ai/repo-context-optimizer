@@ -354,10 +354,27 @@ jobs:
           for r in d["reasons"]:
               print("- run all: " + r)
           PY
-          selected=$(python -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["nodes"]))' \
-            "$RUNNER_TEMP/rco-tests.json")
+          # run nothing only when rco says select none. A selection with no test
+          # node (a class attribute or a pytestmark changed) runs its test files,
+          # and a selection with neither runs every test: an empty list never
+          # records a tree green on tests that did not run (card 1419)
+          selected=$(python - "$RUNNER_TEMP/rco-tests.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          if d["select"] == "none":
+              pass
+          elif d["nodes"]:
+              print("\n".join(d["nodes"]))
+          elif d["tests"]:
+              print("\n".join(d["tests"]))
+          else:
+              print("ALL")
+          PY
+          )
           if [ -z "$(printf '%s' "$selected" | tr -d '[:space:]')" ]; then
             echo "rco tests: no tests to run"
+          elif [ "$selected" = "ALL" ]; then
+            python -m pytest
           else
             # shellcheck disable=SC2086 # one test node per word
             python -m pytest $selected
