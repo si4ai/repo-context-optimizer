@@ -982,6 +982,16 @@ tuple
 absolute
 ownership
 specs
+# card 1229 (merge-check --planned)
+branches
+compares
+everything
+flagged
+hit
+matching
+planned
+weekly
+writing
 # card 1372 step 4
 leaner
 spec
@@ -1232,12 +1242,3 @@ sprintf
 sum
 tax
 units
-branches
-compares
-everything
-flagged
-hit
-matching
-planned
-weekly
-writing
