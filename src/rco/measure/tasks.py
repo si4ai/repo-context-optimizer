@@ -18,6 +18,7 @@ history lacks is reported as skipped with the reason, never as a pass.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -59,8 +60,10 @@ def assumptions(tokenizer: str, is_estimate: bool) -> list[str]:
     ]
 
 
-def _run(cmd: list[str], cwd: Path | None = None, stdin: str | None = None) -> tuple[int, str]:
-    p = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, errors="replace")
+def _run(cmd: list[str], cwd: Path | None = None, stdin: str | None = None,
+         env: dict[str, str] | None = None) -> tuple[int, str]:
+    p = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, errors="replace",
+                       env=env)
     return p.returncode, p.stdout
 
 
@@ -69,7 +72,11 @@ def _git(repo: Path, *args: str) -> tuple[int, str]:
 
 
 def _rco(repo: Path, *args: str) -> tuple[int, str]:
-    return _run([sys.executable, "-m", "rco", *args, "--repo", str(repo), "--format", "json"])
+    """Run this very rco as a child, so stdout is what a shell agent would read. The child
+    imports rco from where this process did, even when that is a path pytest added."""
+    src = str(Path(__file__).resolve().parents[2])
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [src, os.environ.get("PYTHONPATH")]))}
+    return _run([sys.executable, "-m", "rco", *args, "--repo", str(repo), "--format", "json"], env=env)
 
 
 def _cj(obj) -> str:
