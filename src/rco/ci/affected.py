@@ -32,7 +32,16 @@ each reason listed:
   `is_infra`), even when a code file names one (an infra file under
   `fixtures/`, `testdata/`, `test_data/`, `golden/` or `__tests__/` is test
   data; one under `test/` or `tests/` is not);
-- a changed file that is not code, not docs, and named by no code file.
+- a changed file that is not code, not docs, and named by no code file;
+- a changed file of a language with a `ci_infra` rule (rco.registry:
+  Dockerfiles and Compose files) when the repo's CI config
+  (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `.buildkite/`,
+  `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`,
+  `Jenkinsfile`), its top-level `Makefile` or `justfile`, or a test file
+  matches it (`docker`, `podman`, `buildah`, `kaniko`, `testcontainers`):
+  the tests may run in the image it builds. With no match, such a file
+  selects the tests that reach it by import or name it by path, and none
+  when nothing does (a deploy-only Dockerfile).
 
 Docs (`*.md`, `*.rst`, `*.adoc`, `LICENSE` and the like, anything under a
 `docs/` or `doc/` directory) that no code file names select nothing; a PR
@@ -61,6 +70,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 
@@ -71,6 +81,7 @@ from rco.core.output import Exit, counted
 from rco.registry import LANGUAGES, lang_of, pick
 
 if TYPE_CHECKING:  # rco.ci.passed is imported only when --passed is given
+    from rco.ci.env import Env
     from rco.ci.passed import Passed
 
 SCHEMA_TESTS = "rco.tests/1"
@@ -97,6 +108,10 @@ _INFRA_GLOBS = tuple(n.split("*") for names in BUILD_FILES.values() for n in nam
                      if "*" in n[1:])
 _INFRA_PREFIX = ("jest.config.", "vitest.config.", "babel.config.")
 _INFRA_DIRS = (".github/workflows/",)
+# where a repo says how its tests run: read for each language's ci_infra rule
+_CI_DIRS = (".github/workflows/", ".circleci/", ".buildkite/", ".gitlab-ci/")
+_CI_NAMES = {".gitlab-ci.yml", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
+             "Jenkinsfile", "Makefile", "justfile"}
 
 
 def is_code(path: str) -> bool:
@@ -121,6 +136,32 @@ def is_infra(path: str) -> bool:
     if any(name.startswith(a) and name.endswith(b) for a, b in _INFRA_GLOBS):
         return True
     return name.startswith(_INFRA_PREFIX)
+
+
+def is_ci(path: str) -> bool:
+    """A CI config or top-level task file that says how the tests run."""
+    return path.startswith(_CI_DIRS) or path in _CI_NAMES
+
+
+@lru_cache(maxsize=None)
+def _ci_rx(lang: str) -> "re.Pattern[bytes] | None":
+    rx = pick(lang).ci_infra
+    return re.compile(rx.encode()) if rx else None
+
+
+def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
+    """Why a change to path selects every test under its language's ci_infra rule, or ""."""
+    lang = lang_of(path)
+    rx = _ci_rx(lang) if lang else None
+    if rx is None or _FIXTURE_DIRS & set(path.split("/")[:-1]):
+        return ""
+    m = rx.search(ci)
+    if m:
+        return f"the CI config or Makefile uses {m.group(0).decode()}"
+    for t in sorted(head):
+        if is_test(t) and (m := rx.search(head[t])):
+            return f"{t} uses {m.group(0).decode()}"
+    return ""
 
 
 def is_doc(path: str) -> bool:
@@ -163,8 +204,12 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
                             + rb"[^\w\n]{1,8}" + re.escape(p.rsplit("/", 1)[-1].encode()) + rb"(?![\w-])")
               for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     found: dict[str, set[str]] = {}
+    seen: set[tuple[str, bytes]] = set()  # base and head share most files: scan each once
     for src in sources:
         for path, text in src.items():
+            if (path, text) in seen:
+                continue
+            seen.add((path, text))
             if path.endswith(".py") and rx.search(text):
                 # a comment or docstring naming it is prose; in a file that builds no path
                 # inside the repo, a dict key (a fixture tree) or a name joined onto a
@@ -238,8 +283,9 @@ def _reverse(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str, set[s
 
 def selection(changed: Sequence[str], head_paths: Sequence[str],
               graphs: Sequence[Mapping[str, tuple[str, ...]]], ignore: Sequence[str] = (),
-              sources: Sequence[Mapping[str, bytes]] = ()) -> Selection:
-    """Select tests for changed paths; pure, for tests. sources: code text read by path."""
+              sources: Sequence[Mapping[str, bytes]] = (), ci: bytes = b"") -> Selection:
+    """Select tests for changed paths; pure, for tests. sources: code text read by path;
+    ci: the CI config and Makefile text at HEAD (is_ci)."""
     pats = [glob_regex(g) for g in ignore]
     kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
     rev = _reverse(graphs)
@@ -258,6 +304,8 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
         elif name == "conftest.py":
             d = dir_of(p)
             tests |= {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
+        elif why := ci_infra(p, ci, sources[-1] if sources else {}):
+            reasons.append(f"{p}: {why}, so the tests may run in the image it builds")
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):
@@ -296,17 +344,23 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
-             ignore: Sequence[str] = (), passed: Sequence[str] | None = None) -> Affected:
+             ignore: Sequence[str] = (), passed: Sequence[str] | None = None,
+             env: "Env | None" = None) -> Affected:
     """Tests for BASE..HEAD. With passed (records of trees already tested green,
     rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
-    none when HEAD's tree passed, BASE when no record is usable."""
+    none when HEAD's tree passed, BASE when no record is usable. Only records
+    from env (default: this run's, rco.ci.env.detect) count."""
+    from rco.core import memo
+    if not memo.active():  # base and head are mostly the same blobs: parse each once
+        with memo.scope():
+            return affected(repo, base, head, snapshot, ignore, passed, env)
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)
     green = None
     if passed is not None:
         from rco.ci.passed import choose
-        green = choose(repo, head_sha, passed)
+        green = choose(repo, head_sha, passed, env)
         if green.tree:
             base_sha = green.tree
     be, he = gitread.ls_tree(repo, base_sha), gitread.ls_tree(repo, head_sha)
@@ -317,7 +371,10 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         graphs.append(imports.file_graph(paths, sources, local=True))
         texts.append(sources)
     head_paths = [e.path for e in he]
-    s = selection(changed, head_paths, graphs, ignore, texts)
+    ci_ents = [e for e in he if is_ci(e.path) and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
+    ci_data = gitread.read_blobs(repo, [e.blob for e in ci_ents]) if ci_ents else {}
+    ci = b"\n".join(ci_data[e.blob] for e in ci_ents)
+    s = selection(changed, head_paths, graphs, ignore, texts, ci)
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
     if s.run_all:
         sel = Nodes(all_tests, ())

@@ -15,6 +15,157 @@ Target release: 0.2.1.
   graph spread. Neither is kept on validation micro F1 (0.553 and
   0.568 against A3's 0.604); A3 stays the pick
 
+## 0.2.0 - 2026-12-03
+
+Four changes ship in 0.2.0:
+
+- card 1422: a pass record is keyed on the git tree and the test
+  environment, so `rco tests --passed` skips or narrows a run only with
+  a record from the same runtime, OS, CPU arch, libc, resolved
+  dependencies and CI matrix leg;
+- card 1432: the environment also keys on the container image the run
+  is in, so a base-image bump on the same tree runs the tests again;
+- card 1424: Rust import edges follow each crate's module tree, `use`
+  paths and `pub use` re-exports;
+- the README opens with a language table, and the PyPI summary and
+  keywords name the shipped languages (#198).
+
+C, C++ and COBOL move after 0.2.0.
+
+### changed
+
+- `rco tests` reads, parses and scans each file once per run when base and
+  head share it, instead of once per side (card 1431). Output is unchanged;
+  warm runs on the-mill went from 9.7 s to 7.0 s, and cold runs on ripgrep
+  from 3.5 s to 1.8 s.
+- A pass record is keyed on the git tree and the test environment (card
+  1422): `rco tests --record` prints
+  `rco-passed-<tree>[-<parent>[-<parent>]]-env<digest>`, and
+  `rco tests --passed` uses only records with this run's digest, so a pass
+  on Python 3.11 never skips the same tree on 3.13. The digest covers os,
+  arch, libc, the matrix leg (`RCO_TESTS_LEG`) and, for each language with
+  tests in the tree, its runtime probe and resolved dependencies
+  ([test environments](docs/guide/test-environments.md) has the table per
+  language). rco.toml `[tests.env]` adds or replaces components. A
+  component rco cannot read makes the record `envnone`, and nothing is
+  skipped. Records from 0.1.x carry no digest and are not used: the first
+  run after the upgrade runs the usual selection. `rco init --ci-tests`
+  writes a matrix workflow (os, Python version) with one record per leg.
+  `tests/ci/test_env_matrix.py` checks every shipped language against
+  each component (runtime, implementation, os, arch, libc, lock, installed
+  set, matrix leg, opted-in env var, undetectable): a change never skips,
+  the same environment does.
+- The environment digest keys on the container image on every run (card
+  1432), next to os, arch, libc and the OS version. `RCO_CONTAINER_IMAGE` names the image
+  and must carry a digest (`IMAGE@sha256:...`; a tag alone is not an
+  identity). Without it, rco checks `/.dockerenv`, `/run/.containerenv`,
+  the `container` variable, PID 1's cgroup and the `/etc/hostname` mount,
+  and reads podman's image id. Not in a container is the value `none`,
+  so the run stays detected; in a container whose image rco cannot name
+  the record is `envnone` and every test runs. The workflow
+  `rco init --ci-tests` writes has a commented `container:` and
+  `RCO_CONTAINER_IMAGE` pair for a pinned image.
+- The environment defaults no longer miss languages or locks (card 1422,
+  from a real-tool check of release/0.2.0): a language gets its probes
+  when the tree has one of its source files or manifests, not only a test
+  file rco recognizes (Rust's inline `#[cfg(test)]` tests, Django's
+  `tests.py`, `check_*.py`, mocha's `test/*.js`; fixture and vendored
+  directories do not count), and `rco init` writes those defaults. Only a
+  lock file at the tree root keys the dependencies: a lock in a fixture or
+  in one sub-package no longer stands in for the project's. A new
+  every-run component, `os_version`, keys on the kernel or OS release, the
+  macOS and Windows versions and `/etc/os-release`, so a runner image
+  upgrade under the same label runs the tests. Probe output drops Go's
+  `go: downloading` lines and reads the checkout's absolute path as
+  `<top>`, and an empty variable counts as unset, so these no longer
+  rerun tests for nothing. The workflow `rco init --ci-tests` writes
+  detects the environment at most twice per job (the selection, and the
+  record after the tests), down from four times. `probe:LANG` runs a
+  language's own probe function, for an environment one command line
+  cannot read.
+- JavaScript, Ruby and PHP environments no longer hide changes that alter
+  test results (card 1422, from a real-tool check of release/0.2.0). The
+  defaults add `NODE_OPTIONS`, `NODE_ENV` and `NODE_PATH`; `RUBYOPT`,
+  `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and `BUNDLE_WITHOUT`, `BUNDLE_WITH`,
+  `BUNDLE_PATH`, `BUNDLE_GEMFILE`, plus Bundler's `.bundle/config`; and
+  `PHP_INI_SCAN_DIR`, `PHPRC`, `XDEBUG_MODE`, `XDEBUG_CONFIG`, plus every
+  effective ini setting, so a changed file in the scan directory counts.
+  With no lock at the tree root, JavaScript's installed set is read from
+  `node_modules` (each root and workspace package, npm, Yarn, pnpm and Bun
+  layouts) instead of `npm ls`, which exits 1 for a missing or
+  out-of-range dependency and made the record `envnone`; Ruby's also lists
+  the bundle (`bundle list`), which sees `vendor/bundle` and `BUNDLE_PATH`
+  where `gem list` does not. A tree with Bun or Deno files also keys on that
+  tool's version, and `deno.lock` is a lock. A new `TestEnv.installed_probe`
+  function reads an installed set one command cannot.
+- Java, Kotlin, C# and Swift environments (card 1422, from the real-tool
+  check): `probe:java` reads `$JAVA_HOME/bin/java -version` (Gradle and
+  Maven start that JDK, not PATH's) and the Gradle user home's
+  `gradle.properties` and `init.d`, and `GRADLE_OPTS`,
+  `ORG_GRADLE_PROJECT_*`, `MAVEN_OPTS` and `MAVEN_ARGS` are defaults. Gradle and
+  NuGet locks count only when every project has its own: the root's, or one
+  project's, no longer stands in for the rest. Maven, which has no lock, is
+  keyed on `mvn dependency:list` and `mvn --version` instead of always
+  running (a SNAPSHOT from outside the build stays not detected). C# adds
+  `dotnet --list-runtimes`, the roll-forward, host-environment and
+  globalization variables, and without locks the set `dotnet restore`
+  resolves (`dotnet list package --format json`). Swift without a committed
+  `Package.resolved` is keyed on the pins `swift package resolve` writes.
+
+- `[tests.env]` `env:NAME` takes a `*` pattern (card 1433):
+  `env:CARGO_PROFILE_*` hashes every set variable whose name matches,
+  with its value, for flag families that have no one name.
+
+- Rust and Go env defaults cover what the card 1422 env check saw change
+  test results with the digest unchanged (card 1433). Rust: the rustdoc
+  flags, the target, `RUSTC` and its wrappers, `RUSTC_BOOTSTRAP`,
+  `RUSTUP_TOOLCHAIN`, every `CARGO_TARGET_*_*`, `CARGO_PROFILE_*` and
+  `CARGO_UNSTABLE_*` variable, and cargo's config files outside the tree
+  (`probe:rust`), where a flag variable set but empty is told apart from
+  unset, since cargo then drops `build.rustflags`. A crate with no
+  committed `Cargo.lock` keys on `cargo metadata`, so it can skip instead
+  of always running. Go: the cgo flags, `CXX`, `GOARM`, `GO386`,
+  `GOFIPS140`, `GODEBUG` and `GOWORK`. Every run: `TZ`, `LC_ALL`, `LANG`.
+- Python's environment probe reads what the tests run with (card 1422):
+  `probe:python` runs in `python` on PATH (`python3` when there is none)
+  and in every in-tree venv (`.venv`, `venv`, `.tox/*`, `.nox/*`), and
+  hashes the version and flags, the closure of the dependencies the tree
+  declares (pyproject.toml, setup.cfg, requirements*.txt, Pipfile, plus
+  pytest and its plugins), every `.pth` file and `sitecustomize`, and the
+  files of editable installs and PYTHONPATH directories outside the tree.
+  An editable sibling package edited in place, a `.pth` hook, or a tox
+  venv's upgrade now runs the tests; installing a package the project
+  does not declare no longer does. `PYTHONHASHSEED`, `PYTHONOPTIMIZE`,
+  `PYTHONPATH` and `PYTEST_ADDOPTS` are in the defaults.
+
+### added
+
+- Rust import edges follow each crate's module tree the way rustc builds
+  it (card 1424): `mod x;` maps to `x.rs` or `x/mod.rs`, including
+  inline `mod` blocks and `#[path]`. `use` paths (`crate::`, `self::`,
+  `super::`, child modules, workspace crates, brace groups) walk that
+  tree, and `pub use` re-exports (including `pub(crate)` and
+  `pub extern crate`) reach the file that holds the name. On ripgrep at
+  `3e85c6c`, 77 of 105 `.rs` files have an import edge (was 37 of 105).
+  The rust digest also keys on `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`
+  and `CARGO_BUILD_RUSTFLAGS`; cargo features given only on a command
+  line stay undetected unless added with `env:NAME` or a matrix key.
+- Docker is a language: Dockerfiles (`Dockerfile`, `Dockerfile.*`,
+  `*.Dockerfile`, `Containerfile`) and Compose files (`compose.yaml`,
+  `docker-compose*.yml`) are picked by file name. Trees hold build stages,
+  base images, COPY/ADD, RUN, ARG/ENV and ENTRYPOINT/CMD, and Compose
+  services with build, image and depends_on. Forest edges follow COPY/ADD
+  sources in the build context and a Compose file to its Dockerfiles,
+  `env_file`, `include` and `extends`; `rco diff` reads both. `rco tests`
+  runs every test for a Docker file change when the CI config, the
+  top-level Makefile or a test file uses containers, else the tests that
+  read the file. `probe:docker` keys the environment on each base image by
+  digest when the run is in a container (`@sha256:` is pinned; a tag is
+  resolved by `crane`, `skopeo` or `docker buildx imagetools`; none: the
+  tests run). On docker/awesome-compose at `2fee7d3`, Docker only: 18.0%
+  (median of arms), per-commit median 0.0% (65 of 121 ties)
+  ([Docker replay](docs/baseline/lang-docker.md)).
+
 ## 0.1.9 - 2026-11-30
 
 The nine commands are `map`, `tree`, `forest`, `diff`, `tests`,

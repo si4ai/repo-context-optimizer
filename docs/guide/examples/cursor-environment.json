@@ -1,1 +1,1 @@
-{"install":"pip install repo-context-optimizer==0.1.9 && rco map --preload"}
+{"install":"pip install repo-context-optimizer==0.2.0 && rco map --preload"}

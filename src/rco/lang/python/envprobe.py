@@ -1,0 +1,267 @@
+"""The Python part of the test environment digest (rco.ci.env, card 1422).
+
+`probe:python` runs SCRIPT in each interpreter the tests may run in: the
+`python` on PATH (`python3` when there is no `python`, as on stock Debian
+and Ubuntu), and every virtual environment kept in the working tree top
+(`.venv`, `venv`, `.tox/*`, `.nox/*`), where uv, tox and nox run tests. The
+script prints, for that interpreter:
+
+- the implementation, version and flags (`-O`, `PYTHONOPTIMIZE` among them);
+- the installed distributions the project can import: the closure of the
+  project's declared requirements (pyproject.toml, setup.cfg,
+  requirements*.txt, Pipfile), the project itself, and every pytest plugin,
+  as name==version, so an unrelated `pip install` does not rerun the tests.
+  A project with none of those files, or a pyproject.toml this interpreter
+  cannot parse, lists every distribution;
+- every `.pth` file and `sitecustomize` / `usercustomize` module (code that
+  runs at startup), by content;
+- the files of each editable install and each PYTHONPATH directory outside
+  the working tree (the tree keys the ones inside it), by path, size and
+  modification time, so a sibling package edited in place does not skip.
+
+An interpreter that is missing or whose script fails makes the component
+not detected: the tests run.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable, Sequence
+
+Run = Callable[[Sequence[str]], "bytes | None"]
+
+# in-tree virtual environments, relative to the working tree top
+VENVS = (".venv", "venv", ".tox/*", ".nox/*")
+
+SCRIPT = r'''
+import hashlib, json, os, re, site, sys
+import importlib.metadata as md
+import importlib.util
+top = os.path.realpath(os.getcwd())
+out = [sys.implementation.name, sys.version, repr(tuple(sys.flags))]
+def norm(n):
+    return re.sub(r"[-_.]+", "-", n).lower()
+def req_name(s):
+    m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", s)
+    return norm(m.group(1)) if m else None
+def inside(p):
+    p = os.path.realpath(p)
+    return p == top or p.startswith(top + os.sep)
+dists = {}
+for d in md.distributions():
+    n = d.metadata["Name"]
+    if n and norm(n) not in dists:
+        dists[norm(n)] = d
+def editable_dir(d):
+    try:
+        info = json.loads(d.read_text("direct_url.json") or "null")
+    except ValueError:
+        return None
+    if not info or not info.get("dir_info", {}).get("editable"):
+        return None
+    url = info.get("url", "")
+    return url[7:] if url.startswith("file://") else None
+roots, declared = set(), False
+def toml(path):
+    try:
+        import tomllib
+    except ImportError:
+        return None
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+def add_reqs(items):
+    for s in items or ():
+        if isinstance(s, str):
+            n = req_name(s)
+            if n:
+                roots.add(n)
+pp = os.path.join(top, "pyproject.toml")
+if os.path.isfile(pp):
+    data = toml(pp)
+    if data is None:
+        declared = None
+    else:
+        proj = data.get("project", {})
+        if proj.get("name") or proj.get("dependencies") or proj.get("optional-dependencies"):
+            declared = True
+        if proj.get("name"):
+            roots.add(norm(proj["name"]))
+        add_reqs(proj.get("dependencies"))
+        for v in (proj.get("optional-dependencies") or {}).values():
+            add_reqs(v)
+        for v in (data.get("dependency-groups") or {}).values():
+            add_reqs(v)
+            declared = True
+        poetry = data.get("tool", {}).get("poetry", {})
+        groups = [poetry.get("dependencies"), poetry.get("dev-dependencies")]
+        groups += [g.get("dependencies") for g in (poetry.get("group") or {}).values()]
+        for g in groups:
+            if g:
+                declared = True
+                roots.update(norm(k) for k in g if k.lower() != "python")
+        if poetry.get("name"):
+            roots.add(norm(poetry["name"]))
+cfg = os.path.join(top, "setup.cfg")
+if declared is not None and os.path.isfile(cfg):
+    import configparser
+    cp = configparser.ConfigParser(interpolation=None)
+    try:
+        cp.read(cfg, encoding="utf-8")
+    except configparser.Error:
+        declared = None
+    else:
+        if cp.has_option("metadata", "name"):
+            roots.add(norm(cp.get("metadata", "name")))
+            declared = True
+        if cp.has_option("options", "install_requires"):
+            add_reqs(cp.get("options", "install_requires").splitlines())
+            declared = True
+        if cp.has_section("options.extras_require"):
+            for _, v in cp.items("options.extras_require"):
+                add_reqs(v.splitlines())
+def req_file(path, seen):
+    path = os.path.realpath(path)
+    if path in seen or not os.path.isfile(path):
+        return
+    seen.add(path)
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.split(" #")[0].strip()
+            if line.startswith(("-r", "--requirement")):
+                req_file(os.path.join(os.path.dirname(path), line.split(None, 1)[-1].split("=", 1)[-1].strip()), seen)
+            elif line and not line.startswith(("#", "-")):
+                add_reqs([line])
+if declared is not None:
+    seen = set()
+    for base in (top, os.path.join(top, "requirements")):
+        if os.path.isdir(base):
+            for name in sorted(os.listdir(base)):
+                if name.endswith(".txt") and (base != top or name.startswith("requirements")):
+                    declared = True
+                    req_file(os.path.join(base, name), seen)
+    pf = os.path.join(top, "Pipfile")
+    if os.path.isfile(pf):
+        data = toml(pf)
+        if data is None:
+            declared = None
+        else:
+            declared = True
+            for k in ("packages", "dev-packages"):
+                roots.update(norm(n) for n in (data.get(k) or {}))
+editables = {}
+for n, d in dists.items():
+    e = editable_dir(d)
+    if e:
+        editables[n] = e
+        if inside(e):
+            roots.add(n)
+for n, d in dists.items():
+    if any(ep.group == "pytest11" for ep in d.entry_points):
+        roots.add(n)
+if declared:
+    roots.add("pytest")
+    want, todo = set(), sorted(roots)
+    while todo:
+        n = todo.pop()
+        if n in want:
+            continue
+        want.add(n)
+        d = dists.get(n)
+        for r in (d.requires or []) if d else []:
+            m = req_name(r)
+            if m and m not in want:
+                todo.append(m)
+    names = sorted(want)
+    out.append("closure")
+else:
+    names = sorted(dists)
+    out.append("every distribution" if declared is False else "unreadable manifest: every distribution")
+for n in names:
+    d = dists.get(n)
+    out.append(n + "==" + (d.version if d else "MISSING"))
+def file_line(p):
+    # a path under the interpreter's prefix reads relative to it: two venvs
+    # with the same packages and hooks probe the same
+    shown = p
+    for name, pre in (("<prefix>", sys.prefix), ("<base>", sys.base_prefix)):
+        if p.startswith(pre + os.sep):
+            shown = name + p[len(pre):]
+            break
+    with open(p, "rb") as f:
+        return shown + " " + hashlib.sha256(f.read()).hexdigest()
+sites = []
+for s in list(site.getsitepackages() if hasattr(site, "getsitepackages") else []) + [site.getusersitepackages()]:
+    if s not in sites and os.path.isdir(s):
+        sites.append(s)
+extra_dirs = set()
+for s in sites:
+    for name in sorted(os.listdir(s)):
+        if name.endswith(".pth"):
+            p = os.path.join(s, name)
+            out.append(file_line(p))
+            with open(p, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith(("#", "import ", "import\t")):
+                        q = os.path.join(s, line)
+                        if os.path.isdir(q) and not inside(q) and not any(os.path.realpath(q) == os.path.realpath(x) for x in sites):
+                            extra_dirs.add(os.path.realpath(q))
+for mod in ("sitecustomize", "usercustomize"):
+    try:
+        spec = importlib.util.find_spec(mod)
+    except (ImportError, ValueError):
+        spec = None
+    if spec and spec.origin and os.path.isfile(spec.origin):
+        out.append(mod + " " + file_line(spec.origin))
+for n in names:
+    e = editables.get(n)
+    if e and os.path.isdir(e) and not inside(e):
+        extra_dirs.add(os.path.realpath(e))
+for p in os.environ.get("PYTHONPATH", "").split(os.pathsep):
+    if p and os.path.isdir(p) and not inside(p):
+        extra_dirs.add(os.path.realpath(p))
+SKIP = {".git", "__pycache__", ".tox", ".nox", ".venv", "venv", "node_modules", ".mypy_cache", ".pytest_cache"}
+for root in sorted(extra_dirs):
+    h = hashlib.sha256()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(x for x in dirnames if x not in SKIP)
+        for fn in sorted(filenames):
+            if fn.endswith((".pyc", ".pyo")):
+                continue
+            p = os.path.join(dirpath, fn)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            h.update(("%s %d %d\n" % (os.path.relpath(p, root), st.st_size, st.st_mtime_ns)).encode("utf-8", "surrogateescape"))
+    out.append("dir " + root + " " + h.hexdigest())
+sys.stdout.write("\n".join(out) + "\n")
+'''
+
+
+def interpreters(top: Path) -> list[str]:
+    """The in-tree virtual environment interpreters, as paths relative to top."""
+    found = []
+    for pattern in VENVS:
+        for venv in sorted(top.glob(pattern)):
+            for rel in ("bin/python", "Scripts/python.exe"):
+                if (venv / rel).is_file():
+                    found.append((venv / rel).relative_to(top).as_posix())
+                    break
+    return found
+
+
+def probe(top: Path, run: Run) -> bytes | None:
+    """The bytes the digest hashes for Python, or None when an interpreter fails."""
+    first = run(["python", "-c", SCRIPT])
+    label = "python"
+    if first is None:
+        first, label = run(["python3", "-c", SCRIPT]), "python3"
+    if first is None:
+        return None
+    parts = [b"PATH " + label.encode() + b"\n" + first]
+    for rel in interpreters(top):
+        out = run([str(top / rel), "-c", SCRIPT])
+        if out is None:
+            return None
+        parts.append(rel.encode() + b"\n" + out)
+    return b"\1".join(parts)

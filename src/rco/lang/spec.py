@@ -11,7 +11,9 @@ which interface:
 - modules: `root_manifests` (a package.json or Cargo.toml directory is a module);
 - forest: `entry_points` and `side_files` (files outside the code that rule
   reads);
-- affected: `is_test` and `build_files`;
+- affected: `is_test`, `build_files` and `ci_infra`;
+- lang_of: `names` (file name globs, Docker), then `exts`;
+- tests --record / --passed: `test_env` (what the environment digest reads, rco.ci.env);
 - prose (call graph): `decls` and `calls`;
 - refs: `member_sep`, `package_scope`, `paren_decl` and `nocase_exts`;
 - refs, prose and the replay meter: `dotted` languages resolve names by
@@ -145,6 +147,41 @@ class TestPatterns:
 
 
 @dataclass(frozen=True)
+class TestEnv:
+    """What a language's tests depend on beyond the git tree (rco.ci.env, card 1422).
+
+    runtime: probes for the toolchain and its implementation (`cmd:ARGV`, the
+    output is hashed). locks: lock file names; when one is in the tree, the
+    tree already keys the resolved dependencies. installed: probes for the
+    resolved set when no lock is in the tree; none means it is not detected
+    and a pass record never skips. probe: a function the `probe:LANG`
+    component calls with the working tree top and a command runner (argv ->
+    stdout and stderr, or None), for a language whose environment one command
+    line cannot read; it returns the bytes to hash, or None when not detected.
+    projects: for a language whose lock is per project (Gradle, NuGet), a
+    function from the tree's paths to its project directories ('' is the
+    root): the tree keys the resolved set only when each has one of `locks`
+    in it, and one project's lock (or the root's) does not stand in for
+    another's; an empty set falls back to a lock at the root.
+    installed_probe: a function for the resolved set when no lock keys it, in
+    place of `installed`, called with the working tree top, the command runner
+    and the tree's paths: a language whose tools exit nonzero for a state that
+    is still a state (npm ls on a missing or out-of-range dependency), whose
+    set one command does not list (Bundler's vendor/bundle), or whose build
+    tool resolves it (Maven, NuGet restore, SwiftPM).
+    """
+
+    __test__ = False
+
+    runtime: tuple[str, ...]
+    locks: tuple[str, ...] = ()
+    installed: tuple[str, ...] = ()
+    probe: Callable[..., bytes | None] | None = None
+    projects: Callable[[Sequence[str]], set[str]] | None = None
+    installed_probe: Callable[..., bytes | None] | None = None
+
+
+@dataclass(frozen=True)
 class Language:
     """Every algorithm rco runs for one language; today's are the only entries."""
 
@@ -160,6 +197,7 @@ class Language:
     root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
     is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
+    test_env: TestEnv | None = None  # None: its tests add nothing to the environment digest
     decls: tuple[str, ...] = ()  # declaration shapes for the call graph; {n} is the name
     calls: CallRule = default_calls
     fn_words: Mapping[str, str] = field(default_factory=dict)  # SRCMODULE lang attr -> word before a function
@@ -173,6 +211,10 @@ class Language:
     module_name: Callable[[str], str] | None = None  # path -> dotted module name
     module_index: Callable[[Sequence[str]], dict[str, str]] | None = None  # dotted name -> path
     package_of: Callable[[str], list[str]] | None = None  # the package a file's relative imports start in
+    names: tuple[str, ...] = ()  # file name globs, matched before exts (`Dockerfile`, `compose.yaml`)
+    # a regex: when the repo's CI config, top-level Makefile or a test file matches it, a change
+    # to one of this language's files selects every test (the tests may run in what it builds)
+    ci_infra: str = ""
 
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""
