@@ -65,6 +65,10 @@ C, C++ and COBOL move after 0.2.0.
   language's own probe function, for an environment one command line
   cannot read.
 
+- `[tests.env]` `env:NAME` takes a `*` pattern (card 1433):
+  `env:CARGO_PROFILE_*` hashes every set variable whose name matches,
+  with its value, for flag families that have no one name.
+
 ### added
 
 - Rust import edges follow each crate's module tree the way rustc builds

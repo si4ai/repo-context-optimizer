@@ -388,3 +388,27 @@ def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
     assert env.probe("os_version", Path("."), []) != first
     monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))
     assert "15.1" in env.os_version()
+
+
+def test_an_env_pattern_keys_every_matching_variable(tmp_path, monkeypatch):
+    """env:NAME with `*` (card 1433): CARGO_PROFILE_*, CARGO_TARGET_*_RUSTFLAGS,
+    ORG_GRADLE_PROJECT_* are families, not one name."""
+    for k in [k for k in __import__("os").environ if k.startswith("RCO_PAT_")]:
+        monkeypatch.delenv(k)
+    top = tmp_path
+    none = env.probe("env:RCO_PAT_*_FLAGS", top, [])
+    monkeypatch.setenv("RCO_PAT_A_FLAGS", "")  # empty counts as unset
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) == none
+    monkeypatch.setenv("RCO_PAT_A_FLAGS", "-x")
+    one = env.probe("env:RCO_PAT_*_FLAGS", top, [])
+    assert one != none
+    monkeypatch.setenv("RCO_PAT_A_OTHER", "-x")  # not matched
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) == one
+    monkeypatch.setenv("RCO_PAT_A_FLAGS", "-y")
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) not in (one, none)
+    monkeypatch.setenv("RCO_PAT_B_FLAGS", "-y")
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) not in (one, none)
+    # a pattern is not the plain variable of the same text
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) != env.probe("env:RCO_PAT_A_FLAGS", top, [])
+    assert env.check_component("env:CARGO_PROFILE_*") == ""
+    assert env.check_component("env:A-*") != ""
