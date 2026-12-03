@@ -1,0 +1,87 @@
+{
+ "lang": "sfc",
+ "setup": [
+  "npm install --no-audit --no-fund --silent 2>&1"
+ ],
+ "tests": {
+  "tests/vue.test.ts": "npx vitest run tests/vue.test.ts 2>&1",
+  "tests/svelte.test.ts": "npx vitest run tests/svelte.test.ts 2>&1",
+  "tests/astro.test.ts": "npx vitest run tests/astro.test.ts 2>&1",
+  "tests/math.test.ts": "npx vitest run tests/math.test.ts 2>&1"
+ },
+ "mutations": [
+  {
+   "file": "src/math.ts",
+   "old": "a + b",
+   "new": "a + b + 1",
+   "failed": [
+    "tests/math.test.ts",
+    "tests/vue.test.ts"
+   ]
+  },
+  {
+   "file": "src/Counter.vue",
+   "old": "<b>{{ total }}</b>",
+   "new": "<i>{{ total }}</i>",
+   "failed": [
+    "tests/vue.test.ts"
+   ]
+  },
+  {
+   "file": "src/Panel.vue",
+   "old": "{{ title }}:",
+   "new": "{{ title }} -",
+   "failed": [
+    "tests/vue.test.ts"
+   ]
+  },
+  {
+   "file": "src/label.ts",
+   "old": "\"n=\"",
+   "new": "\"n:\"",
+   "failed": [
+    "tests/svelte.test.ts"
+   ]
+  },
+  {
+   "file": "src/Badge.svelte",
+   "old": "<span>",
+   "new": "<em>",
+   "failed": [
+    "tests/svelte.test.ts"
+   ]
+  },
+  {
+   "file": "src/Card.svelte",
+   "old": "{title} <Badge",
+   "new": "{title}: <Badge",
+   "failed": [
+    "tests/svelte.test.ts"
+   ]
+  },
+  {
+   "file": "src/greet.ts",
+   "old": "\"Hello \"",
+   "new": "\"Hi \"",
+   "failed": [
+    "tests/astro.test.ts"
+   ]
+  },
+  {
+   "file": "src/Hello.astro",
+   "old": "<p>",
+   "new": "<div>",
+   "failed": [
+    "tests/astro.test.ts"
+   ]
+  },
+  {
+   "file": "src/Page.astro",
+   "old": "name=\"world\"",
+   "new": "name=\"you\"",
+   "failed": [
+    "tests/astro.test.ts"
+   ]
+  }
+ ]
+}

@@ -75,6 +75,10 @@ from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
 from rco.lang.rust.env import cargo_config
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
+from rco.lang.sfc.blocks import SFC_EXT
+from rco.lang.sfc.edges import _sfc as sfc_edges
+from rco.lang.sfc.edges import index as sfc_index
+from rco.lang.sfc.extract import SfcExtractor
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
@@ -129,6 +133,11 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
+
+# JS/TS declaration shapes for the call graph; Vue, Svelte and Astro components share them
+JS_DECLS = (r"function\s*\*?\s*{n}\s*[(<]",
+            r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
+            r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]")
 
 # the compilers on PATH and the variables a build reads for its flags, include and
 # library search paths; a conan or vcpkg lock in the tree keys the libraries, else the
@@ -209,9 +218,7 @@ _SPECS: tuple[Language, ...] = (
         manifests=("package.json",), root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
         build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
-        decls=(r"function\s*\*?\s*{n}\s*[(<]",
-               r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
-               r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]"),
+        decls=JS_DECLS,
         fn_words={"js": "function ", "ts": "function "},
     ),
     Language(
@@ -281,6 +288,14 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
         nocase_exts=(".ps1", ".psm1"),
+    ),
+    Language(
+        # Vue, Svelte and Astro components: the JS/TS rules on their script part (rco.lang.sfc).
+        # Never a test file; their tests run under the JS/TS row's environment.
+        name="sfc", exts=SFC_EXT, extractor=SfcExtractor(), index=sfc_index, edges=sfc_edges,
+        build_files=("svelte.config.*", "astro.config.*", "vue.config.*"),
+        decls=JS_DECLS,
+        fn_words={"vue": "function ", "svelte": "function ", "astro": "function "},
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
