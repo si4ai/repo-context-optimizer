@@ -92,6 +92,84 @@ def test_an_os_or_arch_change_does_not_skip(tmp_path, monkeypatch):
     assert pick(repo, s["b0"], s["h2"], [rec])[2] == "full"
 
 
+def host(monkeypatch, files: dict[str, str], image: str | None = None) -> None:
+    """Fake the host files the container check reads, and RCO_CONTAINER_IMAGE."""
+    monkeypatch.setattr(env, "_read", lambda path: files.get(path))
+    monkeypatch.delenv("container", raising=False)
+    if image is None:
+        monkeypatch.delenv(env.IMAGE_VAR, raising=False)
+    else:
+        monkeypatch.setenv(env.IMAGE_VAR, image)
+
+
+DIGEST_A = "sha256:" + "a" * 64
+DIGEST_B = "sha256:" + "b" * 64
+DOCKER = {"/.dockerenv": ""}
+
+
+def test_a_base_image_bump_on_the_same_tree_does_not_skip(tmp_path, monkeypatch):
+    repo, s = setup(tmp_path)
+    runtime(monkeypatch, {"python": PY313})
+    host(monkeypatch, DOCKER, "python@" + DIGEST_A)
+    rec = passed.record(repo, s["h2"]).name()
+    assert pick(repo, s["b0"], s["h2"], [rec])[2] == "skip"
+    host(monkeypatch, DOCKER, "python@" + DIGEST_B)  # same tag, rebuilt base image
+    assert pick(repo, s["b0"], s["h2"], [rec])[2] == "full"
+    host(monkeypatch, {})  # the same tree on the runner itself
+    assert env.container() == env.NONE
+    assert pick(repo, s["b0"], s["h2"], [rec])[2] == "full"
+
+
+def test_not_in_a_container_is_a_value_and_keeps_the_run_detected(tmp_path, monkeypatch):
+    repo, s = setup(tmp_path)
+    runtime(monkeypatch, {"python": PY313})
+    # a host that runs containers lists their mounts, but not on /etc/hostname
+    host(monkeypatch, {"/proc/1/cgroup": "0::/init.scope\n",
+                       "/proc/self/mountinfo": "40 1 0:40 / /var/lib/docker/overlay2/x/merged rw - overlay\n"
+                       "41 1 0:41 / /var/lib/docker/containers/abc/mounts/shm rw - tmpfs\n"})
+    assert not env.in_container() and env.container() == env.NONE
+    rec = passed.record(repo, s["h2"])
+    assert rec.env != env.NONE
+    assert pick(repo, s["b0"], s["h2"], [rec.name()])[2] == "skip"
+
+
+@pytest.mark.parametrize("files", [
+    {"/.dockerenv": ""},
+    {"/run/.containerenv": ""},
+    {"/proc/1/cgroup": "12:memory:/docker/0123abcd\n"},
+    {"/proc/1/cgroup": "0::/kubepods.slice/kubepods-pod1.slice/cri-containerd-1.scope\n"},
+    {"/proc/self/mountinfo": "500 400 8:1 /var/lib/docker/containers/0123/hostname /etc/hostname rw - ext4\n"},
+], ids=["dockerenv", "containerenv", "cgroup-v1-docker", "cgroup-kubepods", "mountinfo-hostname"])
+def test_in_a_container_without_an_image_identity_runs_every_test(tmp_path, monkeypatch, files):
+    repo, s = setup(tmp_path)
+    runtime(monkeypatch, {"python": PY313})
+    host(monkeypatch, {})
+    green = passed.record(repo, s["h2"]).name()
+    host(monkeypatch, files)
+    assert env.in_container() and env.container() is None
+    rec = passed.record(repo, s["h2"])
+    assert rec.env == env.NONE and "container" in env.detect(repo, s["h2"]).undetected
+    assert pick(repo, s["b0"], s["h2"], [green, rec.name()])[2:] == ("full", None)
+
+
+def test_a_tag_alone_is_not_an_image_identity(monkeypatch):
+    host(monkeypatch, {}, "python:3.12")
+    assert env.container() is None  # not detected even outside a container: the variable says one
+    host(monkeypatch, DOCKER, "python:3.12@" + DIGEST_A)
+    assert env.container() == "image=python:3.12@" + DIGEST_A
+    host(monkeypatch, DOCKER, "  ")  # empty: as if unset
+    assert env.container() is None
+
+
+def test_podman_containerenv_names_the_image(monkeypatch):
+    podman = '\n'.join(['engine="podman-5.2.0"', 'name="ci"', 'id="' + "c" * 64 + '"',
+                         'image="docker.io/library/python:3.12"', 'imageid="' + "d" * 64 + '"', 'rootless=1'])
+    host(monkeypatch, {"/run/.containerenv": podman})
+    assert env.container() == "imageid=" + "d" * 64
+    host(monkeypatch, {"/run/.containerenv": podman.replace("d" * 64, "e" * 64)})
+    assert env.container() == "imageid=" + "e" * 64
+
+
 def test_an_installed_set_change_on_the_same_tree_does_not_skip(tmp_path, monkeypatch):
     # unlocked Python: the probe lists every installed distribution
     repo, s = setup(tmp_path)
@@ -164,7 +242,7 @@ def test_record_json_shows_the_digest_and_each_component(tmp_path, monkeypatch, 
     assert data["schema"] == "rco.tests.record/2"
     assert data["record"].endswith("-env" + data["env"]["digest"])
     names = [c["name"] for c in data["env"]["components"]]
-    assert names[:4] == list(env.COMMON) and data["env"]["undetected"] == []
+    assert names[:len(env.COMMON)] == list(env.COMMON) and data["env"]["undetected"] == []
 
 
 def test_rco_toml_adds_or_replaces_components(tmp_path, monkeypatch):
@@ -195,6 +273,11 @@ def test_the_generated_workflow_runs_a_matrix_with_one_record_per_leg():
     setup_py = next(st for st in job["steps"] if "setup-python" in st.get("uses", ""))
     assert setup_py["with"]["python-version"] == "${{ matrix.python-version }}"
     assert "env:RCO_TESTS_LEG" in env.COMMON  # the leg feeds every default digest
+    assert "container" in env.COMMON
+    text = tests_workflow_text("main")
+    # a container job pins its image by digest in both places, commented until used
+    assert "    # container: IMAGE@sha256:DIGEST\n" in text
+    assert f"      # {env.IMAGE_VAR}: IMAGE@sha256:DIGEST\n" in text
 
 
 def inventory_rows() -> dict[str, str]:

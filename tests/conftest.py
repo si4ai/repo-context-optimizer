@@ -12,6 +12,14 @@ def _isolate_facts_db(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("RCO_WORKERS", "1")
 
 
+@pytest.fixture(autouse=True)
+def _fixed_container_image(monkeypatch):
+    """The pass record's container component reads the host (rco.ci.env): pin it,
+    so a suite run inside a container keys like one on a plain runner. Tests of
+    the container check fake the host and clear this."""
+    monkeypatch.setenv("RCO_CONTAINER_IMAGE", "rco-tests@sha256:" + "0" * 64)
+
+
 @pytest.fixture(scope="session")
 def outer_github_step_summary(tmp_path_factory: pytest.TempPathFactory):
     """A stand-in for the CI summary, set on the env before test fixtures."""

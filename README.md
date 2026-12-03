@@ -23,7 +23,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 | PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
 | Rust (partial) | Trees, Forest edges (77 of 105 files on ripgrep `3e85c6c`, card 1424 run); diff, test selection | ripgrep 10.8% at `8730f35` | `rustc -vV`, `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`; lock: `Cargo.lock`, else not detected (runs) |
 
-Sources: [support matrix](docs/support-matrix.md). Every run also keys on os, arch, libc and the CI matrix leg; [test environments](docs/guide/test-environments.md) has the full table, and a probe that fails means the tests run.
+Sources: [support matrix](docs/support-matrix.md). Every run also keys on os, arch, libc, the container image (`none` outside one; inside one rco needs `RCO_CONTAINER_IMAGE` or podman's image id, else every test runs) and the CI matrix leg; [test environments](docs/guide/test-environments.md) has the full table, and a probe that fails means the tests run.
 
 Two things set rco apart from grep, ctags and other search tools:
 
