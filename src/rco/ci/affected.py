@@ -71,6 +71,7 @@ from rco.core.output import Exit, counted
 from rco.registry import LANGUAGES, lang_of, pick
 
 if TYPE_CHECKING:  # rco.ci.passed is imported only when --passed is given
+    from rco.ci.env import Env
     from rco.ci.passed import Passed
 
 SCHEMA_TESTS = "rco.tests/1"
@@ -296,17 +297,19 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
-             ignore: Sequence[str] = (), passed: Sequence[str] | None = None) -> Affected:
+             ignore: Sequence[str] = (), passed: Sequence[str] | None = None,
+             env: "Env | None" = None) -> Affected:
     """Tests for BASE..HEAD. With passed (records of trees already tested green,
     rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
-    none when HEAD's tree passed, BASE when no record is usable."""
+    none when HEAD's tree passed, BASE when no record is usable. Only records
+    from env (default: this run's, rco.ci.env.detect) count."""
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)
     green = None
     if passed is not None:
         from rco.ci.passed import choose
-        green = choose(repo, head_sha, passed)
+        green = choose(repo, head_sha, passed, env)
         if green.tree:
             base_sha = green.tree
     be, he = gitread.ls_tree(repo, base_sha), gitread.ls_tree(repo, head_sha)

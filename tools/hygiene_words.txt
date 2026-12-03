@@ -167,6 +167,7 @@ enterprise
 entity
 entrypoint
 entry
+environment
 err
 error
 errors
@@ -1135,3 +1136,12 @@ already
 passed
 upcoming
 union
+runtime
+temurin
+bun
+deno
+env
+component
+fake
+darwin
+world

@@ -13,8 +13,10 @@ Writes, only where nothing is there yet:
 - `--ci-tests`: `.github/workflows/rco-tests.yml`, a pytest job for pull
   requests, the merge queue and pushes to the default branch. It runs only
   the tests `rco tests` selects, and never reruns tests on a tree that
-  already passed (`rco tests --passed`, rco.ci.passed): after the tests
-  pass it saves `rco tests --record` as an artifact name, and each run
+  already passed in the same environment (`rco tests --passed`,
+  rco.ci.passed, rco.ci.env): a matrix of os and Python version, one
+  record per leg. After the tests pass each leg saves
+  `rco tests --record` as an artifact name, and each run
   reads the records of earlier green runs on its own sha, its first
   parent, the PR head (from the queue ref) and the PRs that a pushed
   commit came from. It works the same for squash, rebase and merge
@@ -38,6 +40,7 @@ version.
 """
 from __future__ import annotations
 
+import json
 import os
 import stat
 import subprocess
@@ -89,6 +92,9 @@ CONFIG_TEXT = """\
 
 # [tests]
 # ignore = ["docs/**"]          # changed paths no test reads
+# [tests.env]                   # a pass record skips only in the same environment
+# add = ["env:MY_FLAG"]         # components added to the defaults (cmd:, env:, file:)
+# components = [...]            # or the whole list, replacing the defaults
 
 # Modules (read from git at each commit). The first matching rule wins;
 # manifests (package.json, Cargo.toml) and directories cover the rest.
@@ -223,11 +229,15 @@ jobs:
 def tests_workflow_text(default_branch: str) -> str:
     """The CI test job `rco init --ci-tests` writes (docs/guide/adopting-rco.md)."""
     return rf"""# Written by rco init --ci-tests (rco {__version__}). Runs only the tests
-# `rco tests` selects, and never reruns tests on a tree that already passed:
-# same tree => no tests; changed since a green tree => only the tests for
-# that diff; no green record found => the usual selection. Keyed on the git
-# tree, so squash, rebase and merge commits, a merge queue, and the push
-# after a merge all work. Replace the pytest line for another runner.
+# `rco tests` selects, and never reruns tests on a tree that already passed
+# in the same environment: same tree => no tests; changed since a green
+# tree => only the tests for that diff; no green record found => the usual
+# selection. Keyed on the git tree plus an environment digest (runtime,
+# os/arch/libc, resolved dependencies, the matrix leg; rco.toml
+# [tests.env]), so squash, rebase and merge commits, a merge queue, and the
+# push after a merge all work, and a pass on one matrix leg never skips
+# another. Add versions to the matrix to test on more than one. Replace the
+# pytest line for another runner.
 name: rco-tests
 
 "on":
@@ -244,8 +254,19 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{{{ matrix.os }}}}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.12"]
+    env:
+      # one record per leg: every matrix key is part of the environment digest
+      RCO_TESTS_LEG: ${{{{ toJSON(matrix) }}}}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: {_CHECKOUT}
         with:
@@ -253,7 +274,7 @@ jobs:
           persist-credentials: false
       - uses: {_PYTHON}
         with:
-          python-version: "3.12"
+          python-version: ${{{{ matrix.python-version }}}}
       - name: Install rco, pytest and the project
         run: |
           pip install "repo-context-optimizer=={__version__}" pytest
@@ -367,6 +388,24 @@ class InitReport:
 
     def exit_code(self) -> Exit:
         return Exit.OK
+
+
+def config_text(paths: list[str] | tuple[str, ...]) -> str:
+    """CONFIG_TEXT plus the [tests.env] defaults for the languages tested in paths
+    (rco.ci.env), commented out like every other setting."""
+    from rco.ci.env import default_components
+    lines = "".join(f"#   {json.dumps(c)},\n" for c in default_components(paths))
+    return CONFIG_TEXT.replace(
+        "# components = [...]            # or the whole list, replacing the defaults\n",
+        "# components = [               # or the whole list, replacing the defaults, which here are:\n"
+        + lines + "# ]\n")
+
+
+def _head_paths(top: Path) -> list[str]:
+    try:
+        return [e.path for e in gitread.ls_tree(top, gitread.resolve(top, "HEAD"))]
+    except UsageError:
+        return []  # no commit yet
 
 
 def _write_new(top: Path, rel: str, text: str, mode: int | None = None) -> Step:
@@ -516,7 +555,7 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
     top = worktree_top(repo)
     steps: list[Step] = []
     if config:
-        steps.append(_write_new(top, CONFIG, CONFIG_TEXT))
+        steps.append(_write_new(top, CONFIG, config_text(_head_paths(top))))
     if ci:
         try:
             branch = gitread.default_branch(top).removeprefix("origin/")
