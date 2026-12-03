@@ -412,4 +412,3 @@ def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
     assert env.probe("os_version", Path("."), []) != first
     monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))
     assert "15.1" in env.os_version()
-
