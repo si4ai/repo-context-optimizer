@@ -40,7 +40,7 @@ TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
-    "swift": "Tests/FooTests.swift",
+    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c",
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
@@ -50,7 +50,8 @@ SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
-                  "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
+                  "go": b"go version go1.22 gccgo (GCC) 14.1.0",
+                  "c": b"Ubuntu clang version 18.1.3 (1ubuntu1)"}
 SHIPPED = sorted({lang.name for lang in LANGUAGES}
                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
 # a manifest whose resolved set a `resolved` function reads with no lock in the

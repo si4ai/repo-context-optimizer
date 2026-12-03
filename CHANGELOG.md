@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.1 (unreleased)
+
+### added
+
+- C and C++ (card 1368): header declarations in the Tree, `#include`
+  edges in the Forest (include directories from CMake, Makefile `-I` and
+  meson), a header's same-stem source and the files one CMake command
+  builds, and `rco tests` selection for `*-test.cc`, `test_*.c` and the
+  like. On fmt's newest 120 commits it has 0 misses against a link-level
+  truth, where release/0.2.1 skipped every test on 28 of them. A repo whose
+  CI runs a script test suite (`runtest`, `tclsh`, `bats`, `pytest`,
+  `prove`) runs every test on a C change.
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
