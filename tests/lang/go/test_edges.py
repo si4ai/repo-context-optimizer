@@ -25,3 +25,15 @@ def test_go_edges():
              "svc/a.go": "package svc\n", "svc/a_test.go": "package svc\n",
              "util/u.go": "package util\n", "dead/d.go": "package dead\n"}
     assert _edges(files, "cmd/app/main.go") == ("svc/a.go", "util/u.go")
+
+
+def test_go_edge_targets_the_first_non_test_file_of_the_package_dir():
+    # card 1437 indexes package dirs once per repo; the target stays the first
+    # non-test .go file in path order, never a test file or a subdirectory's file
+    files = {"go.mod": "module example.com/app\n",
+             "main.go": "package main\nimport \"example.com/app/svc\"\n",
+             "svc/b.go": "package svc\n", "svc/a_test.go": "package svc\n",
+             "svc/a.go": "package svc\n", "svc/0/z.go": "package z\n", "svc/z.go": "package svc\n"}
+    assert _edges(files, "main.go") == ("svc/a.go",)
+    del files["svc/a.go"]
+    assert _edges(files, "main.go") == ("svc/b.go",)

@@ -158,11 +158,11 @@ def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: f
         try:
             top = worktree_top(Path(repo))
         except UsageError:
-            if fields:
+            if fields and "map_tokens" in fields:
                 note(_map_note(fields))
             return  # not a git repository: nothing to log against
         if not (top / ".rco").is_dir():
-            if fields:
+            if fields and "map_tokens" in fields:
                 note(_map_note(fields))
             return  # read-only promise: never create .rco/
         if start_wall is None:
