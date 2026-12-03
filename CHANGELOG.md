@@ -2,6 +2,25 @@
 
 ## 0.2.1
 
+### added
+
+- C and C++ (card 1368): header declarations in the Tree, `#include`
+  edges in the Forest (include directories from CMake, Makefile `-I` and
+  meson), a header's same-stem source and the files one CMake command
+  builds, and `rco tests` selection for `*-test.cc`, `test_*.c` and the
+  like. On fmt's newest 120 commits it has 0 misses against a link-level
+  truth, where release/0.2.1 before it skipped every test on 28 of them. A
+  repo whose CI runs a script test suite (`runtest`, `tclsh`, `bats`,
+  `pytest`, `prove`) runs every test on a C change.
+- `rco merge-check --planned FILE` (card 1229): a claim-time hint that
+  compares a card's planned file list with other claimed cards' lists
+  (`--others`) and with open branches' changed files, naming the same
+  files, the same source modules, and modules that depend on each other in
+  the Forest. Deterministic, no LLM, exit 0 whatever it finds, never a merge
+  order. The events line records `planned`, `compared`, `flags` and
+  `flagged`, and `docs/design/merge-planning.md` says how the weekly count
+  of claim-time flags is read.
+
 ### fixed
 
 - `rco tests` on Go: a change selects the tests of its own package, which
@@ -32,6 +51,12 @@
   failed poll instead of failing the gate (card 1435). It failed twice on
   #202 on a dropped connection; a real API error such as a 401 or 404 still
   fails at once.
+- A prose write for a module's superseded TreeHash no longer becomes its
+  newest prose (card 1354). Two `rco map --preload` runs at once could
+  leave a module reading stale with nothing queued to repair it, which made
+  `test_concurrent_updates` fail about 3 times in 100 under load (4 of 128
+  runs); the store now writes drained prose only while the pointer still
+  shows that TreeHash, in the write's own transaction (0 of 192 runs after).
 - The workflow `rco init --ci-tests` writes runs nothing only when `rco tests`
   says select none (card 1419). A selection with no test node runs its test
   files, and one with neither runs every test; before, an empty node list ran
@@ -43,6 +68,12 @@
 
 ### changed
 
+- `rco map` with worker processes no longer scans each file a second time
+  for its import edges: the workers hand their scans back (card 1437), and
+  Go edges find a package's file from one index instead of walking every
+  path per import. Output is unchanged. Cold maps (median of 5 to 9 runs):
+  GitHub cli 5.4 s to 2.1 s, vite 2.9 s to 2.1 s, ripgrep 1.7 s to 1.3 s,
+  the-mill 3.7 s to 3.2 s; warm maps are unchanged.
 - `rco tests` selection for a changed test class body (a class attribute,
   a class-level mark) is that class's node, `path::Class`, and a changed
   module-level `pytestmark` runs its file whole with that reason (card
@@ -82,6 +113,11 @@ C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
+- The environment test matrix no longer drops a component's test when the
+  component is dropped from the registry: the default components are pinned by
+  name, and `php -m`, `dotnet --list-runtimes`, `go list -m all` and the other
+  runtime and installed-set commands each have a test that fails without them
+  (Validator's fold finding on card 1422).
 - `rco tests` reads, parses and scans each file once per run when base and
   head share it, instead of once per side (card 1431). Output is unchanged;
   warm runs on the-mill went from 9.7 s to 7.0 s, and cold runs on ripgrep
