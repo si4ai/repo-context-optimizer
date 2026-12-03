@@ -605,6 +605,7 @@ dockerfile
 dockerfiles
 instr
 jenkinsfile
+lead
 verb
 verbs
 verify
