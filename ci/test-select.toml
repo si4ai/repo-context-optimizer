@@ -20,6 +20,8 @@
 
 # tests/test_check_hygiene.py and tests/test_check_role_trailer.py
 # are included by tests/**/*.py below.
+# pytest_windows is the windows-latest run of the same selected suite
+# (card 1225). It is advisory until it is green and stable.
 [[rule]]
 paths = [
   "src/**/*.py",
@@ -31,7 +33,7 @@ paths = [
   ".gitattributes",
   "verify/spin/run.sh",
 ]
-jobs = ["pytest"]
+jobs = ["pytest", "pytest_windows"]
 
 [[rule]]
 paths = [
@@ -47,7 +49,7 @@ paths = [
   ".github/workflows/validator.yml",
   ".github/workflows/release.yml",
 ]
-jobs = ["pytest"]
+jobs = ["pytest", "pytest_windows"]
 
 # The wheel and sdist check the packaged tree, not the test suite.
 [[rule]]

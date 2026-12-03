@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from ci.ci_gate import EXPECTED, SELF_WORKFLOW, evaluate, latest_runs, pending, wait_and_evaluate
+from ci.ci_gate import ADVISORY_JOBS, EXPECTED, SELF_WORKFLOW, evaluate, latest_runs, pending, wait_and_evaluate
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
@@ -124,3 +124,52 @@ def test_a_run_superseded_by_a_newer_run_of_the_same_workflow_is_ignored():
     ci = {"id": 8, "name": "CI", "event": "pull_request", "created_at": "2026-11-30T16:20:00Z"}
     push = {"id": 5, "name": "CI", "event": "push", "created_at": "2026-11-30T16:19:00Z"}
     assert latest_runs([old, ci, new, push]) == [ci, new, push]
+
+
+def test_advisory_windows_job_does_not_fail_the_gate():
+    """Card 1225: pytest_windows stays off the required set until it is
+    green and stable. A red or cancelled run must not fail ci_gate.
+    """
+    assert "pytest_windows" in ADVISORY_JOBS
+    ok, bad, results = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "failure"},
+            {"name": "package", "conclusion": "skipped"},
+        ]
+    )
+    assert ok and bad == []
+    assert results["pytest_windows"] == "failure"
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "cancelled"},
+        ]
+    )
+    assert ok and bad == []
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "failure"},
+            {"name": "pytest_windows", "conclusion": "success"},
+        ]
+    )
+    assert not ok and "pytest=failure" in bad
+
+
+def test_pending_does_not_wait_for_the_advisory_windows_job():
+    """A long or hung windows run must not stall ci_gate (its wait
+    timeout would otherwise fail the required gate).
+    """
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED]
+    jobs = [
+        {"name": "pytest", "status": "completed", "conclusion": "success"},
+        {"name": "pytest_windows", "status": "in_progress", "conclusion": ""},
+    ]
+    assert pending("pull_request", runs, jobs) == []
+    jobs = [
+        {"name": "pytest", "status": "in_progress", "conclusion": ""},
+        {"name": "pytest_windows", "status": "in_progress", "conclusion": ""},
+    ]
+    reasons = pending("pull_request", runs, jobs)
+    assert "job pytest=in_progress" in reasons
+    assert all("pytest_windows" not in r for r in reasons)
