@@ -84,7 +84,7 @@ add = ["cmd:gcc --version", "env:MY_FLAG"]   # added to the defaults
 # components = ["os", "arch", ...]           # or the whole list, replacing them
 ```
 
-A component is `os`, `arch`, `libc`, `os_version`, `container`, `cmd:ARGV`, `env:NAME` (unset is its own value; empty counts as unset), `file:PATH` (under the working tree top; missing is not detected), `lock:LANG` or `probe:LANG` (a language's own probe function). Anything else is a usage error (exit 2).
+A component is `os`, `arch`, `libc`, `os_version`, `container`, `cmd:ARGV`, `env:NAME` (unset is its own value; empty counts as unset; a NAME with `*` is a pattern such as `env:CARGO_PROFILE_*` or `env:ORG_GRADLE_PROJECT_*`, and every set variable it matches is hashed with its value), `file:PATH` (under the working tree top; missing is not detected), `lock:LANG` or `probe:LANG` (a language's own probe function). Anything else is a usage error (exit 2).
 
 ## Matrix
 

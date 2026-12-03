@@ -378,6 +378,30 @@ def test_an_empty_variable_counts_as_unset(tmp_path, monkeypatch):
     assert env.probe("env:RCO_EMPTY_FLAG", tmp_path, []) != unset
 
 
+def test_an_env_pattern_keys_every_matching_variable(tmp_path, monkeypatch):
+    """env:NAME with `*` (card 1433): CARGO_PROFILE_*, CARGO_TARGET_*_RUSTFLAGS,
+    ORG_GRADLE_PROJECT_* are families, not one name."""
+    for k in [k for k in __import__("os").environ if k.startswith("RCO_PAT_")]:
+        monkeypatch.delenv(k)
+    top = tmp_path
+    none = env.probe("env:RCO_PAT_*_FLAGS", top, [])
+    monkeypatch.setenv("RCO_PAT_A_FLAGS", "")  # empty counts as unset
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) == none
+    monkeypatch.setenv("RCO_PAT_A_FLAGS", "-x")
+    one = env.probe("env:RCO_PAT_*_FLAGS", top, [])
+    assert one != none
+    monkeypatch.setenv("RCO_PAT_A_OTHER", "-x")  # not matched
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) == one
+    monkeypatch.setenv("RCO_PAT_A_FLAGS", "-y")
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) not in (one, none)
+    monkeypatch.setenv("RCO_PAT_B_FLAGS", "-y")
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) not in (one, none)
+    # a pattern is not the plain variable of the same text
+    assert env.probe("env:RCO_PAT_*_FLAGS", top, []) != env.probe("env:RCO_PAT_A_FLAGS", top, [])
+    assert env.check_component("env:CARGO_PROFILE_*") == ""
+    assert env.check_component("env:A-*") != ""
+
+
 def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
     files = {"/etc/os-release": 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n'}
     monkeypatch.setattr(env, "_read", files.get)
