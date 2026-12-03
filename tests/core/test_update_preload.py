@@ -171,3 +171,33 @@ def test_map_after_preload_reads_module_edges_from_the_store(hist, capsys, monke
     assert code == Exit.OK and after["built"]["source"] == "store"
     strip = lambda f: [{k: v for k, v in e.items() if k != "prose"} for e in f]  # noqa: E731
     assert strip(after["forest"]) == strip(built["forest"])
+
+
+def test_map_after_preload_reads_unchanged_files_from_the_store(hist, capsys, monkeypatch, tmp_path):
+    # Card 1413: after --preload, a map of that sha reads every file's nodes from
+    # the store and extracts none, even with an empty per-user facts cache; a map
+    # of the next commit takes the unchanged modules' Trees from the store and
+    # extracts only the file that commit changed
+    repo, shas = hist
+    r = str(repo)
+    from rco.core import build
+    built = json.loads(_cli(capsys, "map", "--repo", r, shas[1])[1])
+    assert _cli(capsys, "map", "--repo", r, "--preload", shas[1])[0] == Exit.OK
+    extracted: list[str] = []
+    real = build._compute_file_nodes
+
+    def counted(src, link):
+        extracted.append(src.path)
+        return real(src, link)
+    monkeypatch.setattr(build, "_compute_file_nodes", counted)
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "empty-facts.db"))
+    code, out = _cli(capsys, "map", "--repo", r, shas[1])
+    after = json.loads(out)
+    assert code == Exit.OK and after["built"]["source"] == "store"
+    assert extracted == []
+    strip = lambda f: [{k: v for k, v in e.items() if k != "prose"} for e in f]  # noqa: E731
+    assert strip(after["forest"]) == strip(built["forest"])
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "empty-facts-2.db"))
+    code, out = _cli(capsys, "map", "--repo", r, shas[2])  # C changes util/helpers.py only
+    assert code in (Exit.OK, Exit.FINDINGS) and json.loads(out)["built"]["behind"] == 2
+    assert extracted == ["util/helpers.py"]

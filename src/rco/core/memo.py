@@ -56,3 +56,10 @@ def store(table: str, key: object, value: object) -> None:
     if _tables is None:
         return
     _tables.setdefault(table, {})[key] = value
+
+
+def entries(table: str) -> tuple[tuple[object, object], ...]:
+    """Every (key, value) kept in table so far; () with no scope active."""
+    if _tables is None:
+        return ()
+    return tuple(_tables.get(table, {}).items())
