@@ -24,6 +24,7 @@ classifiers = [
 
 [project.optional-dependencies]
 tokens = ["tiktoken"]
+test = ["pyyaml==6.0.3"]
 
 [project.urls]
 Homepage = "https://github.com/si4ai/repo-context-optimizer"
