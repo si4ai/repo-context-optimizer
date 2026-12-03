@@ -1,3 +1,3 @@
 """repo-context-optimizer: deterministic contract Trees for coding agents."""
 
-__version__ = "0.1.9"
+__version__ = "0.2.0"

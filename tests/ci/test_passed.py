@@ -174,7 +174,7 @@ def test_record_and_passed_on_the_command_line(tmp_path, capsys):
     assert cli.main(["tests", m, "--record", "--format", "markdown", "--repo", str(repo)]) == 0
     rec = capsys.readouterr().out.strip()
     assert rec == "-".join(("rco-passed-" + git(repo, "rev-parse", m + "^{tree}"),
-                            s["b0"], s["h2"]))
+                            s["b0"], s["h2"], "env" + passed.detect(repo, m).tag))
     queue = merge(repo, s["b0"], s["h2"])
     assert cli.main(["tests", s["b0"], queue, "--passed", rec, "--repo", str(repo)]) == 0
     out = json.loads(capsys.readouterr().out)
@@ -310,11 +310,13 @@ def test_generated_workflow_parses_and_records_after_the_tests(tmp_path):
 def test_run_selected_tests_passes_rco_passed_to_rco_tests(tmp_path, monkeypatch):
     root = Path(__file__).resolve().parents[2]
     monkeypatch.syspath_prepend(str(root))
-    from ci.run_selected_tests import load_report
+    from ci.run_selected_tests import load_report, rco_env
     repo, s = setup(tmp_path)
+    # the record's run and the selection see one PYTHONPATH (it is in the digest)
+    monkeypatch.setenv("PYTHONPATH", str(root / "src"))
+    monkeypatch.setenv("PYTHONPATH", rco_env(repo)["PYTHONPATH"])
     rec = pr_record(tmp_path, repo, s["b0"], s["h2"])
     queue = merge(repo, s["b0"], s["h2"])
-    monkeypatch.setenv("PYTHONPATH", str(root / "src"))
     monkeypatch.setenv("RCO_PASSED", f" {rec}  garbage ")
     data, err = load_report(s["b0"], queue, repo)
     assert err == "" and data["passed"]["mode"] == "skip" and data["select"] == "none"
@@ -322,6 +324,25 @@ def test_run_selected_tests_passes_rco_passed_to_rco_tests(tmp_path, monkeypatch
     monkeypatch.setenv("RCO_PASSED", "")
     data, _ = load_report(s["b0"], queue, repo)
     assert "passed" not in data and data["tests"] == ["tests/test_a.py"]
+
+
+def test_run_selected_tests_records_with_the_selections_pythonpath(tmp_path, monkeypatch, capfd):
+    """ci.yml records with `run_selected_tests.py --record`: the record's digest
+    is the one the next job's selection computes, so it can skip."""
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root))
+    from ci.run_selected_tests import load_report, main, rco_env
+    repo, s = setup(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", str(root / "src"))
+    git(repo, "checkout", "-q", s["h2"])
+    assert main(["--record", "--repo", str(repo)]) == 0
+    rec = capfd.readouterr().out.strip()
+    assert rec.startswith("rco-passed-") and not rec.endswith("envnone")
+    monkeypatch.setenv("PYTHONPATH", rco_env(repo)["PYTHONPATH"])  # src already first: kept once
+    assert rco_env(repo)["PYTHONPATH"] == os.environ["PYTHONPATH"]
+    monkeypatch.setenv("RCO_PASSED", rec)
+    data, err = load_report(s["h2"], s["h2"], repo)
+    assert err == "" and data["passed"]["mode"] == "skip", data.get("passed")
 
 
 def test_passed_and_record_refuse_snapshots(tmp_path, capsys):
@@ -338,7 +359,8 @@ def test_a_record_tree_in_the_repo_is_used_without_parents(tmp_path):
     repo, s = setup(tmp_path)
     tree = git(repo, "rev-parse", s["b0"] + "^{tree}")
     sha = squash(repo, s["b1"], s["h2"])
-    assert pick(repo, s["b1"], sha, ["rco-passed-" + tree])[2] == "incremental"
+    tag = passed.detect(repo, sha).tag
+    assert pick(repo, s["b1"], sha, [f"rco-passed-{tree}-env{tag}"])[2] == "incremental"
 
 
 def test_parse_takes_only_full_lowercase_shas_and_at_most_two_parents():
@@ -346,10 +368,15 @@ def test_parse_takes_only_full_lowercase_shas_and_at_most_two_parents():
     assert passed.parse(f"rco-passed-{t}") == passed.Record(t)
     assert passed.parse(f"rco-passed-{t}-{p}-{p}") == passed.Record(t, (p, p))
     assert passed.parse("rco-passed-" + "c" * 64) == passed.Record("c" * 64)
+    e = "0123456789abcdef"
+    assert passed.parse(f"rco-passed-{t}-{p}-env{e}") == passed.Record(t, (p,), e)
+    assert passed.parse(f"rco-passed-{t}-envnone") == passed.Record(t, (), "none")
+    assert passed.Record(t, (p, p), e).name() == f"rco-passed-{t}-{p}-{p}-env{e}"
     for bad in (f"rco-passed-{t}-{p}-{p}-{p}",  # three parents: octopus
                 "rco-passed-" + "A" * 40, "rco-passed-" + "a" * 39, "rco-passed-" + "a" * 41,
                 "rco-passed-" + "g" * 40, f"rco-passed-{t}x", f"rco-passed-x{t}",
-                f"rco-passed-{t}--{p}", "rco-passed-", ""):
+                f"rco-passed-{t}--{p}", "rco-passed-", "",
+                f"rco-passed-{t}-env{e[:-1]}", f"rco-passed-{t}-envNONE", f"rco-passed-env{e}"):
         assert passed.parse(bad) is None, bad
 
 

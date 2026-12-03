@@ -15,8 +15,13 @@ class RepoFacts:
     js_packages: Mapping[str, str] = field(default_factory=dict)  # package.json name -> its directory
     js_mains: Mapping[str, str] = field(default_factory=dict)  # package.json name -> its main or module entry, repo path
     go_modules: tuple[tuple[str, str], ...] = ()  # (module path, directory), longest first
-    rust_crates: Mapping[str, str] = field(default_factory=dict)  # crate name (with _) -> crate src root directory
+    rust_crates: Mapping[str, str] = field(default_factory=dict)  # lib crate name (with _) -> its root file
     rust_roots: tuple[str, ...] = ()  # crate src root directories, longest first
+    rust_tree: Mapping[str, Mapping[str, str]] = field(default_factory=dict)  # crate root -> module path -> file
+    rust_mods: Mapping[str, tuple[str, str]] = field(default_factory=dict)  # .rs path -> (crate root, module path)
+    rust_dirs: Mapping[str, str] = field(default_factory=dict)  # .rs path -> directory of its `mod x;` files
+    rust_exports: Mapping[str, Mapping[str, Mapping[str, tuple[tuple[str, str, tuple[str, ...]], ...]]]] = field(
+        default_factory=dict)  # crate root -> module path -> name (or *) -> (root, module path, names left)
     java_stems: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # stem -> paths of stem.java
     java_dirs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # directory -> .java paths
     java_pkg: Mapping[str, str] = field(default_factory=dict)  # .java path -> its package as a path
@@ -37,6 +42,7 @@ class RepoFacts:
     py_index: Mapping[str, str] = field(default_factory=dict)  # dotted Python module -> path
     rb_load_paths: tuple[str, ...] = ()  # Ruby load path directories (lib/, gemspec require_paths, -I)
     rb_consts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Ruby constant path -> files
+    docker_contexts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Dockerfile -> Compose build contexts
 
 
 def _norm(path: str) -> str | None:

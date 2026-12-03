@@ -65,9 +65,9 @@ It is keyed on the git tree, not on how the change landed:
 
 How it works:
 
-1. After the tests pass, the job saves `rco tests --record` as the name of a small artifact: `rco-passed-<tree>-<parent>-<parent>`. On a pull request the commit tested is GitHub's merge commit, which no branch keeps; its two parents let a later run rebuild that tree with `git merge-tree`.
+1. After the tests pass, each matrix leg saves `rco tests --record` as the name of a small artifact: `rco-passed-<tree>-<parent>-<parent>-env<digest>`. The digest covers the runtime, os, arch, libc, the container image, resolved dependencies and the matrix leg, so a pass on one leg (Python 3.11) never skips another (3.13); [test environments](test-environments.md) lists what each language feeds it and what is not detected. On a pull request the commit tested is GitHub's merge commit, which no branch keeps; its two parents let a later run rebuild that tree with `git merge-tree`.
 2. Each run reads the records of earlier green runs of the same workflow on its own sha, its first parent, the PR head (on a pull request; in the queue, the queue commit's second parent and the head of the PR numbered in the queue branch name, which needs `pull-requests: read`) and, on a push, the PRs the pushed commit came from.
-3. It runs `rco tests BASE HEAD --passed RECORD...`. rco skips when a record's tree is the tree of `HEAD`, otherwise diffs from the nearest record whose tree it has or can rebuild exactly, otherwise uses `BASE`. A record rco cannot use never skips anything.
+3. It runs `rco tests BASE HEAD --passed RECORD...`. Only records with this leg's environment digest count. rco skips when a record's tree is the tree of `HEAD`, otherwise diffs from the nearest record whose tree it has or can rebuild exactly, otherwise uses `BASE`. A record rco cannot use never skips anything.
 
 Copy the steps into an existing workflow instead if you prefer; keep the record step last, so only a green run records. Notes:
 
