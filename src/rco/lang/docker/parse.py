@@ -2,10 +2,11 @@
 
 Dockerfile: parser directives (`# escape=`), comment lines, line
 continuations and heredocs (`RUN <<EOF`) as Docker reads them. Compose: a
-small block YAML reader for mappings, block and flow sequences and scalars;
-anchors, aliases, tags and block scalar text are skipped, as a Compose
-file's structure never needs them. Both are best effort: what they cannot
-follow is left out, never guessed.
+small block YAML reader for mappings, block and flow sequences and scalars,
+with anchors (`&name`), aliases (`*name`) and merge keys (`<<: *name`,
+`<<: [*a, *b]`), which Compose files use to share `x-` blocks between
+services (card 1430); tags and block scalar text are skipped. Both are best
+effort: what they cannot follow is left out, never guessed.
 """
 from __future__ import annotations
 
@@ -243,43 +244,65 @@ def yaml_load(text: str) -> object:
     lines = _lines(text)
     if not lines:
         return None
-    val, _ = _node(lines, 0, lines[0][0])
+    val, _ = _node(lines, 0, lines[0][0], {})
     return val
+
+
+_ANCHOR = re.compile(r"^&([^\s\[\]{},]+)(?:\s+(.*))?$")
+_ALIAS = re.compile(r"^\*([^\s\[\]{},]+)$")
 
 
 def _is_item(s: str) -> bool:
     return s == "-" or s.startswith("- ")
 
 
-def _node(lines: list[tuple[int, str]], i: int, ind: int) -> tuple[object, int]:
+def _value(rest: str, anchors: dict) -> object:
+    """A scalar or flow value; `*name` is the anchored value, `[*a, *b]` a list of them."""
+    m = _ALIAS.match(rest)
+    if m:
+        return anchors.get(m.group(1))
+    if rest.startswith("[") and rest.endswith("]") and "*" in rest:
+        return [_value(x, anchors) for x in _flow_items(rest[1:-1])]
+    return scalar(rest)
+
+
+def _node(lines: list[tuple[int, str]], i: int, ind: int, anchors: dict) -> tuple[object, int]:
     if _is_item(lines[i][1]):
-        return _seq(lines, i, ind)
-    return _map(lines, i, ind)
+        return _seq(lines, i, ind, anchors)
+    return _map(lines, i, ind, anchors)
 
 
-def _seq(lines: list[tuple[int, str]], i: int, ind: int) -> tuple[list, int]:
+def _below(lines: list[tuple[int, str]], i: int, ind: int) -> bool:
+    """A nested node starts at line i under a key or item at indent ind."""
+    return i < len(lines) and (lines[i][0] > ind or (lines[i][0] == ind and _is_item(lines[i][1])))
+
+
+def _seq(lines: list[tuple[int, str]], i: int, ind: int, anchors: dict) -> tuple[list, int]:
     out: list = []
     while i < len(lines) and lines[i][0] == ind and _is_item(lines[i][1]):
         item = lines[i][1][1:].strip()
+        name = ""
+        if (am := _ANCHOR.match(item)) and not _KEY.match(item):
+            name, item = am.group(1), (am.group(2) or "").strip()
         if not item:
             if i + 1 < len(lines) and lines[i + 1][0] > ind:
-                v, i = _node(lines, i + 1, lines[i + 1][0])
-                out.append(v)
+                v, i = _node(lines, i + 1, lines[i + 1][0], anchors)
             else:
-                out.append(None)
-                i += 1
-        elif _KEY.match(item) and not item.startswith(("[", "{", "\"", "'")):
+                v, i = None, i + 1
+        elif _KEY.match(item) and not item.startswith(("[", "{", "\"", "'", "*")):
             lines[i] = (ind + len(lines[i][1]) - len(item), item)  # a mapping inside the item
-            v, i = _map(lines, i, lines[i][0])
-            out.append(v)
+            v, i = _map(lines, i, lines[i][0], anchors)
         else:
-            out.append(scalar(item))
-            i += 1
+            v, i = _value(item, anchors), i + 1
+        if name:
+            anchors[name] = v
+        out.append(v)
     return out, i
 
 
-def _map(lines: list[tuple[int, str]], i: int, ind: int) -> tuple[dict, int]:
+def _map(lines: list[tuple[int, str]], i: int, ind: int, anchors: dict) -> tuple[dict, int]:
     out: dict = {}
+    merged: dict = {}  # `<<:` keys; a key the mapping sets itself wins
     while i < len(lines):
         li, s = lines[i]
         if li < ind or (li == ind and _is_item(s)):
@@ -293,12 +316,29 @@ def _map(lines: list[tuple[int, str]], i: int, ind: int) -> tuple[dict, int]:
             continue
         key, rest = str(scalar(m.group(1))), (m.group(2) or "").strip()
         i += 1
-        if rest.startswith(("&", "!")) and " " not in rest:
-            rest = ""  # `key: &anchor` with the value below
-        if rest and not rest.startswith("*"):
-            out[key] = scalar(rest)
-        elif not rest and i < len(lines) and (lines[i][0] > ind or (lines[i][0] == ind and _is_item(lines[i][1]))):
-            out[key], i = _node(lines, i, lines[i][0])
+        name = ""
+        if am := _ANCHOR.match(rest):
+            name, rest = am.group(1), (am.group(2) or "").strip()
+        elif rest.startswith("!") and " " not in rest:
+            rest = ""  # `key: !tag` with the value below
+        if not rest and not name and i < len(lines) and lines[i][0] > ind \
+                and (am := _ANCHOR.match(lines[i][1])) and not am.group(2):
+            name, i = am.group(1), i + 1  # the anchor alone on the line below the key
+        if rest:
+            v = _value(rest, anchors)
+        elif _below(lines, i, ind):
+            v, i = _node(lines, i, lines[i][0], anchors)
         else:
-            out[key] = None
+            v = None
+        if name:
+            anchors[name] = v
+        if key == "<<":
+            for part in (v if isinstance(v, list) else [v]):
+                if isinstance(part, dict):
+                    for k, x in part.items():
+                        merged.setdefault(k, x)
+            continue
+        out[key] = v
+    for k, x in merged.items():
+        out.setdefault(k, x)
     return out, i

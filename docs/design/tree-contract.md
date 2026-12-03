@@ -58,8 +58,9 @@ under Ownership gives the new homes.
 
 Step 1 also adds `pyproject.toml`, `tests/fixtures/**` and `tests/golden/**`
 to the pytest rule in `ci/test-select.toml`, so changing a fixture runs the
-tests. CI stays as it is: `pip install pytest`, then `pytest`. The
-`pythonpath` setting means CI never needs to pip-install rco.
+tests. CI installs pytest and the `test` extra (`pyyaml==6.0.3`), then
+runs `pytest`. The `pythonpath` setting means CI never needs to
+pip-install rco.
 
 ## 2. Data model (`rco/core/model.py`, frozen in step 1)
 

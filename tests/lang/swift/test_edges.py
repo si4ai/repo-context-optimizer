@@ -149,3 +149,15 @@ def test_access_level_import_sees_public_names_only():
         assert g[f"Sources/App/{p}.swift"] == ("Sources/Shared/Thing.swift",), p
     # the access word on an import does not make internal names visible
     assert g["Sources/App/Hidden.swift"] == ()
+
+
+def test_a_name_used_only_in_a_string_interpolation_is_an_edge():
+    # card 1425: Report called Tax only inside "\(...)", and the scan blanks string text
+    files = {"Package.swift": ('let package = Package(name: "Fx", targets: [\n'
+                               '    .target(name: "Fx"),\n    .target(name: "Report", dependencies: ["Fx"]),\n])\n'),
+             "Sources/Fx/Tax.swift": "public enum Tax {\n    public static func of(_ x: Double) -> Int { 1 }\n}\n",
+             "Sources/Report/Report.swift": 'import Fx\n\npublic func line(_ x: Double) -> String { "tax=\\(Tax.of(x))" }\n',
+             "Sources/Report/Plain.swift": 'public let label = "Tax is text here, not code"\n'}
+    _f, g = _edges(files)
+    assert "Sources/Fx/Tax.swift" in g["Sources/Report/Report.swift"]
+    assert g["Sources/Report/Plain.swift"] == ()

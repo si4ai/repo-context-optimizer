@@ -210,12 +210,16 @@ def test_a_selected_test_file_no_node_reached_still_runs_whole(tmp_path, capsys)
     c1 = write(repo, {"tests/test_b.py": cls.format(0)}, "attribute")
     c2 = write(repo, {"tests/test_b.py": "import pytest\npytestmark = pytest.mark.skip\n"
                       + cls.format(0)}, "pytestmark")
-    for base, head in ((c0, c1), (c1, c2)):
+    # select_nodes maps each itself (card 1421): the class runs as one node, the
+    # pytestmark runs the file whole with its reason; the _cover_tests net is not needed
+    want = {(c0, c1): ("tests/test_b.py::TestB", None),
+            (c1, c2): ("tests/test_b.py", "its module-level pytestmark changed, which marks every test in it")}
+    for (base, head), (node, why) in want.items():
         r = affected(repo, base, head)
         assert r.select == "tests" and r.tests == ("tests/test_b.py",)
-        assert "tests/test_b.py" in r.nodes and "tests/test_b.py" in dict(r.whole)
+        assert r.nodes == (node,) and dict(r.whole).get("tests/test_b.py") == why
         assert cli.main(["tests", base, head, "--list", "--repo", str(repo)]) == 0
-        assert capsys.readouterr().out.split() == ["tests/test_b.py"]
+        assert capsys.readouterr().out.split() == [node]
 
 
 def run_selection_step(tmp_path: Path, repo: Path, rco_json: dict | None, base: str, head: str) -> list[str] | None:

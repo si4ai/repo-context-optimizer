@@ -148,6 +148,26 @@ def test_a_changed_test_selects_itself():
     assert n.nodes == ("tests/test_lib.py::test_mul",)
 
 
+def test_a_test_class_body_change_selects_the_class_and_a_pytestmark_the_file():
+    # card 1421: select_nodes maps both, so the _cover_tests net does not fire
+    cls = b"from lib import add\n\n\nclass TestK:\n    K = 1\n\n    def test_k(self):\n        assert add(self.K, 0)\n\n\ndef test_free():\n    pass\n"
+    head = {"lib.py": LIB, "tests/test_lib.py": cls.replace(b"K = 1", b"K = 0")}
+    n = select_nodes(["tests/test_lib.py"], ["tests/test_lib.py"], ["tests/test_lib.py"],
+                     {"lib.py": LIB, "tests/test_lib.py": cls}, head, {})
+    assert n.nodes == ("tests/test_lib.py::TestK",) and n.whole == ()
+    assert dict(n.why) == {"tests/test_lib.py::TestK": "its class body changed"}
+    marked = b"import pytest\n\npytestmark = pytest.mark.slow\n" + cls
+    n = select_nodes(["tests/test_lib.py"], ["tests/test_lib.py"], ["tests/test_lib.py"],
+                     {"lib.py": LIB, "tests/test_lib.py": marked},
+                     {"lib.py": LIB, "tests/test_lib.py": marked.replace(b"slow", b"fast")}, {})
+    assert n.whole == (("tests/test_lib.py", "its module-level pytestmark changed, which marks every test in it"),)
+    # a changed test method still selects only that method
+    n = select_nodes(["tests/test_lib.py"], ["tests/test_lib.py"], ["tests/test_lib.py"],
+                     {"lib.py": LIB, "tests/test_lib.py": cls},
+                     {"lib.py": LIB, "tests/test_lib.py": cls.replace(b"add(self.K, 0)", b"add(0, self.K)")}, {})
+    assert n.nodes == ("tests/test_lib.py::TestK::test_k",)
+
+
 def test_whole_file_fallbacks():
     opaque = _pick(LIB, LIB + b"\nprint('x')\n")
     assert opaque.nodes == ("tests/test_lib.py",)
