@@ -64,6 +64,7 @@ These change test results but are not in the default digest. Add them in `rco.to
 
 - Another runtime than the default probe: Bun or Deno instead of Node (`cmd:bun --version`), a JDK picked by Gradle toolchains, a .NET SDK pinned in `global.json` but not on `PATH`.
 - Native and system libraries and compilers that a build links: `cmd:gcc --version`, `cmd:clang --version`, `cmd:pkg-config --modversion openssl`.
+- The container or base image a job runs in. rco does not read it, so a base-image bump on the same tree can skip. Put the image reference, pinned by digest (`name@sha256:...`), in an environment variable of the job, for example the same value as the job's `container:` image, and add that variable as `env:NAME` in `[tests.env] add`. A tag alone (`python:3.12`) can point at a new image with the same text, so it does not separate records; the digest does. A job that sets the variable and one that does not get different digests, because unset is its own value.
 - Cargo features, Go build tags, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
 - A lock file the install writes and git does not keep: `file:PATH`.
 - Services the tests talk to (a database or browser version): `cmd:` or `env:` for the version you pin.
