@@ -1210,3 +1210,5 @@ scripts
 requires
 dist
 remote
+treehash
+keyed
