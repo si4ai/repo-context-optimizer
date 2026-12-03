@@ -85,6 +85,11 @@ from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 from rco.lang.swift import testenv as swift_testenv
+from rco.lang.terraform import env as terraform_env
+from rco.lang.terraform.edges import calls as terraform_calls
+from rco.lang.terraform.edges import edges as terraform_edges
+from rco.lang.terraform.edges import index as terraform_index
+from rco.lang.terraform.extract import TerraformExtractor
 
 ANY = "any"  # the repo type every repo has today
 
@@ -290,6 +295,18 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*(?:[\w@()]+[ \t]+)*func[ \t]+{n}\s*[(<]",
                r"^[ \t]*(?:[\w@()]+[ \t]+)*(?:class|struct|enum|protocol|actor|typealias|var|let)[ \t]+{n}\b"),
         fn_words={"swift": ""},
+    ),
+    Language(
+        # a module is a directory; a test outside HCL (Terratest, tftest) names one (rco.lang.terraform)
+        name="terraform", exts=(".tf", ".tofu", ".tfvars"), names=("*.tftest.hcl", "*.tofutest.hcl"),
+        extractor=TerraformExtractor(), index=terraform_index, edges=terraform_edges, calls=terraform_calls,
+        test_env=TestEnv(("cmd:terraform version -json", "probe:terraform", "env:TF_CLI_ARGS",
+                          "env:TF_CLI_ARGS_*", "env:TF_VAR_*", "env:TF_WORKSPACE", "env:TF_CLI_CONFIG_FILE"),
+                         (".terraform.lock.hcl",), probe=terraform_env.probe, projects=terraform_env.projects),
+        is_test=TestPatterns(("name:*.tftest.hcl", "name:*.tofutest.hcl")),
+        build_files=(".terraform.lock.hcl", ".terraform-version", ".opentofu-version"),
+        ci_infra=r"(?i)\b(?:terratest|kitchen-terraform|tftest)\b|TerraformDir",
+        ci_infra_why="a test may run its module by directory",
     ),
 )
 
