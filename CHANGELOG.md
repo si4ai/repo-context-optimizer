@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-03
+
+Three changes ship in 0.2.0:
+
+- card 1422: a pass record is keyed on the git tree and the test
+  environment, so `rco tests --passed` skips or narrows a run only with
+  a record from the same runtime, OS, CPU arch, libc, resolved
+  dependencies and CI matrix leg;
+- card 1424: Rust import edges follow each crate's module tree, `use`
+  paths and `pub use` re-exports;
+- the README opens with a language table, and the PyPI summary and
+  keywords name the shipped languages (#198).
+
+C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
