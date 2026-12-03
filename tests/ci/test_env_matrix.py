@@ -493,6 +493,38 @@ def test_docker_unfilled_variable_is_not_detected(tmp_path, monkeypatch):
     assert env.detect(repo, c1).digest is None
 
 
+CI_COMPOSE = {".github/workflows/ci.yml": "jobs:\n  t:\n    steps:\n      - run: docker compose run tests\n"}
+ENGINE, COMPOSE_V = "docker version --format {{.Server.Version}}", "docker compose version --short"
+
+
+def test_docker_ci_that_runs_the_tests_in_compose_keys_images_outside_a_container(tmp_path, monkeypatch):
+    """A plain runner whose CI runs the tests with `docker compose run`: a base image bump under
+    the same tag, or a new engine or Compose version, does not skip (card 1430)."""
+    w = World(monkeypatch, "docker")
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "FROM python:3.12-slim\n",
+                                            "compose.yaml": "services:\n  tests:\n    build: .\n", **CI_COMPOSE})
+    w.out.update({"crane digest python:3.12-slim": DIGEST_1.encode(), ENGINE: b"27.3.1\n", COMPOSE_V: b"2.29.7\n"})
+    before = env.detect(repo, c1)
+    assert before.digest is not None
+    rec = passed.record(repo, c1, before)
+    check(repo, c0, c1, rec.name(), skips=True)
+    for key, new in (("crane digest python:3.12-slim", DIGEST_2.encode()), (ENGINE, b"28.0.0\n"),
+                     (COMPOSE_V, b"2.30.0\n")):
+        old = w.out[key]
+        w.out[key] = new
+        assert env.detect(repo, c1).digest not in (None, before.digest), key
+        assert check(repo, c0, c1, rec.name(), skips=False).mode == "full"
+        w.out[key] = old
+
+
+def test_docker_tests_in_containers_without_an_engine_are_not_detected(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    repo, _c0, c1 = _docker_repo(tmp_path, {"Dockerfile": f"FROM python:3.12@{DIGEST_1}\n", **CI_COMPOSE})
+    assert env.detect(repo, c1).digest is None  # no docker on PATH: runs
+    w.out[ENGINE] = b"27.3.1\n"
+    assert env.detect(repo, c1).digest is not None  # no Compose file: the Compose version is not read
+
+
 def test_docs_matrix_matches():
     """The matrix table in docs/guide/test-environments.md: one row per shipped
     language, one column per case, `yes` where APPLIES says so, `n/a` elsewhere."""
