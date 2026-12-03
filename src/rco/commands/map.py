@@ -11,6 +11,7 @@ import argparse
 
 from rco.commands.common import Command, repo_of, resolve_sha, set_event, warn_unmatched_for
 from rco.core.output import Exit, emit
+from rco.core.record import note_map
 
 
 class MapCommand(Command):
@@ -55,6 +56,7 @@ class MapCommand(Command):
             warn_unmatched_for(repo, pack.live_sha(repo, sha), args.for_paths)
             p = pack.pack(repo, sha, args.for_paths, store)
         set_event(pack.event_fields(p))
+        note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
         return emit(maplookup.answer(report, q), args.format, args.out)
 

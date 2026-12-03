@@ -97,6 +97,14 @@
 
 ### changed
 
+- `rco map`, `rco tests` and `rco merge-check` print a measured record
+  line on stderr (`rco: map 4.1k tok vs 38k (12 files)`,
+  `rco: tests 14/212` or `rco: tests run_all N/N (reason)`,
+  `rco: merge-check 0 overlaps`), always, including when `.rco/` exists.
+  `rco map` compares tokens of `parts` against the `--for` files, not
+  whole-JSON `used`. `rco tests` JSON keeps `all_tests`. The agent block
+  from `rco init --agents` asks a desk to paste the line into the PR
+  body.
 - `rco map` with worker processes no longer scans each file a second time
   for its import edges: the workers hand their scans back (card 1437), and
   Go edges find a package's file from one index instead of walking every

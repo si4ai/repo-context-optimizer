@@ -20,10 +20,13 @@ def test_guide_embeds_the_block():
     block = agent_block(AGENT_BLOCK)
     assert (EXAMPLES / "AGENTS.rco.md").read_text(encoding="utf-8") == block
     assert block in GUIDE.read_text(encoding="utf-8")
+    assert "rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps" in block
 
 
 def test_block_size():
-    assert len(agent_block(AGENT_BLOCK).encode()) < 1024
+    # 1024 was enough before the record-line bullet; the warning cap is 16 KiB.
+    n = len(agent_block(AGENT_BLOCK).encode())
+    assert n < 1536, n
 
 
 def test_example_json():
