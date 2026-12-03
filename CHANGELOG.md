@@ -64,6 +64,49 @@ C, C++ and COBOL move after 0.2.0.
   record after the tests), down from four times. `probe:LANG` runs a
   language's own probe function, for an environment one command line
   cannot read.
+- JavaScript, Ruby and PHP environments no longer hide changes that alter
+  test results (card 1422, from a real-tool check of release/0.2.0). The
+  defaults add `NODE_OPTIONS`, `NODE_ENV` and `NODE_PATH`; `RUBYOPT`,
+  `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and `BUNDLE_WITHOUT`, `BUNDLE_WITH`,
+  `BUNDLE_PATH`, `BUNDLE_GEMFILE`, plus Bundler's `.bundle/config`; and
+  `PHP_INI_SCAN_DIR`, `PHPRC`, `XDEBUG_MODE`, `XDEBUG_CONFIG`, plus every
+  effective ini setting, so a changed file in the scan directory counts.
+  With no lock at the tree root, JavaScript's installed set is read from
+  `node_modules` (each root and workspace package, npm, Yarn, pnpm and Bun
+  layouts) instead of `npm ls`, which exits 1 for a missing or
+  out-of-range dependency and made the record `envnone`; Ruby's also lists
+  the bundle (`bundle list`), which sees `vendor/bundle` and `BUNDLE_PATH`
+  where `gem list` does not. A tree with Bun or Deno files also keys on that
+  tool's version, and `deno.lock` is a lock. A new `TestEnv.installed_probe`
+  function reads an installed set one command cannot.
+- Java, Kotlin, C# and Swift environments (card 1422, from the real-tool
+  check): `probe:java` reads `$JAVA_HOME/bin/java -version` (Gradle and
+  Maven start that JDK, not PATH's) and the Gradle user home's
+  `gradle.properties` and `init.d`, and `GRADLE_OPTS`,
+  `ORG_GRADLE_PROJECT_*`, `MAVEN_OPTS` and `MAVEN_ARGS` are defaults. Gradle and
+  NuGet locks count only when every project has its own: the root's, or one
+  project's, no longer stands in for the rest. Maven, which has no lock, is
+  keyed on `mvn dependency:list` and `mvn --version` instead of always
+  running (a SNAPSHOT from outside the build stays not detected). C# adds
+  `dotnet --list-runtimes`, the roll-forward, host-environment and
+  globalization variables, and without locks the set `dotnet restore`
+  resolves (`dotnet list package --format json`). Swift without a committed
+  `Package.resolved` is keyed on the pins `swift package resolve` writes.
+
+- `[tests.env]` `env:NAME` takes a `*` pattern (card 1433):
+  `env:CARGO_PROFILE_*` hashes every set variable whose name matches,
+  with its value, for flag families that have no one name.
+
+- Rust and Go env defaults cover what the card 1422 env check saw change
+  test results with the digest unchanged (card 1433). Rust: the rustdoc
+  flags, the target, `RUSTC` and its wrappers, `RUSTC_BOOTSTRAP`,
+  `RUSTUP_TOOLCHAIN`, every `CARGO_TARGET_*_*`, `CARGO_PROFILE_*` and
+  `CARGO_UNSTABLE_*` variable, and cargo's config files outside the tree
+  (`probe:rust`), where a flag variable set but empty is told apart from
+  unset, since cargo then drops `build.rustflags`. A crate with no
+  committed `Cargo.lock` keys on `cargo metadata`, so it can skip instead
+  of always running. Go: the cgo flags, `CXX`, `GOARM`, `GO386`,
+  `GOFIPS140`, `GODEBUG` and `GOWORK`. Every run: `TZ`, `LC_ALL`, `LANG`.
 - Python's environment probe reads what the tests run with (card 1422):
   `probe:python` runs in `python` on PATH (`python3` when there is none)
   and in every in-tree venv (`.venv`, `venv`, `.tox/*`, `.nox/*`), and
@@ -88,6 +131,21 @@ C, C++ and COBOL move after 0.2.0.
   The rust digest also keys on `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`
   and `CARGO_BUILD_RUSTFLAGS`; cargo features given only on a command
   line stay undetected unless added with `env:NAME` or a matrix key.
+- Docker is a language: Dockerfiles (`Dockerfile`, `Dockerfile.*`,
+  `*.Dockerfile`, `Containerfile`) and Compose files (`compose.yaml`,
+  `docker-compose*.yml`) are picked by file name. Trees hold build stages,
+  base images, COPY/ADD, RUN, ARG/ENV and ENTRYPOINT/CMD, and Compose
+  services with build, image and depends_on. Forest edges follow COPY/ADD
+  sources in the build context and a Compose file to its Dockerfiles,
+  `env_file`, `include` and `extends`; `rco diff` reads both. `rco tests`
+  runs every test for a Docker file change when the CI config, the
+  top-level Makefile or a test file uses containers, else the tests that
+  read the file. `probe:docker` keys the environment on each base image by
+  digest when the run is in a container (`@sha256:` is pinned; a tag is
+  resolved by `crane`, `skopeo` or `docker buildx imagetools`; none: the
+  tests run). On docker/awesome-compose at `2fee7d3`, Docker only: 18.0%
+  (median of arms), per-commit median 0.0% (65 of 121 ties)
+  ([Docker replay](docs/baseline/lang-docker.md)).
 
 ## 0.1.9 - 2026-11-30
 

@@ -592,12 +592,21 @@ updates
 use
 used
 user
+downloaded
 users
 using
 validator
 value
 values
 vec
+compose
+containerfile
+digest
+dockerfile
+dockerfiles
+instr
+jenkinsfile
+lead
 verb
 verbs
 verify
@@ -1001,6 +1010,13 @@ sorts
 specification
 style
 struct
+# card 1422: JavaScript, Ruby and PHP environment words
+bundler
+yarn
+plug
+play
+regressions
+repro
 # card 1367
 alamofire
 array
@@ -1130,6 +1146,10 @@ div
 drops
 whether
 bases
+bazel
+finished
+sample
+scanning
 cmd
 oops
 already

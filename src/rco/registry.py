@@ -14,12 +14,21 @@ Adding a language: start from `lang/go/` and see `lang/__init__.py`.
 """
 from __future__ import annotations
 
+import fnmatch
+import re
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
+from rco.lang.csharp import testenv as csharp_testenv
+from rco.lang.docker.edges import calls as docker_calls
+from rco.lang.docker.edges import edges as docker_edges
+from rco.lang.docker.edges import index as docker_index
+from rco.lang.docker.env import probe as docker_probe
+from rco.lang.docker.extract import DockerExtractor
+from rco.lang.docker.parse import NAMES as DOCKER_NAMES
 from rco.lang.css.edges import _css as css_edges
 from rco.lang.css.edges import calls as css_calls
 from rco.lang.css.edges import index as css_index
@@ -32,10 +41,12 @@ from rco.lang.java.edges import index as java_index
 from rco.lang.java.extract import JavaExtractor
 from rco.lang.js.edges import _js as js_edges
 from rco.lang.js.edges import index as js_index
+from rco.lang.js import envprobe as js_env
 from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
 from rco.lang.kotlin.extract import KotlinExtractor
+from rco.lang import jvm_testenv
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import index as php_index
 from rco.lang.php.extract import PhpExtractor
@@ -52,9 +63,11 @@ from rco.lang.ruby.edges import MANIFESTS as RUBY_MANIFESTS
 from rco.lang.ruby.edges import _ruby as ruby_edges
 from rco.lang.ruby.edges import calls as ruby_calls
 from rco.lang.ruby.edges import index as ruby_index
+from rco.lang.ruby import envprobe as ruby_env
 from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
+from rco.lang.rust.env import cargo_config
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
@@ -64,6 +77,7 @@ from rco.lang.spec import Language, TestEnv, TestPatterns
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
+from rco.lang.swift import testenv as swift_testenv
 
 ANY = "any"  # the repo type every repo has today
 
@@ -73,14 +87,44 @@ ANY = "any"  # the repo type every repo has today
 # Python and pytest run.
 PY_ENV = TestEnv(("probe:python", "env:PYTHONHASHSEED", "env:PYTHONOPTIMIZE", "env:PYTHONPATH",
                   "env:PYTEST_ADDOPTS"), probe=python_env_probe)
-JVM_ENV = TestEnv(("cmd:java -version",), ("gradle.lockfile",))
+# PATH's java and JAVA_HOME's (Gradle and Maven start that one), the variables
+# Gradle and Maven read project and build properties from, a lock in every
+# Gradle project, and Maven's resolved set (rco.lang.jvm_testenv)
+JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
+                   "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
+                  ("gradle.lockfile",), probe=jvm_testenv.probe, projects=jvm_testenv.projects,
+                  installed_probe=jvm_testenv.resolved)
+# the SDK, the runtimes tests roll forward onto, and the variables that pick
+# the runtime, the host environment and culture data; a lock in every project,
+# else the restored set (rco.lang.csharp.testenv)
+CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
+                      "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
+                      "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
+                      "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"),
+                     ("packages.lock.json",), projects=csharp_testenv.projects,
+                     installed_probe=csharp_testenv.resolved)
+# go env reads the variables and the user's go env file (go env -w); a name an
+# older release does not know prints an empty line. GODEBUG is not a go env name.
+GO_RUNTIME = ("cmd:go version",
+              "cmd:go env GOOS GOARCH GOAMD64 GOARM64 GOARM GO386 CGO_ENABLED CGO_CFLAGS CGO_CPPFLAGS "
+              "CGO_CXXFLAGS CGO_FFLAGS CGO_LDFLAGS GOFLAGS GOEXPERIMENT GOFIPS140 CC CXX",
+              "env:GODEBUG", "env:GOWORK")
+# rustc and what cargo hands it: the rustc and rustdoc flags, the target and
+# compiler, wrappers, the toolchain pick, per-target settings, profiles,
+# unstable flags, and cargo's config files outside the tree (probe:rust).
+RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS", "env:CARGO_BUILD_RUSTFLAGS",
+                "env:RUSTDOCFLAGS", "env:CARGO_ENCODED_RUSTDOCFLAGS", "env:CARGO_BUILD_RUSTDOCFLAGS",
+                "env:CARGO_BUILD_TARGET", "env:CARGO_BUILD_RUSTC", "env:CARGO_BUILD_RUSTC_WRAPPER",
+                "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
+                "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
+                "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
-        test_env=TestEnv(("cmd:dotnet --version",), ("packages.lock.json",)),
+        test_env=CSHARP_ENV,
         edges=csharp_edges, manifest_suffixes=(".csproj",),
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "stemsuffix:Fixture", "dirci:test", "dirci:tests",
@@ -96,9 +140,15 @@ _SPECS: tuple[Language, ...] = (
         calls=css_calls,
     ),
     Language(
+        # picked by file name; a change selects every test when CI uses containers (rco.lang.docker)
+        name="docker", exts=(), names=DOCKER_NAMES, extractor=DockerExtractor(), index=docker_index,
+        edges=docker_edges, calls=docker_calls,
+        test_env=TestEnv(("probe:docker",), probe=docker_probe),
+        ci_infra=r"(?i)\b(?:docker|podman|buildah|kaniko|testcontainers)\b",
+    ),
+    Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
-        test_env=TestEnv(("cmd:go version", "cmd:go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC"),
-                         ("go.sum",), ("cmd:go list -m all",)),
+        test_env=TestEnv(GO_RUNTIME, ("go.sum",), ("cmd:go list -m all",)),
         manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
         build_files=("go.mod", "go.sum"),
         decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
@@ -118,9 +168,10 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
-        test_env=TestEnv(("cmd:node --version",),
+        test_env=TestEnv(("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
-                          "bun.lock", "bun.lockb"), ("cmd:npm ls --all --json",)),
+                          "bun.lock", "bun.lockb", "deno.lock"),
+                         probe=js_env.runtime, installed_probe=js_env.installed),
         manifests=("package.json",), root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
         build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
@@ -144,8 +195,10 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="php", exts=(".php",), extractor=PhpExtractor(), index=php_index, edges=php_edges,
-        test_env=TestEnv(("cmd:php -v", "cmd:php -m"), ("composer.lock",),
-                         ("cmd:composer show --no-interaction",)),
+        test_env=TestEnv(("cmd:php -v", "cmd:php -m",
+                          'cmd:php -r "var_export(ini_get_all(null, false));"',
+                          "env:PHP_INI_SCAN_DIR", "env:PHPRC", "env:XDEBUG_MODE", "env:XDEBUG_CONFIG"),
+                         ("composer.lock",), ("cmd:composer show --no-interaction",)),
         manifests=("composer.json",),
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "dir:tests", "dir:test")),
@@ -168,7 +221,9 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
-        test_env=TestEnv(("cmd:ruby -v",), ("Gemfile.lock",), ("cmd:gem list",)),
+        test_env=TestEnv(("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
+                          "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE"),
+                         ("Gemfile.lock",), probe=ruby_env.runtime, installed_probe=ruby_env.installed),
         manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
         # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
         is_test=TestPatterns(("stemsuffix:_spec", "stemsuffix:_test", "stemprefix:test_", "dir:spec",
@@ -180,8 +235,8 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
-        test_env=TestEnv(("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
-                          "env:CARGO_BUILD_RUSTFLAGS"), ("Cargo.lock",)),
+        test_env=TestEnv(RUST_RUNTIME, ("Cargo.lock",), ("cmd:cargo metadata --format-version 1 --quiet",),
+                         probe=cargo_config),
         manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),
         is_test=TestPatterns(("parent:tests", "parent:test")),
         build_files=("Cargo.toml", "Cargo.lock"),
@@ -195,7 +250,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
-        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",)),
+        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",), installed_probe=swift_testenv.resolved),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",
@@ -211,6 +266,10 @@ _SPECS: tuple[Language, ...] = (
 LANGUAGES: tuple[Language, ...] = tuple(sorted(_SPECS, key=lambda x: x.name))
 LANG_OF: dict[str, str] = {e: lang.name for lang in LANGUAGES for e in lang.exts}
 _TABLE: dict[tuple[str, str], Language] = {(ANY, lang.name): lang for lang in LANGUAGES}
+# file name globs, checked before the suffix; one regex so a path that matches none costs one match
+_NAMED: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(fnmatch.translate(g)), lang.name) for lang in LANGUAGES for g in lang.names)
+_ANY_NAMED = re.compile("|".join(rx.pattern for rx, _ in _NAMED) or r"(?!)")
 
 
 # the language whose names resolve by dotted module path (its PYMODULE nodes carry no lang attr)
@@ -220,7 +279,10 @@ SIDE_FILES: frozenset[str] = frozenset(f for lang in LANGUAGES for f in lang.sid
 
 
 def lang_of(path: str) -> str:
-    """The language id of a path by its suffix; "" for a file rco reads no code in."""
+    """The language id of a path by its file name, then its suffix; "" for a file rco reads no code in."""
+    name = path.rsplit("/", 1)[-1]
+    if _ANY_NAMED.match(name):
+        return next(lang for rx, lang in _NAMED if rx.match(name))
     return LANG_OF.get(PurePosixPath(path).suffix, "")
 
 

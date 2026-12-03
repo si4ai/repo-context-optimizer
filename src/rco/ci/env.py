@@ -28,17 +28,25 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
   tree's absolute path reads as `<top>`, so two checkouts of one tree agree.
 - `env:NAME`: the value of an environment variable. Unset is its own value,
   and an empty value counts as unset, as the tools that read them do
-  (`RUSTFLAGS=` and no `RUSTFLAGS` build the same).
+  (`RUSTFLAGS=` and no `RUSTFLAGS` build the same). A NAME with `*` is a
+  pattern (`env:CARGO_PROFILE_*`): every variable whose name matches and
+  whose value is not empty, by name and value; none is a value too.
 - `file:PATH`: the bytes of a file under the working tree top, e.g. a lock
   file that the install writes and git does not keep.
 - `probe:LANG`: the language's own probe (rco.lang.spec TestEnv.probe), for
   an environment one command line cannot read; the function gets the
-  working tree top and the command runner `cmd:` uses.
+  working tree top and the command runner `cmd:` uses. `probe:docker`
+  hashes the base images the tree's Dockerfiles and Compose files name,
+  when the run is in a container (rco.lang.docker.env).
 - `lock:LANG`: the language's resolved dependencies. When one of its lock
   files is at the tree root (the root manifest's own lock, or a workspace's
   one lock; a lock in a fixture or one sub-package is not it), the tree
-  already keys them; otherwise its
-  `installed` probes are hashed; with no such probe it is not detected.
+  already keys them. A language whose lock is per project (Gradle, NuGet:
+  TestEnv.projects) needs one in every project directory instead. Otherwise
+  its `installed` probes (or its `installed_probe` function, which reads the
+  set where one command cannot: JavaScript's node_modules, Bundler's
+  vendor/bundle, Maven, NuGet restore, SwiftPM) are hashed; with no such
+  probe it is not detected.
 
 The defaults are COMMON plus, for each language that has a source file or a
 manifest in the tree (test file names vary: Rust's inline tests, Django's
@@ -54,9 +62,11 @@ the environment not detected: the digest is None, the record says
 """
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import os
 import platform
+import posixpath
 import re
 import shlex
 import subprocess
@@ -64,7 +74,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG")
+# TZ and the locale change what date, collation and text tests see in every language
+COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ", "env:LC_ALL",
+          "env:LANG")
 NONE = "none"  # the record's env tag when the environment is not detected
 PROBE_TIMEOUT = 120  # seconds per cmd: probe
 _PLAIN = ("os", "arch", "libc", "os_version", "container")
@@ -76,7 +88,7 @@ _CGROUP_MARKS = re.compile(r"docker|kubepods|libpod|crio|containerd|/lxc")
 _MOUNTED = ("/etc/hostname", "/etc/hosts", "/etc/resolv.conf")
 _MOUNT_SOURCE = re.compile(r"/docker/containers/|/overlay-containers/|/kubelet/pods/|/containerd/")
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_ENV_NAME = re.compile(r"[A-Za-z_*][A-Za-z0-9_*]*")  # `*` matches any run of name characters
 _GO_DOWNLOADING = re.compile(rb"^go: downloading .*(\n|$)", re.M)
 # directories whose files are data for the tests, not the project's languages
 _NOT_SOURCE = frozenset(("fixtures", "fixture", "testdata", "test_data", "__fixtures__",
@@ -133,7 +145,7 @@ def check_component(name: str) -> str:
         known = sorted(lang.name for lang in LANGUAGES if lang.test_env and lang.test_env.probe)
         return "" if arg in known else "probe: takes one of " + ", ".join(known)
     if kind == "env" and not _ENV_NAME.fullmatch(arg):
-        return "env: takes one environment variable name"
+        return "env: takes one environment variable name, or a pattern with *"
     if kind == "cmd":
         try:
             shlex.split(arg)
@@ -146,12 +158,14 @@ def default_components(paths: Sequence[str]) -> tuple[str, ...]:
     """COMMON plus the TestEnv of each language in the tree, for the paths of a tree."""
     from rco.registry import pick
     out = list(COMMON)
+    locked: list[object] = []  # Java and Kotlin share one TestEnv: one lock: component reads it
     for name in tree_languages(paths):
         te = pick(name).test_env
         if te is None:
             continue
         out += te.runtime
-        if te.locks:
+        if te.locks and not any(te is seen for seen in locked):
+            locked.append(te)
             out.append(f"lock:{name}")
     return tuple(dict.fromkeys(out))
 
@@ -175,6 +189,11 @@ def tree_languages(paths: Sequence[str]) -> list[str]:
                 found.add(lang.name)
     from rco.registry import pick
     return sorted(n for n in found - {""} if pick(n).test_env is not None)
+
+
+def not_source(path: str) -> bool:
+    """A file under a fixture or vendored directory: test data, not the project's own."""
+    return bool(_NOT_SOURCE.intersection(PurePosixPath(path).parts[:-1]))
 
 
 def components(repo: Path, paths: Sequence[str]) -> tuple[str, ...]:
@@ -283,6 +302,9 @@ def probe(name: str, top: Path, paths: Sequence[str]) -> str | None:
     if kind == "cmd":
         out = _run(shlex.split(arg), top)
         return None if out is None else _sha(out)
+    if kind == "env" and "*" in arg:
+        hits = sorted((k, v) for k, v in os.environ.items() if v and fnmatch.fnmatchcase(k, arg))
+        return _sha(b"pattern\n" + b"".join(f"{k}={v}\n".encode("utf-8", "surrogateescape") for k, v in hits))
     if kind == "env":
         val = os.environ.get(arg)
         return _sha(b"unset" if not val else b"set=" + val.encode("utf-8", "surrogateescape"))
@@ -308,12 +330,28 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
     te = pick(lang).test_env
     if te is None:
         return None
-    found = sorted(p for p in paths if p in te.locks)  # at the root only
+    found = _tree_locks(te, paths)
     if found:
         return _sha(("tree\n" + "\n".join(found)).encode())  # the tree keys their contents
+    if te.installed_probe is not None:
+        out = te.installed_probe(top, lambda argv: _run(argv, top), paths)
+        return None if out is None else _sha(out)
     if not te.installed:
         return None
     outs = [_run(shlex.split(c.partition(":")[2]), top) for c in te.installed]
     if any(o is None for o in outs):
         return None
     return _sha(b"\1".join(o for o in outs if o is not None))
+
+
+def _tree_locks(te, paths: Sequence[str]) -> list[str]:
+    """The lock files that key a language's resolved set, or none: a lock at the
+    root, or for a per-project lock (te.projects) one in every project."""
+    dirs = te.projects(paths) if te.projects else set()
+    if not dirs:
+        return sorted(p for p in paths if p in te.locks)  # at the root only
+    locks = {d: sorted(p for p in paths if posixpath.dirname(p) == d and posixpath.basename(p) in te.locks)
+             for d in dirs}
+    if not all(locks.values()):
+        return []  # a project without its own lock: the tree does not key its set
+    return sorted(p for found in locks.values() for p in found)
