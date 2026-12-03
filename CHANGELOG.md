@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### fixed
+
+- JavaScript env digest (card 1440): with no committed lock, Yarn
+  Plug'n'Play's `.pnp.cjs` and the files of a package linked from outside
+  the tree (`npm link`, `pnpm link`) are read, so a PnP resolution change
+  or a linked package's code edit at the same version reruns the tests
+  (J18, J19, J20: false skip before, full after). A Bun-only or Deno-only
+  runner with no `node` on PATH stays detected (J16, J17: envnone before,
+  skip after) and its version still moves the digest; `node --version`
+  moves from its own `cmd:` component into `probe:js`, so 0.2.0 JS records
+  do not match once.
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
