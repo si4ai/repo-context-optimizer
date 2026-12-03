@@ -42,7 +42,9 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
   files is at the tree root (the root manifest's own lock, or a workspace's
   one lock; a lock in a fixture or one sub-package is not it), the tree
   already keys them; otherwise its
-  `installed` probes are hashed; with no such probe it is not detected.
+  `installed` probes (or its `installed_probe` function, which reads the set
+  where one command cannot: JavaScript's node_modules, Bundler's vendor/bundle)
+  are hashed; with no such probe it is not detected.
 
 The defaults are COMMON plus, for each language that has a source file or a
 manifest in the tree (test file names vary: Rust's inline tests, Django's
@@ -326,6 +328,9 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
     found = sorted(p for p in paths if p in te.locks)  # at the root only
     if found:
         return _sha(("tree\n" + "\n".join(found)).encode())  # the tree keys their contents
+    if te.installed_probe is not None:
+        out = te.installed_probe(top, lambda argv: _run(argv, top))
+        return None if out is None else _sha(out)
     if not te.installed:
         return None
     outs = [_run(shlex.split(c.partition(":")[2]), top) for c in te.installed]

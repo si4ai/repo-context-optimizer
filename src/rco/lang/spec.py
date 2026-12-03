@@ -158,6 +158,11 @@ class TestEnv:
     component calls with the working tree top and a command runner (argv ->
     stdout and stderr, or None), for a language whose environment one command
     line cannot read; it returns the bytes to hash, or None when not detected.
+    installed_probe: the same kind of function for the resolved set when no
+    lock is in the tree, in place of `installed`: a language whose tools exit
+    nonzero for a state that is still a state (npm ls on a missing or
+    out-of-range dependency) or whose set one command does not list
+    (Bundler's vendor/bundle).
     """
 
     __test__ = False
@@ -166,6 +171,7 @@ class TestEnv:
     locks: tuple[str, ...] = ()
     installed: tuple[str, ...] = ()
     probe: Callable[..., bytes | None] | None = None
+    installed_probe: Callable[..., bytes | None] | None = None
 
 
 @dataclass(frozen=True)
