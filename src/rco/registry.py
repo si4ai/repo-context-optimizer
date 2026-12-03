@@ -56,6 +56,7 @@ from rco.lang.ruby.edges import index as ruby_index
 from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
+from rco.lang.rust.env import cargo_config
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
@@ -90,6 +91,21 @@ CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env
                       "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"),
                      ("packages.lock.json",), projects=csharp_testenv.projects,
                      resolved=csharp_testenv.resolved)
+# go env reads the variables and the user's go env file (go env -w); a name an
+# older release does not know prints an empty line. GODEBUG is not a go env name.
+GO_RUNTIME = ("cmd:go version",
+              "cmd:go env GOOS GOARCH GOAMD64 GOARM64 GOARM GO386 CGO_ENABLED CGO_CFLAGS CGO_CPPFLAGS "
+              "CGO_CXXFLAGS CGO_FFLAGS CGO_LDFLAGS GOFLAGS GOEXPERIMENT GOFIPS140 CC CXX",
+              "env:GODEBUG", "env:GOWORK")
+# rustc and what cargo hands it: the rustc and rustdoc flags, the target and
+# compiler, wrappers, the toolchain pick, per-target settings, profiles,
+# unstable flags, and cargo's config files outside the tree (probe:rust).
+RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS", "env:CARGO_BUILD_RUSTFLAGS",
+                "env:RUSTDOCFLAGS", "env:CARGO_ENCODED_RUSTDOCFLAGS", "env:CARGO_BUILD_RUSTDOCFLAGS",
+                "env:CARGO_BUILD_TARGET", "env:CARGO_BUILD_RUSTC", "env:CARGO_BUILD_RUSTC_WRAPPER",
+                "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
+                "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
+                "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
@@ -113,8 +129,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
-        test_env=TestEnv(("cmd:go version", "cmd:go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC"),
-                         ("go.sum",), ("cmd:go list -m all",)),
+        test_env=TestEnv(GO_RUNTIME, ("go.sum",), ("cmd:go list -m all",)),
         manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
         build_files=("go.mod", "go.sum"),
         decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
@@ -196,8 +211,8 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
-        test_env=TestEnv(("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
-                          "env:CARGO_BUILD_RUSTFLAGS"), ("Cargo.lock",)),
+        test_env=TestEnv(RUST_RUNTIME, ("Cargo.lock",), ("cmd:cargo metadata --format-version 1 --quiet",),
+                         probe=cargo_config),
         manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),
         is_test=TestPatterns(("parent:tests", "parent:test")),
         build_files=("Cargo.toml", "Cargo.lock"),

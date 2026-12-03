@@ -10,7 +10,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 |---|---|---|---|
 | Python | Trees, Forest edges, diff, test selection | django 57.3%, transformers 86.3% at `8730f35` | `python` probe: implementation, version, installed distributions |
 | JavaScript and TypeScript | Trees, Forest edges, diff, test selection | vite 77.4% at `8730f35` | `node --version`; lock: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, else `npm ls --all --json` |
-| Go | Trees, Forest edges, diff, test selection | cli/cli 83.4% at `8730f35` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC`; lock: `go.sum`, else `go list -m all` |
+| Go | Trees, Forest edges, diff, test selection | cli/cli 83.4% at `8730f35` | `go version`, `go env` (GOOS, GOARCH, CGO_ENABLED, the `CGO_*FLAGS`, GOFLAGS, GOEXPERIMENT, CC and more), `GODEBUG`, `GOWORK`; lock: `go.sum`, else `go list -m all` |
 | Java | Trees, Forest edges, diff, test selection | guava 82.6% at `7cbc034` | `java -version`, JAVA_HOME's JDK, Gradle and Maven property variables; lock: `gradle.lockfile` in every Gradle project; Maven: `mvn dependency:list`; Gradle without locks: not detected (runs) |
 | C# | Trees, Forest edges, diff, test selection | Newtonsoft.Json 78.5%, serilog 60.6% at `7cbc034` | `dotnet --version`, `dotnet --list-runtimes`, roll-forward, host environment and globalization variables; lock: `packages.lock.json` in every project, else `dotnet restore` and `dotnet list package` |
 | Kotlin | Trees, Forest edges, diff, test selection | okhttp 70.7% (Java and Kotlin together, not split) at `7cbc034` | as Java |
@@ -21,7 +21,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 | SQL | Trees (schema tables and columns); no Forest edges; diff | not measured | nothing: its tests run under another language |
 | shell | Trees, Forest edges, diff | nvm 0% at `8730f35` | nothing: no shell test file pattern |
 | PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
-| Rust (partial) | Trees, Forest edges (77 of 105 files on ripgrep `3e85c6c`, card 1424 run); diff, test selection | ripgrep 10.8% at `8730f35` | `rustc -vV`, `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`; lock: `Cargo.lock`, else not detected (runs) |
+| Rust (partial) | Trees, Forest edges (77 of 105 files on ripgrep `3e85c6c`, card 1424 run); diff, test selection | ripgrep 10.8% at `8730f35` | `rustc -vV`, the rustc and rustdoc flag variables, the target, `RUSTC` and its wrappers, `RUSTUP_TOOLCHAIN`, `CARGO_TARGET_*`, `CARGO_PROFILE_*`, cargo config files outside the tree; lock: `Cargo.lock`, else `cargo metadata` |
 
 Sources: [support matrix](docs/support-matrix.md). Every run also keys on os, arch, libc, the OS version, the container image (`none` outside one; inside one rco needs `RCO_CONTAINER_IMAGE` or podman's image id, else every test runs) and the CI matrix leg; [test environments](docs/guide/test-environments.md) has the full table, and a probe that fails means the tests run.
 
