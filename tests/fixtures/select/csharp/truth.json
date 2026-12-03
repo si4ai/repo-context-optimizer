@@ -1,0 +1,49 @@
+{
+ "lang": "csharp",
+ "setup": [
+  "DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet build harness -o out -v q"
+ ],
+ "tests": {
+  "tests/MoneyTests.cs": "dotnet out/Harness.dll MoneyTests",
+  "tests/TaxTests.cs": "dotnet out/Harness.dll TaxTests",
+  "tests/ReportTests.cs": "dotnet out/Harness.dll ReportTests",
+  "tests/UnitsTests.cs": "dotnet out/Harness.dll UnitsTests"
+ },
+ "mutations": [
+  {
+   "file": "src/Fx/Money.cs",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "tests/MoneyTests.cs",
+    "tests/ReportTests.cs",
+    "tests/TaxTests.cs"
+   ]
+  },
+  {
+   "file": "src/Fx/Tax.cs",
+   "old": "Rate = 0.1",
+   "new": "Rate = 0.2",
+   "failed": [
+    "tests/ReportTests.cs",
+    "tests/TaxTests.cs"
+   ]
+  },
+  {
+   "file": "src/Fx/Report/Report.cs",
+   "old": "\"tax=\"",
+   "new": "\"tax: \"",
+   "failed": [
+    "tests/ReportTests.cs"
+   ]
+  },
+  {
+   "file": "src/Fx/Units.cs",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "tests/UnitsTests.cs"
+   ]
+  }
+ ]
+}
