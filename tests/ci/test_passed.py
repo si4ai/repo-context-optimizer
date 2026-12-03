@@ -218,6 +218,78 @@ def test_a_selected_test_file_no_node_reached_still_runs_whole(tmp_path, capsys)
         assert capsys.readouterr().out.split() == ["tests/test_b.py"]
 
 
+def run_selection_step(tmp_path: Path, repo: Path, rco_json: dict | None, base: str, head: str) -> list[str] | None:
+    """Run the "Run the tests rco tests selects" step of the generated workflow, with
+    a pytest that only records its arguments. rco_json stands in for `rco tests`
+    (None: the real rco). Returns pytest's argv, or None when pytest never ran."""
+    import sys
+    from rco.init import tests_workflow_text
+    from tests.test_init import _yaml_module
+    data = _yaml_module().safe_load(tests_workflow_text("main"))
+    steps = [st for job in data["jobs"].values() for st in job.get("steps", [])]
+    script = next(st["run"] for st in steps if st.get("name") == "Run the tests rco tests selects")
+    box = tmp_path / "step"
+    (box / "bin").mkdir(parents=True)
+    src = str(Path(__file__).resolve().parents[2] / "src")
+    if rco_json is None:
+        (box / "bin" / "rco").write_text(f"#!/bin/sh\nPYTHONPATH={src} exec {sys.executable} -m rco \"$@\"\n",
+                                         encoding="utf-8")
+    else:
+        (box / "fixture.json").write_text(json.dumps(
+            {"base": base, "head": head, "reasons": [], "nodes": [], "tests": [], **rco_json}),
+            encoding="utf-8")
+        (box / "bin" / "rco").write_text(f"#!/bin/sh\ncat {box / 'fixture.json'}\n", encoding="utf-8")
+    (box / "bin" / "rco").chmod(0o755)
+    (box / "bin" / "python").symlink_to(sys.executable)
+    (box / "fake").mkdir()
+    (box / "fake" / "pytest.py").write_text(
+        "import json, sys\nopen(%r, 'w').write(json.dumps(sys.argv[1:]))\n" % str(box / "argv.json"),
+        encoding="utf-8")
+    git(repo, "checkout", "-q", "--detach", head)
+    env = {**os.environ, "PATH": f"{box / 'bin'}{os.pathsep}{os.environ['PATH']}",
+           "PYTHONPATH": str(box / "fake"), "RUNNER_TEMP": str(box), "GITHUB_STEP_SUMMARY": str(box / "sum.md"),
+           "GITHUB_OUTPUT": str(box / "out.txt"), "EVENT_NAME": "pull_request", "PUSH_BEFORE": "",
+           "MQ_BASE": "", "RECORDS": ""}
+    # the step takes HEAD^1 as the base, so run it on a commit whose parent is `base`
+    subprocess.run(["bash", "-c", script], cwd=repo, env=env, check=True, capture_output=True)
+    argv = box / "argv.json"
+    return json.loads(argv.read_text(encoding="utf-8")) if argv.exists() else None
+
+
+def test_generated_workflow_never_skips_a_selection_with_no_test_node(tmp_path):
+    """Card 1419: an empty node list is "no tests" only when rco says select none."""
+    repo, s = setup(tmp_path)
+    git(repo, "checkout", "-q", "main")
+    cls = "from app.b import b\n\nclass TestB:\n    K = {}\n\n    def test_b(self):\n        assert b() == self.K\n"
+    c0 = write(repo, {"tests/test_b.py": cls.format(2)}, "class")
+    c1 = write(repo, {"tests/test_b.py": cls.format(0)}, "attribute")
+    runs = iter(range(100))
+
+    def run(report):
+        return run_selection_step(tmp_path / str(next(runs)), repo, report, c0, c1)
+
+    # rco reporting select tests with nodes: those nodes
+    assert run({"select": "tests", "tests": ["tests/test_b.py"], "nodes": ["tests/test_b.py::TestB::test_b"]}) \
+        == ["tests/test_b.py::TestB::test_b"]
+    # select tests but no node: the files run (this ran nothing and recorded the tree green)
+    assert run({"select": "tests", "tests": ["tests/test_b.py"], "nodes": []}) == ["tests/test_b.py"]
+    # select all or tests with neither list: the whole suite
+    assert run({"select": "all", "tests": [], "nodes": []}) == []
+    assert run({"select": "tests", "tests": [], "nodes": [], "reasons": ["x"]}) == []
+    # only select none runs nothing
+    assert run({"select": "none", "tests": [], "nodes": []}) is None
+
+
+def test_generated_workflow_runs_the_failing_file_for_a_class_attribute_change(tmp_path):
+    """Card 1419's repro with the real rco: K=2 to K=0 in a test class."""
+    repo, s = setup(tmp_path)
+    git(repo, "checkout", "-q", "main")
+    cls = "from app.b import b\n\nclass TestB:\n    K = {}\n\n    def test_b(self):\n        assert b() == self.K\n"
+    c0 = write(repo, {"tests/test_b.py": cls.format(2)}, "class")
+    c1 = write(repo, {"tests/test_b.py": cls.format(0)}, "attribute")
+    assert run_selection_step(tmp_path, repo, None, c0, c1) == ["tests/test_b.py"]
+
+
 GH_STUB = """#!/usr/bin/env python3
 import json, os, subprocess, sys
 url = sys.argv[2]

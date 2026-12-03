@@ -89,8 +89,32 @@ def rco_env(repo: Path) -> dict[str, str]:
     return env
 
 
+_ENV_LINES = (
+    "import sys\n"
+    "from pathlib import Path\n"
+    "from rco.ci import env\n"
+    "e = env.detect(Path(sys.argv[1]))\n"
+    "print('env digest', e.digest)\n"
+    "for c in e.components:\n"
+    "    print('  ', c.name, c.sha)\n"
+)
+
+
+def describe_env(repo: Path, label: str) -> str:
+    """The environment digest and each component's hash, in rco_env, for the job log.
+
+    A pass record only counts when its digest equals this run's, so when a
+    record is read and still skips nothing, comparing this block before the
+    tests with the one after them names the component that differs."""
+    proc = subprocess.run([sys.executable, "-c", _ENV_LINES, str(repo)], cwd=repo, env=rco_env(repo),
+                          check=False, capture_output=True, text=True)
+    body = proc.stdout.strip() or "(not detected: %s)" % (proc.stderr.strip().splitlines() or ["?"])[-1]
+    return "%s\n%s" % (label, body)
+
+
 def record(repo: Path) -> int:
     """Print HEAD's pass record (`rco tests --record`), in rco_env."""
+    print(describe_env(repo, "environment after the tests"), file=sys.stderr)
     proc = subprocess.run([sys.executable, "-m", "rco", "tests", "--record", "--format", "markdown",
                            "--repo", str(repo)], cwd=repo, env=rco_env(repo), check=False)
     return proc.returncode
@@ -159,11 +183,16 @@ def run(
     if base == ZERO_SHA:
         mode, tests, reason = "all", [], "first push of a branch; running every test"
     else:
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(describe_env(repo, "environment before the tests"), flush=True)
         report, error = loader(base, head, repo)
         if report is None:
             mode, tests, reason = "all", [], error
         else:
             mode, tests, reason = decide(report)
+            passed = report.get("passed")
+            if isinstance(passed, dict) and passed.get("records"):
+                reason += "; pass record: %s (%s)" % (passed.get("mode"), passed.get("reason"))
     write_summary(mode, tests, reason, os.environ.get("GITHUB_STEP_SUMMARY", ""))
     return run_pytest(mode, tests, pytest_args, repo)
 
