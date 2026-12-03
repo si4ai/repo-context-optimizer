@@ -984,6 +984,7 @@ ownership
 specs
 # card 1372 step 4
 leaner
+spec
 copyright
 custom
 define
@@ -1050,6 +1051,7 @@ replay
 minor
 # restack merge commits
 restack
+swift
 # card 1386 (readme product page)
 acceptance
 adopters
@@ -1111,7 +1113,10 @@ terms
 caveats
 comparison
 # ordinary words in the product README and support matrix
+nov
+jun
 isolated
+alamofire
 beside
 head
 total
@@ -1203,15 +1208,6 @@ ubuntu
 scripts
 requires
 dist
-branches
-compares
-everything
-flagged
-hit
-matching
-planned
-weekly
-writing
 # code names in the selection fixtures, tests/fixtures/select (card 1425)
 assembly
 cents
@@ -1236,3 +1232,12 @@ sprintf
 sum
 tax
 units
+branches
+compares
+everything
+flagged
+hit
+matching
+planned
+weekly
+writing
