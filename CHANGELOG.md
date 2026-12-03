@@ -50,6 +50,14 @@
   files only: element-plus 30.3%, starlight 12.8%, skeleton 4.5% (median
   of arms).
 
+- COBOL (card 1371): programs, paragraphs, `ENTRY` points and level 01 and
+  77 data items in the Tree (fixed and free format), `COPY`, `CALL "name"`
+  and `EXEC CICS LINK`/`XCTL` edges in the Forest (through `PROGRAM-ID`),
+  and `rco tests` selection. A changed COBOL file read whole against rco's
+  outlined parts on carddemo: 76.5% (median of arms, 7 commits, 0 worse);
+  on cobol-programming-course 44.4% (66 commits, 10 worse). Its selection
+  fixture, run with GnuCOBOL, has 0 misses.
+
 ### fixed
 
 - `rco tests` on Go: a change selects the tests of its own package, which

@@ -40,7 +40,7 @@ TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
-    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c", "terraform": "tests/foo.tftest.hcl",
+    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c", "cobol": "tests/TESTFOO.cbl", "terraform": "tests/foo.tftest.hcl",
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
@@ -81,7 +81,7 @@ def _applies(lang: str) -> set[str]:
     te = pick(lang).test_env if lang in {x.name for x in LANGUAGES} else None
     if te is None or lang not in TEST_FILE:  # docker: its probe has its own cases below
         return set(COMMON_CASES)
-    out = COMMON_CASES | {"runtime", "lock_in_tree", "installed_set"}
+    out = COMMON_CASES | {"runtime"} | ({"lock_in_tree", "installed_set"} if te.locks or lang == "python" else set())  # COBOL has no lock
     if _env_vars(te):
         out |= {"runtime_var"}
     return out | ({"implementation"} if lang in IMPLEMENTATION else set())
