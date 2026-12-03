@@ -1205,3 +1205,6 @@ walk
 docker
 kubernetes
 ubuntu
+scripts
+requires
+dist

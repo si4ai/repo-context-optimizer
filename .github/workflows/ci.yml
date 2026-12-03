@@ -109,7 +109,8 @@ jobs:
       - name: Record the tree that passed
         id: record
         run: |
-          name=$(PYTHONPATH=src python -m rco tests --record --format markdown)
+          # the same PYTHONPATH as the selection above: it is part of the digest
+          name=$(python ci/run_selected_tests.py --record)
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "$name" > "$RUNNER_TEMP/rco-passed.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
