@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 - unreleased
+## 0.2.1
 
 ### added
 
@@ -20,6 +20,39 @@
   on aws-ia/terraform-aws-vpc at `afe3b07`: 57.1%, and 26 of its 36
   commits with `terraform test` files select tests instead of running
   every one ([Terraform replay](docs/baseline/lang-terraform.md)).
+
+### fixed
+
+- `rco tests` on Go: a change selects the tests of its own package, which
+  compile with it and import nothing. Before, the Go selection fixture
+  (card 1425) selected no test for any of its 4 mutations; now it selects
+  every test that failed.
+- Swift import edges see names used inside a string interpolation
+  (`"\(Tax.of(x))"`); the Swift fixture missed 2 failing test files
+  before. The Swift extractor version moves to 3, so cached edges are
+  rebuilt.
+
+### changed
+
+- `rco tests` selection for a changed test class body (a class attribute,
+  a class-level mark) is that class's node, `path::Class`, and a changed
+  module-level `pytestmark` runs its file whole with that reason (card
+  1421).
+- `rco tests --format json` adds `why`: each selected test file and node
+  ID with the reason it was picked, such as the import chain to the
+  changed file or the changed names a test uses (card 1414).
+
+### tests
+
+- tests/test_selection_fixtures.py: every language the README lists with
+  test selection has a fixture in tests/fixtures/select/ whose failing
+  tests were measured by running its own suite, and `rco tests` must miss
+  none of them (card 1425). Across the 11 languages and 48 mutations:
+  0 misses (8 before the two fixes above).
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
 
 ## 0.2.0 - 2026-12-03
 

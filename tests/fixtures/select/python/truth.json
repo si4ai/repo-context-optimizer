@@ -1,0 +1,63 @@
+{
+ "lang": "python",
+ "setup": [],
+ "tests": {
+  "tests/test_money.py": "python -m pytest -q -p no:cacheprovider tests/test_money.py",
+  "tests/test_tax.py": "python -m pytest -q -p no:cacheprovider tests/test_tax.py",
+  "tests/test_report.py": "python -m pytest -q -p no:cacheprovider tests/test_report.py",
+  "tests/test_units.py": "python -m pytest -q -p no:cacheprovider tests/test_units.py"
+ },
+ "mutations": [
+  {
+   "file": "pkg/money.py",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "tests/test_money.py",
+    "tests/test_report.py",
+    "tests/test_tax.py"
+   ]
+  },
+  {
+   "file": "pkg/tax.py",
+   "old": "RATE = 0.1",
+   "new": "RATE = 0.2",
+   "failed": [
+    "tests/test_report.py",
+    "tests/test_tax.py"
+   ]
+  },
+  {
+   "file": "pkg/report.py",
+   "old": "tax={",
+   "new": "tax: {",
+   "failed": [
+    "tests/test_report.py"
+   ]
+  },
+  {
+   "file": "pkg/units.py",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "tests/test_units.py"
+   ]
+  },
+  {
+   "file": "pkg/units.py",
+   "old": "factor = 2",
+   "new": "factor = 3",
+   "failed": [
+    "tests/test_units.py"
+   ]
+  },
+  {
+   "file": "tests/test_units.py",
+   "old": "want = 6",
+   "new": "want = 7",
+   "failed": [
+    "tests/test_units.py"
+   ]
+  }
+ ]
+}
