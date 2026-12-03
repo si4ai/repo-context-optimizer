@@ -7,9 +7,11 @@ never run (path or event selection) show as skipped and are ok.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -44,7 +46,49 @@ def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
     return (not bad, bad, results)
 
 
-def _api(url: str, token: str) -> dict | list:
+# GitHub answers these with a retryable failure; any other 4xx is real.
+RETRY_STATUS = {429, 500, 502, 503, 504}
+API_ATTEMPTS = 6
+API_BACKOFF = 2.0
+API_BACKOFF_MAX = 30.0
+# Poll rounds in a row that may fail after the per-call retries are spent
+# before the gate gives up; one good poll resets the count.
+MAX_POLL_ERRORS = 5
+
+
+def transient(exc: BaseException) -> bool:
+    """A connection drop, timeout or GitHub 5xx/429: worth another try.
+
+    RemoteDisconnected, a reset, a refused or timed-out socket and a
+    URLError wrapping any of them are transient; a 401, 403, 404 or a
+    malformed answer is not."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code in RETRY_STATUS
+    if isinstance(exc, urllib.error.URLError):
+        return True
+    return isinstance(exc, (http.client.HTTPException, ConnectionError, socket.timeout, TimeoutError))
+
+
+def _api(url: str, token: str, sleep=time.sleep, attempts: int = API_ATTEMPTS) -> dict | list:
+    """GET url as json; retry transient failures with exponential backoff."""
+    delay = API_BACKOFF
+    for attempt in range(1, attempts + 1):
+        try:
+            return _get(url, token)
+        except Exception as exc:  # noqa: BLE001 - only transient ones are retried
+            if not transient(exc) or attempt == attempts:
+                raise
+            print(
+                "ci_gate: %s on attempt %d of %d, retrying in %.0fs"
+                % (type(exc).__name__, attempt, attempts, delay),
+                flush=True,
+            )
+            sleep(delay)
+            delay = min(delay * 2, API_BACKOFF_MAX)
+    raise AssertionError("unreachable")
+
+
+def _get(url: str, token: str) -> dict | list:
     req = urllib.request.Request(
         url,
         headers={
@@ -155,8 +199,23 @@ def wait_and_evaluate(
 ) -> int:
     deadline = now() + timeout
     last = None
+    errors = 0
     while True:
-        runs, jobs = collector(repo, sha, token)
+        try:
+            runs, jobs = collector(repo, sha, token)
+        except Exception as exc:  # noqa: BLE001 - only transient ones are survived
+            errors += 1
+            if not transient(exc) or errors >= MAX_POLL_ERRORS:
+                print("ci_gate failed: GitHub API error: %s: %s" % (type(exc).__name__, exc))
+                return 1
+            print("ci_gate: poll %d of %d failed (%s: %s); polling again"
+                  % (errors, MAX_POLL_ERRORS, type(exc).__name__, exc), flush=True)
+            if now() >= deadline:
+                print("ci_gate failed: timed out after GitHub API errors")
+                return 1
+            sleep(interval)
+            continue
+        errors = 0
         reasons = pending(event, runs, jobs)
         if not reasons:
             ok, bad, results = evaluate(jobs)

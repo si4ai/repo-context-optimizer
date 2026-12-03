@@ -20,6 +20,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 
 | Language | Runtime and implementation | Lock in the tree | No lock in the tree |
 |---|---|---|---|
+| `c` | `cc --version`, `c++ --version` (the compilers on `PATH`: GCC or Clang, and their version), `env:CC`, `env:CXX`, `env:CFLAGS`, `env:CXXFLAGS`, `env:CPPFLAGS`, `env:LDFLAGS` (the compiler and its flags), `env:CPATH`, `env:C_INCLUDE_PATH`, `env:CPLUS_INCLUDE_PATH`, `env:LIBRARY_PATH`, `env:LD_LIBRARY_PATH`, `env:PKG_CONFIG_PATH` (where headers and libraries are found), `env:CMAKE_BUILD_TYPE`, `env:CMAKE_GENERATOR`, `env:CMAKE_TOOLCHAIN_FILE`, `env:CMAKE_PREFIX_PATH` | `conan.lock`, `vcpkg-lock.json` | not detected: runs. The system libraries a build links (`-lssl`, a `find_package`) have no listing rco can read, and a header-only or vendored project has none to read; a build directory's `CMakeCache.txt` is outside the tree |
 | `csharp` | `dotnet --version` (the SDK, after `global.json`), `dotnet --list-runtimes` (the runtimes a test host rolls forward onto), `env:DOTNET_ROLL_FORWARD`, `env:DOTNET_ROLL_FORWARD_TO_PRERELEASE` (which runtime runs the tests), `env:DOTNET_ENVIRONMENT`, `env:ASPNETCORE_ENVIRONMENT` (the host environment, so `appsettings.{Environment}.json`), `env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, `env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY` (culture data: casing, sorting, formatting) | `packages.lock.json` in every project's directory | `dotnet restore`, then `dotnet list package --include-transitive --format json` (SDK 7.0.200 or later) for the one root solution, else each project; a restore or list that fails is not detected: runs |
 | `css` | nothing: its tests run under another language | - | - |
 | `go` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 GOARM GO386 CGO_ENABLED CGO_CFLAGS CGO_CPPFLAGS CGO_CXXFLAGS CGO_FFLAGS CGO_LDFLAGS GOFLAGS GOEXPERIMENT GOFIPS140 CC CXX` (build tags through `GOFLAGS`; `go env -w` settings too), `env:GODEBUG`, `env:GOWORK` | `go.sum` | `go list -m all` (a `go.sum` that `go mod download` wrote but git does not keep lets it list the set; with no `go.sum` at all, `go test` cannot build either, so not detected: runs) |
@@ -33,7 +34,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 | `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | `swift package resolve`, then the pins of the `Package.resolved` it writes (revision, version or branch); a package without `Package.swift` at the root (an Xcode project, CocoaPods) is not detected: runs |
-| `docker` | `probe:docker`: in a container, every base image the tree's Dockerfiles and Compose files name, by digest (see [Docker base images](#docker-base-images)); outside one, a fixed value | - | - |
+| `docker` | `probe:docker`: in a container, or when the tests run in containers, every base image the tree's Dockerfiles and Compose files name, by digest, and when the tests run in containers the engine and Compose versions (see [Docker base images](#docker-base-images)); otherwise a fixed value | - | - |
 
 `probe:python` runs one script in every interpreter the tests may run in: `python` on `PATH` (`python3` when there is no `python`), and each in-tree virtual environment (`.venv`, `venv`, `.tox/*`, `.nox/*`; where uv, tox and nox put them). For each it hashes:
 
@@ -50,6 +51,7 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 
 | Language | `same_env_skips` | `runtime` | `implementation` | `runtime_var` | `os` | `arch` | `libc` | `os_version` | `container` | `lock_in_tree` | `installed_set` | `matrix_leg` | `env_var` | `undetectable` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `c` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `csharp` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (`dotnet list package`) | yes | yes | yes |
 | `css` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `go` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
@@ -83,7 +85,7 @@ These change test results but are not in the default digest. Add them in `rco.to
 - JavaScript: the installed set is what is in `node_modules` (name and version of each package). A package linked from a sibling directory (`npm link`, a workspace symlink, `pnpm link`) shows as the link and the version in its `package.json`, not its code, and Yarn Plug'n'Play has no `node_modules`; both are keyed only by a committed lock. Other variables that change test output (`BABEL_ENV`, `TZ`, `FORCE_COLOR`, `npm_config_*`, `JEST_*`) are `env:NAME` additions.
 - Ruby: `BUNDLE_*` variables other than the four defaults (`BUNDLE_DEPLOYMENT`, `BUNDLE_FROZEN`) show in the Bundler settings only through `.bundle/config`. A gem that Bundler loads from a path or a git checkout outside the tree is listed by version only.
 - PHP: `-d` options on the command line that runs the tests (`php -d zend.assertions=1 vendor/bin/phpunit`) are not visible; give them as an `env:NAME` or in the matrix leg. `XDEBUG_MODE` set in a `phpunit.xml` `<php><env>` element is read from the file, which the tree keys.
-- Native and system libraries and compilers that a build links: `cmd:gcc --version`, `cmd:clang --version`, `cmd:pkg-config --modversion openssl`.
+- Native and system libraries that a build links: `cmd:pkg-config --modversion openssl`. For C and C++ tests the compilers on `PATH` (`cc`, `c++`) and the flag and search-path variables are in the defaults; a compiler a build file picks by path (`CMAKE_C_COMPILER=/opt/gcc-14/bin/gcc` in a cache outside the tree) is not.
 - Cargo features, `cargo +TOOLCHAIN` and `cargo --config`, Go build tags and `go test -race`, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
 - A lock file the install writes and git does not keep: `file:PATH`.
 - Services the tests talk to (a database or browser version): `cmd:` or `env:` for the version you pin.
@@ -108,9 +110,12 @@ The generated `.github/workflows/rco-tests.yml` runs a matrix of `os` and `pytho
 
 `probe:docker` reads the base images when a Dockerfile or Compose file is in the tree:
 
-- Outside a container (`container` is `none`) its value is fixed, so a repo whose Dockerfile only builds a deploy image keeps skipping on a plain runner.
+- Outside a container (`container` is `none`) its value is fixed, so a repo whose Dockerfile only builds a deploy image keeps skipping on a plain runner. When the tests run in containers (the CI config, the top-level Makefile or a test file names `docker`, `podman`, `buildah`, `kaniko` or `testcontainers`, the same rule as `rco tests`), the images are read on a plain runner too: a job that runs `docker compose run tests` is in no container itself, but its tests are.
 - In a container, every image ref is read: each `FROM` that is not an earlier stage or `scratch` (global `ARG` defaults filled in), and each Compose service `image` with no `build`. Files under the fixture and vendored directories above do not count.
 - A ref with `@sha256:` is pinned and needs no tool. A ref with a tag (or none) is resolved to its digest by `crane digest`, then `skopeo inspect`, then `docker buildx imagetools inspect`, the first that answers; a base image bump under the same tag then changes the digest, and the tests run.
 - A ref no tool resolves, or one with a variable no `ARG` default fills, makes the environment not detected: the tests run. Pin the image (`FROM python:3.12@sha256:...`) or put `crane` on the job's `PATH`.
 
-The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container and an unfilled variable.
+- When the tests run in containers, the engine version (`docker version --format {{.Server.Version}}`) and, with a Compose file in the tree, the Compose version (`docker compose version --short`) are read too (card 1430). No `docker` on `PATH` (a podman-only runner) is not detected: the tests run.
+- Compose `x-` blocks shared with anchors and merge keys (`<<: *common`, `build: *build`) count as if written in each service.
+
+The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container, an unfilled variable, the tests run in Compose from a plain runner (an image, engine or Compose version change) and no engine.

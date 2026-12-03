@@ -40,7 +40,7 @@ TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
-    "swift": "Tests/FooTests.swift",
+    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c",
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
@@ -50,7 +50,8 @@ SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
-                  "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
+                  "go": b"go version go1.22 gccgo (GCC) 14.1.0",
+                  "c": b"Ubuntu clang version 18.1.3 (1ubuntu1)"}
 SHIPPED = sorted({lang.name for lang in LANGUAGES}
                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
 # a manifest whose resolved set a `resolved` function reads with no lock in the
@@ -490,6 +491,38 @@ def test_docker_unfilled_variable_is_not_detected(tmp_path, monkeypatch):
     repo, _c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "ARG BASE\nFROM ${BASE}\n"})
     w.out["crane digest ${BASE}"] = DIGEST_1.encode()
     assert env.detect(repo, c1).digest is None
+
+
+CI_COMPOSE = {".github/workflows/ci.yml": "jobs:\n  t:\n    steps:\n      - run: docker compose run tests\n"}
+ENGINE, COMPOSE_V = "docker version --format {{.Server.Version}}", "docker compose version --short"
+
+
+def test_docker_ci_that_runs_the_tests_in_compose_keys_images_outside_a_container(tmp_path, monkeypatch):
+    """A plain runner whose CI runs the tests with `docker compose run`: a base image bump under
+    the same tag, or a new engine or Compose version, does not skip (card 1430)."""
+    w = World(monkeypatch, "docker")
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "FROM python:3.12-slim\n",
+                                            "compose.yaml": "services:\n  tests:\n    build: .\n", **CI_COMPOSE})
+    w.out.update({"crane digest python:3.12-slim": DIGEST_1.encode(), ENGINE: b"27.3.1\n", COMPOSE_V: b"2.29.7\n"})
+    before = env.detect(repo, c1)
+    assert before.digest is not None
+    rec = passed.record(repo, c1, before)
+    check(repo, c0, c1, rec.name(), skips=True)
+    for key, new in (("crane digest python:3.12-slim", DIGEST_2.encode()), (ENGINE, b"28.0.0\n"),
+                     (COMPOSE_V, b"2.30.0\n")):
+        old = w.out[key]
+        w.out[key] = new
+        assert env.detect(repo, c1).digest not in (None, before.digest), key
+        assert check(repo, c0, c1, rec.name(), skips=False).mode == "full"
+        w.out[key] = old
+
+
+def test_docker_tests_in_containers_without_an_engine_are_not_detected(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    repo, _c0, c1 = _docker_repo(tmp_path, {"Dockerfile": f"FROM python:3.12@{DIGEST_1}\n", **CI_COMPOSE})
+    assert env.detect(repo, c1).digest is None  # no docker on PATH: runs
+    w.out[ENGINE] = b"27.3.1\n"
+    assert env.detect(repo, c1).digest is not None  # no Compose file: the Compose version is not read
 
 
 def test_docs_matrix_matches():

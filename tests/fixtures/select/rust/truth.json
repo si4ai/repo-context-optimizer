@@ -1,0 +1,68 @@
+{
+ "lang": "rust",
+ "setup": [],
+ "tests": {
+  "tests/sums.rs": "cargo test -q --offline --test integration 2>&1",
+  "tests/products.rs": "cargo test -q --offline --test products 2>&1",
+  "tests/render.rs": "cargo test -q --offline --test render 2>&1"
+ },
+ "mutations": [
+  {
+   "file": "src/ops/add.rs",
+   "old": "a + b",
+   "new": "a + b + 1",
+   "failed": [
+    "tests/products.rs",
+    "tests/sums.rs"
+   ]
+  },
+  {
+   "file": "src/ops/mul_impl.rs",
+   "old": "fold(0",
+   "new": "fold(1",
+   "failed": [
+    "tests/products.rs"
+   ]
+  },
+  {
+   "file": "src/fmt_impl.rs",
+   "old": "<{x}>",
+   "new": "[{x}]",
+   "failed": [
+    "tests/render.rs"
+   ]
+  },
+  {
+   "file": "src/fmt.rs",
+   "old": "render(x)",
+   "new": "render(x + 1)",
+   "failed": [
+    "tests/render.rs"
+   ]
+  },
+  {
+   "file": "src/ops/mod.rs",
+   "old": "pub use super::mul_impl::mul;",
+   "new": "",
+   "failed": [
+    "tests/products.rs"
+   ]
+  },
+  {
+   "file": "src/lib.rs",
+   "old": "pub use fmt::show;",
+   "new": "",
+   "failed": [
+    "tests/render.rs"
+   ]
+  },
+  {
+   "file": "tests/util.rs",
+   "old": "x * 2",
+   "new": "x * 3",
+   "failed": [
+    "tests/sums.rs"
+   ]
+  }
+ ]
+}
