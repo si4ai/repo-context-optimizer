@@ -204,8 +204,12 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
                             + rb"[^\w\n]{1,8}" + re.escape(p.rsplit("/", 1)[-1].encode()) + rb"(?![\w-])")
               for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     found: dict[str, set[str]] = {}
+    seen: set[tuple[str, bytes]] = set()  # base and head share most files: scan each once
     for src in sources:
         for path, text in src.items():
+            if (path, text) in seen:
+                continue
+            seen.add((path, text))
             if path.endswith(".py") and rx.search(text):
                 # a comment or docstring naming it is prose; in a file that builds no path
                 # inside the repo, a dict key (a fixture tree) or a name joined onto a
@@ -346,6 +350,10 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
     none when HEAD's tree passed, BASE when no record is usable. Only records
     from env (default: this run's, rco.ci.env.detect) count."""
+    from rco.core import memo
+    if not memo.active():  # base and head are mostly the same blobs: parse each once
+        with memo.scope():
+            return affected(repo, base, head, snapshot, ignore, passed, env)
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)

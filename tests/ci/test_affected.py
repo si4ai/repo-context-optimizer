@@ -298,3 +298,23 @@ def test_a_new_module_selects_the_tests_that_walk_its_directory():
                                   b'    assert list(Path("tests/data").iterdir())\n'}
     s = selection(["tests/data/x.bin"], ["tests/data/x.bin", *data], [{}], sources=[{}, data])
     assert s.run_all and s.tests == ("tests/test_data.py",)
+
+
+def test_a_file_base_and_head_share_is_read_and_parsed_once(tmp_path, monkeypatch):
+    """card 1431: base and head hold mostly the same blobs; the answer is the same, the work is not doubled."""
+    import ast
+    from rco.ci import affected as aff
+    paths = ["README.md", "tests/test_a.py"]
+    src = {"tests/test_a.py": b'"""doc"""\nopen("README.md")\n'}
+    seen = []
+    real = aff.code_text
+    monkeypatch.setattr(aff, "code_text", lambda text, written=False: seen.append(text) or real(text, written))
+    assert readers_by_path(["README.md"], [src, dict(src)], paths) == readers_by_path(["README.md"], [src], paths)
+    assert len(seen) == 2  # one call per run above, not one per source
+    repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
+    s2 = fixture.commit(repo, {"src/app/core.py": "def f():\n    return 2\n", "src/app/new.py": "x = 1\n"})
+    parsed = []
+    parse = ast.parse
+    monkeypatch.setattr(ast, "parse", lambda *a, **k: parsed.append(k.get("filename")) or parse(*a, **k))
+    affected(repo, s1, s2)
+    assert parsed.count("src/app/cli.py") == 1  # the same blob at s1 and s2, though the file set (and its edge facts) differ
