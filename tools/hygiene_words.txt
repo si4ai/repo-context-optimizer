@@ -167,6 +167,7 @@ enterprise
 entity
 entrypoint
 entry
+environment
 err
 error
 errors

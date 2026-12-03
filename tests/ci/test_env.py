@@ -197,11 +197,23 @@ def test_the_generated_workflow_runs_a_matrix_with_one_record_per_leg():
     assert "env:RCO_TESTS_LEG" in env.COMMON  # the leg feeds every default digest
 
 
+def inventory_rows() -> dict[str, str]:
+    text = (ROOT / "docs/guide/test-environments.md").read_text(encoding="utf-8")
+    return {m.group(1): m.group(0) for m in re.finditer(r"^\| `(\w+)` \|.*$", text, re.M)}
+
+
+def test_every_shipped_language_has_a_row_in_the_env_digest_inventory():
+    """A language rco ships (a registry spec or a src/rco/lang package) with no
+    row in the inventory would get pass records nobody checked for it."""
+    pkgs = {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()}
+    shipped = {lang.name for lang in LANGUAGES} | pkgs
+    missing = sorted(shipped - set(inventory_rows()))
+    assert not missing, f"no env-digest row in docs/guide/test-environments.md for {missing}"
+
+
 def test_docs_table_lists_what_each_language_feeds_the_digest():
     """docs/guide/test-environments.md stays true to the registry's TestEnv."""
-    text = (ROOT / "docs/guide/test-environments.md").read_text(encoding="utf-8")
-    rows = {m.group(1): m.group(0) for m in re.finditer(r"^\| `(\w+)` \|.*$", text, re.M)}
-    assert set(rows) == {lang.name for lang in LANGUAGES}
+    rows = inventory_rows()
     for lang in LANGUAGES:
         te, row = lang.test_env, rows[lang.name]
         if te is None:

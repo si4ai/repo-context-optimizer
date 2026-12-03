@@ -25,6 +25,7 @@ Then, for each language with a test file in the tree, its runtime probes and its
 | `ruby` | `ruby -v` | `Gemfile.lock` | `gem list` |
 | `rust` | `rustc -vV` (version, host triple, LLVM) | `Cargo.lock` | not detected: runs |
 | `sh` | `bash --version` | - | - |
+| `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
 
 The probes run the program first on `PATH`, which in the generated workflow is the matrix leg's runtime. A probe that is missing, exits nonzero or times out (120 s) makes the environment not detected: the record says `envnone`, and no record skips a run there.
