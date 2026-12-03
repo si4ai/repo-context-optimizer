@@ -9,7 +9,7 @@ MATRIX = DOCS / "support-matrix.md"
 LANG_IDS = {lang.name for lang in LANGUAGES}  # Docker is picked by file name, not a suffix
 NAME = {"docker": "Docker", "js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
         "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "ruby": "Ruby", "sh": "shell",
-        "sql": "SQL", "swift": "Swift"}
+        "sfc": "Vue, Svelte and Astro", "sql": "SQL", "swift": "Swift"}
 
 
 def _code_contracts() -> str:
