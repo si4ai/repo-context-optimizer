@@ -247,6 +247,7 @@ class Selection:
     by_path: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> code files naming it
     docs: tuple[str, ...] = ()  # changed docs no code file names: they select nothing
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
+    why: tuple[tuple[str, str], ...] = ()  # selected test file -> how it reaches a change (card 1414)
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,6 +266,7 @@ class Affected:
     whole: tuple[tuple[str, str], ...] = ()  # test file -> why it runs whole, not by function
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
     passed: "Passed | None" = None  # --passed: the green tree used as base (rco.ci.passed)
+    why: tuple[tuple[str, str], ...] = ()  # selected test file or node ID -> why (card 1414)
 
     @property
     def select(self) -> str:
@@ -281,6 +283,20 @@ def _reverse(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str, set[s
     return rev
 
 
+def _package_mates(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str, set[str]]:
+    """File -> the other files of its package, for a language whose files of one
+    directory compile as one package (`package_scope`: Go). A Go test file sees
+    every name its package declares with no import, so a change to any file of
+    the package reaches it (card 1425: the Go fixture selected nothing)."""
+    dirs: dict[tuple[str, str], set[str]] = {}
+    for g in graphs:
+        for p in g:
+            lang = lang_of(p)
+            if lang and pick(lang).package_scope:
+                dirs.setdefault((lang, dir_of(p)), set()).add(p)
+    return {p: files - {p} for files in dirs.values() for p in files}
+
+
 def selection(changed: Sequence[str], head_paths: Sequence[str],
               graphs: Sequence[Mapping[str, tuple[str, ...]]], ignore: Sequence[str] = (),
               sources: Sequence[Mapping[str, bytes]] = (), ci: bytes = b"") -> Selection:
@@ -295,7 +311,14 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
     tests: set[str] = set()
     reasons, docs = [], []
     work = [p for p in kept if is_code(p)]
+    # how each file was reached: (the file it was reached from, or "", and the root reason)
+    via: dict[str, tuple[str, str]] = {p: ("", "changed") for p in work}
+    conf: dict[str, str] = {}
     for p in kept:
+        for r in by_path.get(p, ()):
+            via.setdefault(r, ("", f"names {p} by path"))
+        for r in scans.get(p, ()):
+            via.setdefault(r, ("", f"walks the directory of {p}"))
         work.extend(by_path.get(p, ()))
         work.extend(scans.get(p, ()))  # only adds: a scan cannot vouch for a file's other readers
         name = p.rsplit("/", 1)[-1]
@@ -303,7 +326,9 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
             reasons.append(f"{p}: test config or infra, so every test may see it")
         elif name == "conftest.py":
             d = dir_of(p)
-            tests |= {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
+            under = {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
+            tests |= under
+            conf.update({t: f"{p} over it changed" for t in under})
         elif why := ci_infra(p, ci, sources[-1] if sources else {}):
             reasons.append(f"{p}: {why}, so the tests may run in the image it builds")
         elif is_code(p) or p in by_path:
@@ -313,17 +338,32 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
                 docs.append(p)
         else:
             reasons.append(f"{p}: not code and no code file names it, so its readers are unknown")
+    package = _package_mates(graphs)
     seen: set[str] = set()
     while work:
         p = work.pop()
         if p in seen:
             continue
         seen.add(p)
-        work.extend(sorted(rev.get(p, set()) - seen))
+        for q in sorted((rev.get(p, set()) | package.get(p, set())) - seen):
+            via.setdefault(q, (p, ""))
+            work.append(q)
     tests |= {p for p in seen if is_test(p) and p in at_head}
+    why = {t: _why(t, via) if t in seen else conf[t] for t in tests}
     return Selection(tuple(sorted(seen)), tuple(sorted(tests)), bool(reasons),
                      tuple(sorted(reasons)), tuple(by_path.items()), tuple(sorted(docs)),
-                     tuple(scans.items()))
+                     tuple(scans.items()), tuple(sorted(why.items())))
+
+
+def _why(test: str, via: Mapping[str, tuple[str, str]]) -> str:
+    """How a selected test reaches a change: `changed`, or the files it reaches
+    through, by import or package, ending at the changed file and why it counts."""
+    chain, cur = [], test
+    while (step := via[cur])[0] and step[0] not in chain and step[0] != test:
+        cur = step[0]
+        chain.append(cur)
+    root = via[cur][1]
+    return root if not chain else f"reaches {' -> '.join(chain)} ({root})"
 
 
 def select(changed: Sequence[str], head_paths: Sequence[str],
@@ -384,11 +424,12 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
                            dict(s.by_path), dict(s.scans))
         sel = _cover_tests(sel, s.tests)
+    why = () if s.run_all else tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
     print(f"rco tests: {counted(len(changed), 'changed file')}, "
           f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
           f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green)
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why)
 
 
 def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
@@ -400,7 +441,7 @@ def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
     if not missing:
         return sel
     why = "selected, but no test function in it reached the change"
-    return Nodes((*sel.nodes, *missing), (*sel.whole, *((t, why) for t in missing)))
+    return Nodes((*sel.nodes, *missing), (*sel.whole, *((t, why) for t in missing)), sel.why)
 
 
 @dataclass(frozen=True)
@@ -415,7 +456,7 @@ class AffectedReport:
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
                 "nodes": list(r.nodes), "whole": dict(r.whole),
-                "scans": {p: list(rs) for p, rs in r.scans}}
+                "scans": {p: list(rs) for p, rs in r.scans}, "why": dict(r.why)}
         if r.passed is not None:
             obj["passed"] = r.passed.to_obj()
         return obj
