@@ -8,7 +8,13 @@ The digest is 16 hex digits over every component below. `rco tests --record --fo
 
 ## What feeds the digest
 
-Every run: `os`, `arch` and `libc` (Python's `platform` module; musl and non-Linux report no glibc), and `env:RCO_TESTS_LEG`, the matrix leg. The workflow `rco init --ci-tests` writes sets `RCO_TESTS_LEG` to the whole matrix as JSON, so every matrix key (a feature flag, a tox or nox env, a build tag set) separates legs even when rco cannot see what it changes.
+Every run: `os`, `arch` and `libc` (Python's `platform` module; musl and non-Linux report no glibc), `container`, and `env:RCO_TESTS_LEG`, the matrix leg. The workflow `rco init --ci-tests` writes sets `RCO_TESTS_LEG` to the whole matrix as JSON, so every matrix key (a feature flag, a tox or nox env, a build tag set) separates legs even when rco cannot see what it changes.
+
+`container` is the image the run is in, read on every run:
+
+- `RCO_CONTAINER_IMAGE`, when set and not empty, names it. It must carry an image digest (`IMAGE@sha256:...` or `sha256:...`): a tag alone (`python:3.12`) can name a rebuilt image with the same text, so a tag-only value is not detected and the tests run. The workflow `rco init --ci-tests` writes has the line, commented out next to a commented `container:`; a container job uncomments both with the same pinned image.
+- Otherwise rco checks whether it is in a container: `/.dockerenv`, `/run/.containerenv`, the `container` variable (systemd-nspawn, podman), a container runtime in PID 1's cgroup (docker, kubepods, libpod, crio, containerd, lxc), or `/etc/hostname`, `/etc/hosts` or `/etc/resolv.conf` mounted from a runtime's directory. Inside one, podman's `/run/.containerenv` gives `imageid` (or an `image` with a digest). With none of these, the run is not in a container and the value is `none`, which is a value: the run stays detected and can skip.
+- In a container whose image rco cannot name (Docker writes an empty `/.dockerenv`, Kubernetes sets no image variable), `container` is not detected: the record says `envnone` and every test runs. Set `RCO_CONTAINER_IMAGE`, or replace the defaults with `[tests.env] components` without `container` and add the variable you keep the image in as `env:NAME`.
 
 Then, for each language with a test file in the tree, its runtime probes and its resolved dependencies. A `cmd:` probe runs without a shell in the working tree top and hashes stdout and stderr. A lock file in the tree is already keyed by the tree; without one, the installed set is probed, and a language with no such probe is not detected.
 
@@ -34,21 +40,21 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 
 `tests/ci/test_env_matrix.py` checks the inventory above for every shipped language (a registry spec or a `src/rco/lang` package), one case per language and component. Each change case records a green tree, changes one component, and asserts that the record key changes (the digest, or the tree for a lock file kept in git) and that `rco tests --passed` does not skip. `same_env_skips` asserts that an unchanged environment does skip. The probes, the platform and the environment variables are faked, so each case moves exactly one thing. `test_x_reply_python_311_pass_does_not_skip_on_313` is the named regression for the question on the RCO post.
 
-| Language | `same_env_skips` | `runtime` | `implementation` | `os` | `arch` | `libc` | `lock_in_tree` | `installed_set` | `matrix_leg` | `env_var` | `undetectable` |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `csharp` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
-| `css` | yes | n/a (no runtime of its own) | n/a | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
-| `go` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `java` | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
-| `js` | yes | yes | n/a (Node only; Bun and Deno are not detected) | yes | yes | yes | yes | yes | yes | yes | yes |
-| `kotlin` | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
-| `php` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes |
-| `python` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `ruby` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
-| `sh` | yes | n/a (no shell test pattern) | n/a | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
-| `sql` | yes | n/a (no runtime of its own) | n/a | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
-| `swift` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| Language | `same_env_skips` | `runtime` | `implementation` | `os` | `arch` | `libc` | `container` | `lock_in_tree` | `installed_set` | `matrix_leg` | `env_var` | `undetectable` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `csharp` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `css` | yes | n/a (no runtime of its own) | n/a | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `go` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `java` | yes | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `js` | yes | yes | n/a (Node only; Bun and Deno are not detected) | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `kotlin` | yes | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `php` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `python` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `ruby` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `sh` | yes | n/a (no shell test pattern) | n/a | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `sql` | yes | n/a (no runtime of its own) | n/a | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `swift` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 
 `n/a` means the component does not exist for that language with the defaults; `test_docs_matrix_matches` fails when this table and the test disagree. `installed_set` for a language with no installed-set probe asserts that the environment is not detected (`envnone`) and the tests run.
 
@@ -78,7 +84,7 @@ add = ["cmd:gcc --version", "env:MY_FLAG"]   # added to the defaults
 # components = ["os", "arch", ...]           # or the whole list, replacing them
 ```
 
-A component is `os`, `arch`, `libc`, `cmd:ARGV`, `env:NAME` (unset is its own value), `file:PATH` (under the working tree top; missing is not detected) or `lock:LANG`. Anything else is a usage error (exit 2).
+A component is `os`, `arch`, `libc`, `container`, `cmd:ARGV`, `env:NAME` (unset is its own value), `file:PATH` (under the working tree top; missing is not detected) or `lock:LANG`. Anything else is a usage error (exit 2).
 
 ## Matrix
 

@@ -2,12 +2,14 @@
 
 ## 0.2.0 - 2026-12-03
 
-Three changes ship in 0.2.0:
+Four changes ship in 0.2.0:
 
 - card 1422: a pass record is keyed on the git tree and the test
   environment, so `rco tests --passed` skips or narrows a run only with
   a record from the same runtime, OS, CPU arch, libc, resolved
   dependencies and CI matrix leg;
+- card 1432: the environment also keys on the container image the run
+  is in, so a base-image bump on the same tree runs the tests again;
 - card 1424: Rust import edges follow each crate's module tree, `use`
   paths and `pub use` re-exports;
 - the README opens with a language table, and the PyPI summary and
@@ -34,6 +36,16 @@ C, C++ and COBOL move after 0.2.0.
   each component (runtime, implementation, os, arch, libc, lock, installed
   set, matrix leg, opted-in env var, undetectable): a change never skips,
   the same environment does.
+- The environment digest keys on the container image on every run (card
+  1432), next to os, arch and libc. `RCO_CONTAINER_IMAGE` names the image
+  and must carry a digest (`IMAGE@sha256:...`; a tag alone is not an
+  identity). Without it, rco checks `/.dockerenv`, `/run/.containerenv`,
+  the `container` variable, PID 1's cgroup and the `/etc/hostname` mount,
+  and reads podman's image id. Not in a container is the value `none`,
+  so the run stays detected; in a container whose image rco cannot name
+  the record is `envnone` and every test runs. The workflow
+  `rco init --ci-tests` writes has a commented `container:` and
+  `RCO_CONTAINER_IMAGE` pair for a pinned image.
 
 ### added
 

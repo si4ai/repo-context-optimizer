@@ -9,6 +9,15 @@ whose digest is this run's digest.
 The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
 
 - `os`, `arch`, `libc`: what Python's platform module reports for this runner.
+- `container`: the container image this run is in. `RCO_CONTAINER_IMAGE`, when
+  set and not empty, names it and must carry an image digest (`sha256:`); a
+  tag alone (`python:3.12`) can name a new image with the same text, so it
+  is not an identity. Otherwise, inside a container (`/.dockerenv`,
+  `/run/.containerenv`, the `container` variable, a container runtime in
+  PID 1's cgroup, or `/etc/hostname` mounted from a runtime's directory) the image id comes from
+  podman's `/run/.containerenv`; with none the component is not detected.
+  Outside a container the value is `none`, which is a value: the run stays
+  detected.
 - `cmd:ARGV`: the output (stdout and stderr) of a command, run without a
   shell in the working tree top, e.g. `cmd:node --version`.
 - `env:NAME`: the value of an environment variable (unset is its own value).
@@ -40,10 +49,18 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-COMMON = ("os", "arch", "libc", "env:RCO_TESTS_LEG")
+COMMON = ("os", "arch", "libc", "container", "env:RCO_TESTS_LEG")
 NONE = "none"  # the record's env tag when the environment is not detected
 PROBE_TIMEOUT = 120  # seconds per cmd: probe
-_PLAIN = ("os", "arch", "libc")
+_PLAIN = ("os", "arch", "libc", "container")
+IMAGE_VAR = "RCO_CONTAINER_IMAGE"  # the image, pinned by digest; set by the generated workflow
+# a container runtime in PID 1's cgroup (a host's init is `/` or `/init.scope`)
+_CGROUP_MARKS = re.compile(r"docker|kubepods|libpod|crio|containerd|/lxc")
+# the files a runtime bind-mounts into a container from its own directory; a host
+# that runs containers lists their mounts too, but never on these mount points
+_MOUNTED = ("/etc/hostname", "/etc/hosts", "/etc/resolv.conf")
+_MOUNT_SOURCE = re.compile(r"/docker/containers/|/overlay-containers/|/kubelet/pods/|/containerd/")
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -85,7 +102,7 @@ def check_component(name: str) -> str:
         return ""
     kind, sep, arg = name.partition(":")
     if not sep or kind not in ("cmd", "env", "file", "lock"):
-        return "expected os, arch, libc, cmd:ARGV, env:NAME, file:PATH or lock:LANG"
+        return "expected os, arch, libc, container, cmd:ARGV, env:NAME, file:PATH or lock:LANG"
     if not arg.strip():
         return f"{kind}: needs an argument"
     if kind == "lock":
@@ -154,7 +171,48 @@ def _run(argv: Sequence[str], cwd: Path) -> bytes | None:
     return p.stdout + b"\0" + p.stderr if p.returncode == 0 else None
 
 
-def _plain(name: str) -> str:
+def _read(path: str) -> str | None:
+    """A host file's text, or None when it is missing or unreadable."""
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def in_container() -> bool:
+    """Whether this run is inside a container, from the usual markers."""
+    if _read("/.dockerenv") is not None or _read("/run/.containerenv") is not None:
+        return True
+    if os.environ.get("container"):
+        return True
+    if _CGROUP_MARKS.search(_read("/proc/1/cgroup") or ""):
+        return True
+    for line in (_read("/proc/self/mountinfo") or "").splitlines():
+        f = line.split()
+        if len(f) > 4 and f[4] in _MOUNTED and _MOUNT_SOURCE.search(f[3]):
+            return True
+    return False
+
+
+def container() -> str | None:
+    """The container component's value: `none`, the image identity, or None when
+    this run is in a container whose image rco cannot read."""
+    named = os.environ.get(IMAGE_VAR, "").strip()
+    if named:
+        return f"image={named}" if _DIGEST.search(named) else None
+    if not in_container():
+        return NONE
+    fields = dict(re.findall(r'^(\w+)="?([^"\n]*)"?$', _read("/run/.containerenv") or "", re.M))
+    image_id = fields.get("imageid", "")
+    if re.fullmatch(r"(sha256:)?[0-9a-f]{64}", image_id):
+        return f"imageid={image_id}"
+    image = fields.get("image", "")
+    return f"image={image}" if _DIGEST.search(image) else None
+
+
+def _plain(name: str) -> str | None:
+    if name == "container":
+        return container()
     if name == "os":
         return platform.system().lower()
     if name == "arch":
@@ -166,7 +224,8 @@ def _plain(name: str) -> str:
 def probe(name: str, top: Path, paths: Sequence[str]) -> str | None:
     """One component's sha, or None when it is not detected."""
     if name in _PLAIN:
-        return _sha(f"{name}={_plain(name)}".encode())
+        val = _plain(name)
+        return None if val is None else _sha(f"{name}={val}".encode())
     kind, _, arg = name.partition(":")
     if kind == "cmd":
         out = _run(shlex.split(arg), top)

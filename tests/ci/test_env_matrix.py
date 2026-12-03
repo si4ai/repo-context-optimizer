@@ -31,8 +31,8 @@ from tests.ci.test_passed import git, write
 
 ROOT = Path(__file__).resolve().parents[2]
 
-CASES = ("same_env_skips", "runtime", "implementation", "os", "arch", "libc", "lock_in_tree",
-         "installed_set", "matrix_leg", "env_var", "undetectable")
+CASES = ("same_env_skips", "runtime", "implementation", "os", "arch", "libc", "container",
+         "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
 
 # a test file rco recognizes for each language; css, sh and sql have none
 TEST_FILE = {
@@ -48,7 +48,9 @@ IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk Graa
                   "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
 SHIPPED = sorted({lang.name for lang in LANGUAGES}
                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
-COMMON_CASES = {"same_env_skips", "os", "arch", "libc", "matrix_leg", "env_var", "undetectable"}
+COMMON_CASES = {"same_env_skips", "os", "arch", "libc", "container", "matrix_leg", "env_var",
+                "undetectable"}
+IMAGE = "registry.example/ci@sha256:" + "1" * 64
 
 
 def _applies(lang: str) -> set[str]:
@@ -80,8 +82,10 @@ class World:
         self.plat = {"system": "Linux", "machine": "x86_64", "libc_ver": ("glibc", "2.39")}
         for k in self.plat:
             self.mp.setattr(env.platform, k, lambda k=k: self.plat[k])
-        self.mp.delenv("RCO_TESTS_LEG", raising=False)
-        self.mp.delenv("RCO_MATRIX_FLAG", raising=False)
+        self.files: dict[str, str] = {}  # host files the container check reads: none, not in one
+        self.mp.setattr(env, "_read", lambda path: self.files.get(path))
+        for name in ("RCO_TESTS_LEG", "RCO_MATRIX_FLAG", env.IMAGE_VAR, "container"):
+            self.mp.delenv(name, raising=False)
 
 
 def lock_name(lang: str) -> str:
@@ -157,6 +161,9 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
     elif case in ("os", "arch", "libc"):
         key = {"os": "system", "arch": "machine", "libc": "libc_ver"}[case]
         w.plat[key] = {"system": "Darwin", "machine": "arm64", "libc_ver": ("", "")}[key]
+    elif case == "container":
+        w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
+        monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
     elif case == "installed_set":
         if not w.installed and lang != "python":
             # no lock in the tree and no probe for the resolved set: not detected, runs

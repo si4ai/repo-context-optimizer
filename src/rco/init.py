@@ -233,7 +233,7 @@ def tests_workflow_text(default_branch: str) -> str:
 # in the same environment: same tree => no tests; changed since a green
 # tree => only the tests for that diff; no green record found => the usual
 # selection. Keyed on the git tree plus an environment digest (runtime,
-# os/arch/libc, resolved dependencies, the matrix leg; rco.toml
+# os/arch/libc, container image, resolved dependencies, the matrix leg; rco.toml
 # [tests.env]), so squash, rebase and merge commits, a merge queue, and the
 # push after a merge all work, and a pass on one matrix leg never skips
 # another. Add versions to the matrix to test on more than one. Replace the
@@ -256,6 +256,11 @@ jobs:
   tests:
     runs-on: ${{{{ matrix.os }}}}
     timeout-minutes: 30
+    # To run in a container, pin the image by digest and uncomment this line
+    # and RCO_CONTAINER_IMAGE below with the same value: the record then keys
+    # on the image, so a base-image bump on the same tree runs again. In a
+    # container without it, rco cannot name the image and runs every test.
+    # container: IMAGE@sha256:DIGEST
     strategy:
       fail-fast: false
       matrix:
@@ -264,6 +269,8 @@ jobs:
     env:
       # one record per leg: every matrix key is part of the environment digest
       RCO_TESTS_LEG: ${{{{ toJSON(matrix) }}}}
+      # the job's container image, the same value as container: above
+      # RCO_CONTAINER_IMAGE: IMAGE@sha256:DIGEST
     defaults:
       run:
         shell: bash
