@@ -38,6 +38,7 @@ release changes it, rerun `rco init --agents` and the block is replaced
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
+- Paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`.
 <!-- rco:end -->
 ```
 
