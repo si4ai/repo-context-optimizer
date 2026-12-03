@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 - unreleased
+## 0.2.1
 
 ### fixed
 
@@ -9,6 +9,13 @@
   failed poll instead of failing the gate (card 1435). It failed twice on
   #202 on a dropped connection; a real API error such as a 401 or 404 still
   fails at once.
+
+### tests
+
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
 
 ## 0.2.0 - 2026-12-03
 
