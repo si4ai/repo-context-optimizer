@@ -72,6 +72,7 @@ ANY = "any"  # the repo type every repo has today
 PY_ENV = ("cmd:python -c \"import sys, importlib.metadata as m; "
           "print(sys.implementation.name, sys.version); "
           "print(sorted(str(d.metadata['Name']).lower() + '==' + d.version for d in m.distributions()))\"")
+JVM_ENV = TestEnv(("cmd:java -version",), ("gradle.lockfile",))
 # go env reads the variables and the user's go env file (go env -w); a name an
 # older release does not know prints an empty line. GODEBUG is not a go env name.
 GO_RUNTIME = ("cmd:go version",
@@ -87,7 +88,6 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
-JVM_ENV = TestEnv(("cmd:java -version",), ("gradle.lockfile",))
 
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
