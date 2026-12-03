@@ -1256,3 +1256,12 @@ closes
 constructs
 destroys
 formatting
+vue
+svelte
+astro
+buffers
+america
+thirteen
+proto
+medians
+larger
