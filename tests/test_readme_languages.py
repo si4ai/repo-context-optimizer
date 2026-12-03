@@ -1,12 +1,13 @@
 """The docs name every supported language: the Code contracts list and the support matrix."""
 from pathlib import Path
 
-from rco.registry import LANG_OF
+from rco.registry import LANGUAGES
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 CONCEPTS = DOCS / "design" / "concepts.md"
 MATRIX = DOCS / "support-matrix.md"
-NAME = {"js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
+LANG_IDS = {lang.name for lang in LANGUAGES}  # Docker is picked by file name, not a suffix
+NAME = {"docker": "Docker", "js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
         "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "ruby": "Ruby", "sh": "shell",
         "sql": "SQL", "swift": "Swift"}
 
@@ -16,12 +17,12 @@ def _code_contracts() -> str:
 
 
 def test_every_language_has_a_readme_name():
-    assert set(LANG_OF.values()) <= set(NAME), "a new language needs its README name here"
+    assert LANG_IDS <= set(NAME), "a new language needs its README name here"
 
 
 def test_every_supported_language_is_in_the_code_contracts_list():
     line = _code_contracts()
-    for lang in sorted(set(LANG_OF.values())):
+    for lang in sorted(LANG_IDS):
         assert NAME[lang] in line, f"{NAME[lang]} is missing from the Code contracts list in docs/design/concepts.md"
 
 
@@ -35,5 +36,5 @@ def test_every_supported_language_is_in_the_support_matrix():
     rows = [ln for ln in MATRIX.read_text().split("## Languages", 1)[1].split("\n## ", 1)[0].splitlines()
             if ln.startswith("| ")]
     first = " ".join(r.split("|")[1] for r in rows)
-    for lang in sorted(set(LANG_OF.values())):
+    for lang in sorted(LANG_IDS):
         assert NAME[lang] in first, f"{NAME[lang]} has no row in docs/support-matrix.md"

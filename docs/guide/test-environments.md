@@ -22,6 +22,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 |---|---|---|---|
 | `csharp` | `dotnet --version` | `packages.lock.json` | not detected: runs |
 | `css` | nothing: its tests run under another language | - | - |
+| `docker` | `probe:docker`: in a container, every base image the tree's Dockerfiles and Compose files name, by digest (see below); outside one, a fixed value | - | - |
 | `go` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC` (build tags through `GOFLAGS`) | `go.sum` | `go list -m all` |
 | `java` | `java -version` (the vendor shows GraalVM, Temurin) | `gradle.lockfile` | not detected: runs (Maven has no lock; add a component) |
 | `js` | `node --version` | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb` | `npm ls --all --json` |
@@ -34,6 +35,15 @@ Then, for each language with a source file or a manifest in the tree (not only t
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
 
+`probe:docker` reads the base images, when a Dockerfile or Compose file is in the tree:
+
+- Outside a container (`container` is `none`) its value is fixed, so a repo whose Dockerfile only builds a deploy image keeps skipping on a plain runner.
+- In a container, every image ref is read: each `FROM` that is not an earlier stage or `scratch` (global `ARG` defaults filled in), and each Compose service `image` with no `build`. Files under the fixture and vendored directories above do not count.
+- A ref with `@sha256:` is pinned and needs no tool. A ref with a tag (or none) is resolved to its digest by `crane digest`, then `skopeo inspect`, then `docker buildx imagetools inspect`, the first that answers; a base image bump under the same tag then changes the digest, and the tests run.
+- A ref no tool resolves, or one with a variable no `ARG` default fills, makes the environment not detected: the tests run. Pin the image (`FROM python:3.12@sha256:...`) or put `crane` on the job's `PATH`.
+
+The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container and an unfilled variable.
+
 The probes run the program first on `PATH`, which in the generated workflow is the matrix leg's runtime. A probe that is missing, exits nonzero or times out (120 s) makes the environment not detected: the record says `envnone`, and no record skips a run there.
 
 ## Language matrix
@@ -44,6 +54,7 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `csharp` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `css` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `docker` | yes | n/a (base image cases below) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `go` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `java` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `js` | yes | yes | n/a (Node only; Bun and Deno are not detected) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |

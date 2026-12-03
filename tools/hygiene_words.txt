@@ -1185,3 +1185,10 @@ walk
 docker
 kubernetes
 ubuntu
+compose
+containerfile
+digest
+dockerfile
+dockerfiles
+instr
+jenkinsfile

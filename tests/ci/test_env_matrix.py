@@ -41,7 +41,7 @@ TEST_FILE = {
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
     "swift": "Tests/FooTests.swift",
 }
-SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "docker": "Dockerfile", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
@@ -55,7 +55,7 @@ IMAGE = "registry.example/ci@sha256:" + "1" * 64
 
 def _applies(lang: str) -> set[str]:
     te = pick(lang).test_env if lang in {x.name for x in LANGUAGES} else None
-    if te is None:
+    if te is None or lang not in TEST_FILE:  # docker: its probe has its own cases below
         return set(COMMON_CASES)
     out = COMMON_CASES | {"runtime", "lock_in_tree", "installed_set"}
     if _env_vars(te):
@@ -246,3 +246,91 @@ def test_docs_matrix_matches():
         for case, cell in zip(CASES, cells):
             want = "yes" if case in APPLIES[lang] else "n/a"
             assert cell.split(" ")[0] == want, (lang, case, cell)
+
+
+# probe:docker (rco.lang.docker.env): the base images a container run can come from
+DIGEST_1, DIGEST_2 = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+
+
+def _docker_repo(tmp_path: Path, files: dict[str, str]) -> tuple[Path, str, str]:
+    repo = tmp_path / "docker"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    c0 = write(repo, {"README.md": "x\n"}, "base")
+    c1 = write(repo, {"bin/run.sh": "x\n", **files}, "add")  # no other language's probe
+    return repo, c0, c1
+
+
+def _in_container(w: World, monkeypatch) -> None:
+    w.files["/.dockerenv"] = ""
+    monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
+
+
+def test_docker_base_image_bump_under_a_tag_does_not_skip(tmp_path, monkeypatch):
+    """The same tree and the same `FROM python:3.12`, but the tag now names a new image."""
+    w = World(monkeypatch, "docker")
+    _in_container(w, monkeypatch)
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "ARG PY=3.12\nFROM python:${PY}-slim AS app\n"
+                                                         "FROM app AS test\n"})
+    w.out["crane digest python:3.12-slim"] = DIGEST_1.encode() + b"\n"
+    before = env.detect(repo, c1)
+    assert before.digest is not None
+    rec = passed.record(repo, c1, before)
+    check(repo, c0, c1, rec.name(), skips=True)
+    w.out["crane digest python:3.12-slim"] = DIGEST_2.encode() + b"\n"
+    assert env.detect(repo, c1).digest not in (None, before.digest)
+    assert check(repo, c0, c1, rec.name(), skips=False).mode == "full"
+
+
+def test_docker_tag_with_no_resolver_is_not_detected_and_runs(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    _in_container(w, monkeypatch)
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "FROM python:3.12-slim\n"})
+    now = env.detect(repo, c1)
+    assert now.digest is None and "probe:docker" in now.undetected
+    p = check(repo, c0, c1, passed.record(repo, c1, now).name(), skips=False)
+    assert p.mode == "full"
+
+
+def test_docker_resolvers_in_order_skopeo_then_buildx(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    _in_container(w, monkeypatch)
+    repo, _c0, c1 = _docker_repo(tmp_path, {"Containerfile": "FROM alpine:3\n"})
+    w.out["docker buildx imagetools inspect alpine:3"] = b"Name: alpine:3\nDigest: " + DIGEST_1.encode()
+    by_buildx = env.detect(repo, c1).digest
+    w.out["skopeo inspect --format {{.Digest}} docker://alpine:3"] = DIGEST_2.encode()
+    by_skopeo = env.detect(repo, c1).digest
+    assert None not in (by_buildx, by_skopeo) and by_buildx != by_skopeo  # skopeo answers first
+
+
+def test_docker_pinned_from_needs_no_tool_and_compose_images_count(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    _in_container(w, monkeypatch)
+    pinned = f"FROM python:3.12@{DIGEST_1}\n"
+    compose = ("services:\n  app:\n    build: .\n    image: myapp\n"
+               f"  db:\n    image: postgres:16@{DIGEST_1}\n")
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": pinned, "compose.yaml": compose,
+                                            "tests/fixtures/Dockerfile": "FROM untagged-fixture\n"})
+    before = env.detect(repo, c1)
+    assert before.digest is not None  # no resolver ran: myapp builds, the fixture does not count
+    rec = passed.record(repo, c1, before)
+    check(repo, c0, c1, rec.name(), skips=True)
+    c2 = write(repo, {"compose.yaml": compose.replace(f"postgres:16@{DIGEST_1}", "postgres:16")}, "unpin")
+    assert env.detect(repo, c2).digest is None  # a service image by tag, no resolver: runs
+
+
+def test_docker_outside_a_container_keeps_the_run_detected(tmp_path, monkeypatch):
+    """A deploy Dockerfile on a plain runner: no resolver, and the pass record still skips."""
+    World(monkeypatch, "docker")
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "FROM python:3.12-slim\n"})
+    before = env.detect(repo, c1)
+    assert before.digest is not None and "probe:docker" in env.components(repo, ["Dockerfile"])
+    check(repo, c0, c1, passed.record(repo, c1, before).name(), skips=True)
+
+
+def test_docker_unfilled_variable_is_not_detected(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    _in_container(w, monkeypatch)
+    repo, _c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "ARG BASE\nFROM ${BASE}\n"})
+    w.out["crane digest ${BASE}"] = DIGEST_1.encode()
+    assert env.detect(repo, c1).digest is None

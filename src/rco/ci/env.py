@@ -33,7 +33,9 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
   file that the install writes and git does not keep.
 - `probe:LANG`: the language's own probe (rco.lang.spec TestEnv.probe), for
   an environment one command line cannot read; the function gets the
-  working tree top and the command runner `cmd:` uses.
+  working tree top and the command runner `cmd:` uses. `probe:docker`
+  hashes the base images the tree's Dockerfiles and Compose files name,
+  when the run is in a container (rco.lang.docker.env).
 - `lock:LANG`: the language's resolved dependencies. When one of its lock
   files is at the tree root (the root manifest's own lock, or a workspace's
   one lock; a lock in a fixture or one sub-package is not it), the tree
@@ -175,6 +177,11 @@ def tree_languages(paths: Sequence[str]) -> list[str]:
                 found.add(lang.name)
     from rco.registry import pick
     return sorted(n for n in found - {""} if pick(n).test_env is not None)
+
+
+def not_source(path: str) -> bool:
+    """A file under a fixture or vendored directory: test data, not the project's own."""
+    return bool(_NOT_SOURCE.intersection(PurePosixPath(path).parts[:-1]))
 
 
 def components(repo: Path, paths: Sequence[str]) -> tuple[str, ...]:
