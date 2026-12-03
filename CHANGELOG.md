@@ -30,6 +30,10 @@
   tests were measured by running its own suite, and `rco tests` must miss
   none of them (card 1425). Across the 11 languages and 48 mutations:
   0 misses (8 before the two fixes above).
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
 
 ## 0.2.0 - 2026-12-03
 
