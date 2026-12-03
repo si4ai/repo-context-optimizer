@@ -2,6 +2,17 @@
 
 ## 0.2.1
 
+### added
+
+- `rco merge-check --planned FILE` (card 1229): a claim-time hint that
+  compares a card's planned file list with other claimed cards' lists
+  (`--others`) and with open branches' changed files, naming the same
+  files, the same source modules, and modules that depend on each other in
+  the Forest. Deterministic, no LLM, exit 0 whatever it finds, never a merge
+  order. The events line records `planned`, `compared`, `flags` and
+  `flagged`, and `docs/design/merge-planning.md` says how the weekly count
+  of claim-time flags is read.
+
 ### tests
 
 - tests no longer install PyYAML from the network at test time (card 1306).
