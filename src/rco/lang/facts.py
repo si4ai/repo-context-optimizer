@@ -50,6 +50,7 @@ class RepoFacts:
     cobol_books: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # COBOL upper-case stem -> files
     cobol_programs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # PROGRAM-ID -> COBOL files
     docker_contexts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Dockerfile -> Compose build contexts
+    tf_decls: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)  # Terraform dir -> address -> files
 
 
 def _norm(path: str) -> str | None:

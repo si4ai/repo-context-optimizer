@@ -1256,6 +1256,12 @@ closes
 constructs
 destroys
 formatting
+attributes
+block
+terraform
+terratest
+jan
+variables
 mask
 sections
 level

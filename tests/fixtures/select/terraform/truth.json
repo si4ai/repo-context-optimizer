@@ -1,0 +1,92 @@
+{
+ "lang": "terraform",
+ "setup": [
+  "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform init -input=false -no-color 2>&1",
+  "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform -chdir=modules/fmt init -input=false -no-color 2>&1"
+ ],
+ "tests": {
+  "tests/inc.tftest.hcl": "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform test -no-color -filter=tests/inc.tftest.hcl 2>&1",
+  "tests/label.tftest.hcl": "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform test -no-color -filter=tests/label.tftest.hcl 2>&1",
+  "tests/setup.tftest.hcl": "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform test -no-color -filter=tests/setup.tftest.hcl 2>&1",
+  "tests/shown.tftest.hcl": "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform test -no-color -filter=tests/shown.tftest.hcl 2>&1",
+  "modules/fmt/tests/fmt.tftest.hcl": "TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1 terraform -chdir=modules/fmt test -no-color -filter=tests/fmt.tftest.hcl 2>&1"
+ },
+ "mutations": [
+  {
+   "file": "modules/math/double.tf",
+   "old": "var.x * 2",
+   "new": "var.x * 3",
+   "failed": [
+    "tests/shown.tftest.hcl"
+   ]
+  },
+  {
+   "file": "modules/math/inc.tf",
+   "old": "var.x + 1",
+   "new": "var.x + 2",
+   "failed": [
+    "tests/inc.tftest.hcl"
+   ]
+  },
+  {
+   "file": "modules/math/variables.tf",
+   "old": "type = number",
+   "new": "type = number\n  validation {\n    condition     = var.x > 100\n    error_message = \"big\"\n  }",
+   "failed": [
+    "tests/inc.tftest.hcl",
+    "tests/label.tftest.hcl",
+    "tests/shown.tftest.hcl"
+   ]
+  },
+  {
+   "file": "modules/fmt/main.tf",
+   "old": "\"<${var.v}>\"",
+   "new": "\"[${var.v}]\"",
+   "failed": [
+    "modules/fmt/tests/fmt.tftest.hcl",
+    "tests/shown.tftest.hcl"
+   ]
+  },
+  {
+   "file": "label.tf",
+   "old": "\"L\"",
+   "new": "\"M\"",
+   "failed": [
+    "tests/label.tftest.hcl"
+   ]
+  },
+  {
+   "file": "variables.tf",
+   "old": "default = 3",
+   "new": "default = 4",
+   "failed": [
+    "tests/inc.tftest.hcl",
+    "tests/shown.tftest.hcl"
+   ]
+  },
+  {
+   "file": "outputs.tf",
+   "old": "module.math.inc",
+   "new": "module.math.double",
+   "failed": [
+    "tests/inc.tftest.hcl"
+   ]
+  },
+  {
+   "file": "main.tf",
+   "old": "v      = module.math.double",
+   "new": "v      = module.math.inc",
+   "failed": [
+    "tests/shown.tftest.hcl"
+   ]
+  },
+  {
+   "file": "testing/setup/main.tf",
+   "old": "\"s\"",
+   "new": "\"t\"",
+   "failed": [
+    "tests/setup.tftest.hcl"
+   ]
+  }
+ ]
+}
