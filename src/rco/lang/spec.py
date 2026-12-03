@@ -12,6 +12,7 @@ which interface:
 - forest: `entry_points` and `side_files` (files outside the code that rule
   reads);
 - affected: `is_test` and `build_files`;
+- tests --record / --passed: `test_env` (what the environment digest reads, rco.ci.env);
 - prose (call graph): `decls` and `calls`;
 - refs: `member_sep`, `package_scope`, `paren_decl` and `nocase_exts`;
 - refs, prose and the replay meter: `dotted` languages resolve names by
@@ -145,6 +146,24 @@ class TestPatterns:
 
 
 @dataclass(frozen=True)
+class TestEnv:
+    """What a language's tests depend on beyond the git tree (rco.ci.env, card 1422).
+
+    runtime: probes for the toolchain and its implementation (`cmd:ARGV`, the
+    output is hashed). locks: lock file names; when one is in the tree, the
+    tree already keys the resolved dependencies. installed: probes for the
+    resolved set when no lock is in the tree; none means it is not detected
+    and a pass record never skips.
+    """
+
+    __test__ = False
+
+    runtime: tuple[str, ...]
+    locks: tuple[str, ...] = ()
+    installed: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Language:
     """Every algorithm rco runs for one language; today's are the only entries."""
 
@@ -160,6 +179,7 @@ class Language:
     root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
     is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
+    test_env: TestEnv | None = None  # None: its tests add nothing to the environment digest
     decls: tuple[str, ...] = ()  # declaration shapes for the call graph; {n} is the name
     calls: CallRule = default_calls
     fn_words: Mapping[str, str] = field(default_factory=dict)  # SRCMODULE lang attr -> word before a function

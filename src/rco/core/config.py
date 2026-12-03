@@ -10,6 +10,9 @@ rules (`[[module]]`) in the same file are read from git at each SHA instead
     path = ".rco/rco.db"        # sqlite only; relative to the working tree top
     [tests]
     ignore = ["docs/**"]        # added to every `rco tests --ignore`
+    [tests.env]                 # what a pass record is keyed on besides the tree (rco.ci.env)
+    add = ["env:MY_FLAG"]       # components added to the defaults
+    components = ["os", ...]    # or: the whole list, replacing the defaults
 
 A missing file means the defaults. A file that is not valid TOML is noted
 on stderr and ignored, like a bad module rule. A setting with the wrong
@@ -53,6 +56,8 @@ class Config:
     store: Mapping[str, Any] = field(default_factory=dict)
     tests_ignore: tuple[str, ...] = ()
     top: Path | None = None
+    env_components: tuple[str, ...] | None = None  # [tests.env] components: None keeps the defaults
+    env_add: tuple[str, ...] = ()  # [tests.env] add
 
 
 def worktree_top(repo: Path) -> Path:
@@ -83,7 +88,30 @@ def parse(text: str, top: Path | None = None) -> Config:
     ignore = sel.get("ignore", []) if isinstance(sel, dict) else None
     if not isinstance(ignore, list) or not all(isinstance(g, str) for g in ignore):
         raise UsageError(f"{CONFIG_FILE}: [{section}] ignore must be a list of globs")
-    return Config(backend.strip(), dict(store), tuple(ignore), top)
+    comps, add = _env_section(sel if isinstance(sel, dict) else {}, section)
+    return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add)
+
+
+def _env_section(sel: dict, section: str) -> tuple[tuple[str, ...] | None, tuple[str, ...]]:
+    """[tests.env] components and add, each checked by rco.ci.env.check_component."""
+    from rco.ci.env import check_component
+    env = sel.get("env", {})
+    if not isinstance(env, dict):
+        raise UsageError(f"{CONFIG_FILE}: [{section}.env] must be a table")
+    out: list[tuple[str, ...] | None] = []
+    for key in ("components", "add"):
+        val = env.get(key)
+        if val is None:
+            out.append(None)
+            continue
+        if not isinstance(val, list) or not all(isinstance(c, str) for c in val):
+            raise UsageError(f"{CONFIG_FILE}: [{section}.env] {key} must be a list of strings")
+        for c in val:
+            why = check_component(c)
+            if why:
+                raise UsageError(f"{CONFIG_FILE}: [{section}.env] {key}: {c!r}: {why}")
+        out.append(tuple(val))
+    return out[0], out[1] or ()
 
 
 def _tests_section(doc: dict) -> str:

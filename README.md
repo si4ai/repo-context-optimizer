@@ -82,7 +82,7 @@ flowchart LR
 | `--staged` / `--worktree` | uses the index or working tree as the head | picking tests before you commit |
 | `--ignore GLOB` | drops changed paths no test reads (repeatable) | keeping data-only changes from running everything |
 | `--list` | the pytest node IDs a change reaches (or whole test files), one per line | feeding `pytest` in CI |
-| `--record` / `--passed RECORD` | `--record` names `HEAD`'s tree and parents; `--passed` (repeatable) takes records of trees that passed: none when `HEAD`'s tree is one, else the diff from the nearest, else `BASE` | never rerunning tests on code that already passed |
+| `--record` / `--passed RECORD` | `--record` names `HEAD`'s tree, parents and environment digest; `--passed` (repeatable) takes records of trees that passed in this environment: none when `HEAD`'s tree is one, else the diff from the nearest, else `BASE` | never rerunning tests on code that already passed |
 | `rco merge-check` | per `BRANCH` given: text conflicts onto `--onto` (default branch), and whether it uses what this PR (`--base`..`--head`) changed; exit 1 only on a text conflict | knowing before a merge which branches break |
 | `--order` | for two or more branches: what each changes that another uses, and a safe merge order | planning the order of several merges |
 | `rco baseline` | per-commit token estimate of the outlined changed parts over the last 10 code commits | finding out whether rco helps on your repo |

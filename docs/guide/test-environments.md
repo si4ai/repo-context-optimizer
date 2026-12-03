@@ -1,0 +1,56 @@
+# Test environments and the pass record
+
+A tree that passed on Python 3.11 has not passed on Python 3.13. `rco tests --record` therefore names the git tree and a digest of the environment the tests ran in, and `rco tests --passed` uses only records with this run's digest:
+
+    rco-passed-<tree>[-<parent>[-<parent>]]-env<digest>
+
+The digest is 16 hex digits over every component below. `rco tests --record --format json` lists each component with the sha of what it read, so a skip can be audited. A record from another environment, a record with no env part (rco 0.1.x), and every record when this run's environment is not detected give `full`: the usual selection runs, nothing is skipped or narrowed.
+
+## What feeds the digest
+
+Every run: `os`, `arch` and `libc` (Python's `platform` module; musl and non-Linux report no glibc), and `env:RCO_TESTS_LEG`, the matrix leg. The workflow `rco init --ci-tests` writes sets `RCO_TESTS_LEG` to the whole matrix as JSON, so every matrix key (a feature flag, a tox or nox env, a build tag set) separates legs even when rco cannot see what it changes.
+
+Then, for each language with a test file in the tree, its runtime probes and its resolved dependencies. A `cmd:` probe runs without a shell in the working tree top and hashes stdout and stderr. A lock file in the tree is already keyed by the tree; without one, the installed set is probed, and a language with no such probe is not detected.
+
+| Language | Runtime and implementation | Lock in the tree | No lock in the tree |
+|---|---|---|---|
+| `csharp` | `dotnet --version` | `packages.lock.json` | not detected: runs |
+| `css` | nothing: its tests run under another language | - | - |
+| `go` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC` (build tags through `GOFLAGS`) | `go.sum` | `go list -m all` |
+| `java` | `java -version` (the vendor shows GraalVM, Temurin) | `gradle.lockfile` | not detected: runs (Maven has no lock; add a component) |
+| `js` | `node --version` | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb` | `npm ls --all --json` |
+| `kotlin` | `java -version` | `gradle.lockfile` | not detected: runs |
+| `php` | `php -v`, `php -m` (loaded extensions) | `composer.lock` | `composer show --no-interaction` |
+| `python` | `python -c` printing the implementation (CPython, PyPy), `sys.version` and every installed distribution | none needed: the probe lists the installed set | the same probe |
+| `ruby` | `ruby -v` | `Gemfile.lock` | `gem list` |
+| `rust` | `rustc -vV` (version, host triple, LLVM) | `Cargo.lock` | not detected: runs |
+| `sh` | `bash --version` | - | - |
+| `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
+
+The probes run the program first on `PATH`, which in the generated workflow is the matrix leg's runtime. A probe that is missing, exits nonzero or times out (120 s) makes the environment not detected: the record says `envnone`, and no record skips a run there.
+
+## What is not detected
+
+These change test results but are not in the default digest. Add them in `rco.toml` when they matter, or let the matrix leg carry them:
+
+- Another runtime than the default probe: Bun or Deno instead of Node (`cmd:bun --version`), a JDK picked by Gradle toolchains, a .NET SDK pinned in `global.json` but not on `PATH`.
+- Native and system libraries and compilers that a build links: `cmd:gcc --version`, `cmd:clang --version`, `cmd:pkg-config --modversion openssl`.
+- Cargo features, Go build tags, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
+- A lock file the install writes and git does not keep: `file:PATH`.
+- Services the tests talk to (a database or browser version): `cmd:` or `env:` for the version you pin.
+
+## rco.toml
+
+`rco init` writes the defaults for the languages in the repo, commented out:
+
+```toml
+[tests.env]
+add = ["cmd:gcc --version", "env:MY_FLAG"]   # added to the defaults
+# components = ["os", "arch", ...]           # or the whole list, replacing them
+```
+
+A component is `os`, `arch`, `libc`, `cmd:ARGV`, `env:NAME` (unset is its own value), `file:PATH` (under the working tree top; missing is not detected) or `lock:LANG`. Anything else is a usage error (exit 2).
+
+## Matrix
+
+The generated `.github/workflows/rco-tests.yml` runs a matrix of `os` and `python-version` (one leg, `ubuntu-latest` and `3.12`, until you add more). Each leg records its own tree and digest after its tests pass, and each leg reads back only records with its own digest, so a 3.11 pass never skips 3.13. A check that requires the job by name now requires `tests (ubuntu-latest, 3.12)`, one name per leg.

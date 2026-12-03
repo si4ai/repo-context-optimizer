@@ -59,18 +59,26 @@ from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
-from rco.lang.spec import Language, TestPatterns
+from rco.lang.spec import Language, TestEnv, TestPatterns
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 
 ANY = "any"  # the repo type every repo has today
 
+# The interpreter on PATH, its implementation and version, and every installed
+# distribution: the resolved set whether or not a lock file is committed.
+PY_ENV = ("cmd:python -c \"import sys, importlib.metadata as m; "
+          "print(sys.implementation.name, sys.version); "
+          "print(sorted(str(d.metadata['Name']).lower() + '==' + d.version for d in m.distributions()))\"")
+JVM_ENV = TestEnv(("cmd:java -version",), ("gradle.lockfile",))
+
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
+        test_env=TestEnv(("cmd:dotnet --version",), ("packages.lock.json",)),
         edges=csharp_edges, manifest_suffixes=(".csproj",),
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "stemsuffix:Fixture", "dirci:test", "dirci:tests",
@@ -87,6 +95,8 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
+        test_env=TestEnv(("cmd:go version", "cmd:go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC"),
+                         ("go.sum",), ("cmd:go list -m all",)),
         manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
         build_files=("go.mod", "go.sum"),
         decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
@@ -94,6 +104,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
+        test_env=JVM_ENV,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemprefix:Test", "dir:test", "dir:tests")),
         build_files=("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
@@ -105,6 +116,9 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
+        test_env=TestEnv(("cmd:node --version",),
+                         ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
+                          "bun.lock", "bun.lockb"), ("cmd:npm ls --all --json",)),
         manifests=("package.json",), root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
         build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
@@ -115,6 +129,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="kotlin", exts=(".kt",), extractor=KotlinExtractor(), index=kotlin_index,
+        test_env=JVM_ENV,
         edges=kotlin_edges,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemsuffix:Spec", "dir:test", "dir:tests",
@@ -127,6 +142,8 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="php", exts=(".php",), extractor=PhpExtractor(), index=php_index, edges=php_edges,
+        test_env=TestEnv(("cmd:php -v", "cmd:php -m"), ("composer.lock",),
+                         ("cmd:composer show --no-interaction",)),
         manifests=("composer.json",),
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "dir:tests", "dir:test")),
@@ -137,6 +154,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
+        test_env=TestEnv((PY_ENV,)),
         byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
         is_test=TestPatterns(("name:test_*.py", "name:*_test.py")),
         build_files=("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",
@@ -148,6 +166,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
+        test_env=TestEnv(("cmd:ruby -v",), ("Gemfile.lock",), ("cmd:gem list",)),
         manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
         # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
         is_test=TestPatterns(("stemsuffix:_spec", "stemsuffix:_test", "stemprefix:test_", "dir:spec",
@@ -159,6 +178,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
+        test_env=TestEnv(("cmd:rustc -vV",), ("Cargo.lock",)),
         manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),
         is_test=TestPatterns(("parent:tests", "parent:test")),
         build_files=("Cargo.toml", "Cargo.lock"),
@@ -166,12 +186,14 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="sh", exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
+        test_env=TestEnv(("cmd:bash --version",)),
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
         nocase_exts=(".ps1", ".psm1"),
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
+        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",)),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",
