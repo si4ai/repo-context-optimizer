@@ -314,6 +314,20 @@ step-0 follow-up PR, sent to every open step first.
   (`http:`, `data:`, `chrome:`), a `//` or `/` path, a template, or a path
   not in the repo adds no edge. Class and id use from HTML, JS and TS files
   is not linked.
+  Rust (0.2.1, card 1424): each crate's module tree is built the way rustc
+  builds it, from every crate root Cargo knows: `src/lib.rs` (or `[lib]
+  path`), `src/main.rs`, `src/bin/*`, `build.rs`, the `path` of every
+  `[[bin]]`, `[[test]]`, `[[example]]` and `[[bench]]`, and `tests/*`,
+  `examples/*` and `benches/*` that no other root declares with `mod`. A
+  `mod x;` maps to `x.rs` or `x/mod.rs` (beside a crate root or `mod.rs`
+  file, under `foo/` for `foo.rs`), inside an inline `mod a { }` block too,
+  and `#[path = "..."]` names the file directly. A `use` path (brace groups
+  and `as` too) starting at `crate::`, `self::`, `super::`, a child module
+  or a workspace crate walks that tree to the deepest module it names; the
+  name left over follows the module's `pub use` (also `pub(crate)`, a
+  glob, and `pub extern crate x as y`) to the file that holds it. A file no
+  crate root reaches keeps the directory rule. `std`, registry crates and
+  paths written outside `use` add no edge.
 - Applied: modules come from the layout in tree-contract section 4
   (amended): `rco.toml`, then manifests, then directories. `rco forest`,
   `rco map` and `rco map --preload` both use the layout read at the
