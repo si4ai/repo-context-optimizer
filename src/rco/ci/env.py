@@ -9,6 +9,9 @@ whose digest is this run's digest.
 The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
 
 - `os`, `arch`, `libc`: what Python's platform module reports for this runner.
+- `os_version`: the kernel or OS release (`platform.release()`), the macOS
+  and Windows versions, and `/etc/os-release` `ID` and `VERSION_ID`: an
+  image upgrade under the same `runs-on` label changes it.
 - `container`: the container image this run is in. `RCO_CONTAINER_IMAGE`, when
   set and not empty, names it and must carry an image digest (`sha256:`); a
   tag alone (`python:3.12`) can name a new image with the same text, so it
@@ -19,16 +22,28 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
   Outside a container the value is `none`, which is a value: the run stays
   detected.
 - `cmd:ARGV`: the output (stdout and stderr) of a command, run without a
-  shell in the working tree top, e.g. `cmd:node --version`.
-- `env:NAME`: the value of an environment variable (unset is its own value).
+  shell in the working tree top, e.g. `cmd:node --version`. Go's
+  `go: downloading` progress lines on stderr are dropped: a first run that
+  fills the module cache prints them and a second does not. The working
+  tree's absolute path reads as `<top>`, so two checkouts of one tree agree.
+- `env:NAME`: the value of an environment variable. Unset is its own value,
+  and an empty value counts as unset, as the tools that read them do
+  (`RUSTFLAGS=` and no `RUSTFLAGS` build the same).
 - `file:PATH`: the bytes of a file under the working tree top, e.g. a lock
   file that the install writes and git does not keep.
+- `probe:LANG`: the language's own probe (rco.lang.spec TestEnv.probe), for
+  an environment one command line cannot read; the function gets the
+  working tree top and the command runner `cmd:` uses.
 - `lock:LANG`: the language's resolved dependencies. When one of its lock
-  files is in the tree, the tree already keys them; otherwise its
+  files is at the tree root (the root manifest's own lock, or a workspace's
+  one lock; a lock in a fixture or one sub-package is not it), the tree
+  already keys them; otherwise its
   `installed` probes are hashed; with no such probe it is not detected.
 
-The defaults are COMMON plus, for each language that has a test file in
-the tree, its rco.lang.spec TestEnv: the runtime probes and `lock:LANG`
+The defaults are COMMON plus, for each language that has a source file or a
+manifest in the tree (test file names vary: Rust's inline tests, Django's
+tests.py; files under fixture and vendored directories do not count), its
+rco.lang.spec TestEnv: the runtime probes and `lock:LANG`
 (docs/guide/test-environments.md has the table). rco.toml `[tests.env]`
 `add` appends components; `components` replaces the whole list.
 
@@ -49,10 +64,10 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-COMMON = ("os", "arch", "libc", "container", "env:RCO_TESTS_LEG")
+COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG")
 NONE = "none"  # the record's env tag when the environment is not detected
 PROBE_TIMEOUT = 120  # seconds per cmd: probe
-_PLAIN = ("os", "arch", "libc", "container")
+_PLAIN = ("os", "arch", "libc", "os_version", "container")
 IMAGE_VAR = "RCO_CONTAINER_IMAGE"  # the image, pinned by digest; set by the generated workflow
 # a container runtime in PID 1's cgroup (a host's init is `/` or `/init.scope`)
 _CGROUP_MARKS = re.compile(r"docker|kubepods|libpod|crio|containerd|/lxc")
@@ -62,6 +77,10 @@ _MOUNTED = ("/etc/hostname", "/etc/hosts", "/etc/resolv.conf")
 _MOUNT_SOURCE = re.compile(r"/docker/containers/|/overlay-containers/|/kubelet/pods/|/containerd/")
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_GO_DOWNLOADING = re.compile(rb"^go: downloading .*(\n|$)", re.M)
+# directories whose files are data for the tests, not the project's languages
+_NOT_SOURCE = frozenset(("fixtures", "fixture", "testdata", "test_data", "__fixtures__",
+                         "__snapshots__", "vendor", "third_party", "node_modules"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,14 +120,18 @@ def check_component(name: str) -> str:
     if name in _PLAIN:
         return ""
     kind, sep, arg = name.partition(":")
-    if not sep or kind not in ("cmd", "env", "file", "lock"):
-        return "expected os, arch, libc, container, cmd:ARGV, env:NAME, file:PATH or lock:LANG"
+    if not sep or kind not in ("cmd", "env", "file", "lock", "probe"):
+        return "expected os, arch, libc, os_version, container, cmd:ARGV, env:NAME, file:PATH, lock:LANG or probe:LANG"
     if not arg.strip():
         return f"{kind}: needs an argument"
     if kind == "lock":
         from rco.registry import LANGUAGES
         known = sorted(lang.name for lang in LANGUAGES if lang.test_env and lang.test_env.locks)
         return "" if arg in known else "lock: takes one of " + ", ".join(known)
+    if kind == "probe":
+        from rco.registry import LANGUAGES
+        known = sorted(lang.name for lang in LANGUAGES if lang.test_env and lang.test_env.probe)
+        return "" if arg in known else "probe: takes one of " + ", ".join(known)
     if kind == "env" and not _ENV_NAME.fullmatch(arg):
         return "env: takes one environment variable name"
     if kind == "cmd":
@@ -120,11 +143,10 @@ def check_component(name: str) -> str:
 
 
 def default_components(paths: Sequence[str]) -> tuple[str, ...]:
-    """COMMON plus each tested language's TestEnv, for the paths of a tree."""
-    from rco.registry import lang_of, pick
+    """COMMON plus the TestEnv of each language in the tree, for the paths of a tree."""
+    from rco.registry import pick
     out = list(COMMON)
-    langs = sorted({lang_of(p) for p in paths if _is_test(p)} - {""})
-    for name in langs:
+    for name in tree_languages(paths):
         te = pick(name).test_env
         if te is None:
             continue
@@ -134,9 +156,25 @@ def default_components(paths: Sequence[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
-def _is_test(path: str) -> bool:
-    from rco.ci.affected import is_test
-    return is_test(path)
+def tree_languages(paths: Sequence[str]) -> list[str]:
+    """The languages with a source file or a manifest (TestEnv languages only)
+    outside fixture and vendored directories."""
+    import fnmatch
+    from rco.registry import LANGUAGES, lang_of
+    found: set[str] = set()
+    with_env = [lang for lang in LANGUAGES if lang.test_env is not None]
+    for p in paths:
+        parts = PurePosixPath(p).parts
+        if _NOT_SOURCE.intersection(parts[:-1]):
+            continue
+        found.add(lang_of(p))
+        base = parts[-1] if parts else ""
+        for lang in with_env:
+            names = (*lang.manifests, *(lang.build_files or ()))
+            if any(fnmatch.fnmatchcase(base, n) for n in names):
+                found.add(lang.name)
+    from rco.registry import pick
+    return sorted(n for n in found - {""} if pick(n).test_env is not None)
 
 
 def components(repo: Path, paths: Sequence[str]) -> tuple[str, ...]:
@@ -168,7 +206,12 @@ def _run(argv: Sequence[str], cwd: Path) -> bytes | None:
                            timeout=PROBE_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return None
-    return p.stdout + b"\0" + p.stderr if p.returncode == 0 else None
+    if p.returncode != 0:
+        return None
+    out = p.stdout + b"\0" + _GO_DOWNLOADING.sub(b"", p.stderr)
+    for path in sorted({str(cwd), os.path.realpath(cwd)}, key=len, reverse=True):
+        out = out.replace(os.fsencode(path), b"<top>")
+    return out
 
 
 def _read(path: str) -> str | None:
@@ -210,6 +253,14 @@ def container() -> str | None:
     return f"image={image}" if _DIGEST.search(image) else None
 
 
+def os_version() -> str:
+    """The OS release this run is on: kernel or OS release, macOS and Windows
+    versions, and the Linux distribution from /etc/os-release."""
+    rel = dict(re.findall(r'^(ID|VERSION_ID)="?([^"\n]*)"?$', _read("/etc/os-release") or "", re.M))
+    return " ".join((platform.release(), platform.mac_ver()[0], platform.win32_ver()[1],
+                     rel.get("ID", ""), rel.get("VERSION_ID", "")))
+
+
 def _plain(name: str) -> str | None:
     if name == "container":
         return container()
@@ -217,6 +268,8 @@ def _plain(name: str) -> str | None:
         return platform.system().lower()
     if name == "arch":
         return platform.machine().lower()
+    if name == "os_version":
+        return os_version()
     lib, ver = platform.libc_ver()
     return f"{lib}-{ver}" if lib else NONE  # musl and non-Linux report no glibc
 
@@ -232,7 +285,7 @@ def probe(name: str, top: Path, paths: Sequence[str]) -> str | None:
         return None if out is None else _sha(out)
     if kind == "env":
         val = os.environ.get(arg)
-        return _sha(b"unset" if val is None else b"set=" + val.encode("utf-8", "surrogateescape"))
+        return _sha(b"unset" if not val else b"set=" + val.encode("utf-8", "surrogateescape"))
     if kind == "file":
         try:
             return _sha((top / arg).read_bytes())
@@ -240,6 +293,13 @@ def probe(name: str, top: Path, paths: Sequence[str]) -> str | None:
             return None
     if kind == "lock":
         return _lock(arg, top, paths)
+    if kind == "probe":
+        from rco.registry import pick
+        te = pick(arg).test_env
+        if te is None or te.probe is None:
+            return None
+        out = te.probe(top, lambda argv: _run(argv, top))
+        return None if out is None else _sha(out)
     return None
 
 
@@ -248,8 +308,7 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
     te = pick(lang).test_env
     if te is None:
         return None
-    names = set(te.locks)
-    found = sorted(p for p in paths if PurePosixPath(p).name in names)
+    found = sorted(p for p in paths if p in te.locks)  # at the root only
     if found:
         return _sha(("tree\n" + "\n".join(found)).encode())  # the tree keys their contents
     if not te.installed:

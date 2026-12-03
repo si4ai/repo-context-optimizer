@@ -37,7 +37,7 @@ C, C++ and COBOL move after 0.2.0.
   set, matrix leg, opted-in env var, undetectable): a change never skips,
   the same environment does.
 - The environment digest keys on the container image on every run (card
-  1432), next to os, arch and libc. `RCO_CONTAINER_IMAGE` names the image
+  1432), next to os, arch, libc and the OS version. `RCO_CONTAINER_IMAGE` names the image
   and must carry a digest (`IMAGE@sha256:...`; a tag alone is not an
   identity). Without it, rco checks `/.dockerenv`, `/run/.containerenv`,
   the `container` variable, PID 1's cgroup and the `/etc/hostname` mount,
@@ -46,6 +46,24 @@ C, C++ and COBOL move after 0.2.0.
   the record is `envnone` and every test runs. The workflow
   `rco init --ci-tests` writes has a commented `container:` and
   `RCO_CONTAINER_IMAGE` pair for a pinned image.
+- The environment defaults no longer miss languages or locks (card 1422,
+  from a real-tool check of release/0.2.0): a language gets its probes
+  when the tree has one of its source files or manifests, not only a test
+  file rco recognizes (Rust's inline `#[cfg(test)]` tests, Django's
+  `tests.py`, `check_*.py`, mocha's `test/*.js`; fixture and vendored
+  directories do not count), and `rco init` writes those defaults. Only a
+  lock file at the tree root keys the dependencies: a lock in a fixture or
+  in one sub-package no longer stands in for the project's. A new
+  every-run component, `os_version`, keys on the kernel or OS release, the
+  macOS and Windows versions and `/etc/os-release`, so a runner image
+  upgrade under the same label runs the tests. Probe output drops Go's
+  `go: downloading` lines and reads the checkout's absolute path as
+  `<top>`, and an empty variable counts as unset, so these no longer
+  rerun tests for nothing. The workflow `rco init --ci-tests` writes
+  detects the environment at most twice per job (the selection, and the
+  record after the tests), down from four times. `probe:LANG` runs a
+  language's own probe function, for an environment one command line
+  cannot read.
 
 ### added
 
