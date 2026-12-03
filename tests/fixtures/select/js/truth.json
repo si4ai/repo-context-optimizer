@@ -1,0 +1,47 @@
+{
+ "lang": "js",
+ "setup": [],
+ "tests": {
+  "test/money.test.js": "node --test test/money.test.js",
+  "test/tax.test.js": "node --test test/tax.test.js",
+  "test/report.test.js": "node --test test/report.test.js",
+  "test/units.test.js": "node --test test/units.test.js"
+ },
+ "mutations": [
+  {
+   "file": "src/money.js",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "test/money.test.js",
+    "test/report.test.js",
+    "test/tax.test.js"
+   ]
+  },
+  {
+   "file": "src/tax.js",
+   "old": "RATE = 0.1",
+   "new": "RATE = 0.2",
+   "failed": [
+    "test/report.test.js",
+    "test/tax.test.js"
+   ]
+  },
+  {
+   "file": "src/report.js",
+   "old": "tax=$",
+   "new": "tax: $",
+   "failed": [
+    "test/report.test.js"
+   ]
+  },
+  {
+   "file": "src/units.js",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "test/units.test.js"
+   ]
+  }
+ ]
+}

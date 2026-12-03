@@ -29,6 +29,32 @@ def test_select_follows_imports_both_ways_in_time():
     assert tests == ("tests/test_old.py",)  # the importer of a deleted file, from BASE
 
 
+def test_a_go_package_is_one_unit_for_selection():
+    # card 1425: a Go test file compiles with every file of its directory, with no import
+    graph = {"calc/add.go": (), "calc/mul.go": (), "calc/add_test.go": (), "calc/mul_test.go": (),
+             "show/show.go": ("calc/add.go",), "show/show_test.go": (), "units/units_test.go": ()}
+    paths = sorted(graph)
+    s = selection(["calc/mul.go"], paths, [graph])
+    assert s.tests == ("calc/add_test.go", "calc/mul_test.go", "show/show_test.go")
+    assert dict(s.why)["calc/mul_test.go"] == "reaches calc/mul.go (changed)"
+    assert dict(s.why)["show/show_test.go"].startswith("reaches show/show.go -> calc/")
+    # Python has no package scope: a sibling module is not a reader
+    py = {"pkg/a.py": (), "pkg/b.py": (), "pkg/test_b.py": ("pkg/b.py",)}
+    assert selection(["pkg/a.py"], sorted(py), [py]).tests == ()
+
+
+def test_each_selected_test_says_why(tmp_path):
+    # card 1414: every picked test file and node carries its reason in the JSON
+    repo, base = fixture.make_repo(tmp_path / "r", {
+        "app/a.py": "def a():\n    return 1\n", "app/b.py": "from app.a import a\n\n\ndef b():\n    return a()\n",
+        "tests/test_b.py": "from app.b import b\n\n\ndef test_b():\n    assert b() == 1\n\n\ndef test_other():\n    pass\n"})
+    head = fixture.commit(repo, {"app/a.py": "def a():\n    return 2\n"})
+    r = affected(repo, base, head)
+    assert r.nodes == ("tests/test_b.py::test_b",)
+    assert dict(r.why) == {"tests/test_b.py": "reaches app/b.py -> app/a.py (changed)",
+                           "tests/test_b.py::test_b": "uses b"}
+
+
 def test_select_unnamed_data_means_run_all_unless_ignored_and_conftest_scopes():
     paths = ["data.csv", "tests/test_a.py", "tests/unit/test_b.py", "tests/unit/conftest.py"]
     _, tests, run_all, reasons = select(["data.csv"], paths, [{}])
