@@ -6,24 +6,24 @@
 
 Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, and Rust (partial). You install it with pip, but it reads any repo.
 
-| Language | What rco extracts | Measured savings |
-|---|---|---|
-| Python | Trees, Forest edges, diff, test selection | django 57.3%, transformers 86.3% at `8730f35` |
-| JavaScript and TypeScript | Trees, Forest edges, diff, test selection | vite 77.4% at `8730f35` |
-| Go | Trees, Forest edges, diff, test selection | cli/cli 83.4% at `8730f35` |
-| Java | Trees, Forest edges, diff, test selection | guava 82.6% at `7cbc034` |
-| C# | Trees, Forest edges, diff, test selection | Newtonsoft.Json 78.5%, serilog 60.6% at `7cbc034` |
-| Kotlin | Trees, Forest edges, diff, test selection | okhttp 70.7% (Java and Kotlin together, not split) at `7cbc034` |
-| PHP | Trees, Forest edges, diff, test selection | laravel/framework 62.4% at `7cbc034` |
-| Ruby | Trees, Forest edges, diff, test selection | rubocop 38.7% at `11afa3c` |
-| Swift | Trees, Forest edges, diff, test selection | Alamofire 56.6% at `14467c9` |
-| CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% |
-| SQL | Trees (schema tables and columns); no Forest edges; diff | not measured |
-| shell | Trees, Forest edges, diff | nvm 0% at `8730f35` |
-| PowerShell | Trees, Forest edges, diff | not measured |
-| Rust (partial) | Trees, Forest edges (37 of 105 files on ripgrep, 0.1.8 run); diff, test selection | ripgrep 10.8% at `8730f35` |
+| Language | What rco extracts | Measured savings | Test environment digest (0.2.0) |
+|---|---|---|---|
+| Python | Trees, Forest edges, diff, test selection | django 57.3%, transformers 86.3% at `8730f35` | `python` probe: implementation, version, installed distributions |
+| JavaScript and TypeScript | Trees, Forest edges, diff, test selection | vite 77.4% at `8730f35` | `node --version`; lock: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, else `npm ls --all --json` |
+| Go | Trees, Forest edges, diff, test selection | cli/cli 83.4% at `8730f35` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC`; lock: `go.sum`, else `go list -m all` |
+| Java | Trees, Forest edges, diff, test selection | guava 82.6% at `7cbc034` | `java -version`; lock: `gradle.lockfile`, else not detected (runs) |
+| C# | Trees, Forest edges, diff, test selection | Newtonsoft.Json 78.5%, serilog 60.6% at `7cbc034` | `dotnet --version`; lock: `packages.lock.json`, else not detected (runs) |
+| Kotlin | Trees, Forest edges, diff, test selection | okhttp 70.7% (Java and Kotlin together, not split) at `7cbc034` | `java -version`; lock: `gradle.lockfile`, else not detected (runs) |
+| PHP | Trees, Forest edges, diff, test selection | laravel/framework 62.4% at `7cbc034` | `php -v`, `php -m`; lock: `composer.lock`, else `composer show --no-interaction` |
+| Ruby | Trees, Forest edges, diff, test selection | rubocop 38.7% at `11afa3c` | `ruby -v`; lock: `Gemfile.lock`, else `gem list` |
+| Swift | Trees, Forest edges, diff, test selection | Alamofire 56.6% at `14467c9` | `swift --version`; lock: `Package.resolved`, else not detected (runs) |
+| CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% | nothing: its tests run under another language |
+| SQL | Trees (schema tables and columns); no Forest edges; diff | not measured | nothing: its tests run under another language |
+| shell | Trees, Forest edges, diff | nvm 0% at `8730f35` | nothing: no shell test file pattern |
+| PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
+| Rust (partial) | Trees, Forest edges (77 of 105 files on ripgrep `3e85c6c`, card 1424 run); diff, test selection | ripgrep 10.8% at `8730f35` | `rustc -vV`, `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`; lock: `Cargo.lock`, else not detected (runs) |
 
-Sources: [support matrix](docs/support-matrix.md).
+Sources: [support matrix](docs/support-matrix.md). Every run also keys on os, arch, libc and the CI matrix leg; [test environments](docs/guide/test-environments.md) has the full table, and a probe that fails means the tests run.
 
 Two things set rco apart from grep, ctags and other search tools:
 
