@@ -132,6 +132,13 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+- With no dependency manifest in the tree (no pyproject, setup.cfg,
+  requirements or Pipfile), `probe:python` keys the distributions the
+  tree's files import, with their closure, instead of every installed
+  distribution (card 1438). Installing an unrelated package no longer
+  reruns the tests (P9: full before, skip after); a bump of an imported
+  package, an import that appears later, and an in-tree venv change still
+  run them. A file that loads a module by name keeps the old behavior.
 - CI: a `windows-latest` job (`pytest_windows`) runs the tests `rco tests`
   selects, with the same path map as the ubuntu `pytest` job. It is not a
   required check: `continue-on-error` is set, and `ci_gate` ignores it
