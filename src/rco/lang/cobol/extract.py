@@ -137,6 +137,11 @@ def doc_before(s: Scan, at: int) -> str:
     return _doc_before(s, at).lstrip("> ")
 
 
+def _args(rest: str) -> str:
+    rest = norm(rest)
+    return f"({rest})" if rest else ""
+
+
 def _col(text: str, at: int) -> int:
     return at - (text.rfind("\n", 0, at) + 1)
 
@@ -186,7 +191,7 @@ def _paragraphs(s: Scan, lo: int, hi: int, fixed: bool, out: list[Node]) -> None
             continue
         name = s.nc[a:a + len(word)]
         attrs = (("kind", "section"),) if sec else ()
-        out.append(Node(Kind.FUNCTION, name, doc=doc_before(s, a), attrs=attrs))
+        out.append(Node(Kind.PROCEDURE, name, doc=doc_before(s, a), attrs=attrs))
 
 
 def _section_spans(s: Scan, lo: int, hi: int) -> list[tuple[str, int, int]]:
@@ -214,7 +219,7 @@ def _program(s: Scan, lo: int, hi: int, name: str, fixed: bool) -> Node:
             _paragraphs(s, body, hi, fixed, kids)
             for e in _ENTRY.finditer(s.nc, body, hi):
                 if s.code[e.start()] == s.nc[e.start()]:
-                    kids.append(Node(Kind.FUNCTION, e.group("n"), sig=norm(e.group("rest")),
+                    kids.append(Node(Kind.PROCEDURE, e.group("n"), sig=_args(e.group("rest")),
                                      doc=doc_before(s, e.start()), attrs=(("entry", "1"),)))
     seen: set[tuple[str, str, str]] = set()
     uniq = []

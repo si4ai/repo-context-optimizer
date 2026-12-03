@@ -58,6 +58,8 @@ of 30, 0 misses.
   compiler is told about (not a `COPY` or `CALL`) selects nothing; CI or a
   test file naming `cobolcheck`, `zunit`, `runtest`, `bats`, `pytest` or
   `prove` selects every test (the `ci_infra` rule).
+- Paragraphs and sections are `procedure` nodes, and the prose call graph skips COBOL (no `PERFORM` graph): its
+  bodies are not brace bodies.
 - Free format is guessed from the column rules when no `>>SOURCE`
   directive says (more than a tenth of the code lines with a non-indicator
   in column 7).

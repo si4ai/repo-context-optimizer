@@ -31,6 +31,7 @@ from rco.lang.csharp.extract import CSharpExtractor
 from rco.lang.csharp import testenv as csharp_testenv
 from rco.lang.cobol.edges import TEST_PATTERNS as COBOL_TEST_PATTERNS
 from rco.lang.cobol.edges import _cobol as cobol_edges
+from rco.lang.cobol.edges import calls as cobol_calls
 from rco.lang.cobol.edges import index as cobol_index
 from rco.lang.cobol.extract import COBOL_EXT, CobolExtractor
 from rco.lang.docker.edges import calls as docker_calls
@@ -162,8 +163,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         # programs, paragraphs and data items give the Tree; COPY, CALL and CICS LINK/XCTL the edges
         name="cobol", exts=COBOL_EXT, extractor=CobolExtractor(), index=cobol_index, edges=cobol_edges,
-        test_env=COBOL_ENV, is_test=TestPatterns(COBOL_TEST_PATTERNS),
-        fn_words={"cobol": ""},
+        test_env=COBOL_ENV, is_test=TestPatterns(COBOL_TEST_PATTERNS), calls=cobol_calls,
         # tests driven by a script or a COBOL test framework read no COPY or CALL of the code they run
         ci_infra=r"\b(?:cobolcheck|cobol-check|zunit|runtest|bats|pytest|prove)\b",
     ),

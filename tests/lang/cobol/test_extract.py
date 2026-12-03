@@ -133,8 +133,8 @@ def test_a_program_has_its_signature_paragraphs_and_linkage_items():
     assert (prog.kind, prog.name, prog.sig) == (Kind.CLASS, "COSGN00C", "")
     assert prog.doc == "Program     : COSGN00C.CBL"
     k = _kids(prog)
-    assert [n for (kind, n) in k if kind == "function"] == ["MAIN-PARA", "PROCESS-ENTER-KEY", "SEND-SIGNON-SCREEN"]
-    assert k[("function", "PROCESS-ENTER-KEY")].doc == "PROCESS-ENTER-KEY"
+    assert [n for (kind, n) in k if kind == "procedure"] == ["MAIN-PARA", "PROCESS-ENTER-KEY", "SEND-SIGNON-SCREEN"]
+    assert k[("procedure", "PROCESS-ENTER-KEY")].doc == "PROCESS-ENTER-KEY"
     link = k[("field", "DFHCOMMAREA")]
     assert dict(link.attrs) == {"group": "1", "section": "linkage"} and link.children == ()
 
@@ -167,8 +167,8 @@ def test_free_format_by_directive_with_entry_and_returning():
     (prog,) = mod.children
     assert prog.name == "ADDER" and prog.sig == "USING LK-A RETURNING LK-OUT"
     k = _kids(prog)
-    assert ("function", "MAIN-PARA") in k and k[("function", "MAIN-PARA")].doc == "add the two"
-    assert dict(k[("function", "ADDER2")].attrs) == {"entry": "1"} and k[("function", "ADDER2")].sig == "USING LK-A"
+    assert ("procedure", "MAIN-PARA") in k and k[("procedure", "MAIN-PARA")].doc == "add the two"
+    assert dict(k[("procedure", "ADDER2")].attrs) == {"entry": "1"} and k[("procedure", "ADDER2")].sig == "(USING LK-A)"
     assert k[("field", "WS-FLAG")].sig == "PIC X" and k[("field", "WS-FLAG")].doc == ""
     assert dict(k[("field", "LK-A")].attrs) == {"section": "linkage"}
     assert "a period" not in source(FREE)[1].code  # a string is masked, so its period ends nothing
@@ -178,7 +178,7 @@ def test_free_format_is_guessed_when_the_columns_break():
     text = "IDENTIFICATION DIVISION.\nPROGRAM-ID. GUESS.\nPROCEDURE DIVISION.\nGO-ON.\n    GOBACK.\n"
     mod = _mod("guess.cbl", text)
     assert dict(mod.attrs)["format"] == "free"
-    assert _kids(mod.children[0]) == {("function", "GO-ON"): _kids(mod.children[0])[("function", "GO-ON")]}
+    assert _kids(mod.children[0]) == {("procedure", "GO-ON"): _kids(mod.children[0])[("procedure", "GO-ON")]}
 
 
 def test_nested_programs_and_a_continued_literal():
@@ -186,8 +186,8 @@ def test_nested_programs_and_a_continued_literal():
     assert [c.name for c in mod.children] == ["OUTER", "INNER"]
     outer, inner = mod.children
     assert _kids(outer)[("field", "MSG")].sig == "PIC X(30)"
-    assert [c.name for c in outer.children if c.kind is Kind.FUNCTION] == ["MAIN", "START-IT"]
-    assert dict(_kids(outer)[("function", "MAIN")].attrs) == {"kind": "section"}
+    assert [c.name for c in outer.children if c.kind is Kind.PROCEDURE] == ["MAIN", "START-IT"]
+    assert dict(_kids(outer)[("procedure", "MAIN")].attrs) == {"kind": "section"}
     assert [c.name for c in inner.children] == ["GO-IT"]
 
 

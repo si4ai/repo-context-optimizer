@@ -113,3 +113,8 @@ def _cobol(path: str, text: str, f: RepoFacts) -> set[str]:
             hits.update(resolve_program(path, p.group("n").strip(), f))
     hits.discard(path)
     return hits
+
+
+def calls(body: str) -> set[str]:
+    """No call graph: a paragraph is not a brace body, so a body calls nothing (as CSS and Docker)."""
+    return set()

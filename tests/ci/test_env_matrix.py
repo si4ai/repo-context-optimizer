@@ -79,7 +79,7 @@ def _applies(lang: str) -> set[str]:
     te = pick(lang).test_env if lang in {x.name for x in LANGUAGES} else None
     if te is None or lang not in TEST_FILE:  # docker: its probe has its own cases below
         return set(COMMON_CASES)
-    out = COMMON_CASES | {"runtime"} | ({"lock_in_tree", "installed_set"} if te.locks else set())  # COBOL: no lock
+    out = COMMON_CASES | {"runtime"} | ({"lock_in_tree", "installed_set"} if te.locks or lang == "python" else set())  # COBOL has no lock
     if _env_vars(te):
         out |= {"runtime_var"}
     return out | ({"implementation"} if lang in IMPLEMENTATION else set())

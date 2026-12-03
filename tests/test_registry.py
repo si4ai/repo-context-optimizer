@@ -16,7 +16,7 @@ def test_every_language_has_one_entry_for_the_any_repo_type_and_sorted_names():
 def test_an_unknown_repo_type_falls_back_to_any_and_an_unknown_language_raises():
     assert registry.pick("go", "monorepo") is registry.pick("go")
     with pytest.raises(KeyError):
-        registry.pick("cobol")
+        registry.pick("fortran")
 
 
 def test_lang_of_is_by_suffix_and_every_suffix_has_one_language():
