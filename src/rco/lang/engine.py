@@ -23,6 +23,8 @@ SIG_MAX = 240
 # interpolation, raw strings #"..."# (any number of #), backtick names; ' starts no string.
 # CSS (card 1369): /* */ comments only (`//` is text, as in url(http://...)); strings end at a newline.
 # Ruby (card 1366): _scan_ruby, its own masks and `end`-keyword depth (see there).
+# C and C++ (card 1368): ' is a char literal, ` is no quote, a "..." string ends at a newline,
+# and a C++ raw string R"delim(...)delim" has no escapes.
 # brace languages with """ text blocks, single-line "string" and 'c' literals (card 1362);
 # later brace languages join this set as their cards land.
 _TRIPLE_LANGS = ("java", "csharp")
@@ -63,7 +65,7 @@ def _line_comment_end(text: str, i: int, n: int, lang: str) -> int:
     return j
 
 def scan(text: str, lang: str) -> Scan:
-    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php", "css", "ruby", "swift" or "sh".
+    """lang: "js", "go", "rust", "java", "kotlin", "csharp", "php", "css", "ruby", "swift", "c" or "sh".
 
     A replay run caches it by text (rco.core.memo). Ruby has its own masks and
     keyword depth (_scan_ruby); every other language shares _scan.
@@ -244,8 +246,19 @@ def _scan(text: str, lang: str) -> Scan:
                 q = "'"
             if lang == "swift" and c == "'":
                 q = ""
-            if lang in ("rust", "css") and c == "`":
+            if lang in ("rust", "css", "c") and c == "`":
                 q = ""
+        if lang == "c" and c == '"' and i > 0 and text[i - 1] == "R" \
+                and (i < 2 or not (text[i - 2].isalnum() or text[i - 2] == "_") or text[i - 2] in "uUL8"):
+            m = re.compile(r'"([^()\\\s"]{0,16})\(').match(text, i)
+            if m:
+                close = ")" + m.group(1) + '"'
+                j = text.find(close, m.end())
+                j = n if j < 0 else j + len(close)
+                _blank(code, m.end(), max(m.end(), j - len(close)))
+                i = j
+                last = '"'
+                continue
         if lang == "rust" and c == "r" and (nxt == '"' or nxt == "#") \
                 and not (i > 0 and (text[i - 1].isalnum() or text[i - 1] == "_")):
             m = re.match(r'r(#*)"', text[i:])
@@ -298,7 +311,7 @@ def _scan(text: str, lang: str) -> Scan:
                     continue
                 if ch == q:
                     break
-                if ch == "\n" and q in "\"'" and lang in ("js", "go", "kotlin", "css") + tuple(_TRIPLE_LANGS):
+                if ch == "\n" and q in "\"'" and lang in ("js", "go", "kotlin", "css", "c") + tuple(_TRIPLE_LANGS):
                     break  # unterminated single-line string
                 j += 1
             end = min(j, n)
