@@ -218,6 +218,7 @@ class Language:
     # a contract other languages' generated code reads (.proto, .graphql): a change that reaches no
     # file of another language selects every test, since its stubs are built where rco cannot see
     contract: bool = False
+    ci_infra_why: str = "the tests may run in the image it builds"  # the run_all reason ci_infra gives
 
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""

@@ -16,6 +16,38 @@
   On numpy/numpy at `660310cc4d`, 30 commits that touch a `.pyi`: 4.2%
   total and 1.1% median saving (0.0% before). A test that runs mypy
   links every `.pyi`, which keeps the numpy figure low.
+- Terraform and OpenTofu are a language (card 1429): `.tf`, `.tofu` and
+  `.tfvars` files, and `*.tftest.hcl` test files. Trees hold variables
+  (type, default or required), outputs, module calls (source, version,
+  the inputs passed), resources, data, locals, required providers and
+  `terraform test` runs. Forest edges follow references to the declaring
+  file of the same module, local module sources, `${path.module}` files,
+  and a test file to the module it runs against; `rco diff` reads them.
+  `rco tests` selects the test files that reach a change, and every test
+  when Terratest, kitchen-terraform or Python `tftest` drive the modules.
+  The environment digest reads `terraform version -json`, the `TF_*`
+  variables, `.terraform.lock.hcl` in each tested module, and
+  `probe:terraform` for remote modules that are not pinned. On
+  terraform-aws-eks at `25c846a`, Terraform only: 60.8% (median of arms);
+  on aws-ia/terraform-aws-vpc at `afe3b07`: 57.1%, and 26 of its 36
+  commits with `terraform test` files select tests instead of running
+  every one ([Terraform replay](docs/baseline/lang-terraform.md)).
+- C and C++ (card 1368): header declarations in the Tree, `#include`
+  edges in the Forest (include directories from CMake, Makefile `-I` and
+  meson), a header's same-stem source and the files one CMake command
+  builds, and `rco tests` selection for `*-test.cc`, `test_*.c` and the
+  like. On fmt's newest 120 commits it has 0 misses against a link-level
+  truth, where release/0.2.1 before it skipped every test on 28 of them. A
+  repo whose CI runs a script test suite (`runtest`, `tclsh`, `bats`,
+  `pytest`, `prove`) runs every test on a C change.
+- `rco merge-check --planned FILE` (card 1229): a claim-time hint that
+  compares a card's planned file list with other claimed cards' lists
+  (`--others`) and with open branches' changed files, naming the same
+  files, the same source modules, and modules that depend on each other in
+  the Forest. Deterministic, no LLM, exit 0 whatever it finds, never a merge
+  order. The events line records `planned`, `compared`, `flags` and
+  `flagged`, and `docs/design/merge-planning.md` says how the weekly count
+  of claim-time flags is read.
 
 ### fixed
 
@@ -42,9 +74,34 @@
   the engine version and, with a Compose file, the Compose version. Before,
   a job that ran `docker compose run tests` on a plain runner kept one
   fixed value, so a base image moved under the same tag skipped the tests.
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
+- A prose write for a module's superseded TreeHash no longer becomes its
+  newest prose (card 1354). Two `rco map --preload` runs at once could
+  leave a module reading stale with nothing queued to repair it, which made
+  `test_concurrent_updates` fail about 3 times in 100 under load (4 of 128
+  runs); the store now writes drained prose only while the pointer still
+  shows that TreeHash, in the write's own transaction (0 of 192 runs after).
+- The workflow `rco init --ci-tests` writes runs nothing only when `rco tests`
+  says select none (card 1419). A selection with no test node runs its test
+  files, and one with neither runs every test; before, an empty node list ran
+  zero tests and recorded the tree green. The CI job summary now says why a
+  pass record did not skip a run, and the job log lists the environment
+  digest and its components before and after the tests (card 1420): in the
+  nine merge-queue runs #201 to #210 on release/0.2.0 the lookup found the
+  PR's own record every time, and none of them skipped.
 
 ### changed
 
+- `rco map` with worker processes no longer scans each file a second time
+  for its import edges: the workers hand their scans back (card 1437), and
+  Go edges find a package's file from one index instead of walking every
+  path per import. Output is unchanged. Cold maps (median of 5 to 9 runs):
+  GitHub cli 5.4 s to 2.1 s, vite 2.9 s to 2.1 s, ripgrep 1.7 s to 1.3 s,
+  the-mill 3.7 s to 3.2 s; warm maps are unchanged.
 - `rco tests` selection for a changed test class body (a class attribute,
   a class-level mark) is that class's node, `path::Class`, and a changed
   module-level `pytestmark` runs its file whole with that reason (card
@@ -65,6 +122,17 @@
   that CI installs, and skips the parse check with a reason when yaml is
   not importable.
 
+### added
+
+- `rco baseline --tasks` prints `rco.baseline.tasks/1`: tokens, steps,
+  re-scans, density and correctness for five fixed tasks (find a definition,
+  which tests to run, can a branch merge, contract changes, merge order),
+  rco against grep or git, each checked against a truth answer from git or
+  ctags (card 1418). It is a modeled agent, not a live agent run: rco is
+  charged only for the JSON fields a task reads. `rco baseline` and
+  `--grep` are unchanged. The README proof section now cites its output
+  (`docs/baseline/rel021-tasks-c082ebd.md`).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
@@ -84,6 +152,11 @@ C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
+- The environment test matrix no longer drops a component's test when the
+  component is dropped from the registry: the default components are pinned by
+  name, and `php -m`, `dotnet --list-runtimes`, `go list -m all` and the other
+  runtime and installed-set commands each have a test that fails without them
+  (Validator's fold finding on card 1422).
 - `rco tests` reads, parses and scans each file once per run when base and
   head share it, instead of once per side (card 1431). Output is unchanged;
   warm runs on the-mill went from 9.7 s to 7.0 s, and cold runs on ripgrep

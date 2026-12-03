@@ -982,6 +982,16 @@ tuple
 absolute
 ownership
 specs
+# card 1229 (merge-check --planned)
+branches
+compares
+everything
+flagged
+hit
+matching
+planned
+weekly
+writing
 # card 1372 step 4
 leaner
 spec
@@ -1144,6 +1154,7 @@ once
 slices
 div
 drops
+dropping
 whether
 bases
 bazel
@@ -1208,6 +1219,9 @@ ubuntu
 scripts
 requires
 dist
+treehash
+keyed
+remote
 # code names in the selection fixtures, tests/fixtures/select (card 1425)
 assembly
 cents
@@ -1232,6 +1246,45 @@ sprintf
 sum
 tax
 units
+tcl
+clang
+declarations
+past
+callback
+char
+closes
+constructs
+destroys
+formatting
+attributes
+block
+terraform
+terratest
+jan
+variables
+five
+inputs
+modeled
+newest
+subject
+tasks
+truth
+alpha
+classifier
+description
+dynamic
+earlier
+expression
+extra
+homepage
+independent
+keywords
+nine
+outside
+pre
+programming
+provides
+setting
 protobuf
 proto
 protoc
@@ -1267,6 +1320,5 @@ orderb
 here
 nested
 outer
-past
 regenerates
 regexes

@@ -19,6 +19,12 @@ import re
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
+from rco.lang.c.edges import MANIFEST_SUFFIXES as C_MANIFEST_SUFFIXES
+from rco.lang.c.edges import MANIFESTS as C_MANIFESTS
+from rco.lang.c.edges import TEST_PATTERNS as C_TEST_PATTERNS
+from rco.lang.c.edges import _c as c_edges
+from rco.lang.c.edges import index as c_index
+from rco.lang.c.extract import C_EXT, CExtractor
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
@@ -88,6 +94,11 @@ from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 from rco.lang.swift import testenv as swift_testenv
+from rco.lang.terraform import env as terraform_env
+from rco.lang.terraform.edges import calls as terraform_calls
+from rco.lang.terraform.edges import edges as terraform_edges
+from rco.lang.terraform.edges import index as terraform_index
+from rco.lang.terraform.extract import TerraformExtractor
 
 ANY = "any"  # the repo type every repo has today
 
@@ -133,9 +144,32 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
+# the compilers on PATH and the variables a build reads for its flags, include and
+# library search paths; a conan or vcpkg lock in the tree keys the libraries, else the
+# installed libraries are not detected and a pass record never skips (card 1368)
+C_ENV = TestEnv(("cmd:cc --version", "cmd:c++ --version", "env:CC", "env:CXX", "env:CFLAGS", "env:CXXFLAGS",
+                 "env:CPPFLAGS", "env:LDFLAGS", "env:CPATH", "env:C_INCLUDE_PATH", "env:CPLUS_INCLUDE_PATH",
+                 "env:LIBRARY_PATH", "env:LD_LIBRARY_PATH", "env:PKG_CONFIG_PATH", "env:CMAKE_BUILD_TYPE",
+                 "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH"),
+                ("conan.lock", "vcpkg-lock.json"))
+
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
+    Language(
+        # headers give the Tree; includes and same-stem files give the edges (rco.lang.c)
+        name="c", exts=C_EXT, extractor=CExtractor(), index=c_index, edges=c_edges,
+        test_env=C_ENV, manifests=C_MANIFESTS, manifest_suffixes=C_MANIFEST_SUFFIXES,
+        is_test=TestPatterns(C_TEST_PATTERNS),
+        build_files=("CMakeLists.txt", "*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt",
+                     "meson.options", "configure.ac", "Makefile.am", "Makefile.in", "GNUmakefile", "makefile", "*.mk",
+                     "conanfile.txt", "conan.lock", "vcpkg.json", "vcpkg-lock.json"),
+        decls=(r"^[ \t]*(?:(?!return\b|else\b|case\b|goto\b|new\b|delete\b|throw\b)[^\s(){};=]+[ \t*&]+)+"
+               r"[*&]*{n}\s*\(",),
+        fn_words={"c": "", "cpp": ""},
+        # tests that run the built program from a script: no include reaches them
+        ci_infra=r"\b(?:runtest|tclsh|bats|pytest|prove)\b",
+    ),
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
         test_env=CSHARP_ENV,
@@ -291,6 +325,18 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*(?:[\w@()]+[ \t]+)*func[ \t]+{n}\s*[(<]",
                r"^[ \t]*(?:[\w@()]+[ \t]+)*(?:class|struct|enum|protocol|actor|typealias|var|let)[ \t]+{n}\b"),
         fn_words={"swift": ""},
+    ),
+    Language(
+        # a module is a directory; a test outside HCL (Terratest, tftest) names one (rco.lang.terraform)
+        name="terraform", exts=(".tf", ".tofu", ".tfvars"), names=("*.tftest.hcl", "*.tofutest.hcl"),
+        extractor=TerraformExtractor(), index=terraform_index, edges=terraform_edges, calls=terraform_calls,
+        test_env=TestEnv(("cmd:terraform version -json", "probe:terraform", "env:TF_CLI_ARGS",
+                          "env:TF_CLI_ARGS_*", "env:TF_VAR_*", "env:TF_WORKSPACE", "env:TF_CLI_CONFIG_FILE"),
+                         (".terraform.lock.hcl",), probe=terraform_env.probe, projects=terraform_env.projects),
+        is_test=TestPatterns(("name:*.tftest.hcl", "name:*.tofutest.hcl")),
+        build_files=(".terraform.lock.hcl", ".terraform-version", ".opentofu-version"),
+        ci_infra=r"(?i)\b(?:terratest|kitchen-terraform|tftest)\b|TerraformDir",
+        ci_infra_why="a test may run its module by directory",
     ),
 )
 

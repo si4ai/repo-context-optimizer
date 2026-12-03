@@ -168,16 +168,22 @@ class SqliteStore:
                                                for r in rows])
             return True
 
-    def put_prose(self, module: str, prose: Prose) -> None:
+    def put_prose(self, module: str, prose: Prose, *, published: str | None = None) -> bool:
         b = canonical_json(prose_to_obj(prose))
         with self._tx() as c:
+            if published is not None and c.execute(
+                    "SELECT 1 FROM pointer JOIN sha_index ON sha_index.sha = pointer.sha "
+                    "WHERE pointer.name=? AND sha_index.module=? AND sha_index.tree_hash=?",
+                    (published, module, prose.tree_hash)).fetchone() is None:
+                return False
             have = c.execute("SELECT json FROM prose WHERE module=? AND tree_hash=?",
                              (module, prose.tree_hash)).fetchone()
             if have is not None and bytes(have[0]) == b:
-                return  # idempotent: same prose again keeps its seq (P4)
+                return True  # idempotent: same prose again keeps its seq (P4)
             seq = c.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM prose").fetchone()[0]
             c.execute("INSERT OR REPLACE INTO prose(module, tree_hash, seq, json) VALUES (?,?,?,?)",
                       (module, prose.tree_hash, seq, b))
+            return True
 
     def get_prose(self, module: str, tree_hash: str | None = None) -> Prose | None:
         if tree_hash is None:

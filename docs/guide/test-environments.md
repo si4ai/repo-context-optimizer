@@ -20,6 +20,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 
 | Language | Runtime and implementation | Lock in the tree | No lock in the tree |
 |---|---|---|---|
+| `c` | `cc --version`, `c++ --version` (the compilers on `PATH`: GCC or Clang, and their version), `env:CC`, `env:CXX`, `env:CFLAGS`, `env:CXXFLAGS`, `env:CPPFLAGS`, `env:LDFLAGS` (the compiler and its flags), `env:CPATH`, `env:C_INCLUDE_PATH`, `env:CPLUS_INCLUDE_PATH`, `env:LIBRARY_PATH`, `env:LD_LIBRARY_PATH`, `env:PKG_CONFIG_PATH` (where headers and libraries are found), `env:CMAKE_BUILD_TYPE`, `env:CMAKE_GENERATOR`, `env:CMAKE_TOOLCHAIN_FILE`, `env:CMAKE_PREFIX_PATH` | `conan.lock`, `vcpkg-lock.json` | not detected: runs. The system libraries a build links (`-lssl`, a `find_package`) have no listing rco can read, and a header-only or vendored project has none to read; a build directory's `CMakeCache.txt` is outside the tree |
 | `csharp` | `dotnet --version` (the SDK, after `global.json`), `dotnet --list-runtimes` (the runtimes a test host rolls forward onto), `env:DOTNET_ROLL_FORWARD`, `env:DOTNET_ROLL_FORWARD_TO_PRERELEASE` (which runtime runs the tests), `env:DOTNET_ENVIRONMENT`, `env:ASPNETCORE_ENVIRONMENT` (the host environment, so `appsettings.{Environment}.json`), `env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, `env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY` (culture data: casing, sorting, formatting) | `packages.lock.json` in every project's directory | `dotnet restore`, then `dotnet list package --include-transitive --format json` (SDK 7.0.200 or later) for the one root solution, else each project; a restore or list that fails is not detected: runs |
 | `css` | nothing: its tests run under another language | - | - |
 | `graphql` | nothing: graphql-codegen is a JavaScript package the JS lock already keys | - | - |
@@ -38,6 +39,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 | `stubs` | nothing: the generated-stub helper (`rco.lang.stubs`), not a language; the proto and pyi rows cover the digest | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | `swift package resolve`, then the pins of the `Package.resolved` it writes (revision, version or branch); a package without `Package.swift` at the root (an Xcode project, CocoaPods) is not detected: runs |
 | `docker` | `probe:docker`: in a container, or when the tests run in containers, every base image the tree's Dockerfiles and Compose files name, by digest, and when the tests run in containers the engine and Compose versions (see [Docker base images](#docker-base-images)); otherwise a fixed value | - | - |
+| `terraform` | `terraform version -json` (the CLI version and platform; OpenTofu alone has no `terraform` on `PATH`: not detected, runs), `env:TF_CLI_ARGS`, `env:TF_CLI_ARGS_*` (flags every command or one command gets), `env:TF_VAR_*` (input variables), `env:TF_WORKSPACE`, `env:TF_CLI_CONFIG_FILE`, `probe:terraform`: the modules from outside the tree (see [Terraform modules](#terraform-modules)) | `.terraform.lock.hcl` in every module a test file runs against (the root when no test file is in the tree) | not detected: runs (the providers a range picks are not in the tree) |
 
 `probe:python` runs one script in every interpreter the tests may run in: `python` on `PATH` (`python3` when there is no `python`), and each in-tree virtual environment (`.venv`, `venv`, `.tox/*`, `.nox/*`; where uv, tox and nox put them). For each it hashes:
 
@@ -54,6 +56,7 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 
 | Language | `same_env_skips` | `runtime` | `implementation` | `runtime_var` | `os` | `arch` | `libc` | `os_version` | `container` | `lock_in_tree` | `installed_set` | `matrix_leg` | `env_var` | `undetectable` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `c` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `csharp` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (`dotnet list package`) | yes | yes | yes |
 | `css` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `go` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
@@ -70,6 +73,7 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 | `sh` | yes | n/a (no shell test pattern) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `sql` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `swift` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (`swift package resolve` pins) | yes | yes | yes |
+| `terraform` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `docker` | yes | n/a (base image cases below) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 
 `n/a` means the component does not exist for that language with the defaults; `test_docs_matrix_matches` fails when this table and the test disagree. `runtime_var` sets each `env:` variable in the language's defaults, one at a time, and asserts that each changes the digest. `installed_set` for a language with no installed-set probe asserts that the environment is not detected (`envnone`) and the tests run; for Java, Kotlin, C# and Swift it commits the build manifest (`pom.xml`, a `.csproj`, `Package.swift`) and moves the resolved set the build tool reports. Named cases next to the matrix cover a lock in every Gradle and NuGet project, JAVA_HOME's JDK, `ORG_GRADLE_PROJECT_*` and the Gradle user home, Maven SNAPSHOTs, `dotnet list` problems and Swift pins.
@@ -78,7 +82,7 @@ How Validator reruns it:
 
     python -m pytest tests/ci/test_env_matrix.py -q
 
-Mutation check: drop one component from one language's `TestEnv` in `src/rco/registry.py` (a runtime probe, its lock files, its installed probe), or one entry of `COMMON` in `src/rco/ci/env.py`. At least one matrix case must fail for each such mutant.
+Mutation check: drop one component from one language's `TestEnv` in `src/rco/registry.py` (a runtime probe, its lock files, its installed probe), or one entry of `COMMON` in `src/rco/ci/env.py`. At least one matrix case must fail for each such mutant. The matrix cases are built from the registry's own list, so a dropped component also drops its case; what catches the drop is the default inventory written out in the test file (`INVENTORY`, `INVENTORY_COMMON`, `INVENTORY_LOCKS`, `INVENTORY_INSTALLED`), plus one test per runtime command (`php -m`, `dotnet --list-runtimes`, `go env`, ...) and one for each installed-set command (`go list -m all`, `composer show`, `cargo metadata`) that changes that output alone and asserts the digest moves. A component added to the registry needs no change there; one removed from it fails.
 
 ## What is not detected
 
@@ -90,7 +94,7 @@ These change test results but are not in the default digest. Add them in `rco.to
 - JavaScript: the installed set is what is in `node_modules` (name and version of each package). A package linked from a sibling directory (`npm link`, a workspace symlink, `pnpm link`) shows as the link and the version in its `package.json`, not its code, and Yarn Plug'n'Play has no `node_modules`; both are keyed only by a committed lock. Other variables that change test output (`BABEL_ENV`, `TZ`, `FORCE_COLOR`, `npm_config_*`, `JEST_*`) are `env:NAME` additions.
 - Ruby: `BUNDLE_*` variables other than the four defaults (`BUNDLE_DEPLOYMENT`, `BUNDLE_FROZEN`) show in the Bundler settings only through `.bundle/config`. A gem that Bundler loads from a path or a git checkout outside the tree is listed by version only.
 - PHP: `-d` options on the command line that runs the tests (`php -d zend.assertions=1 vendor/bin/phpunit`) are not visible; give them as an `env:NAME` or in the matrix leg. `XDEBUG_MODE` set in a `phpunit.xml` `<php><env>` element is read from the file, which the tree keys.
-- Native and system libraries and compilers that a build links: `cmd:gcc --version`, `cmd:clang --version`, `cmd:pkg-config --modversion openssl`.
+- Native and system libraries that a build links: `cmd:pkg-config --modversion openssl`. For C and C++ tests the compilers on `PATH` (`cc`, `c++`) and the flag and search-path variables are in the defaults; a compiler a build file picks by path (`CMAKE_C_COMPILER=/opt/gcc-14/bin/gcc` in a cache outside the tree) is not.
 - Cargo features, `cargo +TOOLCHAIN` and `cargo --config`, Go build tags and `go test -race`, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
 - A lock file the install writes and git does not keep: `file:PATH`.
 - Services the tests talk to (a database or browser version): `cmd:` or `env:` for the version you pin.
@@ -124,3 +128,13 @@ The generated `.github/workflows/rco-tests.yml` runs a matrix of `os` and `pytho
 - Compose `x-` blocks shared with anchors and merge keys (`<<: *common`, `build: *build`) count as if written in each service.
 
 The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container, an unfilled variable, the tests run in Compose from a plain runner (an image, engine or Compose version change) and no engine.
+
+## Terraform modules
+
+`probe:terraform` keys the modules a configuration loads from outside the tree:
+
+- A local source (`./`, `../`) is in the tree. A registry module with an exact `version` (`5.1.0`, `= 5.1.0`) and a git source pinned to a full commit (`?ref=` and 40 hex digits) are their own identity. With only these, the value is fixed.
+- Any other remote source (a version range or none, a branch or tag, an archive or bucket URL) is keyed by `.terraform/modules/modules.json`, which `terraform init` writes in the directory it ran in: each module a test file runs against, else the tree root. With no modules.json there, it is not detected: the tests run.
+- Files under the fixture and vendored directories above do not count.
+
+`tests/lang/terraform/test_env.py` covers the pin rules, a range keyed by modules.json, a missing modules.json, and a fixture module.
