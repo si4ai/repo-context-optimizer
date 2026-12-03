@@ -60,6 +60,13 @@
 
 ### fixed
 
+- `rco merge-check` reads the same CI text as `rco tests` (card 1436): its
+  plan path now passes the HEAD CI config and Makefile text, and the head
+  test sources, to the selection, so a Dockerfile or compose change counts
+  as a file whose readers are unknown when the CI or a test names docker,
+  podman, buildah, kaniko or testcontainers. Before, the plan never saw
+  that text and missed the rule `rco tests` applied (card 1434). Fixture
+  dockerfiles stay excluded.
 - `os_version` in the environment digest no longer includes the kernel
   (`platform.release()`) (card 1420). It still keys on the Linux
   distribution and release from `/etc/os-release`, and the macOS and

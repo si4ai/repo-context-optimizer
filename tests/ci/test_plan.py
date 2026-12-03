@@ -220,3 +220,46 @@ def test_plan_takes_each_branch_from_its_merge_base_with_onto(tmp_path):
                                  x.first, x.then], capture_output=True).returncode == 0
         assert git_ok == (x.conflicts == ()), (x.first, x.then)
     assert "text conflicts (git merge-tree):" in p.to_markdown()
+
+
+DOCKER_BASE = {
+    "app/__init__.py": "",
+    "app/main.py": "def main() -> str:\n    return 'a'\n",
+    "tests/test_main.py": "from app.main import main\n\n\ndef test_main():\n    assert main() == 'a'\n",
+    "Dockerfile": "FROM python:3.12-slim\nCOPY app /app\n",
+    "tests/fixtures/Dockerfile": "FROM scratch\n",
+}
+CI_DOCKER = ".github/workflows/ci.yml"
+
+
+def _docker_plan(tmp_path, files):
+    """A branch that edits the Dockerfile and the fixture Dockerfile, planned against the repo at BASE."""
+    repo, base = fixture.make_repo(tmp_path / "r", {**DOCKER_BASE, **files})
+    fixture.git(repo, "switch", "-q", "-c", "img")
+    fixture.commit(repo, {"Dockerfile": "FROM python:3.13-slim\nCOPY app /app\n",
+                          "tests/fixtures/Dockerfile": "FROM busybox\n"})
+    fixture.git(repo, "switch", "-q", "-c", "other", base)
+    fixture.commit(repo, {"app/main.py": DOCKER_BASE["app/main.py"].replace("'a'", "'b'")})
+    fixture.git(repo, "switch", "-q", "main")
+    p = plan.plan(repo, ["img", "other"])
+    return next(s for s in p.sides if s.branch == "img")
+
+
+def test_plan_reads_the_ci_text_so_a_dockerfile_change_is_infra_when_ci_names_docker(tmp_path):
+    """The plan path applies rco tests' ci_infra rule: the CI config names docker, so the
+    Dockerfile change is a file whose readers are unknown. Dropping the CI text from
+    plan's select call leaves unseen empty (card 1436)."""
+    side = _docker_plan(tmp_path, {CI_DOCKER: "jobs:\n  t:\n    steps:\n      - run: docker build . && pytest\n"})
+    assert side.unseen == ("Dockerfile",)  # the fixture Dockerfile stays test data
+
+
+def test_plan_deploy_only_dockerfile_is_not_infra(tmp_path):
+    side = _docker_plan(tmp_path, {CI_DOCKER: "jobs:\n  t:\n    steps:\n      - run: pytest -q\n"})
+    assert side.unseen == ()
+
+
+def test_plan_reads_the_head_tests_so_a_test_that_uses_containers_counts(tmp_path):
+    side = _docker_plan(tmp_path, {
+        CI_DOCKER: "jobs:\n  t:\n    steps:\n      - run: pytest -q\n",
+        "tests/test_main.py": DOCKER_BASE["tests/test_main.py"] + "\nimport testcontainers\n"})
+    assert side.unseen == ("Dockerfile",)

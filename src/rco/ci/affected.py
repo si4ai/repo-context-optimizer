@@ -371,10 +371,11 @@ def _why(test: str, via: Mapping[str, tuple[str, str]]) -> str:
 
 def select(changed: Sequence[str], head_paths: Sequence[str],
            graphs: Sequence[Mapping[str, tuple[str, ...]]],
-           ignore: Sequence[str] = (), sources: Sequence[Mapping[str, bytes]] = ()
-           ) -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
-    """(files, tests, run_all, reasons) for changed paths; pure, for tests."""
-    s = selection(changed, head_paths, graphs, ignore, sources)
+           ignore: Sequence[str] = (), sources: Sequence[Mapping[str, bytes]] = (),
+           ci: bytes = b"") -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
+    """(files, tests, run_all, reasons) for changed paths; pure, for tests. ci is
+    forwarded to selection(): without it a language's ci_infra rule never sees the CI text."""
+    s = selection(changed, head_paths, graphs, ignore, sources, ci)
     return s.files, s.tests, s.run_all, s.reasons
 
 
@@ -384,6 +385,15 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[
             and (is_code(e.path) or is_manifest(e.path))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return [e.path for e in entries], {e.path: data[e.blob] for e in ents}
+
+
+def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
+    """The text of every CI config and top-level task file (is_ci) in entries, the
+    HEAD text each language's ci_infra rule reads."""
+    ents = [e for e in entries if is_ci(e.path)
+            and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
+    data = gitread.read_blobs(repo, [e.blob for e in ents]) if ents else {}
+    return b"\n".join(data[e.blob] for e in ents)
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
@@ -414,10 +424,7 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         graphs.append(imports.file_graph(paths, sources, local=True))
         texts.append(sources)
     head_paths = [e.path for e in he]
-    ci_ents = [e for e in he if is_ci(e.path) and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
-    ci_data = gitread.read_blobs(repo, [e.blob for e in ci_ents]) if ci_ents else {}
-    ci = b"\n".join(ci_data[e.blob] for e in ci_ents)
-    s = selection(changed, head_paths, graphs, ignore, texts, ci)
+    s = selection(changed, head_paths, graphs, ignore, texts, ci_text(repo, he))
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
     if s.run_all:
         sel = Nodes(all_tests, ())
