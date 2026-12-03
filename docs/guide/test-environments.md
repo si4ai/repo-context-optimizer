@@ -73,7 +73,7 @@ How Validator reruns it:
 
     python -m pytest tests/ci/test_env_matrix.py -q
 
-Mutation check: drop one component from one language's `TestEnv` in `src/rco/registry.py` (a runtime probe, its lock files, its installed probe), or one entry of `COMMON` in `src/rco/ci/env.py`. At least one matrix case must fail for each such mutant.
+Mutation check: drop one component from one language's `TestEnv` in `src/rco/registry.py` (a runtime probe, its lock files, its installed probe), or one entry of `COMMON` in `src/rco/ci/env.py`. At least one matrix case must fail for each such mutant. The matrix cases are built from the registry's own list, so a dropped component also drops its case; what catches the drop is the default inventory written out in the test file (`INVENTORY`, `INVENTORY_COMMON`, `INVENTORY_LOCKS`, `INVENTORY_INSTALLED`), plus one test per runtime command (`php -m`, `dotnet --list-runtimes`, `go env`, ...) and one for each installed-set command (`go list -m all`, `composer show`, `cargo metadata`) that changes that output alone and asserts the digest moves. A component added to the registry needs no change there; one removed from it fails.
 
 ## What is not detected
 
