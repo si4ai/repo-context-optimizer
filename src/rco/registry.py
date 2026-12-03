@@ -143,7 +143,7 @@ _SPECS: tuple[Language, ...] = (
         test_env=C_ENV, manifests=C_MANIFESTS, manifest_suffixes=C_MANIFEST_SUFFIXES,
         is_test=TestPatterns(C_TEST_PATTERNS),
         build_files=("CMakeLists.txt", "*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt",
-                     "meson.options", "configure.ac", "Makefile.am", "Makefile.in", "GNUmakefile", "*.mk",
+                     "meson.options", "configure.ac", "Makefile.am", "Makefile.in", "GNUmakefile", "makefile", "*.mk",
                      "conanfile.txt", "conan.lock", "vcpkg.json", "vcpkg-lock.json"),
         decls=(r"^[ \t]*(?:(?!return\b|else\b|case\b|goto\b|new\b|delete\b|throw\b)[^\s(){};=]+[ \t*&]+)+"
                r"[*&]*{n}\s*\(",),
