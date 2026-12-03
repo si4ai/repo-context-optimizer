@@ -27,6 +27,11 @@
   the engine version and, with a Compose file, the Compose version. Before,
   a job that ran `docker compose run tests` on a plain runner kept one
   fixed value, so a base image moved under the same tag skipped the tests.
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
 - The workflow `rco init --ci-tests` writes runs nothing only when `rco tests`
   says select none (card 1419). A selection with no test node runs its test
   files, and one with neither runs every test; before, an empty node list ran
