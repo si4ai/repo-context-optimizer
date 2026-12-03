@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
-Target release: 0.2.1.
+### tests
+
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
+
+### concept classifier (tools only)
 
 - a one-change-at-a-time A/B of the concept model (card 1377): a
   train-only validation split, L2 grid, inverse-frequency weights, and
