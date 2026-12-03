@@ -4,15 +4,6 @@
 
 ### fixed
 
-## 0.2.1
-
-### (none)
-
-- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
-  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
-  failed poll instead of failing the gate (card 1435). It failed twice on
-  #202 on a dropped connection; a real API error such as a 401 or 404 still
-  fails at once.
 - `rco tests` on Go: a change selects the tests of its own package, which
   compile with it and import nothing. Before, the Go selection fixture
   (card 1425) selected no test for any of its 4 mutations; now it selects
@@ -36,6 +27,11 @@
   the engine version and, with a Compose file, the Compose version. Before,
   a job that ran `docker compose run tests` on a plain runner kept one
   fixed value, so a base image moved under the same tag skipped the tests.
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
 
 ### changed
 
