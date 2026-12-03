@@ -114,7 +114,6 @@ flowchart LR
 | `--last N` / `--since DATE` | which commits to estimate | A longer window, or a roll-up since a date |
 | `--grep` | the same commits estimated for one fixed ctags plus grep run | comparing rco with grep on your own history |
 | `--pr N` | the commits of pull request N | measuring one pull request in CI |
-| `--tasks` | tokens to finish five fixed tasks, rco against grep or git, each checked against a truth answer; a modeled agent, not a live run | seeing task cost rather than per-commit size |
 | `--max-files N` | skips commits that change more code files (default 50) | keeping bulk changes out of the estimate |
 | `rco verify` | compares the map with real outputs you captured; exit 1 on a mismatch | proving the map matches the running system |
 | `--schema` / `--openapi` / `--help-text CMD=FILE` | A SQL schema dump, an OpenAPI document, or a saved `--help` (repeatable) | checking tables, routes or CLI flags |
