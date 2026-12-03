@@ -48,17 +48,17 @@ Two things set rco apart from grep, ctags and other search tools:
 
 An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
 
-Five tasks on rco's own tree at release/0.1.9 `c58e3710f9a3`, tiktoken `cl100k_base`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task uses plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task needs is a judgement recorded per task. Every step, the method and its limits: [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
+Five tasks on rco's own history at release/0.2.1 `c082ebd1d7a1`, tiktoken `o200k_base`, printed by `rco baseline --tasks`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task reads plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task reads is a judgement fixed in the code. Truth answers come from git or ctags, never from rco. The run, its inputs and limits: [docs/baseline/rel021-tasks-c082ebd.md](docs/baseline/rel021-tasks-c082ebd.md). Run it on your repo with `rco baseline --tasks`.
 
 | task | tokens rco | tokens grep / git | right? |
 |---|---|---|---|
-| T1 find `build_map` and open it to change its signature | 444 | 447 | both; reading the function body (383) is most of each |
-| T2 which tests to run for a commit | 2,781 | 14 | both include the failing test file; rco is a safe superset (172 test IDs in 47 files), grep names 2 files |
-| T3 can a PR merge onto release (#193; #143) | 16; 56 | 25; 72 | both; rco reads only `onto.clean` and `onto.conflicts` |
-| T4 contract changes of a commit | 509 | 122 but wrong (misses two added fields); 961 to complete | rco on the first read |
-| T5 merge order of two open PRs | 142 | 182 | both |
+| T1 find a definition and open it | 330 | 432 | both; reading the definition (303) is most of each |
+| T2 which tests to run for a commit | 408 | 3,325 | both include the test the commit changed; rco lists 57 test files, grep 75 |
+| T3 can a branch merge onto another | 9 | 23 | both; the git side is the truth |
+| T4 contract changes of a commit | 392 | 314 | both cover the 7 public definitions that changed |
+| T5 merge order of two branches | 66 | 83 | both; the git side is three merge-tree calls |
 
-rco cost less on T3, T5 and T4 (against a complete grep answer), about the same on T1, and far more on T2. What rco prints is often much more than what the task uses (T5: 142 used of 4,448 printed): the map offers more, and the agent reads the fields it needs. `rco baseline --grep` cannot measure task cost today: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files (tiktoken `o200k_base`), with no import neighbors, callers, field-selective reads, follow-up reads or multi-step tasks.
+On this one commit and branch pair rco cost less on T1, T2, T3 and T5 and more on T4. What rco prints is often much more than what the task reads (T5: 66 used of 12,128 printed): the map offers more, and the modeled agent reads the fields it needs. `rco baseline --grep` is not that measurement: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files, with no callers, field-selective reads, follow-up reads or multi-step tasks. The earlier modeled run at 0.1.9 is kept in [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
 
 Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
 
@@ -89,7 +89,7 @@ Nine commands, no setup: the map is built from git and cached in `.rco/` as it i
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
     rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & mc["merge-check<br/>--onto --base --head<br/>--order"]
-    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
+    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
 ```
 
 | Command and flag | what it does | what it is for |
