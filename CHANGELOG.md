@@ -60,6 +60,15 @@
 
 ### fixed
 
+- `os_version` in the environment digest no longer includes the kernel
+  (`platform.release()`) (card 1420). It still keys on the Linux
+  distribution and release from `/etc/os-release`, and the macOS and
+  Windows versions. GitHub's pull_request and merge_group jobs for the
+  same tree often ran on different kernel builds, so a pass record never
+  skipped in the queue (nine merge-queue runs on release/0.2.0, digests
+  differed only in `os_version`). A distro release change still reruns
+  the tests.
+
 - `rco tests` on Go: a change selects the tests of its own package, which
   compile with it and import nothing. Before, the Go selection fixture
   (card 1425) selected no test for any of its 4 mutations; now it selects
