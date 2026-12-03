@@ -40,7 +40,7 @@ TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
-    "swift": "Tests/FooTests.swift",
+    "swift": "Tests/FooTests.swift", "terraform": "tests/foo.tftest.hcl",
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
