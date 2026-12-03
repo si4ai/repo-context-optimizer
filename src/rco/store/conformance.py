@@ -92,6 +92,26 @@ def check_prose(s: Store) -> None:
     assert s.get_prose("pkg") == a2 and s.get_prose("pkg", H1) == a2
 
 
+def check_prose_published(s: Store) -> None:
+    """published=NAME writes only while NAME still shows the module at that TreeHash."""
+    s.index_sha("s-p1", (IndexRow("m", "mh-p1", "th-p1"),))
+    s.index_sha("s-p2", (IndexRow("m", "mh-p2", "th-p2"),))
+    old = Prose("old", ProseSource.MINED, "th-p1")
+    new = Prose("new", ProseSource.MINED, "th-p2")
+    assert not s.put_prose("m", old, published="pp")  # no pointer: refused, nothing written
+    assert s.get_prose("m") is None
+    s.set_pointer("pp", None, "s-p1")
+    assert s.put_prose("m", old, published="pp") and s.get_prose("m") == old
+    assert not s.put_prose("m", new, published="pp")  # the pointer shows th-p1, not th-p2
+    assert s.get_prose("m", "th-p2") is None
+    s.set_pointer("pp", "s-p1", "s-p2")
+    assert s.put_prose("m", new, published="pp") and s.get_prose("m") == new
+    assert not s.put_prose("m", old, published="pp")  # late write for the superseded hash
+    assert s.get_prose("m") == new
+    assert s.put_prose("m", old)  # without published: unconditional, as before
+    assert s.get_prose("m") == old
+
+
 def check_queue(s: Store) -> None:
     assert s.queued() == ()
     s.enqueue("pkg", H2)
@@ -135,7 +155,7 @@ def check_clear(s: Store) -> None:
 
 CHECKS: tuple[Callable[[Store], None], ...] = (
     check_is_store, check_nodes, check_index, check_pointer_cas, check_pointer_threads,
-    check_prose, check_queue, check_notice, check_require_trees, check_clear,
+    check_prose, check_prose_published, check_queue, check_notice, check_require_trees, check_clear,
 )
 
 

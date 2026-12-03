@@ -128,6 +128,44 @@ def test_kill_then_rerun(tmp_path, point):
     healthy(repo, f"killed at {point}, then rco map --preload")
 
 
+def test_a_late_drain_of_a_superseded_sha_leaves_no_module_stale(tmp_path, monkeypatch):
+    """Card 1354, deterministic. Update A publishes shas[2] and starts draining its
+    prose queue; while it mines, update B publishes HEAD and drains. A then wrote its
+    shas[2] prose last, so it was the newest prose for the module and `rco map` read
+    it as stale against HEAD, with nothing queued to repair it."""
+    import rco.prose as prose_mod
+    repo, shas = make_history(tmp_path / "r")
+    publish(repo, shas[1])
+    publish(repo, shas[2])
+    real_mine, raced = prose_mod.mine, []
+
+    def mine_while_b_publishes(*a, **k):
+        if not raced:
+            raced.append(1)
+            b = SqliteStore(_db(repo))
+            update(repo, b, shas[4])
+            drain_queue(repo, b)
+            b.close()
+        return real_mine(*a, **k)
+
+    monkeypatch.setattr(prose_mod, "mine", mine_while_b_publishes)
+    a = SqliteStore(_db(repo))
+    drain_queue(repo, a)
+    a.close()
+    assert raced, "the interleaving never happened: no module was queued for shas[2]"
+    s = SqliteStore(_db(repo))
+    try:
+        assert s.get_pointer("main") == shas[4]
+        stale = [r.module for r in s.list_by_sha(shas[4])
+                 if s.get_prose(r.module) is not None and s.get_prose(r.module).tree_hash != r.tree_hash]
+        assert stale == [], f"late drain left prose for an old TreeHash as the newest: {stale}"
+        assert s.queued() == ()
+    finally:
+        s.close()
+    assert rco(repo, "map", "--preload").returncode == 0
+    healthy(repo, "after a late drain of a superseded sha")
+
+
 def test_concurrent_updates(tmp_path):
     repo, shas = make_history(tmp_path / "r")
     publish(repo, shas[1])

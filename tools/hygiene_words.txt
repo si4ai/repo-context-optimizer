@@ -1208,3 +1208,5 @@ ubuntu
 scripts
 requires
 dist
+treehash
+keyed
