@@ -73,6 +73,14 @@
   `test_concurrent_updates` fail about 3 times in 100 under load (4 of 128
   runs); the store now writes drained prose only while the pointer still
   shows that TreeHash, in the write's own transaction (0 of 192 runs after).
+- The workflow `rco init --ci-tests` writes runs nothing only when `rco tests`
+  says select none (card 1419). A selection with no test node runs its test
+  files, and one with neither runs every test; before, an empty node list ran
+  zero tests and recorded the tree green. The CI job summary now says why a
+  pass record did not skip a run, and the job log lists the environment
+  digest and its components before and after the tests (card 1420): in the
+  nine merge-queue runs #201 to #210 on release/0.2.0 the lookup found the
+  PR's own record every time, and none of them skipped.
 
 ### changed
 
