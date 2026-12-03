@@ -215,6 +215,9 @@ class Language:
     # a regex: when the repo's CI config, top-level Makefile or a test file matches it, a change
     # to one of this language's files selects every test (the tests may run in what it builds)
     ci_infra: str = ""
+    # a contract other languages' generated code reads (.proto, .graphql): a change that reaches no
+    # file of another language selects every test, since its stubs are built where rco cannot see
+    contract: bool = False
 
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""

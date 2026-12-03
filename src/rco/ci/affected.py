@@ -42,6 +42,10 @@ each reason listed:
   the tests may run in the image it builds. With no match, such a file
   selects the tests that reach it by import or name it by path, and none
   when nothing does (a deploy-only Dockerfile).
+- a changed contract (rco.registry `contract`: `.proto`, `.graphql`)
+  outside test data that no file of another language reaches through
+  the import graph, stub edges included (rco.lang.stubs): its generated
+  code is built where rco cannot see, so its readers are unknown.
 
 Docs (`*.md`, `*.rst`, `*.adoc`, `LICENSE` and the like, anything under a
 `docs/` or `doc/` directory) that no code file names select nothing; a PR
@@ -162,6 +166,25 @@ def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
         if is_test(t) and (m := rx.search(head[t])):
             return f"{t} uses {m.group(0).decode()}"
     return ""
+
+
+def unread_contract(path: str, rev: Mapping[str, set[str]]) -> bool:
+    """A contract (rco.registry `contract`: .proto, .graphql) outside test data that no file of
+    another language reaches through the import graph: its stubs are built where rco cannot see."""
+    lang = lang_of(path)
+    if not lang or not pick(lang).contract or _TEST_DATA_DIRS & set(path.split("/")[:-1]):
+        return False
+    seen, work = {path}, [path]
+    while work:
+        for q in rev.get(work.pop(), ()):
+            if q in seen:
+                continue
+            ql = lang_of(q)
+            if ql and not pick(ql).contract:
+                return False
+            seen.add(q)
+            work.append(q)
+    return True
 
 
 def is_doc(path: str) -> bool:
@@ -306,6 +329,9 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
             tests |= {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
         elif why := ci_infra(p, ci, sources[-1] if sources else {}):
             reasons.append(f"{p}: {why}, so the tests may run in the image it builds")
+        elif unread_contract(p, rev):
+            reasons.append(f"{p}: a contract no code of another language reaches, so its generated code's "
+                           "readers are unknown")
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):

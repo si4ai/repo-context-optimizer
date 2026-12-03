@@ -1,0 +1,17 @@
+"""Python stub file Trees (rco.lang.stubs.pyi): a SRCMODULE with the Python members."""
+from rco.core.model import Kind, SourceFile
+from rco.lang.stubs.pyi import PyiExtractor
+
+
+def test_a_stub_is_a_srcmodule_with_its_members():
+    ex = PyiExtractor()
+    assert ex.claims("pkg/money.pyi") and not ex.claims("pkg/money.py")
+    [mod] = ex.extract(SourceFile("pkg/money.pyi", "0", b'"""Money."""\nclass Cents:\n    n: int\n'
+                                                       b"def add(a: int, b: int) -> int: ...\n"))
+    assert mod.kind is Kind.SRCMODULE and mod.name == "pkg/money.pyi" and dict(mod.attrs) == {"lang": "pyi"}
+    assert {(c.kind, c.name) for c in mod.children} >= {(Kind.CLASS, "Cents"), (Kind.FUNCTION, "add")}
+
+
+def test_a_stub_that_does_not_parse_shows_by_path():
+    [node] = PyiExtractor().extract(SourceFile("pkg/bad.pyi", "0", b"def (:\n"))
+    assert node.kind is Kind.FILE and node.path == "pkg/bad.pyi"

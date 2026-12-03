@@ -15,6 +15,7 @@ from pathlib import PurePosixPath
 from typing import Mapping
 
 from rco.lang.facts import RepoFacts
+from rco.lang.stubs.edges import stub_edges
 from rco.registry import LANGUAGES, lang_of, pick
 
 MANIFEST_NAMES = tuple(n for lang in LANGUAGES for n in lang.manifests)
@@ -47,7 +48,9 @@ def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False,
         return ()
     from rco.store.facts import active as facts_active, cached_layer, layer_key
     def compute() -> list[str]:
-        return list(pick(lang).file_edges(path, data, f, local))
+        got = pick(lang).file_edges(path, data, f, local)
+        extra = stub_edges(path, data, f, got, local)  # generated stubs and .pyi (rco.lang.stubs)
+        return sorted(extra.union(got)) if extra else list(got)
     store = facts_active()
     if store is None:
         return tuple(compute())

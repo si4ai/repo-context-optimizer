@@ -34,6 +34,10 @@ from rco.lang.css.edges import calls as css_calls
 from rco.lang.css.edges import index as css_index
 from rco.lang.css.extract import CSS_EXT, CssExtractor
 from rco.lang.go.edges import _go as go_edges
+from rco.lang.graphql.edges import CODEGEN_NAMES
+from rco.lang.graphql.edges import _graphql as graphql_edges
+from rco.lang.graphql.edges import index as graphql_index
+from rco.lang.graphql.extract import GRAPHQL_EXT, GraphqlExtractor
 from rco.lang.go.edges import index as go_index
 from rco.lang.go.extract import GO_EXT, GoExtractor
 from rco.lang.java.edges import _java as java_edges
@@ -50,6 +54,10 @@ from rco.lang import jvm_testenv
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import index as php_index
 from rco.lang.php.extract import PhpExtractor
+from rco.lang.proto.edges import _proto as proto_edges
+from rco.lang.proto.edges import index as proto_index
+from rco.lang.proto.env import probe as proto_probe
+from rco.lang.proto.extract import PROTO_EXT, ProtoExtractor
 from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
@@ -74,6 +82,8 @@ from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
 from rco.lang.spec import Language, TestEnv, TestPatterns
+from rco.lang.stubs.edges import index as stubs_index
+from rco.lang.stubs.pyi import PYI_EXT, PyiExtractor
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
@@ -155,6 +165,11 @@ _SPECS: tuple[Language, ...] = (
         fn_words={"go": "func "}, package_scope=True,
     ),
     Language(
+        # a contract: graphql-codegen clients and their callers link it (rco.lang.stubs)
+        name="graphql", exts=GRAPHQL_EXT, extractor=GraphqlExtractor(), index=graphql_index, edges=graphql_edges,
+        manifests=CODEGEN_NAMES, contract=True,
+    ),
+    Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
         test_env=JVM_ENV,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
@@ -206,6 +221,16 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*(?:[a-z]+[ \t]+)*function[ \t]+&?[ \t]*{n}[ \t]*\(",
                r"^[ \t]*(?:[a-z]+[ \t]+)*(?:class|interface|trait|enum)[ \t]+{n}\b"),
         fn_words={"php": ""},
+    ),
+    Language(
+        # a contract: protoc stubs and the code that imports them link it (rco.lang.stubs)
+        name="proto", exts=PROTO_EXT, extractor=ProtoExtractor(), index=proto_index, edges=proto_edges,
+        test_env=TestEnv(("probe:proto", "env:PROTOC", "env:PROTOC_INCLUDE"), probe=proto_probe),
+        build_files=("buf.yaml", "buf.gen.yaml", "buf.work.yaml", "buf.lock"), contract=True,
+    ),
+    Language(
+        # Python stub files: read by type checkers in place of x.py (rco.lang.stubs)
+        name="pyi", exts=PYI_EXT, extractor=PyiExtractor(), index=stubs_index, byte_edges=python_byte_edges,
     ),
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
