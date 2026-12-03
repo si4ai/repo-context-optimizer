@@ -97,6 +97,10 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+- CI: a `windows-latest` job (`pytest_windows`) runs the tests `rco tests`
+  selects, with the same path map as the ubuntu `pytest` job. It is not a
+  required check: `continue-on-error` is set, and `ci_gate` ignores it
+  until the job is green and stable (card 1225).
 
 ### tests
 
@@ -109,6 +113,9 @@
   `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
   that CI installs, and skips the parse check with a reason when yaml is
   not importable.
+- Symlink tests skip with a reason when `os.symlink` is refused (Windows
+  needs Developer Mode or admin). `tests/test_spin_run.py` skips when
+  `bash` is not on PATH (card 1225).
 
 ### added
 

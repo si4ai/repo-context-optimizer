@@ -23,6 +23,7 @@ except ModuleNotFoundError:  # pragma: no cover - py3.11+ is required
 # run only during Validator's Pass, via workflow_dispatch.
 KNOWN_JOBS = (
     "pytest",
+    "pytest_windows",
     "package",
     "config_tamper",
     "hidden_code_report",

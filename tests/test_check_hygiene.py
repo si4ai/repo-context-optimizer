@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import pytest
 import subprocess
 import sys
 from pathlib import Path
@@ -316,6 +317,12 @@ def test_gitlink_in_range_and_staged_does_not_crash(tmp_path: Path) -> None:
 def test_junk_symlink_and_gitlink_are_findings(tmp_path: Path) -> None:
     gitlink_sha = "1234567890123456789012345678901234567890"
     repo, base = _base_repo(tmp_path)
+    try:
+        probe = tmp_path / "_symlink_probe"
+        probe.symlink_to("target")
+        probe.unlink()
+    except (OSError, NotImplementedError):
+        pytest.skip("os.symlink is refused on this OS (Windows needs Developer Mode or admin)")
     # symlink target starts with a UTF-8 BOM; that must not be read as a blob.
     os.symlink("\ufeff-target", repo / "x.orig")
     _git(repo, "add", "x.orig")
