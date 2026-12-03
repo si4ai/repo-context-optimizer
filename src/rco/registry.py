@@ -226,7 +226,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
-        test_env=TestEnv(("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
+        test_env=TestEnv(("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
                           "bun.lock", "bun.lockb", "deno.lock"),
                          probe=js_env.runtime, installed_probe=js_env.installed),

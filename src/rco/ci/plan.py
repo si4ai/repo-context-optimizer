@@ -311,4 +311,6 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None,
     print(f"{progress}: {len(names)} branches, "
           f"{sum(not p.clean for p in pairs)} pairs with findings "
           f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    from rco.core.record import note_merge_check, overlap_paths
+    note_merge_check(overlap_paths(*(p.overlap for p in pairs)))
     return Plan(common, target, tuple(h.side for h in heads), tuple(pairs), order, notes)
