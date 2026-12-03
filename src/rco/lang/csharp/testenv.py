@@ -4,7 +4,7 @@ projects: NuGet keeps packages.lock.json beside each project file, so the
 tree keys the resolved set only when every project has its own lock; the
 root's lock, or one project's, does not stand in for another's.
 
-resolved: with no lock for some project, `dotnet restore` resolves the set
+resolved (TestEnv.installed_probe): with no lock for some project, `dotnet restore` resolves the set
 the tests will build against (floating versions included) and
 `dotnet list package --include-transitive --format json` (SDK 7.0.200 and
 later) reads it back from the restore output: each project, framework,

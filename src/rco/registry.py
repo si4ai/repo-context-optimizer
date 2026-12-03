@@ -41,6 +41,7 @@ from rco.lang.java.edges import index as java_index
 from rco.lang.java.extract import JavaExtractor
 from rco.lang.js.edges import _js as js_edges
 from rco.lang.js.edges import index as js_index
+from rco.lang.js import envprobe as js_env
 from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
@@ -61,6 +62,7 @@ from rco.lang.ruby.edges import MANIFESTS as RUBY_MANIFESTS
 from rco.lang.ruby.edges import _ruby as ruby_edges
 from rco.lang.ruby.edges import calls as ruby_calls
 from rco.lang.ruby.edges import index as ruby_index
+from rco.lang.ruby import envprobe as ruby_env
 from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
@@ -89,7 +91,7 @@ PY_ENV = ("cmd:python -c \"import sys, importlib.metadata as m; "
 JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
                    "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
                   ("gradle.lockfile",), probe=jvm_testenv.probe, projects=jvm_testenv.projects,
-                  resolved=jvm_testenv.resolved)
+                  installed_probe=jvm_testenv.resolved)
 # the SDK, the runtimes tests roll forward onto, and the variables that pick
 # the runtime, the host environment and culture data; a lock in every project,
 # else the restored set (rco.lang.csharp.testenv)
@@ -98,7 +100,7 @@ CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env
                       "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
                       "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"),
                      ("packages.lock.json",), projects=csharp_testenv.projects,
-                     resolved=csharp_testenv.resolved)
+                     installed_probe=csharp_testenv.resolved)
 # go env reads the variables and the user's go env file (go env -w); a name an
 # older release does not know prints an empty line. GODEBUG is not a go env name.
 GO_RUNTIME = ("cmd:go version",
@@ -164,9 +166,10 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
-        test_env=TestEnv(("cmd:node --version",),
+        test_env=TestEnv(("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
-                          "bun.lock", "bun.lockb"), ("cmd:npm ls --all --json",)),
+                          "bun.lock", "bun.lockb", "deno.lock"),
+                         probe=js_env.runtime, installed_probe=js_env.installed),
         manifests=("package.json",), root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
         build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
@@ -190,8 +193,10 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="php", exts=(".php",), extractor=PhpExtractor(), index=php_index, edges=php_edges,
-        test_env=TestEnv(("cmd:php -v", "cmd:php -m"), ("composer.lock",),
-                         ("cmd:composer show --no-interaction",)),
+        test_env=TestEnv(("cmd:php -v", "cmd:php -m",
+                          'cmd:php -r "var_export(ini_get_all(null, false));"',
+                          "env:PHP_INI_SCAN_DIR", "env:PHPRC", "env:XDEBUG_MODE", "env:XDEBUG_CONFIG"),
+                         ("composer.lock",), ("cmd:composer show --no-interaction",)),
         manifests=("composer.json",),
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "dir:tests", "dir:test")),
@@ -214,7 +219,9 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
-        test_env=TestEnv(("cmd:ruby -v",), ("Gemfile.lock",), ("cmd:gem list",)),
+        test_env=TestEnv(("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
+                          "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE"),
+                         ("Gemfile.lock",), probe=ruby_env.runtime, installed_probe=ruby_env.installed),
         manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
         # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
         is_test=TestPatterns(("stemsuffix:_spec", "stemsuffix:_test", "stemprefix:test_", "dir:spec",
@@ -241,7 +248,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
-        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",), resolved=swift_testenv.resolved),
+        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",), installed_probe=swift_testenv.resolved),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",

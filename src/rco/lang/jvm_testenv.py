@@ -13,7 +13,7 @@ project has one. A project is a directory with a Gradle build file or a
 `src/main` or `src/test` source set (a subproject configured from the
 root's `subprojects {}` has no build file of its own).
 
-resolved: Maven has no lock file. For a Maven build (pom.xml at the root,
+resolved (TestEnv.installed_probe): Maven has no lock file. For a Maven build (pom.xml at the root,
 no Gradle build there) `mvn dependency:list` resolves the set now, ranges
 included; the module headers and the resolved lines are hashed with
 `mvn --version` (the Maven version picks the default plugin versions). A

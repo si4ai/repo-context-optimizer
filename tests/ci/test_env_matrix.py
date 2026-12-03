@@ -42,6 +42,10 @@ TEST_FILE = {
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
     "swift": "Tests/FooTests.swift",
 }
+# a probe function runs these commands (and no others) for the installed set
+PROBE_RUNS = {"ruby": ["gem list"]}
+# a probe function reads the installed set from disk: a file the installed_set case rewrites
+ON_DISK = {"js": "node_modules/dep/package.json"}
 SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
@@ -118,7 +122,7 @@ class World:
         te = pick(lang).test_env if lang in TEST_FILE else None
         self.runtime = [_argv(c) for c in te.runtime if not c.startswith("env:")] if te else []
         self.vars = _env_vars(te)
-        self.installed = [_argv(c) for c in te.installed] if te else []
+        self.installed = ([_argv(c) for c in te.installed] + PROBE_RUNS.get(lang, [])) if te else []
         self.out = {a: b"v1 " + a.encode() for a in (*self.runtime, *self.installed)}
         self.mp.setattr(env, "_run", lambda argv, cwd: self.out.get(_key(argv, self.out)))
         self.plat = {"system": "Linux", "machine": "x86_64", "libc_ver": ("glibc", "2.39"),
@@ -183,6 +187,9 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         w.out.update(outs)
         if lang == "swift":
             (repo / "Package.resolved").write_text(SWIFT_PINS % "a1")  # what `swift package resolve` writes
+    if case == "installed_set" and lang in ON_DISK:
+        (repo / ON_DISK[lang]).parent.mkdir(parents=True)
+        (repo / ON_DISK[lang]).write_text('{"name": "dep", "version": "1.0.0"}')
     before = env.detect(repo, c1)
     rec = passed.record(repo, c1, before)
     if case == "same_env_skips":
@@ -234,13 +241,16 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         if lang == "swift":
             (repo / "Package.resolved").write_text(SWIFT_PINS % "b2")  # a branch moved
     elif case == "installed_set":
-        if not w.installed and lang != "python":
+        if lang in ON_DISK:
+            (repo / ON_DISK[lang]).write_text('{"name": "dep", "version": "1.1.0"}')
+        elif not w.installed and lang != "python":
             # no lock in the tree and no probe for the resolved set: not detected, runs
             assert before.digest is None
             check(repo, c0, c1, rec.name(), skips=False)
             return
-        target = w.installed[0] if w.installed else w.runtime[0]
-        w.out[target] += b" x==2"
+        if lang not in ON_DISK:
+            target = w.installed[0] if w.installed else w.runtime[0]
+            w.out[target] += b" x==2"
     elif case == "matrix_leg":
         monkeypatch.setenv("RCO_TESTS_LEG", '{"python-version": "3.13"}')
     elif case == "env_var":

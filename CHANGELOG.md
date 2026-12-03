@@ -64,6 +64,21 @@ C, C++ and COBOL move after 0.2.0.
   record after the tests), down from four times. `probe:LANG` runs a
   language's own probe function, for an environment one command line
   cannot read.
+- JavaScript, Ruby and PHP environments no longer hide changes that alter
+  test results (card 1422, from a real-tool check of release/0.2.0). The
+  defaults add `NODE_OPTIONS`, `NODE_ENV` and `NODE_PATH`; `RUBYOPT`,
+  `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and `BUNDLE_WITHOUT`, `BUNDLE_WITH`,
+  `BUNDLE_PATH`, `BUNDLE_GEMFILE`, plus Bundler's `.bundle/config`; and
+  `PHP_INI_SCAN_DIR`, `PHPRC`, `XDEBUG_MODE`, `XDEBUG_CONFIG`, plus every
+  effective ini setting, so a changed file in the scan directory counts.
+  With no lock at the tree root, JavaScript's installed set is read from
+  `node_modules` (each root and workspace package, npm, Yarn, pnpm and Bun
+  layouts) instead of `npm ls`, which exits 1 for a missing or
+  out-of-range dependency and made the record `envnone`; Ruby's also lists
+  the bundle (`bundle list`), which sees `vendor/bundle` and `BUNDLE_PATH`
+  where `gem list` does not. A tree with Bun or Deno files also keys on that
+  tool's version, and `deno.lock` is a lock. A new `TestEnv.installed_probe`
+  function reads an installed set one command cannot.
 - Java, Kotlin, C# and Swift environments (card 1422, from the real-tool
   check): `probe:java` reads `$JAVA_HOME/bin/java -version` (Gradle and
   Maven start that JDK, not PATH's) and the Gradle user home's

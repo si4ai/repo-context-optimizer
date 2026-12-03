@@ -43,8 +43,10 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
   one lock; a lock in a fixture or one sub-package is not it), the tree
   already keys them. A language whose lock is per project (Gradle, NuGet:
   TestEnv.projects) needs one in every project directory instead. Otherwise
-  its `resolved` function (Maven, NuGet restore, SwiftPM) or its `installed`
-  probes are hashed; with neither it is not detected.
+  its `installed` probes (or its `installed_probe` function, which reads the
+  set where one command cannot: JavaScript's node_modules, Bundler's
+  vendor/bundle, Maven, NuGet restore, SwiftPM) are hashed; with no such
+  probe it is not detected.
 
 The defaults are COMMON plus, for each language that has a source file or a
 manifest in the tree (test file names vary: Rust's inline tests, Django's
@@ -331,8 +333,8 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
     found = _tree_locks(te, paths)
     if found:
         return _sha(("tree\n" + "\n".join(found)).encode())  # the tree keys their contents
-    if te.resolved is not None:
-        out = te.resolved(top, lambda argv: _run(argv, top), paths)
+    if te.installed_probe is not None:
+        out = te.installed_probe(top, lambda argv: _run(argv, top), paths)
         return None if out is None else _sha(out)
     if not te.installed:
         return None

@@ -1010,6 +1010,13 @@ sorts
 specification
 style
 struct
+# card 1422: JavaScript, Ruby and PHP environment words
+bundler
+yarn
+plug
+play
+regressions
+repro
 # card 1367
 alamofire
 array

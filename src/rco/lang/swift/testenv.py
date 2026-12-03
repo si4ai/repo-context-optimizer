@@ -1,6 +1,6 @@
 """What Swift tests depend on beyond the tree (card 1422).
 
-resolved: with no Package.resolved in the tree, `swift package resolve`
+resolved (TestEnv.installed_probe): with no Package.resolved in the tree, `swift package resolve`
 resolves the package's dependencies as `swift test` will (an untracked
 Package.resolved in the working tree pins them, as it pins the tests' build)
 and writes Package.resolved at the package root; its pins (identity,
