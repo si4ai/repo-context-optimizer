@@ -1208,6 +1208,7 @@ ubuntu
 scripts
 requires
 dist
+remote
 # code names in the selection fixtures, tests/fixtures/select (card 1425)
 assembly
 cents
@@ -1232,6 +1233,16 @@ sprintf
 sum
 tax
 units
+tcl
+clang
+declarations
+past
+callback
+char
+closes
+constructs
+destroys
+formatting
 attributes
 block
 terraform
