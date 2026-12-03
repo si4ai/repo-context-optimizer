@@ -1209,6 +1209,7 @@ ubuntu
 scripts
 requires
 dist
+remote
 # code names in the selection fixtures, tests/fixtures/select (card 1425)
 assembly
 cents
