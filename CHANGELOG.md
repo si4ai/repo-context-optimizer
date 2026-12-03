@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### fixed
+
+- A prose write for a module's superseded TreeHash no longer becomes its
+  newest prose (card 1354). Two `rco map --preload` runs at once could
+  leave a module reading stale with nothing queued to repair it, which made
+  `test_concurrent_updates` fail about 3 times in 100 under load (4 of 128
+  runs); the store now writes drained prose only while the pointer still
+  shows that TreeHash, in the write's own transaction (0 of 192 runs after).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
