@@ -131,7 +131,10 @@ class World:
                      "win32_ver": ("", "", "", "")}
         for k in self.plat:
             self.mp.setattr(env.platform, k, lambda k=k: self.plat[k])
-        self.files: dict[str, str] = {}  # host files the container check reads: none, not in one
+        self.files: dict[str, str] = {
+            # default distro so os_version is keyed; the os_version case bumps VERSION_ID
+            "/etc/os-release": 'ID=ubuntu\nVERSION_ID="24.04"\n',
+        }
         self.mp.setattr(env, "_read", lambda path: self.files.get(path))
         for name in ("RCO_TESTS_LEG", "RCO_MATRIX_FLAG", env.IMAGE_VAR, "container", "JAVA_HOME", *self.vars,
                      *(k for k in os.environ if k.startswith("ORG_GRADLE_PROJECT_"))):
@@ -231,7 +234,7 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         key = {"os": "system", "arch": "machine", "libc": "libc_ver"}[case]
         w.plat[key] = {"system": "Darwin", "machine": "arm64", "libc_ver": ("", "")}[key]
     elif case == "os_version":
-        w.plat["release"] = "6.11.0-1018-azure"  # a runner image upgrade under one label
+        w.files["/etc/os-release"] = 'ID=ubuntu\nVERSION_ID="22.04"\n'  # a runner image upgrade under one label
     elif case == "container":
         w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
         monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
