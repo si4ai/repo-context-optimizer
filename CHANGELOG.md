@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### changed
+
+- Go with no go.sum (go.mod requires a module, nothing downloaded): when
+  `go list -m all` fails, the env digest reads the modules the packages
+  and their tests use (`go list -deps -test ./...`), so a tree whose
+  required modules no package imports is detected instead of always
+  running (G3: envnone before, skip after when nothing moved); when that
+  fails too, `go test` cannot build either and the tests still run. A
+  module replaced by a local directory outside the tree is read by path,
+  size and modification time (card 1439).
+
+### tests
+
+- Go: tests pin that `go test -race` or `-tags` typed on a command line is
+  not seen, with the workarounds the guide now names: `GOFLAGS`, a matrix
+  key, or the test command kept in a workflow or Makefile (card 1439).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
