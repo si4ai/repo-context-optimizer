@@ -1,0 +1,37 @@
+name: env harness 1441 (scratch, not for merge)
+
+"on":
+  push:
+    branches:
+      - scratch/1441-env-harness
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -e .
+      - name: after harness
+        shell: bash
+        run: |
+          export RCO_BIN="$(python -c 'import shutil; print(shutil.which("rco"))')"
+          python .github/env-harness-1441/xplat.py > "harness-${{ matrix.os }}.md" 2> "harness-${{ matrix.os }}.err" || echo "harness exit $?"
+          cat "harness-${{ matrix.os }}.md"
+          echo "---- stderr tail"
+          tail -n 40 "harness-${{ matrix.os }}.err"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harness-${{ matrix.os }}
+          path: harness-${{ matrix.os }}.*
