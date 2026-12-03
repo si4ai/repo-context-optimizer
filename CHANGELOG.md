@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+### tests
+
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
