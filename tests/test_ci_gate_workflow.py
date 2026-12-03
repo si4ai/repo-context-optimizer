@@ -12,7 +12,8 @@ import urllib.error
 import pytest
 
 import ci.ci_gate as gate
-from ci.ci_gate import ADVISORY_JOBS, EXPECTED, SELF_WORKFLOW, evaluate, latest_runs, pending, wait_and_evaluate
+from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, RELEASE_WORKFLOW, SELF_WORKFLOW, evaluate, latest_runs, pending,
+                        wait_and_evaluate)
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
@@ -298,3 +299,46 @@ def test_pending_does_not_wait_for_the_advisory_windows_job():
     assert "job pytest=in_progress" in reasons
     assert all("pytest_windows" not in r for r in reasons)
 
+
+def _release_job(name, conclusion):
+    return {"name": name, "conclusion": conclusion, "status": "completed", "workflow": RELEASE_WORKFLOW}
+
+
+# main's push gate on 1c9bfe17 (card 1225 day): a superseded release run, everything else green
+CANCELLED_RELEASE = [
+    {"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
+    {"name": "hygiene / hygiene_report", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+    _release_job("build", "cancelled"),
+    _release_job("publish_pypi", "cancelled"),
+    _release_job("publish_testpypi", "cancelled"),
+]
+
+
+def test_a_cancelled_release_run_does_not_fail_the_push_gate():
+    ok, bad, results = evaluate(CANCELLED_RELEASE, "push")
+    assert ok and bad == []
+    assert results["build"] == "cancelled"  # still reported
+
+
+def test_a_cancelled_release_job_still_fails_every_other_event():
+    for event in ("pull_request", "merge_group", ""):
+        ok, bad, _ = evaluate(CANCELLED_RELEASE, event)
+        assert not ok and "build=cancelled" in bad, event
+
+
+def test_only_cancelled_release_jobs_are_excused_on_push():
+    failed = [*CANCELLED_RELEASE, _release_job("verify", "failure")]
+    ok, bad, _ = evaluate(failed, "push")
+    assert not ok and bad == ["verify=failure"]
+    other = [*CANCELLED_RELEASE, {"name": "pytest_full", "conclusion": "cancelled", "status": "completed",
+                                  "workflow": "CI"}]
+    ok, bad, _ = evaluate(other, "push")
+    assert not ok and bad == ["pytest_full=cancelled"]
+
+
+def test_the_push_gate_passes_when_the_release_run_was_cancelled():
+    runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate((*EXPECTED, RELEASE_WORKFLOW), 1)]
+    for event, want in (("push", 0), ("merge_group", 1)):
+        rc = wait_and_evaluate("si4ai/repo-context-optimizer", "abc", "token", event, timeout=1, interval=0,
+                               sleep=lambda _n: None, now=lambda: 0, collector=lambda r, s, k: (runs, CANCELLED_RELEASE))
+        assert rc == want, event
