@@ -1,0 +1,49 @@
+{
+ "lang": "swift",
+ "setup": [
+  "swift build --build-tests -q 2>&1"
+ ],
+ "tests": {
+  "Tests/FxTests/MoneyTests.swift": "swift test --skip-build --filter FxTests.MoneyTests 2>&1",
+  "Tests/FxTests/TaxTests.swift": "swift test --skip-build --filter FxTests.TaxTests 2>&1",
+  "Tests/FxTests/UnitsTests.swift": "swift test --skip-build --filter FxTests.UnitsTests 2>&1",
+  "Tests/ReportTests/ReportTests.swift": "swift test --skip-build --filter ReportTests.ReportTests 2>&1"
+ },
+ "mutations": [
+  {
+   "file": "Sources/Fx/Money.swift",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "Tests/FxTests/MoneyTests.swift",
+    "Tests/FxTests/TaxTests.swift",
+    "Tests/ReportTests/ReportTests.swift"
+   ]
+  },
+  {
+   "file": "Sources/Fx/Tax.swift",
+   "old": "rate = 0.1",
+   "new": "rate = 0.2",
+   "failed": [
+    "Tests/FxTests/TaxTests.swift",
+    "Tests/ReportTests/ReportTests.swift"
+   ]
+  },
+  {
+   "file": "Sources/Report/Report.swift",
+   "old": "tax=\\(",
+   "new": "tax: \\(",
+   "failed": [
+    "Tests/ReportTests/ReportTests.swift"
+   ]
+  },
+  {
+   "file": "Sources/Fx/Units.swift",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "Tests/FxTests/UnitsTests.swift"
+   ]
+  }
+ ]
+}

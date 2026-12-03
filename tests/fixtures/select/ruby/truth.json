@@ -1,0 +1,47 @@
+{
+ "lang": "ruby",
+ "setup": [],
+ "tests": {
+  "test/money_test.rb": "ruby test/money_test.rb",
+  "test/tax_test.rb": "ruby test/tax_test.rb",
+  "test/report_test.rb": "ruby test/report_test.rb",
+  "test/units_test.rb": "ruby test/units_test.rb"
+ },
+ "mutations": [
+  {
+   "file": "lib/fx/money.rb",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "test/money_test.rb",
+    "test/report_test.rb",
+    "test/tax_test.rb"
+   ]
+  },
+  {
+   "file": "lib/fx/tax.rb",
+   "old": "RATE = 0.1",
+   "new": "RATE = 0.2",
+   "failed": [
+    "test/report_test.rb",
+    "test/tax_test.rb"
+   ]
+  },
+  {
+   "file": "lib/fx/report.rb",
+   "old": "\"tax=#",
+   "new": "\"tax: #",
+   "failed": [
+    "test/report_test.rb"
+   ]
+  },
+  {
+   "file": "lib/fx/units.rb",
+   "old": "m / 1000.0",
+   "new": "m / 100.0",
+   "failed": [
+    "test/units_test.rb"
+   ]
+  }
+ ]
+}

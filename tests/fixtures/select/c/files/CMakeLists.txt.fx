@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.10)
+project(calc C)
+include_directories(include)
+add_library(calc src/ops.c src/render.c)
+add_executable(test_ops tests/test_ops.c tests/util.c)
+target_link_libraries(test_ops calc)
+add_executable(test_render tests/test_render.c tests/util.c)
+target_link_libraries(test_render calc)
