@@ -427,9 +427,17 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
                            dict(s.by_path), dict(s.scans))
         sel = _cover_tests(sel, s.tests)
     why = () if s.run_all else tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
-    print(f"rco tests: {counted(len(changed), 'changed file')}, "
-          f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
-          f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    if s.run_all:
+        print(f"rco tests: {counted(len(changed), 'changed file')}, "
+              f"{counted(len(all_tests), 'test')} (run all) in {time.perf_counter() - t0:.3f}s",
+              file=sys.stderr)
+    else:
+        print(f"rco tests: {counted(len(changed), 'changed file')}, "
+              f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
+              f" in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    from rco.core.record import note_tests
+    note_tests(len(s.tests) if not s.run_all else len(all_tests), len(all_tests),
+               s.run_all, s.reasons[0] if s.run_all and s.reasons else None)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
                     all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why)
 
@@ -455,6 +463,7 @@ class AffectedReport:
         r = self.result
         obj = {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
+                "all_tests": list(r.all_tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
                 "nodes": list(r.nodes), "whole": dict(r.whole),

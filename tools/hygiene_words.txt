@@ -1262,3 +1262,8 @@ terraform
 terratest
 jan
 variables
+always
+compact
+distinct
+paste
+stacked
