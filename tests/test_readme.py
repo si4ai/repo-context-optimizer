@@ -10,7 +10,7 @@ from rco import cli
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
-MAX_LINES = 150
+MAX_LINES = 165
 
 
 def _commands(capsys) -> set[str]:

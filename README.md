@@ -2,6 +2,29 @@
 
 `rco` gives a coding agent a map of a repo as one JSON object: the signatures of each file, how modules fit together, and the parts of a file that changed. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
 
+## Languages
+
+Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, and Rust (partial). You install it with pip, but it reads any repo.
+
+| Language | What rco extracts | Measured savings |
+|---|---|---|
+| Python | Trees, Forest edges, diff, test selection | django 57.3%, transformers 86.3% at `8730f35` |
+| JavaScript and TypeScript | Trees, Forest edges, diff, test selection | vite 77.4% at `8730f35` |
+| Go | Trees, Forest edges, diff, test selection | cli/cli 83.4% at `8730f35` |
+| Java | Trees, Forest edges, diff, test selection | guava 82.6% at `7cbc034` |
+| C# | Trees, Forest edges, diff, test selection | Newtonsoft.Json 78.5%, serilog 60.6% at `7cbc034` |
+| Kotlin | Trees, Forest edges, diff, test selection | okhttp 70.7% (Java and Kotlin together, not split) at `7cbc034` |
+| PHP | Trees, Forest edges, diff, test selection | laravel/framework 62.4% at `7cbc034` |
+| Ruby | Trees, Forest edges, diff, test selection | rubocop 38.7% at `11afa3c` |
+| Swift | Trees, Forest edges, diff, test selection | Alamofire 56.6% at `14467c9` |
+| CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% |
+| SQL | Trees (schema tables and columns); no Forest edges; diff | not measured |
+| shell | Trees, Forest edges, diff | nvm 0% at `8730f35` |
+| PowerShell | Trees, Forest edges, diff | not measured |
+| Rust (partial) | Trees, Forest edges (37 of 105 files on ripgrep, 0.1.8 run); diff, test selection | ripgrep 10.8% at `8730f35` |
+
+Sources: [support matrix](docs/support-matrix.md).
+
 Two things set rco apart from grep, ctags and other search tools:
 
 - **Token density: the agent reads only the fields it needs.** rco answers with a JSON object, so an agent takes `parts`, a signature or a line range and skips the rest. The map may hold more than a task needs, which is safer than holding too little and scanning again. grep and similar tools print lines, and an agent reads that output top to bottom, then often searches again.
@@ -108,13 +131,12 @@ flowchart LR
 
 The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties it, and entries are keyed by content, so a rerun writes nothing new. Exit codes, JSON fields and examples are in [docs/commands.md](docs/commands.md).
 
-## Languages, repo types and upcoming work
+## Upcoming work, fallback and repo types
+
+Shipped and partial languages are in the [language matrix](#languages) above.
 
 | Status | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
 |---|---|---|
-| ✅ shipped in 0.1.9 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
-| ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
-| 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
 | 🗓️ upcoming, 0.2.0 | Languages: C and C++, COBOL | not measured |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
