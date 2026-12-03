@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### changed
+
+- With no dependency manifest in the tree (no pyproject, setup.cfg,
+  requirements or Pipfile), `probe:python` keys the distributions the
+  tree's files import, with their closure, instead of every installed
+  distribution (card 1438). Installing an unrelated package no longer
+  reruns the tests (P9: full before, skip after); a bump of an imported
+  package, an import that appears later, and an in-tree venv change still
+  run them. A file that loads a module by name keeps the old behavior.
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
