@@ -108,8 +108,9 @@ def check_prose_published(s: Store) -> None:
     assert s.put_prose("m", new, published="pp") and s.get_prose("m") == new
     assert not s.put_prose("m", old, published="pp")  # late write for the superseded hash
     assert s.get_prose("m") == new
-    assert s.put_prose("m", old)  # without published: unconditional, as before
-    assert s.get_prose("m") == old
+    other = Prose("older again", ProseSource.MINED, "th-p1")
+    assert s.put_prose("m", other)  # without published: unconditional, as before
+    assert s.get_prose("m") == other
 
 
 def check_queue(s: Store) -> None:
