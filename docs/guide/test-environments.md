@@ -34,6 +34,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | `swift package resolve`, then the pins of the `Package.resolved` it writes (revision, version or branch); a package without `Package.swift` at the root (an Xcode project, CocoaPods) is not detected: runs |
 | `docker` | `probe:docker`: in a container, every base image the tree's Dockerfiles and Compose files name, by digest (see [Docker base images](#docker-base-images)); outside one, a fixed value | - | - |
+| `terraform` | `terraform version -json` (the CLI version and platform; OpenTofu alone has no `terraform` on `PATH`: not detected, runs), `env:TF_CLI_ARGS`, `env:TF_CLI_ARGS_*` (flags every command or one command gets), `env:TF_VAR_*` (input variables), `env:TF_WORKSPACE`, `env:TF_CLI_CONFIG_FILE`, `probe:terraform`: the modules from outside the tree (see [Terraform modules](#terraform-modules)) | `.terraform.lock.hcl` in every module a test file runs against (the root when no test file is in the tree) | not detected: runs (the providers a range picks are not in the tree) |
 
 `probe:python` runs one script in every interpreter the tests may run in: `python` on `PATH` (`python3` when there is no `python`), and each in-tree virtual environment (`.venv`, `venv`, `.tox/*`, `.nox/*`; where uv, tox and nox put them). For each it hashes:
 
@@ -63,6 +64,7 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 | `sh` | yes | n/a (no shell test pattern) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `sql` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `swift` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (`swift package resolve` pins) | yes | yes | yes |
+| `terraform` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `docker` | yes | n/a (base image cases below) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 
 `n/a` means the component does not exist for that language with the defaults; `test_docs_matrix_matches` fails when this table and the test disagree. `runtime_var` sets each `env:` variable in the language's defaults, one at a time, and asserts that each changes the digest. `installed_set` for a language with no installed-set probe asserts that the environment is not detected (`envnone`) and the tests run; for Java, Kotlin, C# and Swift it commits the build manifest (`pom.xml`, a `.csproj`, `Package.swift`) and moves the resolved set the build tool reports. Named cases next to the matrix cover a lock in every Gradle and NuGet project, JAVA_HOME's JDK, `ORG_GRADLE_PROJECT_*` and the Gradle user home, Maven SNAPSHOTs, `dotnet list` problems and Swift pins.
@@ -114,3 +116,13 @@ The generated `.github/workflows/rco-tests.yml` runs a matrix of `os` and `pytho
 - A ref no tool resolves, or one with a variable no `ARG` default fills, makes the environment not detected: the tests run. Pin the image (`FROM python:3.12@sha256:...`) or put `crane` on the job's `PATH`.
 
 The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container and an unfilled variable.
+
+## Terraform modules
+
+`probe:terraform` keys the modules a configuration loads from outside the tree:
+
+- A local source (`./`, `../`) is in the tree. A registry module with an exact `version` (`5.1.0`, `= 5.1.0`) and a git source pinned to a full commit (`?ref=` and 40 hex digits) are their own identity. With only these, the value is fixed.
+- Any other remote source (a version range or none, a branch or tag, an archive or bucket URL) is keyed by `.terraform/modules/modules.json`, which `terraform init` writes in the directory it ran in: each module a test file runs against, else the tree root. With no modules.json there, it is not detected: the tests run.
+- Files under the fixture and vendored directories above do not count.
+
+`tests/lang/terraform/test_env.py` covers the pin rules, a range keyed by modules.json, a missing modules.json, and a fixture module.

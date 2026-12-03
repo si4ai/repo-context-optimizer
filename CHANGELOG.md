@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### added
+
+- Terraform and OpenTofu are a language (card 1429): `.tf`, `.tofu` and
+  `.tfvars` files, and `*.tftest.hcl` test files. Trees hold variables
+  (type, default or required), outputs, module calls (source, version,
+  the inputs passed), resources, data, locals, required providers and
+  `terraform test` runs. Forest edges follow references to the declaring
+  file of the same module, local module sources, `${path.module}` files,
+  and a test file to the module it runs against; `rco diff` reads them.
+  `rco tests` selects the test files that reach a change, and every test
+  when Terratest, kitchen-terraform or Python `tftest` drive the modules.
+  The environment digest reads `terraform version -json`, the `TF_*`
+  variables, `.terraform.lock.hcl` in each tested module, and
+  `probe:terraform` for remote modules that are not pinned. On
+  terraform-aws-eks at `25c846a`, Terraform only: 60.8% (median of arms);
+  on aws-ia/terraform-aws-vpc at `afe3b07`: 57.1%, and 26 of its 36
+  commits with `terraform test` files select tests instead of running
+  every one ([Terraform replay](docs/baseline/lang-terraform.md)).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
