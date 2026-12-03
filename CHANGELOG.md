@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-03
+
+A pass record is keyed on the git tree and the test environment, so
+`rco tests --passed` skips or narrows a run only with a record from the
+same runtime, OS, CPU arch, libc, resolved dependencies and CI matrix
+leg. C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
