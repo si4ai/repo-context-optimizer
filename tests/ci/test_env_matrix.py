@@ -631,7 +631,7 @@ INVENTORY_LOCKS = {
     "php": ("composer.lock",), "ruby": ("Gemfile.lock",), "rust": ("Cargo.lock",), "swift": ("Package.resolved",),
 }
 INVENTORY_INSTALLED = {
-    "csharp": "fn", "go": "cmd:go list -m all", "java": "fn", "kotlin": "fn", "js": "fn",
+    "csharp": "fn", "go": "fn", "java": "fn", "kotlin": "fn", "js": "fn",
     "php": "cmd:composer show --no-interaction", "ruby": "fn",
     "rust": "cmd:cargo metadata --format-version 1 --quiet", "swift": "fn",
 }
