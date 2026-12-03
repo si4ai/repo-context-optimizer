@@ -28,14 +28,20 @@ OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
 # Card 1225: not a required check until the job is green and stable.
 ADVISORY_JOBS = ("pytest_windows",)
+# A tag on a main commit starts the release workflow on that same sha. A
+# newer release run for the tag supersedes one in flight and its jobs end
+# cancelled; that says nothing about the tests, so on a push a cancelled
+# job of this workflow does not fail the gate. A failed one still does.
+RELEASE_WORKFLOW = "release"
 
 
-def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
+def evaluate(jobs: list[dict], event: str = "") -> tuple[bool, list[str], dict[str, str]]:
     """Return (ok, bad labels, name->conclusion) for completed jobs.
 
     jobs is a list of {name, conclusion, status, workflow?} dicts for
     this sha, already excluding this gate. In-progress jobs are not
-    ok or bad yet; the waiter treats them as not done.
+    ok or bad yet; the waiter treats them as not done. event is the
+    event the gate runs for (see RELEASE_WORKFLOW).
     """
     results: dict[str, str] = {}
     bad: list[str] = []
@@ -44,6 +50,8 @@ def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
         conclusion = (job.get("conclusion") or "").lower()
         results[name] = conclusion or (job.get("status") or "")
         if name in ADVISORY_JOBS:
+            continue
+        if event == "push" and job.get("workflow") == RELEASE_WORKFLOW and conclusion == "cancelled":
             continue
         if conclusion in BAD:
             bad.append(f"{name}={conclusion}")
@@ -226,7 +234,7 @@ def wait_and_evaluate(
         errors = 0
         reasons = pending(event, runs, jobs)
         if not reasons:
-            ok, bad, results = evaluate(jobs)
+            ok, bad, results = evaluate(jobs, event)
             print("ci_gate jobs:", json.dumps(results, sort_keys=True))
             if not ok:
                 print("ci_gate failed:", ", ".join(bad))
