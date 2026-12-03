@@ -13,6 +13,14 @@ and Compose files (each service `image` with no `build`) name is read:
 - a ref with a variable a global ARG default does not fill, or one no tool
   resolves, is not detected, and so every test runs.
 
+When the tests run through containers (the CI config, top-level Makefile
+or a test file names docker, podman, buildah, kaniko or testcontainers, as
+for the `rco tests` rule), the images are read outside a container too, and
+the engine and Compose versions join them (card 1430):
+`docker version --format {{.Server.Version}}`, and
+`docker compose version --short` when a Compose file is in the tree. A
+version no command gives is not detected, and so every test runs.
+
 The files are those git tracks in the working tree; files under fixture and
 vendored directories do not count, as for the language defaults.
 """
@@ -107,18 +115,53 @@ def tracked(top: Path) -> list[str] | None:
     return [p.decode("utf-8", "surrogateescape") for p in out.split(b"\0") if p]
 
 
+ENGINE = ["docker", "version", "--format", "{{.Server.Version}}"]
+COMPOSE = ["docker", "compose", "version", "--short"]
+
+
+def tests_use_containers(top: Path, names: Sequence[str]) -> bool:
+    """The CI config, top-level Makefile or a test file names a container tool (rco.registry ci_infra)."""
+    from rco.ci.affected import is_ci, is_test
+    from rco.ci.env import not_source
+    from rco.registry import pick
+    rx = re.compile(pick("docker").ci_infra.encode())
+    for p in names:
+        if not (is_ci(p) or (is_test(p) and not not_source(p))):
+            continue
+        try:
+            if rx.search((top / p).read_bytes()):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def probe(top: Path, run: Callable[[Sequence[str]], bytes | None]) -> bytes | None:
-    """The bytes probe:docker hashes, or None when a base image is not detected."""
+    """The bytes probe:docker hashes, or None when a base image or a version is not detected."""
     from rco.ci.env import NONE, container, not_source
-    if container() == NONE:
-        return NOT_IN_CONTAINER
+    inside = container() != NONE
     names = tracked(top)
     if names is None:
-        return None
+        return None if inside else NOT_IN_CONTAINER
+    uses = tests_use_containers(top, names)
+    if not inside and not uses:
+        return NOT_IN_CONTAINER  # a deploy image: the tests do not run in it
     ids = []
     for ref in refs(top, names, not_source):
         got = identity(ref, run)
         if got is None:
             return None
         ids.append(got)
-    return ("images\n" + "\n".join(ids)).encode()
+    out = ("images\n" + "\n".join(ids)).encode()
+    if not uses:
+        return out
+    engine = run(ENGINE)
+    if engine is None:
+        return None
+    out += b"\nengine " + engine.strip()
+    if any(is_compose(p) and not not_source(p) for p in names):
+        compose = run(COMPOSE)
+        if compose is None:
+            return None
+        out += b"\ncompose " + compose.strip()
+    return out

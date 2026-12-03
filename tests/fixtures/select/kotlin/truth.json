@@ -1,0 +1,49 @@
+{
+ "lang": "kotlin",
+ "setup": [
+  "kotlinc $(find src -name '*.kt') -d out 2>&1"
+ ],
+ "tests": {
+  "src/test/kotlin/fx/MoneyTest.kt": "kotlin -cp out fx.MoneyTestKt",
+  "src/test/kotlin/fx/TaxTest.kt": "kotlin -cp out fx.TaxTestKt",
+  "src/test/kotlin/fx/ReportTest.kt": "kotlin -cp out fx.ReportTestKt",
+  "src/test/kotlin/fx/UnitsTest.kt": "kotlin -cp out fx.UnitsTestKt"
+ },
+ "mutations": [
+  {
+   "file": "src/main/kotlin/fx/Money.kt",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "src/test/kotlin/fx/MoneyTest.kt",
+    "src/test/kotlin/fx/ReportTest.kt",
+    "src/test/kotlin/fx/TaxTest.kt"
+   ]
+  },
+  {
+   "file": "src/main/kotlin/fx/Tax.kt",
+   "old": "RATE = 0.1",
+   "new": "RATE = 0.2",
+   "failed": [
+    "src/test/kotlin/fx/ReportTest.kt",
+    "src/test/kotlin/fx/TaxTest.kt"
+   ]
+  },
+  {
+   "file": "src/main/kotlin/fx/report/Report.kt",
+   "old": "\"tax=\"",
+   "new": "\"tax: \"",
+   "failed": [
+    "src/test/kotlin/fx/ReportTest.kt"
+   ]
+  },
+  {
+   "file": "src/main/kotlin/fx/Units.kt",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "src/test/kotlin/fx/UnitsTest.kt"
+   ]
+  }
+ ]
+}
