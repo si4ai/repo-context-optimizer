@@ -378,18 +378,6 @@ def test_an_empty_variable_counts_as_unset(tmp_path, monkeypatch):
     assert env.probe("env:RCO_EMPTY_FLAG", tmp_path, []) != unset
 
 
-def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
-    files = {"/etc/os-release": 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n'}
-    monkeypatch.setattr(env, "_read", files.get)
-    monkeypatch.setattr(env.platform, "release", lambda: "6.8.0-1017-azure")
-    first = env.probe("os_version", Path("."), [])
-    assert "ubuntu 24.04" in env.os_version()
-    files["/etc/os-release"] = 'ID=ubuntu\nVERSION_ID="22.04"\n'  # same kernel, older image
-    assert env.probe("os_version", Path("."), []) != first
-    monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))
-    assert "15.1" in env.os_version()
-
-
 def test_an_env_pattern_keys_every_matching_variable(tmp_path, monkeypatch):
     """env:NAME with `*` (card 1433): CARGO_PROFILE_*, CARGO_TARGET_*_RUSTFLAGS,
     ORG_GRADLE_PROJECT_* are families, not one name."""
@@ -412,3 +400,16 @@ def test_an_env_pattern_keys_every_matching_variable(tmp_path, monkeypatch):
     assert env.probe("env:RCO_PAT_*_FLAGS", top, []) != env.probe("env:RCO_PAT_A_FLAGS", top, [])
     assert env.check_component("env:CARGO_PROFILE_*") == ""
     assert env.check_component("env:A-*") != ""
+
+
+def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
+    files = {"/etc/os-release": 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n'}
+    monkeypatch.setattr(env, "_read", files.get)
+    monkeypatch.setattr(env.platform, "release", lambda: "6.8.0-1017-azure")
+    first = env.probe("os_version", Path("."), [])
+    assert "ubuntu 24.04" in env.os_version()
+    files["/etc/os-release"] = 'ID=ubuntu\nVERSION_ID="22.04"\n'  # same kernel, older image
+    assert env.probe("os_version", Path("."), []) != first
+    monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))
+    assert "15.1" in env.os_version()
+
