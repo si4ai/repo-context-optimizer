@@ -132,7 +132,7 @@ Exit 2 = usage error, exit 3 = internal error, for every command. A CI job shoul
 | MA | MCP backend / adapter | [roadmap](../design/roadmap.md) |
 | NM | notices sent by mail through a backend | [storage backends](../design/storage-backends.md) |
 
-A merge webhook still needs your own server. Merge planning beyond `rco merge-check --order` (planned file lists, lanes) is still [a proposal](../design/merge-planning.md).
+A merge webhook still needs your own server. `rco merge-check --planned` compares a card's planned file list with other cards and open branches at claim time. Merge planning beyond that (lanes, line-level collisions) is still [a proposal](../design/merge-planning.md).
 
 ## stages T0 to TN
 
