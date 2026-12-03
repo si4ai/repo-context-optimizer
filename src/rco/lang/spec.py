@@ -215,6 +215,7 @@ class Language:
     # a regex: when the repo's CI config, top-level Makefile or a test file matches it, a change
     # to one of this language's files selects every test (the tests may run in what it builds)
     ci_infra: str = ""
+    ci_infra_why: str = "the tests may run in the image it builds"  # the run_all reason ci_infra gives
 
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""

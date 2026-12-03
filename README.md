@@ -4,7 +4,7 @@
 
 ## Languages
 
-Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), C and C++ (0.2.1), and Rust (partial). You install it with pip, but it reads any repo.
+Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), C and C++ (0.2.1), Terraform and OpenTofu (0.2.1), and Rust (partial). You install it with pip, but it reads any repo.
 
 | Language | What rco extracts | Measured savings | Test environment digest (0.2.0) |
 |---|---|---|---|
@@ -20,6 +20,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 | CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% | nothing: its tests run under another language |
 | Docker (Dockerfiles, Compose files) | Trees (stages, base images, COPY/ADD, RUN, ARG/ENV, ENTRYPOINT/CMD; Compose services, build, image, depends_on, with `x-` anchors and merge keys); Forest edges (COPY/ADD sources, Compose build to its Dockerfile, `env_file`, `include`); diff; test selection: every test when CI, the top-level Makefile or a test file uses containers, else the tests that read the file | awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%, 65 of 121 ties) at `8730f35` plus `0b2fd01` | `probe:docker`: in a container, each `FROM` and Compose image by digest (`@sha256:` pinned, else `crane`, `skopeo` or `docker buildx imagetools`); none resolves: not detected (runs). Outside a container: a fixed value |
 | C and C++ (0.2.1) | Trees (header declarations: functions, classes and their public members, structs, enums, typedefs, `#define` macros); Forest edges (`#include`, a header's same-stem source, the files one CMake command builds); diff; test selection: every test when CI, the top-level Makefile or a test file runs a script suite (`runtest`, `tclsh`, `bats`, `pytest`, `prove`) | token savings not measured; test selection on fmt `50ba042`, newest 120 commits: 0 misses against a link-level truth (28 commits were false skips before) | `cc --version`, `c++ --version`, `CC`, `CXX`, the flag and search-path variables, `CMAKE_BUILD_TYPE` and the other CMake variables; lock: `conan.lock`, `vcpkg-lock.json`, else not detected (runs) |
+| Terraform and OpenTofu (0.2.1) | Trees (variables with type and default, outputs, module calls with source and version, resources, data, locals, required providers; `terraform test` runs); Forest edges (`var.`, `local.`, `module.`, `data.` and resource references to the declaring file of the same module, local module sources, `${path.module}` files, a test file to the module it runs against); diff; test selection (`*.tftest.hcl`): the test files that reach the change, every test when Terratest, kitchen-terraform or Python `tftest` drive it | terraform-aws-eks 60.8%, aws-ia/terraform-aws-vpc 57.1% (median of arms, Terraform only) at `8730f35` with Terraform grafted on | `terraform version -json`, `TF_CLI_ARGS*`, `TF_VAR_*`, `TF_WORKSPACE`, `TF_CLI_CONFIG_FILE`, `probe:terraform` (remote modules); lock: `.terraform.lock.hcl` in each tested module, else not detected (runs) |
 | SQL | Trees (schema tables and columns); no Forest edges; diff | not measured | nothing: its tests run under another language |
 | shell | Trees, Forest edges, diff | nvm 0% at `8730f35` | nothing: no shell test file pattern |
 | PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
@@ -47,17 +48,17 @@ Two things set rco apart from grep, ctags and other search tools:
 
 An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
 
-Five tasks on rco's own tree at release/0.1.9 `c58e3710f9a3`, tiktoken `cl100k_base`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task uses plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task needs is a judgement recorded per task. Every step, the method and its limits: [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
+Five tasks on rco's own history at release/0.2.1 `c082ebd1d7a1`, tiktoken `o200k_base`, printed by `rco baseline --tasks`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task reads plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task reads is a judgement fixed in the code. Truth answers come from git or ctags, never from rco. The run, its inputs and limits: [docs/baseline/rel021-tasks-c082ebd.md](docs/baseline/rel021-tasks-c082ebd.md). Run it on your repo with `rco baseline --tasks`.
 
 | task | tokens rco | tokens grep / git | right? |
 |---|---|---|---|
-| T1 find `build_map` and open it to change its signature | 444 | 447 | both; reading the function body (383) is most of each |
-| T2 which tests to run for a commit | 2,781 | 14 | both include the failing test file; rco is a safe superset (172 test IDs in 47 files), grep names 2 files |
-| T3 can a PR merge onto release (#193; #143) | 16; 56 | 25; 72 | both; rco reads only `onto.clean` and `onto.conflicts` |
-| T4 contract changes of a commit | 509 | 122 but wrong (misses two added fields); 961 to complete | rco on the first read |
-| T5 merge order of two open PRs | 142 | 182 | both |
+| T1 find a definition and open it | 330 | 432 | both; reading the definition (303) is most of each |
+| T2 which tests to run for a commit | 408 | 3,325 | both include the test the commit changed; rco lists 57 test files, grep 75 |
+| T3 can a branch merge onto another | 9 | 23 | both; the git side is the truth |
+| T4 contract changes of a commit | 392 | 314 | both cover the 7 public definitions that changed |
+| T5 merge order of two branches | 66 | 83 | both; the git side is three merge-tree calls |
 
-rco cost less on T3, T5 and T4 (against a complete grep answer), about the same on T1, and far more on T2. What rco prints is often much more than what the task uses (T5: 142 used of 4,448 printed): the map offers more, and the agent reads the fields it needs. `rco baseline --grep` cannot measure task cost today: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files (tiktoken `o200k_base`), with no import neighbors, callers, field-selective reads, follow-up reads or multi-step tasks.
+On this one commit and branch pair rco cost less on T1, T2, T3 and T5 and more on T4. What rco prints is often much more than what the task reads (T5: 66 used of 12,128 printed): the map offers more, and the modeled agent reads the fields it needs. `rco baseline --grep` is not that measurement: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files, with no callers, field-selective reads, follow-up reads or multi-step tasks. The earlier modeled run at 0.1.9 is kept in [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
 
 Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
 
@@ -88,7 +89,7 @@ Nine commands, no setup: the map is built from git and cached in `.rco/` as it i
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
     rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & mc["merge-check<br/>--onto --base --head<br/>--order"]
-    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
+    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
 ```
 
 | Command and flag | what it does | what it is for |
@@ -130,7 +131,6 @@ flowchart LR
     G -->|"map --preload: fill ahead, move a pointer"| S
     C["map --clear"] -->|"empties Trees, prose, pointers; never git"| S
 ```
-
 The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties it, and entries are keyed by content, so a rerun writes nothing new. Exit codes, JSON fields and examples are in [docs/commands.md](docs/commands.md).
 
 ## Languages, repo types and upcoming work
@@ -141,7 +141,7 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 | ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
 | ✅ shipped in 0.2.0 | Docker: Dockerfiles and Compose files, with their base images in the environment digest. Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | Docker: awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%); the pass record is not measured |
-| 🗓️ 0.2.1 | Languages: C and C++ (card 1368), COBOL (card 1371) | C and C++: token savings not measured; test selection on fmt has 0 misses |
+| 🗓️ 0.2.1 | Languages: C and C++ (card 1368), COBOL (card 1371), Terraform and OpenTofu (card 1429) | C and C++: token savings not measured; test selection on fmt has 0 misses. Terraform only: terraform-aws-eks 60.8%, aws-ia/terraform-aws-vpc 57.1% (median of arms) |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
 | ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |
