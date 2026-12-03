@@ -242,7 +242,7 @@ def test_pack_fields_on_events_line(tmp_path):
 
 
 def test_pack_without_rco_dir_notes_on_stderr(tmp_path, capsys):
-    """No .rco/: map fields go to stderr and nothing is written in the tree."""
+    """No .rco/: events.record writes nothing in the tree (the command prints the record line)."""
     from rco.measure import events
     repo, _ = fixture.make_repo(tmp_path / "r", {"a.py": "print(1)\n"})
     assert not (repo / ".rco").exists()
@@ -251,9 +251,8 @@ def test_pack_without_rco_dir_notes_on_stderr(tmp_path, capsys):
         "map_tokens": 12, "map_skipped": True,
     })
     err = capsys.readouterr().err
-    assert "map tokens=12" in err
+    assert "map tokens=" not in err
     assert "budget" not in err
-    assert "skipped=true" in err
     assert "overrun" not in err
     assert not (repo / ".rco").exists()
     # no events file under the repo
