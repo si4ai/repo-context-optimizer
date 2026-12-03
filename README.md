@@ -134,15 +134,12 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 
 ## Languages, repo types and upcoming work
 
-The per-language detail is in the [language matrix](#languages) above.
-
-| Status | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
+| Status ([per language](#languages)) | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
 |---|---|---|
 | ✅ shipped in 0.1.9 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
 | ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
-| ✅ shipped in 0.2.0, new | Docker: Dockerfiles and Compose files (Trees, Forest edges, diff, a test selection rule, and their base images in the environment digest) | awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%) |
-| ✅ shipped in 0.2.0 | Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | not measured |
+| ✅ shipped in 0.2.0 | Docker: Dockerfiles and Compose files, with their base images in the environment digest. Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | Docker: awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%); the pass record is not measured |
 | 🗓️ upcoming, after 0.2.0 | Languages: C and C++; COBOL is pending a measurement or a user request | not measured |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
