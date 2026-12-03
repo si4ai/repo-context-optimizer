@@ -77,7 +77,7 @@ rco map --for src/cli.py        # what an agent looks up before editing src/cli.
 rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
 
-**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (197 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
+**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (197 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
 
 ## Commands
 
@@ -140,7 +140,8 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 | ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
 | ✅ shipped in 0.2.0 | Docker: Dockerfiles and Compose files, with their base images in the environment digest. Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | Docker: awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%); the pass record is not measured |
-| 🗓️ upcoming, after 0.2.0 | Languages: C and C++; COBOL is pending a measurement or a user request | not measured |
+| 🗓️ planned, after 0.2.0 (card ids) | Languages: C and C++ (1368, header public declarations only, best effort); COBOL (1371, fixed and free format, `COPY` and `CALL` edges); Vue, Svelte and Astro (1426); Protocol Buffers (1427); generated stubs (1428). A language that ships moves to the table above in its own pull request | not measured |
+| ⚪ dropped | None yet. A dropped language is a deliberate decision and is never deleted: each one is listed with `dropped_reason` (one line), `evidence` (path to the replay result), `dropped_on` (date) and `revisit_when`, the same four fields as [the concept taxonomy](docs/baseline/concepts.md). A language listed nowhere here is a real gap, to be added as planned | n/a |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
 | ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |
@@ -161,4 +162,4 @@ Deterministic, one design for every language, checked in CI and with SPIN, and m
 
 ## Documentation and license
 
-[Commands](docs/commands.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md). MIT; see [LICENSE](LICENSE).
+[Commands](docs/commands.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md). MIT; see [LICENSE](LICENSE).

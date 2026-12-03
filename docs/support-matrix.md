@@ -36,8 +36,8 @@ A language that ships in the released package is **shipped**, unless on the repo
 | CSS | shipped | Top-level selectors, at-rules and `:root` custom properties; `@import` / `url()` edges | pdf.js `62f8448` `web/*.css` since 1 Jun 2026, CSS-only, n=39: 40.1% total, 11.5% per-commit median (26.9% excluding ties), 24/15/0. the-mill Wall `*.css` since 1 Nov 2026, CSS-only, n=43: 0%, 0/43/0. At `39d574ca` vs then-`main` `9dd03c7`. CSS ships in 0.1.9. 30.1% is the ratio of median token counts, not the per-commit median | C, [CSS replay](baseline/lang-css.md) |
 | Docker | shipped in 0.2.0 | Dockerfiles (stages, base images, COPY/ADD, RUN, ARG/ENV, ENTRYPOINT/CMD) and Compose files (services, build, image, depends_on); edges: COPY/ADD sources, Compose build to its Dockerfile, `env_file`, `include`, `extends`. `rco tests`: every test when CI, the top-level Makefile or a test file uses containers, else the readers | docker/awesome-compose `2fee7d3`, 121 commits that touch a Docker file, Docker only: 18.0% (median of arms), 0.0% per-commit median (65 ties), 29.8% without ties, 43/13/65. The 70.9% total is inflated by directory COPY sources. At `8730f35` plus `0b2fd01`'s lang/docker | [Docker replay](baseline/lang-docker.md) |
 | Swift | shipped | Signatures, import edges | Alamofire `d0c82bb` last 100: 56.6% total, 70.6% median, 91/9/0. At `14467c9`. Ships in 0.1.9 (PR #140); not remeasured there | C |
-| C and C++ | planned | Header public declarations, best effort | not measured | none |
-| COBOL | planned | Fixed and free format, `COPY` and `CALL` edges | not measured | none |
+| C and C++ | planned (card 1368) | Header public declarations, best effort | not measured | none |
+| COBOL | planned (card 1371) | Fixed and free format, `COPY` and `CALL` edges | not measured | none |
 | Any other language | fallback | Path only. On redis (C), the replay command exited 2: no code commit to replay. | not measured | none |
 
 ### Dropped languages

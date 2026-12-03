@@ -28,6 +28,7 @@ test = ["pyyaml==6.0.3"]
 
 [project.urls]
 Homepage = "https://github.com/si4ai/repo-context-optimizer"
+"Adopting rco" = "https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md"
 
 [project.scripts]
 rco = "rco.cli:main"
