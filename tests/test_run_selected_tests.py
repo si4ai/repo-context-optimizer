@@ -127,3 +127,30 @@ def test_real_github_step_summary_is_left_untouched(tmp_path, outer_github_step_
     rc = run("aa", "bb", tmp_path, ["-q"], loader=loader)
     assert rc == 0
     assert outer_github_step_summary.read_text(encoding="utf-8") == "OUTER\n"
+
+
+def test_describe_env_lists_the_digest_and_every_component(tmp_path):
+    from ci.run_selected_tests import describe_env
+    repo = tmp_path / "r"
+    repo.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@invalid"}
+    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, env=env, capture_output=True)
+    # the tree under test supplies rco: its src goes first on PYTHONPATH
+    os.symlink(ROOT / "src", repo / "src")
+    text = describe_env(repo, "environment before the tests")
+    lines = text.splitlines()
+    assert lines[0] == "environment before the tests"
+    assert lines[1].startswith("env digest ") and lines[1] != "env digest None"
+    names = [ln.split()[0] for ln in lines[2:]]
+    assert "os" in names and "arch" in names and "env:TZ" in names
+
+
+def test_summary_says_why_a_record_did_not_skip(tmp_path, capsys):
+    report = {"select": "tests", "tests": ["tests/test_a.py"], "changed": ["a.py"], "docs": [],
+              "passed": {"mode": "full", "records": 3,
+                         "reason": "no --passed record has this environment (env0123456789abcdef)"}}
+    run("aa", "bb", tmp_path, ["--collect-only", "-q"], loader=lambda *_: (report, ""))
+    out = capsys.readouterr().out
+    assert "pass record: full (no --passed record has this environment (env0123456789abcdef))" in out
