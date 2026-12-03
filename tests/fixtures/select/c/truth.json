@@ -1,0 +1,68 @@
+{
+ "lang": "c",
+ "setup": [],
+ "tests": {
+  "tests/test_ops.c": "gcc -I include -I tests -o t_ops tests/test_ops.c tests/util.c src/ops.c src/render.c 2>&1 && ./t_ops",
+  "tests/test_render.c": "gcc -I include -I tests -o t_render tests/test_render.c tests/util.c src/ops.c src/render.c 2>&1 && ./t_render"
+ },
+ "mutations": [
+  {
+   "file": "src/ops.c",
+   "old": "a + b",
+   "new": "a + b + 1",
+   "failed": [
+    "tests/test_ops.c"
+   ]
+  },
+  {
+   "file": "include/calc/ops.h",
+   "old": "#define CALC_ZERO 0",
+   "new": "#define CALC_ZERO 1",
+   "failed": [
+    "tests/test_ops.c"
+   ]
+  },
+  {
+   "file": "src/render.c",
+   "old": "\"%d\"",
+   "new": "\"%d!\"",
+   "failed": [
+    "tests/test_render.c"
+   ]
+  },
+  {
+   "file": "src/brackets.h",
+   "old": "\"<\"",
+   "new": "\"[\"",
+   "failed": [
+    "tests/test_render.c"
+   ]
+  },
+  {
+   "file": "include/calc/render.h",
+   "old": "void render(char *buf, int x);",
+   "new": "void render(char *buf, long x);",
+   "failed": [
+    "tests/test_ops.c",
+    "tests/test_render.c"
+   ]
+  },
+  {
+   "file": "tests/util.c",
+   "old": "x * 2",
+   "new": "x * 3",
+   "failed": [
+    "tests/test_ops.c"
+   ]
+  },
+  {
+   "file": "tests/util.h",
+   "old": "int twice(int x);",
+   "new": "long twice(int x);",
+   "failed": [
+    "tests/test_ops.c",
+    "tests/test_render.c"
+   ]
+  }
+ ]
+}

@@ -4,6 +4,8 @@ The layout follows fmtlib/fmt at 50ba042c25e6ba793bf3f4b1d64b644a2f97c87b (MIT):
 CMakeLists.txt names `include` with target_include_directories, test/CMakeLists.txt
 builds each test with add_fmt_test and names test-main's sources in a set().
 """
+from pathlib import Path
+
 from rco.core.edges import file_edges, repo_facts
 
 ROOT_CMAKE = b"""\
@@ -83,3 +85,31 @@ def test_a_test_links_to_the_non_test_sources_beside_it():
     assert {"test/test-main.cc", "test/gtest-extra.cc", "test/util.cc"} <= got
     assert "test/header-only-test.cc" not in got
     assert "test/gtest/gtest/gtest.h" in got  # no include dir holds it: its unique path ending
+
+
+def _select_fixture() -> dict[str, bytes]:
+    import sys
+    root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(root))
+    from tools import select_truth
+    return select_truth.files("c")
+
+
+def test_a_changed_test_selects_only_itself(tmp_path):
+    from rco.ci.affected import affected
+    from rco.core import fixture
+    files = _select_fixture()
+    repo, base = fixture.make_repo(tmp_path / "c", files)
+    head = fixture.commit(repo, {"tests/test_render.c": files["tests/test_render.c"].decode().replace("32", "64")})
+    got = affected(repo, base, head)
+    assert not got.run_all and got.tests == ("tests/test_render.c",)
+
+
+def test_a_script_test_suite_selects_every_test(tmp_path):
+    from rco.ci.affected import affected
+    from rco.core import fixture
+    files = {**_select_fixture(), "Makefile": b"test:\n\t./runtest --verbose\n"}
+    repo, base = fixture.make_repo(tmp_path / "c", files)
+    head = fixture.commit(repo, {"src/ops.c": files["src/ops.c"].decode().replace("a + b", "b + a")})
+    got = affected(repo, base, head)
+    assert got.run_all and any("runtest" in r for r in got.reasons)

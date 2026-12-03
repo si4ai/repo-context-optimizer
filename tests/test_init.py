@@ -155,22 +155,24 @@ def test_init_metrics_flag_writes_the_opt_in_workflow(tmp_path, capsys):
 
 
 def _yaml_module():
-    """PyYAML, installing the pinned wheel if this environment lacks it.
+    """PyYAML from the test extra. Skip when this environment lacks it.
 
-    The pytest CI job only installs pytest, and ci.yml is a watched
-    file, so the test installs pyyaml==6.0.3 when import fails.
+    CI installs the extra (pyyaml==6.0.3). This helper must never
+    download packages.
     """
     try:
         import yaml
         return yaml
     except ImportError:
-        import sys
-        subprocess.check_call(
-            [sys.executable, "-m", "pip", "install", "pyyaml==6.0.3"],
-            stdout=subprocess.DEVNULL,
-        )
-        import yaml
-        return yaml
+        pytest.skip("pyyaml is not importable; install the test extra (pyyaml==6.0.3)")
+
+
+def test_init_tests_never_call_pip():
+    """card 1306: the suite stays hermetic; yaml comes from the test extra."""
+    src = Path(__file__).read_text(encoding="utf-8")
+    start = src.index("def _yaml_module():")
+    end = src.index("\ndef ", start + 1)
+    assert "pip" not in src[start:end]
 
 
 def test_init_workflows_parse_as_yaml():
