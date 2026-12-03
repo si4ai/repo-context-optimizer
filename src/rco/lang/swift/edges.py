@@ -23,6 +23,7 @@ _DECL = re.compile(r"(?P<mods>(?:(?:@[A-Za-z_][\w.]*(?:\([^()\n]*\))?|[a-z]+(?:\
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 _PUBLIC = re.compile(r"(?<![\w(])(?:open|public|package)(?![\w(])")
 _HIDDEN = re.compile(r"(?<![\w(])(?:private|fileprivate)(?![\w(])")
+_INTERP = re.compile(r"\\\(")  # `\(` opens a string interpolation
 _KIND_IMPORT = re.compile(r"(?<![\w(])import(?![\w(])")  # `import struct M.Name` declares nothing
 
 
@@ -105,12 +106,26 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             "swift_names": freeze(names), "swift_public": freeze(public)}
 
 
+def _interpolated(nc: str) -> set[str]:
+    """Names used inside string interpolations, `"tax=\\(Tax.of(x))"`: the scan blanks
+    string text, and the code in `\\( )` runs (card 1425: the Swift fixture missed a
+    module that calls another only from an interpolation)."""
+    out: set[str] = set()
+    for m in _INTERP.finditer(nc):
+        depth, j = 1, m.end()
+        while j < len(nc) and depth:
+            depth += {"(": 1, ")": -1}.get(nc[j], 0)
+            j += 1
+        out |= set(_IDENT.findall(nc[m.end():j - 1]))
+    return out
+
+
 def _swift(path: str, text: str, f: RepoFacts) -> set[str]:
     own = f.swift_module.get(path)
     if own is None:
         return set()
     s = scan(text, "swift")
-    idents = set(_IDENT.findall(s.code))
+    idents = set(_IDENT.findall(s.code)) | _interpolated(s.nc)
     hits: set[str] = set()
 
     def named(table: Mapping[str, tuple[str, ...]]) -> None:
