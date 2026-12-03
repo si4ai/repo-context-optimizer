@@ -19,6 +19,12 @@ import re
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
+from rco.lang.c.edges import MANIFEST_SUFFIXES as C_MANIFEST_SUFFIXES
+from rco.lang.c.edges import MANIFESTS as C_MANIFESTS
+from rco.lang.c.edges import TEST_PATTERNS as C_TEST_PATTERNS
+from rco.lang.c.edges import _c as c_edges
+from rco.lang.c.edges import index as c_index
+from rco.lang.c.extract import C_EXT, CExtractor
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
@@ -127,9 +133,32 @@ COBOL_ENV = TestEnv(("cmd:cobc --version", "env:COB_COPY_DIR", "env:COBCPY", "en
                      "env:COB_CFLAGS", "env:COB_LDFLAGS", "env:COB_LIBS", "env:COB_CONFIG_DIR",
                      "env:COB_PRE_LOAD"))
 
+# the compilers on PATH and the variables a build reads for its flags, include and
+# library search paths; a conan or vcpkg lock in the tree keys the libraries, else the
+# installed libraries are not detected and a pass record never skips (card 1368)
+C_ENV = TestEnv(("cmd:cc --version", "cmd:c++ --version", "env:CC", "env:CXX", "env:CFLAGS", "env:CXXFLAGS",
+                 "env:CPPFLAGS", "env:LDFLAGS", "env:CPATH", "env:C_INCLUDE_PATH", "env:CPLUS_INCLUDE_PATH",
+                 "env:LIBRARY_PATH", "env:LD_LIBRARY_PATH", "env:PKG_CONFIG_PATH", "env:CMAKE_BUILD_TYPE",
+                 "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH"),
+                ("conan.lock", "vcpkg-lock.json"))
+
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
+    Language(
+        # headers give the Tree; includes and same-stem files give the edges (rco.lang.c)
+        name="c", exts=C_EXT, extractor=CExtractor(), index=c_index, edges=c_edges,
+        test_env=C_ENV, manifests=C_MANIFESTS, manifest_suffixes=C_MANIFEST_SUFFIXES,
+        is_test=TestPatterns(C_TEST_PATTERNS),
+        build_files=("CMakeLists.txt", "*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt",
+                     "meson.options", "configure.ac", "Makefile.am", "Makefile.in", "GNUmakefile", "makefile", "*.mk",
+                     "conanfile.txt", "conan.lock", "vcpkg.json", "vcpkg-lock.json"),
+        decls=(r"^[ \t]*(?:(?!return\b|else\b|case\b|goto\b|new\b|delete\b|throw\b)[^\s(){};=]+[ \t*&]+)+"
+               r"[*&]*{n}\s*\(",),
+        fn_words={"c": "", "cpp": ""},
+        # tests that run the built program from a script: no include reaches them
+        ci_infra=r"\b(?:runtest|tclsh|bats|pytest|prove)\b",
+    ),
     Language(
         # programs, paragraphs and data items give the Tree; COPY, CALL and CICS LINK/XCTL the edges
         name="cobol", exts=COBOL_EXT, extractor=CobolExtractor(), index=cobol_index, edges=cobol_edges,

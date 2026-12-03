@@ -42,6 +42,11 @@ class RepoFacts:
     py_index: Mapping[str, str] = field(default_factory=dict)  # dotted Python module -> path
     rb_load_paths: tuple[str, ...] = ()  # Ruby load path directories (lib/, gemspec require_paths, -I)
     rb_consts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Ruby constant path -> files
+    c_include_dirs: tuple[str, ...] = ()  # C/C++ include directories: build files first, then include/ and src/
+    c_stems: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # C/C++ file stem -> its paths
+    c_targets: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # C/C++ file -> files of its CMake command
+    c_support: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # directory -> its C/C++ non-test sources
+    c_names: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # file name -> paths an include may name
     cobol_books: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # COBOL upper-case stem -> files
     cobol_programs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # PROGRAM-ID -> COBOL files
     docker_contexts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Dockerfile -> Compose build contexts
