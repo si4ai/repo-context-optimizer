@@ -1,0 +1,47 @@
+{
+ "lang": "php",
+ "setup": [],
+ "tests": {
+  "tests/MoneyTest.php": "php tests/MoneyTest.php",
+  "tests/TaxTest.php": "php tests/TaxTest.php",
+  "tests/ReportTest.php": "php tests/ReportTest.php",
+  "tests/UnitsTest.php": "php tests/UnitsTest.php"
+ },
+ "mutations": [
+  {
+   "file": "src/Money.php",
+   "old": "$x * 100",
+   "new": "$x * 10",
+   "failed": [
+    "tests/MoneyTest.php",
+    "tests/ReportTest.php",
+    "tests/TaxTest.php"
+   ]
+  },
+  {
+   "file": "src/Tax.php",
+   "old": "RATE = 0.1",
+   "new": "RATE = 0.2",
+   "failed": [
+    "tests/ReportTest.php",
+    "tests/TaxTest.php"
+   ]
+  },
+  {
+   "file": "src/Report/Report.php",
+   "old": "'tax='",
+   "new": "'tax: '",
+   "failed": [
+    "tests/ReportTest.php"
+   ]
+  },
+  {
+   "file": "src/Units.php",
+   "old": "$m / 1000",
+   "new": "$m / 100",
+   "failed": [
+    "tests/UnitsTest.php"
+   ]
+  }
+ ]
+}

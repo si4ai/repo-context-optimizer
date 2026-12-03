@@ -50,3 +50,18 @@ def test_crlf_gives_the_same_edges():
     crlf = {k: v.replace("\n", "\r\n") for k, v in lf.items()}
     assert _edges(crlf, "Dockerfile") == _edges(lf, "Dockerfile") == (
         "api/requirements.txt", "api/src/a.py", "api/src/b.py")
+
+
+def test_a_build_shared_through_an_anchor_links_its_dockerfile():
+    """`build: *build` and `<<: *common` (card 1430): before, the alias read as nothing and the
+    Dockerfile had no edge from the Compose file."""
+    files = dict(BASE, **{
+        "compose.yaml": ("x-build: &build\n  context: ./api\n  dockerfile: Dockerfile.dev\n"
+                         "x-common: &common\n  env_file: [../.env.example]\n  build: ./web\n"
+                         "services:\n  api:\n    build: *build\n    env_file: [.env.example]\n"
+                         "  web:\n    <<: *common\n"),
+        "api/Dockerfile.dev": "FROM python:3.12\nCOPY src /src\n",
+        "web/Dockerfile": "FROM node:20\n",
+    })
+    assert _edges(files, "compose.yaml") == (".env.example", "api/Dockerfile.dev", "web/Dockerfile")
+    assert _edges(files, "api/Dockerfile.dev") == ("api/src/a.py", "api/src/b.py")

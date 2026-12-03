@@ -1,9 +1,58 @@
 # Changelog
 
-## 0.2.1 - unreleased
+## 0.2.1
+
+### added
+
+- C and C++ (card 1368): header declarations in the Tree, `#include`
+  edges in the Forest (include directories from CMake, Makefile `-I` and
+  meson), a header's same-stem source and the files one CMake command
+  builds, and `rco tests` selection for `*-test.cc`, `test_*.c` and the
+  like. On fmt's newest 120 commits it has 0 misses against a link-level
+  truth, where release/0.2.1 before it skipped every test on 28 of them. A
+  repo whose CI runs a script test suite (`runtest`, `tclsh`, `bats`,
+  `pytest`, `prove`) runs every test on a C change.
+
+### fixed
+
+- `rco tests` on Go: a change selects the tests of its own package, which
+  compile with it and import nothing. Before, the Go selection fixture
+  (card 1425) selected no test for any of its 4 mutations; now it selects
+  every test that failed.
+- Swift import edges see names used inside a string interpolation
+  (`"\(Tax.of(x))"`); the Swift fixture missed 2 failing test files
+  before. The Swift extractor version moves to 3, so cached edges are
+  rebuilt.
+- Compose files that share an `x-` block through YAML anchors (card
+  1430): `build: *build`, `image: *img` and merge keys (`<<: *common`,
+  `<<: [*a, *b]`, an anchor alone on the line below its key) read as if
+  written in each service, so the service's Dockerfile, `env_file` and
+  base image are seen. Before, the alias read as nothing: on
+  getsentry/self-hosted, netbox-docker, apache/airflow and
+  awesome-compose, 59 of 168 services read differently from PyYAML in
+  the fields rco uses (image, build, depends_on, env_file, extends);
+  now 0.
+- `probe:docker` keys the base images on a plain runner too when the tests
+  run in containers (the CI config, top-level Makefile or a test file
+  names docker, podman, buildah, kaniko or testcontainers), and then also
+  the engine version and, with a Compose file, the Compose version. Before,
+  a job that ran `docker compose run tests` on a plain runner kept one
+  fixed value, so a base image moved under the same tag skipped the tests.
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
 
 ### changed
 
+- `rco tests` selection for a changed test class body (a class attribute,
+  a class-level mark) is that class's node, `path::Class`, and a changed
+  module-level `pytestmark` runs its file whole with that reason (card
+  1421).
+- `rco tests --format json` adds `why`: each selected test file and node
+  ID with the reason it was picked, such as the import chain to the
+  changed file or the changed names a test uses (card 1414).
 - Go with no go.sum (go.mod requires a module, nothing downloaded): when
   `go list -m all` fails, the env digest reads the modules the packages
   and their tests use (`go list -deps -test ./...`), so a tree whose
@@ -15,6 +64,15 @@
 
 ### tests
 
+- tests/test_selection_fixtures.py: every language the README lists with
+  test selection has a fixture in tests/fixtures/select/ whose failing
+  tests were measured by running its own suite, and `rco tests` must miss
+  none of them (card 1425). Across the 11 languages and 48 mutations:
+  0 misses (8 before the two fixes above).
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
 - Go: tests pin that `go test -race` or `-tags` typed on a command line is
   not seen, with the workarounds the guide now names: `GOFLAGS`, a matrix
   key, or the test command kept in a workflow or Makefile (card 1439).

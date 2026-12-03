@@ -1,0 +1,2 @@
+#define OPEN "<"
+#define CLOSE ">"
