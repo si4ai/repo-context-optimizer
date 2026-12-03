@@ -1208,6 +1208,8 @@ ubuntu
 scripts
 requires
 dist
+treehash
+keyed
 remote
 # code names in the selection fixtures, tests/fixtures/select (card 1425)
 assembly
