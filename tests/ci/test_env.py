@@ -193,21 +193,32 @@ def test_a_lock_file_change_runs_every_test(tmp_path, monkeypatch):
     assert r.passed.mode == "incremental" and r.select == "all"
 
 
+def installed(repo: Path, version: str | None) -> None:
+    """The root node_modules the install wrote: one package, or none."""
+    pkg = repo / "node_modules/x/package.json"
+    pkg.parent.mkdir(parents=True, exist_ok=True)
+    if version is None:
+        pkg.unlink()
+    else:
+        pkg.write_text('{"name": "x", "version": "%s"}' % version)
+
+
 def test_an_uncommitted_js_lock_keys_on_the_installed_set(tmp_path, monkeypatch):
     repo = tmp_path / "js"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
     c = write(repo, {"src/a.js": "export const a = 1\n",
                      "src/a.test.js": "import {a} from './a'\ntest('a', () => a)\n"}, "js")
-    runtime(monkeypatch, {"node": b"v22.1.0", "npm": b'{"dependencies": {"x": "1.0.0"}}'})
+    runtime(monkeypatch, {"node": b"v22.1.0"})
+    installed(repo, "1.0.0")
     assert "lock:js" in [x.name for x in env.detect(repo, c).components]
     rec = passed.record(repo, c).name()
     assert pick(repo, c, c, [rec])[2] == "skip"
-    runtime(monkeypatch, {"node": b"v22.1.0", "npm": b'{"dependencies": {"x": "1.1.0"}}'})
+    installed(repo, "1.1.0")
     assert pick(repo, c, c, [rec])[2] == "full"
-    runtime(monkeypatch, {"node": b"v22.1.0"})  # npm ls fails: not detected
-    assert passed.record(repo, c).env == "none"
-    # with the lock committed the tree keys it, and npm is not asked
+    installed(repo, None)  # nothing installed is a state of its own, not an error (npm ls exits 1)
+    assert passed.record(repo, c).env != "none" and pick(repo, c, c, [rec])[2] == "full"
+    # with the lock committed the tree keys it, and node_modules is not read
     c2 = write(repo, {"package-lock.json": "{}\n"}, "lock")
     rec2 = passed.record(repo, c2).name()
     assert rec2.endswith("-env" + env.detect(repo, c2).digest)
@@ -309,7 +320,7 @@ def test_docs_table_lists_what_each_language_feeds_the_digest():
             if lang.name == "python":
                 shown = "python -c"
             assert shown in row, (lang.name, shown)
-        if te.locks and not te.installed:
+        if te.locks and not te.installed and not te.installed_probe:
             assert "not detected" in row, lang.name
 
 
@@ -353,10 +364,11 @@ def test_a_lock_below_the_root_does_not_key_the_project(tmp_path, monkeypatch, l
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
     c = write(repo, {"package.json": "{}\n", "src/a.js": "export const a = 1\n", lock: "{}\n"}, "js")
-    runtime(monkeypatch, {"node": b"v22.1.0", "npm": b'{"dependencies": {"x": "1.0.0"}}'})
+    runtime(monkeypatch, {"node": b"v22.1.0"})
+    installed(repo, "1.0.0")
     rec = passed.record(repo, c).name()
     assert pick(repo, c, c, [rec])[2] == "skip"
-    runtime(monkeypatch, {"node": b"v22.1.0", "npm": b'{"dependencies": {"x": "1.1.0"}}'})
+    installed(repo, "1.1.0")
     assert pick(repo, c, c, [rec])[2] == "full"  # the root's installed set drifted
 
 
