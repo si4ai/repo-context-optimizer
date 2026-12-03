@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from rco.commands.common import Command, ReportCommand, repo_of, resolve_sha
+from rco.commands.common import Command, ReportCommand, repo_of, resolve_sha, set_event
 from rco.core import gitread
 from rco.core.forest_model import Forest
 from rco.core.output import Exit, UsageError, emit
@@ -161,7 +161,8 @@ class BaselineCmd(ReportCommand):
 
 class MergeCheckCmd(ReportCommand):
     name = "merge-check"
-    help = "text conflicts and affected branches per branch; --order for a merge order"
+    help = ("text conflicts and affected branches per branch; --order for a merge order; "
+            "--planned for a claim-time overlap hint")
 
     def add_arguments(self, r: argparse.ArgumentParser) -> None:
         r.add_argument("branches", nargs="+", metavar="BRANCH",
@@ -174,10 +175,21 @@ class MergeCheckCmd(ReportCommand):
                             "(default: merge-base; with --order, each branch's merge-base "
                             "with --onto)")
         r.add_argument("--head", default=None, help="this PR's head (default: HEAD)")
+        r.add_argument("--planned", default=None, metavar="FILE",
+                       help="a card's planned file list (FILE, or - for stdin): hint which "
+                            "other cards' lists and which BRANCHes overlap it; never blocks")
+        r.add_argument("--card", default=None, help="with --planned, this card's name")
+        r.add_argument("--others", default=None, metavar="FILE",
+                       help="with --planned, other cards' planned lists (rco.plans/1 JSON)")
 
     def report(self, args: argparse.Namespace):
-        from rco.ci import plan, triage
+        from rco.ci import overlap, plan, triage
         repo = repo_of(args)
+        if args.planned is not None or args.card or args.others:
+            rep = overlap.planned(repo, args.branches, args.planned, args.card, args.others,
+                                  args.onto, args.order, args.base, args.head)
+            set_event(rep.event_fields())
+            return rep
         if args.order:
             if len(args.branches) < 2:
                 raise UsageError("merge-check --order needs two or more BRANCH")

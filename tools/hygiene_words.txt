@@ -982,6 +982,16 @@ tuple
 absolute
 ownership
 specs
+# card 1229 (merge-check --planned)
+branches
+compares
+everything
+flagged
+hit
+matching
+planned
+weekly
+writing
 # card 1372 step 4
 leaner
 copyright
@@ -1139,6 +1149,7 @@ once
 slices
 div
 drops
+dropping
 whether
 bases
 bazel
@@ -1203,6 +1214,8 @@ ubuntu
 scripts
 requires
 dist
+treehash
+keyed
 remote
 vue
 svelte

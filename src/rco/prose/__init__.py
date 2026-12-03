@@ -54,9 +54,12 @@ def drain_queue(repo: Path, store: Store, name: str = DEFAULT_POINTER) -> int:
         prose = Prose(text, ProseSource.MINED, tree_hash)
         if not text:
             prose = derived_prose(tree, tree_hash)
-        store.put_prose(module, prose)
+        # the pointer may have moved on while the prose was mined (another
+        # update published a newer sha); the store checks it in the write's
+        # own transaction, so a late write never becomes the newest prose
+        if store.put_prose(module, prose, published=name):
+            done += 1
         store.dequeue(module, tree_hash)
-        done += 1
     return done
 
 

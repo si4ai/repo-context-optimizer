@@ -34,6 +34,10 @@ one note on stderr. `--help` and
 | `for_cut` | int | only when the `--for` list was cut: how many paths were dropped |
 | `map_tokens` | int | `rco map` only: estimated tokens of the map JSON (its `used`) |
 | `map_skipped` | bool | `rco map` only: true when the map was a nothing-to-add skip |
+| `planned` | int | `rco merge-check --planned` only: files in the planned list, once resolved |
+| `compared` | int | `--planned` only: other cards and open branches compared |
+| `flags` | int | `--planned` only: how many of those overlap the planned list |
+| `flagged` | list | `--planned` only: `card:NAME` or `branch:NAME` of the first 8 that overlap |
 
 Each line is one `O_APPEND` write of at most 4096 bytes, so concurrent runs on
 a local disk never tear or mix lines; no lock is taken. On a network
