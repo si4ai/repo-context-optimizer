@@ -156,10 +156,8 @@ class BaselineCmd(ReportCommand):
         from rco.measure import baseline, metrics
         name, count = metrics.counter()
         if args.tasks:
-            if args.grep or args.pr is not None or args.last is not None or args.since:
-                raise UsageError("--tasks takes only --max-files, not --grep, --pr, --last or --since")
             from rco.measure import tasks
-            return tasks.tasks(repo_of(args), args.max_files, count, name)
+            return tasks.from_args(repo_of(args), args, count, name)
         last = args.last
         if last is None and not args.since and args.pr is None:
             last = 10

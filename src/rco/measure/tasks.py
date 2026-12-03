@@ -459,3 +459,10 @@ def tasks(repo: Path, max_files: int, count: Callable[[str], int],
         "assumptions": assumptions(tokenizer, is_est),
         "tasks": done,
     })
+
+
+def from_args(repo: Path, args, count: Callable[[str], int], tokenizer: str) -> TasksReport:
+    """The `rco baseline --tasks` command: it takes only --max-files."""
+    if args.grep or args.pr is not None or args.last is not None or args.since:
+        raise UsageError("--tasks takes only --max-files, not --grep, --pr, --last or --since")
+    return tasks(repo, args.max_files, count, tokenizer)

@@ -73,7 +73,6 @@ pip install "repo-context-optimizer[tokens]"   # tiktoken adds real token counts
 cd your-repo
 rco baseline                    # does it help on your repo? estimates your last 10 code commits
 rco baseline --grep             # the same commits, estimated for grep plus ctags
-rco baseline --tasks            # tokens to finish five fixed tasks, rco against grep or git (modeled)
 rco map --for src/cli.py        # what an agent looks up before editing src/cli.py
 rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
