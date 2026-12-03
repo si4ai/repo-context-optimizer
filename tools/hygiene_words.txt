@@ -1146,6 +1146,10 @@ div
 drops
 whether
 bases
+bazel
+finished
+sample
+scanning
 cmd
 oops
 already
@@ -1201,3 +1205,6 @@ walk
 docker
 kubernetes
 ubuntu
+scripts
+requires
+dist

@@ -77,12 +77,28 @@ def passed_args(records: str) -> list[str]:
     return out
 
 
-def load_report(base: str, head: str, repo: Path) -> tuple[dict | None, str]:
-    """Run `rco tests` in the tree under test. On error return (None, reason)."""
+def rco_env(repo: Path) -> dict[str, str]:
+    """The environment every `rco tests` call here runs in: rco from the tree
+    under test (its src first on PYTHONPATH). PYTHONPATH is part of the
+    environment digest, so the selection (--passed) and the record (--record)
+    must see the same value, or a record never matches its own job."""
     env = os.environ.copy()
     src = str(repo / "src")
-    prev = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = src + (os.pathsep + prev if prev else "")
+    prev = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and p != src]
+    env["PYTHONPATH"] = os.pathsep.join([src, *prev])
+    return env
+
+
+def record(repo: Path) -> int:
+    """Print HEAD's pass record (`rco tests --record`), in rco_env."""
+    proc = subprocess.run([sys.executable, "-m", "rco", "tests", "--record", "--format", "markdown",
+                           "--repo", str(repo)], cwd=repo, env=rco_env(repo), check=False)
+    return proc.returncode
+
+
+def load_report(base: str, head: str, repo: Path) -> tuple[dict | None, str]:
+    """Run `rco tests` in the tree under test. On error return (None, reason)."""
+    env = rco_env(repo)
     proc = subprocess.run(
         [sys.executable, "-m", "rco", "tests", base, head, "--format", "json", "--repo", str(repo),
          *passed_args(os.environ.get("RCO_PASSED", ""))],
@@ -157,9 +173,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument("--from-env", action="store_true")
+    parser.add_argument("--record", action="store_true",
+                        help="print HEAD's pass record, with the PYTHONPATH the selection used")
     parser.add_argument("--repo", default=".")
     parser.add_argument("pytest_args", nargs="*", help="extra args passed to pytest")
     args = parser.parse_args(argv)
+    if args.record:
+        return record(Path(args.repo))
     if args.from_env:
         pair = range_from_env()
         if pair is None:

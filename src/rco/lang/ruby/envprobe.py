@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 Run = Callable[[list[str]], "bytes | None"]
 
@@ -38,7 +38,7 @@ def runtime(top: Path, run: Run) -> bytes:
     return "\n\0".join(parts).encode()
 
 
-def installed(top: Path, run: Run) -> bytes | None:
+def installed(top: Path, run: Run, paths: Sequence[str] = ()) -> bytes | None:
     """`gem list`, plus `bundle list` for a tree with a Gemfile; not detected when
     either fails (a bundle with a missing gem, or no Bundler)."""
     gems = run(["gem", "list"])

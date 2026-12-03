@@ -317,8 +317,6 @@ def test_docs_table_lists_what_each_language_feeds_the_digest():
             continue
         for c in (*te.runtime, *te.locks, *te.installed):
             shown = c.partition(":")[2] if c.startswith("cmd:") else c
-            if lang.name == "python":
-                shown = "python -c"
             assert shown in row, (lang.name, shown)
         if te.locks and not te.installed and not te.installed_probe:
             assert "not detected" in row, lang.name
@@ -354,6 +352,7 @@ def test_go_downloading_lines_do_not_change_a_probe(tmp_path):
 
 
 def test_probe_component_is_checked():
+    assert env.check_component("probe:python") == ""
     assert "probe: takes one of" in env.check_component("probe:cobol")
 
 
@@ -424,3 +423,14 @@ def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
     assert env.probe("os_version", Path("."), []) != first
     monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))
     assert "15.1" in env.os_version()
+
+
+def test_every_variable_the_guide_lists_is_in_the_defaults():
+    """The other direction of the inventory check: an `env:NAME` in a language's
+    row of the guide is in its TestEnv, so dropping one from the registry fails."""
+    rows = inventory_rows()
+    for lang in LANGUAGES:
+        if lang.test_env is None:
+            continue
+        listed = set(re.findall(r"`(env:[A-Za-z0-9_*]+)`", rows[lang.name].split("|")[2]))
+        assert listed <= set(lang.test_env.runtime), (lang.name, listed - set(lang.test_env.runtime))
