@@ -310,11 +310,13 @@ def test_generated_workflow_parses_and_records_after_the_tests(tmp_path):
 def test_run_selected_tests_passes_rco_passed_to_rco_tests(tmp_path, monkeypatch):
     root = Path(__file__).resolve().parents[2]
     monkeypatch.syspath_prepend(str(root))
-    from ci.run_selected_tests import load_report
+    from ci.run_selected_tests import load_report, rco_env
     repo, s = setup(tmp_path)
+    # the record's run and the selection see one PYTHONPATH (it is in the digest)
+    monkeypatch.setenv("PYTHONPATH", str(root / "src"))
+    monkeypatch.setenv("PYTHONPATH", rco_env(repo)["PYTHONPATH"])
     rec = pr_record(tmp_path, repo, s["b0"], s["h2"])
     queue = merge(repo, s["b0"], s["h2"])
-    monkeypatch.setenv("PYTHONPATH", str(root / "src"))
     monkeypatch.setenv("RCO_PASSED", f" {rec}  garbage ")
     data, err = load_report(s["b0"], queue, repo)
     assert err == "" and data["passed"]["mode"] == "skip" and data["select"] == "none"
@@ -322,6 +324,25 @@ def test_run_selected_tests_passes_rco_passed_to_rco_tests(tmp_path, monkeypatch
     monkeypatch.setenv("RCO_PASSED", "")
     data, _ = load_report(s["b0"], queue, repo)
     assert "passed" not in data and data["tests"] == ["tests/test_a.py"]
+
+
+def test_run_selected_tests_records_with_the_selections_pythonpath(tmp_path, monkeypatch, capfd):
+    """ci.yml records with `run_selected_tests.py --record`: the record's digest
+    is the one the next job's selection computes, so it can skip."""
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root))
+    from ci.run_selected_tests import load_report, main, rco_env
+    repo, s = setup(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", str(root / "src"))
+    git(repo, "checkout", "-q", s["h2"])
+    assert main(["--record", "--repo", str(repo)]) == 0
+    rec = capfd.readouterr().out.strip()
+    assert rec.startswith("rco-passed-") and not rec.endswith("envnone")
+    monkeypatch.setenv("PYTHONPATH", rco_env(repo)["PYTHONPATH"])  # src already first: kept once
+    assert rco_env(repo)["PYTHONPATH"] == os.environ["PYTHONPATH"]
+    monkeypatch.setenv("RCO_PASSED", rec)
+    data, err = load_report(s["h2"], s["h2"], repo)
+    assert err == "" and data["passed"]["mode"] == "skip", data.get("passed")
 
 
 def test_passed_and_record_refuse_snapshots(tmp_path, capsys):

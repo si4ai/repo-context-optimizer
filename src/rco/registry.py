@@ -43,6 +43,7 @@ from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
 from rco.lang.python.entries import PYPROJECT, entry_points as python_entry_points
+from rco.lang.python.envprobe import probe as python_env_probe
 from rco.lang.python.extract import PythonExtractor
 from rco.core.module_name import module_name
 from rco.lang.python.routes import RoutesExtractor
@@ -66,11 +67,12 @@ from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 
 ANY = "any"  # the repo type every repo has today
 
-# The interpreter on PATH, its implementation and version, and every installed
-# distribution: the resolved set whether or not a lock file is committed.
-PY_ENV = ("cmd:python -c \"import sys, importlib.metadata as m; "
-          "print(sys.implementation.name, sys.version); "
-          "print(sorted(str(d.metadata['Name']).lower() + '==' + d.version for d in m.distributions()))\"")
+# The interpreters the tests may run in (PATH, in-tree venvs), their
+# implementation, version and flags, and the installed set the project can
+# import (rco.lang.python.envprobe), plus the variables that change how
+# Python and pytest run.
+PY_ENV = TestEnv(("probe:python", "env:PYTHONHASHSEED", "env:PYTHONOPTIMIZE", "env:PYTHONPATH",
+                  "env:PYTEST_ADDOPTS"), probe=python_env_probe)
 JVM_ENV = TestEnv(("cmd:java -version",), ("gradle.lockfile",))
 
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
@@ -154,7 +156,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
-        test_env=TestEnv((PY_ENV,)),
+        test_env=PY_ENV,
         byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
         is_test=TestPatterns(("name:test_*.py", "name:*_test.py")),
         build_files=("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",

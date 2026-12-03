@@ -64,6 +64,17 @@ C, C++ and COBOL move after 0.2.0.
   record after the tests), down from four times. `probe:LANG` runs a
   language's own probe function, for an environment one command line
   cannot read.
+- Python's environment probe reads what the tests run with (card 1422):
+  `probe:python` runs in `python` on PATH (`python3` when there is none)
+  and in every in-tree venv (`.venv`, `venv`, `.tox/*`, `.nox/*`), and
+  hashes the version and flags, the closure of the dependencies the tree
+  declares (pyproject.toml, setup.cfg, requirements*.txt, Pipfile, plus
+  pytest and its plugins), every `.pth` file and `sitecustomize`, and the
+  files of editable installs and PYTHONPATH directories outside the tree.
+  An editable sibling package edited in place, a `.pth` hook, or a tox
+  venv's upgrade now runs the tests; installing a package the project
+  does not declare no longer does. `PYTHONHASHSEED`, `PYTHONOPTIMIZE`,
+  `PYTHONPATH` and `PYTEST_ADDOPTS` are in the defaults.
 
 ### added
 

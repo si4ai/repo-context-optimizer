@@ -27,12 +27,19 @@ Then, for each language with a source file or a manifest in the tree (not only t
 | `js` | `node --version` | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb` | `npm ls --all --json` |
 | `kotlin` | `java -version` | `gradle.lockfile` | not detected: runs |
 | `php` | `php -v`, `php -m` (loaded extensions) | `composer.lock` | `composer show --no-interaction` |
-| `python` | `python -c` printing the implementation (CPython, PyPy), `sys.version` and every installed distribution | none needed: the probe lists the installed set | the same probe |
+| `python` | `probe:python` (below), `env:PYTHONHASHSEED`, `env:PYTHONOPTIMIZE`, `env:PYTHONPATH`, `env:PYTEST_ADDOPTS` | none needed: the probe lists the installed set | the same probe |
 | `ruby` | `ruby -v` | `Gemfile.lock` | `gem list` |
 | `rust` | `rustc -vV` (version, host triple, LLVM), `env:RUSTFLAGS`, `env:CARGO_ENCODED_RUSTFLAGS`, `env:CARGO_BUILD_RUSTFLAGS` | `Cargo.lock` | not detected: runs |
 | `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
+
+`probe:python` runs one script in every interpreter the tests may run in: `python` on `PATH` (`python3` when there is no `python`), and each in-tree virtual environment (`.venv`, `venv`, `.tox/*`, `.nox/*`; where uv, tox and nox put them). For each it hashes:
+
+- the implementation, `sys.version` and `sys.flags`;
+- the installed distributions the project can import, as `name==version`: the closure of the requirements the tree declares (`pyproject.toml` `[project]` name, dependencies, optional dependencies, `[dependency-groups]`, Poetry dependencies and groups; `setup.cfg`; `requirements*.txt` and `requirements/*.txt` with their `-r` includes; `Pipfile`), editable installs from the tree, pytest and every pytest plugin. Installing a package outside that closure does not change the digest. A tree that declares none of these, or a `pyproject.toml` the interpreter cannot parse (no `tomllib` before 3.11), lists every installed distribution;
+- every `.pth` file and `sitecustomize` / `usercustomize` module, by content;
+- the files of each editable install and each `PYTHONPATH` directory outside the working tree (a sibling package installed with `pip install -e ../lib`, or a legacy `.pth` path entry), by path, size and modification time.
 
 The probes run the program first on `PATH`, which in the generated workflow is the matrix leg's runtime. A probe that is missing, exits nonzero or times out (120 s) makes the environment not detected: the record says `envnone`, and no record skips a run there.
 
@@ -49,7 +56,7 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 | `js` | yes | yes | n/a (Node only; Bun and Deno are not detected) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `kotlin` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `php` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `python` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `python` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `ruby` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `sh` | yes | n/a (no shell test pattern) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |

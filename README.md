@@ -8,7 +8,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 
 | Language | What rco extracts | Measured savings | Test environment digest (0.2.0) |
 |---|---|---|---|
-| Python | Trees, Forest edges, diff, test selection | django 57.3%, transformers 86.3% at `8730f35` | `python` probe: implementation, version, installed distributions |
+| Python | Trees, Forest edges, diff, test selection | django 57.3%, transformers 86.3% at `8730f35` | `python` (or `python3`) and in-tree venvs (`.venv`, `.tox`, `.nox`): version, flags, the declared dependency closure, `.pth` and editable sources; `PYTHONHASHSEED`, `PYTHONOPTIMIZE`, `PYTHONPATH`, `PYTEST_ADDOPTS` |
 | JavaScript and TypeScript | Trees, Forest edges, diff, test selection | vite 77.4% at `8730f35` | `node --version`; lock: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, else `npm ls --all --json` |
 | Go | Trees, Forest edges, diff, test selection | cli/cli 83.4% at `8730f35` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC`; lock: `go.sum`, else `go list -m all` |
 | Java | Trees, Forest edges, diff, test selection | guava 82.6% at `7cbc034` | `java -version`; lock: `gradle.lockfile`, else not detected (runs) |
