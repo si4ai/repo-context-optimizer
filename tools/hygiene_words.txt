@@ -996,7 +996,6 @@ weekly
 writing
 # card 1372 step 4
 leaner
-spec
 copyright
 custom
 define
@@ -1063,7 +1062,6 @@ replay
 minor
 # restack merge commits
 restack
-swift
 # card 1386 (readme product page)
 acceptance
 adopters
@@ -1125,10 +1123,7 @@ terms
 caveats
 comparison
 # ordinary words in the product README and support matrix
-nov
-jun
 isolated
-alamofire
 beside
 head
 total
@@ -1198,6 +1193,7 @@ topic
 development
 intended
 audience
+developer
 developers
 upcoming
 union
@@ -1224,6 +1220,19 @@ dist
 treehash
 keyed
 remote
+vue
+svelte
+astro
+props
+badge
+button
+child
+comp
+components
+hello
+lonely
+never
+number
 # code names in the selection fixtures, tests/fixtures/select (card 1425)
 assembly
 cents
@@ -1264,6 +1273,11 @@ terraform
 terratest
 jan
 variables
+always
+compact
+distinct
+paste
+stacked
 five
 inputs
 modeled
@@ -1287,3 +1301,14 @@ pre
 programming
 provides
 setting
+mask
+sections
+level
+bills
+cbl
+communication
+nested
+password
+program
+signon
+wrong

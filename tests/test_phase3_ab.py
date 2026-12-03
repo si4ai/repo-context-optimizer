@@ -84,7 +84,7 @@ def test_prepare_writes_control_and_treatment_briefs(tmp_path):
     assert "Add a --quiet flag to the CLI." in treatment
     assert "# rco map" in map_md and map_md in treatment
     assert "# rco map" not in control
-    assert map_doc["schema"] == "rco.agentmap/1" and map_doc["sha"] == sha
+    assert map_doc["schema"] == "rco.agentmap/2" and map_doc["sha"] == sha
     assert not (repo / ".rco").exists()
 
 

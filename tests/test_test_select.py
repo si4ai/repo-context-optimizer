@@ -83,6 +83,7 @@ def test_real_map_src_change_selects_code_jobs():
     chosen = select_jobs(["src/rco/cli.py"], rules)
     assert chosen == {
         "pytest",
+        "pytest_windows",
         "package",
         "hidden_code_report",
         "notice_report",
@@ -95,6 +96,7 @@ def test_real_map_watched_config_selects_config_tamper():
     chosen = select_jobs(["ci/test-select.toml"], rules)
     assert "config_tamper" in chosen
     assert "pytest" in chosen
+    assert "pytest_windows" in chosen
     assert "hidden_code_report" in chosen
 
 

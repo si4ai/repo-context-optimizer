@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -99,6 +100,8 @@ def _harness(tmp_path: Path, *, spin_rc: int = 0, gcc_rc: int = 0,
 
 
 def _run(dest: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+    if shutil.which("bash") is None:
+        pytest.skip("bash is not on PATH")
     return subprocess.run(
         ["bash", str(dest / "run.sh"), *args],
         cwd=dest,
@@ -166,4 +169,4 @@ def test_run_sh_change_selects_pytest_not_spin():
     rules, jobs = load_map(ROOT / "ci" / "test-select.toml")
     assert "pytest" in jobs
     assert "spin" not in jobs
-    assert select_jobs(["verify/spin/run.sh"], rules) == {"pytest"}
+    assert select_jobs(["verify/spin/run.sh"], rules) == {"pytest", "pytest_windows"}

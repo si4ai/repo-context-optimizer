@@ -7,9 +7,9 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 CONCEPTS = DOCS / "design" / "concepts.md"
 MATRIX = DOCS / "support-matrix.md"
 LANG_IDS = {lang.name for lang in LANGUAGES}  # Docker is picked by file name, not a suffix
-NAME = {"c": "C and C++", "docker": "Docker", "js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
+NAME = {"c": "C and C++", "cobol": "COBOL", "docker": "Docker", "js": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "kotlin": "Kotlin",
         "csharp": "C#", "css": "CSS", "php": "PHP", "python": "Python", "ruby": "Ruby", "sh": "shell",
-        "sql": "SQL", "swift": "Swift", "terraform": "Terraform"}
+        "sfc": "Vue, Svelte and Astro", "sql": "SQL", "swift": "Swift", "terraform": "Terraform"}
 
 
 def _code_contracts() -> str:
