@@ -19,6 +19,10 @@ C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
+- `rco tests` reads, parses and scans each file once per run when base and
+  head share it, instead of once per side (card 1431). Output is unchanged;
+  warm runs on the-mill went from 9.7 s to 7.0 s, and cold runs on ripgrep
+  from 3.5 s to 1.8 s.
 - A pass record is keyed on the git tree and the test environment (card
   1422): `rco tests --record` prints
   `rco-passed-<tree>[-<parent>[-<parent>]]-env<digest>`, and
