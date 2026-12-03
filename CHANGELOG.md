@@ -121,6 +121,17 @@
   not seen, with the workarounds the guide now names: `GOFLAGS`, a matrix
   key, or the test command kept in a workflow or Makefile (card 1439).
 
+### added
+
+- `rco baseline --tasks` prints `rco.baseline.tasks/1`: tokens, steps,
+  re-scans, density and correctness for five fixed tasks (find a definition,
+  which tests to run, can a branch merge, contract changes, merge order),
+  rco against grep or git, each checked against a truth answer from git or
+  ctags (card 1418). It is a modeled agent, not a live agent run: rco is
+  charged only for the JSON fields a task reads. `rco baseline` and
+  `--grep` are unchanged. The README proof section now cites its output
+  (`docs/baseline/rel021-tasks-c082ebd.md`).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
