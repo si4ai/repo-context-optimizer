@@ -6,6 +6,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import http.client
+import urllib.error
+
+import pytest
+
+import ci.ci_gate as gate
 from ci.ci_gate import EXPECTED, SELF_WORKFLOW, evaluate, latest_runs, pending, wait_and_evaluate
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
@@ -124,3 +130,122 @@ def test_a_run_superseded_by_a_newer_run_of_the_same_workflow_is_ignored():
     ci = {"id": 8, "name": "CI", "event": "pull_request", "created_at": "2026-11-30T16:20:00Z"}
     push = {"id": 5, "name": "CI", "event": "push", "created_at": "2026-11-30T16:19:00Z"}
     assert latest_runs([old, ci, new, push]) == [ci, new, push]
+
+
+def _flaky_get(failures):
+    """A stand-in for ci_gate._get: raise each of failures, then answer."""
+    calls = []
+
+    def fake(url, token):
+        calls.append(url)
+        if len(calls) <= len(failures):
+            raise failures[len(calls) - 1]
+        return {"ok": True}
+
+    return fake, calls
+
+
+def test_api_retries_a_dropped_connection_with_backoff(monkeypatch):
+    # the failure that failed ci_gate twice on #202: GitHub closed the connection
+    fake, calls = _flaky_get([http.client.RemoteDisconnected("Remote end closed connection without response"),
+                              urllib.error.URLError(ConnectionResetError(104, "reset")),
+                              TimeoutError("timed out")])
+    monkeypatch.setattr(gate, "_get", fake)
+    naps = []
+    assert gate._api("https://api.github.com/x", "t", sleep=naps.append) == {"ok": True}
+    assert len(calls) == 4
+    assert naps == [2.0, 4.0, 8.0]
+
+
+def test_api_retries_github_5xx_and_rate_limit_but_not_a_real_4xx(monkeypatch):
+    err = lambda code: urllib.error.HTTPError("u", code, "m", {}, None)  # noqa: E731
+    fake, calls = _flaky_get([err(502), err(429)])
+    monkeypatch.setattr(gate, "_get", fake)
+    assert gate._api("u", "t", sleep=lambda _n: None) == {"ok": True}
+    for code in (401, 403, 404):
+        fake, calls = _flaky_get([err(code)])
+        monkeypatch.setattr(gate, "_get", fake)
+        with pytest.raises(urllib.error.HTTPError):
+            gate._api("u", "t", sleep=lambda _n: None)
+        assert len(calls) == 1
+
+
+def test_api_gives_up_after_its_attempts_and_caps_the_backoff(monkeypatch):
+    fake, calls = _flaky_get([http.client.RemoteDisconnected("x")] * 99)
+    monkeypatch.setattr(gate, "_get", fake)
+    naps = []
+    with pytest.raises(http.client.RemoteDisconnected):
+        gate._api("u", "t", sleep=naps.append, attempts=8)
+    assert len(calls) == 8
+    assert naps == [2.0, 4.0, 8.0, 16.0, 30.0, 30.0, 30.0]
+
+
+def _wait(collector, **kw):
+    return wait_and_evaluate("si4ai/repo-context-optimizer", "abc", "token", "pull_request",
+                             timeout=kw.pop("timeout", 3300), interval=0, sleep=lambda _n: None,
+                             now=kw.pop("now", lambda: 0), collector=collector)
+
+
+def test_wait_survives_a_failed_poll_and_still_reports_the_jobs():
+    expected_runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    jobs = [{"name": "pytest", "conclusion": "success", "status": "completed"}]
+    seen = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        if len(seen) <= 2:
+            raise http.client.RemoteDisconnected("Remote end closed connection without response")
+        return expected_runs, jobs
+
+    assert _wait(collector) == 0
+    assert len(seen) == 3
+
+
+def test_wait_still_fails_on_a_red_job_after_a_failed_poll():
+    expected_runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    jobs = [{"name": "pytest", "conclusion": "failure", "status": "completed"}]
+    seen = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        if len(seen) == 1:
+            raise http.client.RemoteDisconnected("x")
+        return expected_runs, jobs
+
+    assert _wait(collector) == 1
+
+
+def test_wait_fails_when_github_keeps_failing():
+    seen = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        raise http.client.RemoteDisconnected("x")
+
+    assert _wait(collector) == 1
+    assert len(seen) == gate.MAX_POLL_ERRORS
+
+
+def test_wait_a_good_poll_resets_the_error_count():
+    expected_runs = [{"name": n, "status": "in_progress", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    done_runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    seq = ([None] * (gate.MAX_POLL_ERRORS - 1) + ["run"] + [None] * (gate.MAX_POLL_ERRORS - 1) + ["done"])
+
+    def collector(repo, sha, token):
+        step = seq.pop(0)
+        if step is None:
+            raise http.client.RemoteDisconnected("x")
+        return (expected_runs if step == "run" else done_runs), []
+
+    assert _wait(collector) == 0
+
+
+def test_wait_does_not_retry_a_real_api_error():
+    seen = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        raise urllib.error.HTTPError("u", 401, "bad credentials", {}, None)
+
+    assert _wait(collector) == 1
+    assert len(seen) == 1
