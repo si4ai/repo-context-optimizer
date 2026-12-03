@@ -1,6 +1,7 @@
 """Import edges of one Go file, and the repo facts they need (rules in rco.lang.go)."""
 from __future__ import annotations
 
+import functools
 import re
 from pathlib import PurePosixPath
 from typing import Mapping
@@ -28,12 +29,22 @@ def _go(path: str, text: str, f: RepoFacts) -> set[str]:
                 rest = spec[len(mod):].lstrip("/")
                 target = rest if d == "." else (f"{d}/{rest}" if rest else d)
                 target = target or "."
-                go_files = sorted(p for p in f.paths if dir_of(p) == target and p.endswith(".go")
-                                  and not p.endswith("_test.go"))
-                if go_files:
-                    hits.add(go_files[0])
+                first = _first_go_file(f.paths).get(target)
+                if first is not None:
+                    hits.add(first)
                 break
     return hits
+
+
+@functools.lru_cache(maxsize=4)
+def _first_go_file(paths: frozenset[str]) -> dict[str, str]:
+    """Directory -> its first non-test .go file in path order, built once per repo
+    path set instead of walking every path for every import spec."""
+    first: dict[str, str] = {}
+    for p in sorted(paths):
+        if p.endswith(".go") and not p.endswith("_test.go"):
+            first.setdefault(dir_of(p), p)
+    return first
 
 
 def _go_dir_depth(d: str) -> int:
