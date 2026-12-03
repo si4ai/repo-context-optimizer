@@ -24,11 +24,39 @@ Then, for each language with a test file in the tree, its runtime probes and its
 | `python` | `python -c` printing the implementation (CPython, PyPy), `sys.version` and every installed distribution | none needed: the probe lists the installed set | the same probe |
 | `ruby` | `ruby -v` | `Gemfile.lock` | `gem list` |
 | `rust` | `rustc -vV` (version, host triple, LLVM) | `Cargo.lock` | not detected: runs |
-| `sh` | `bash --version` | - | - |
+| `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
 
 The probes run the program first on `PATH`, which in the generated workflow is the matrix leg's runtime. A probe that is missing, exits nonzero or times out (120 s) makes the environment not detected: the record says `envnone`, and no record skips a run there.
+
+## Language matrix
+
+`tests/ci/test_env_matrix.py` checks the inventory above for every shipped language (a registry spec or a `src/rco/lang` package), one case per language and component. Each change case records a green tree, changes one component, and asserts that the record key changes (the digest, or the tree for a lock file kept in git) and that `rco tests --passed` does not skip. `same_env_skips` asserts that an unchanged environment does skip. The probes, the platform and the environment variables are faked, so each case moves exactly one thing. `test_x_reply_python_311_pass_does_not_skip_on_313` is the named regression for the question on the RCO post.
+
+| Language | `same_env_skips` | `runtime` | `implementation` | `os` | `arch` | `libc` | `lock_in_tree` | `installed_set` | `matrix_leg` | `env_var` | `undetectable` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `csharp` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `css` | yes | n/a (no runtime of its own) | n/a | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `go` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `java` | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `js` | yes | yes | n/a (Node only; Bun and Deno are not detected) | yes | yes | yes | yes | yes | yes | yes | yes |
+| `kotlin` | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `php` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes |
+| `python` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `ruby` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `sh` | yes | n/a (no shell test pattern) | n/a | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `sql` | yes | n/a (no runtime of its own) | n/a | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
+| `swift` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+
+`n/a` means the component does not exist for that language with the defaults; `test_docs_matrix_matches` fails when this table and the test disagree. `installed_set` for a language with no installed-set probe asserts that the environment is not detected (`envnone`) and the tests run.
+
+How Validator reruns it:
+
+    python -m pytest tests/ci/test_env_matrix.py -q
+
+Mutation check: drop one component from one language's `TestEnv` in `src/rco/registry.py` (a runtime probe, its lock files, its installed probe), or one entry of `COMMON` in `src/rco/ci/env.py`. At least one matrix case must fail for each such mutant.
 
 ## What is not detected
 

@@ -186,7 +186,6 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="sh", exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
-        test_env=TestEnv(("cmd:bash --version",)),
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
         nocase_exts=(".ps1", ".psm1"),

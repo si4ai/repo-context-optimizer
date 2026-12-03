@@ -17,6 +17,10 @@
   skipped. Records from 0.1.x carry no digest and are not used: the first
   run after the upgrade runs the usual selection. `rco init --ci-tests`
   writes a matrix workflow (os, Python version) with one record per leg.
+  `tests/ci/test_env_matrix.py` checks every shipped language against
+  each component (runtime, implementation, os, arch, libc, lock, installed
+  set, matrix leg, opted-in env var, undetectable): a change never skips,
+  the same environment does.
 
 ## 0.1.9 - 2026-11-30
 

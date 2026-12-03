@@ -199,6 +199,7 @@ def test_the_generated_workflow_runs_a_matrix_with_one_record_per_leg():
 
 def inventory_rows() -> dict[str, str]:
     text = (ROOT / "docs/guide/test-environments.md").read_text(encoding="utf-8")
+    text = text.split("## Language matrix", 1)[0]  # the inventory, not the matrix table
     return {m.group(1): m.group(0) for m in re.finditer(r"^\| `(\w+)` \|.*$", text, re.M)}
 
 

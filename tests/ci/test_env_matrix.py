@@ -1,0 +1,205 @@
+"""The language matrix for the environment-keyed pass record (card 1422).
+
+One case per shipped language and environment component. Each change case
+records a green tree in a base environment, changes one component, and
+asserts that the record key changes (the digest, or the tree for a lock
+file kept in git) and that `rco tests --passed` does not skip. The
+same-environment case asserts that it does skip. A case that does not
+apply to a language is listed as not applicable in the matrix table in
+docs/guide/test-environments.md, and test_docs_matrix_matches checks that
+table against CASES and APPLIES here.
+
+Validator reruns it with:
+
+    python -m pytest tests/ci/test_env_matrix.py -q
+
+Mutation check: drop one component from a language's TestEnv in
+rco/registry.py (or from env.COMMON); at least one case here must fail.
+"""
+from __future__ import annotations
+
+import re
+import shlex
+from pathlib import Path
+
+import pytest
+
+from rco.ci import env, passed
+from rco.ci.affected import affected
+from rco.registry import LANGUAGES, pick
+from tests.ci.test_passed import git, write
+
+ROOT = Path(__file__).resolve().parents[2]
+
+CASES = ("same_env_skips", "runtime", "implementation", "os", "arch", "libc", "lock_in_tree",
+         "installed_set", "matrix_leg", "env_var", "undetectable")
+
+# a test file rco recognizes for each language; css, sh and sql have none
+TEST_FILE = {
+    "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
+    "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
+    "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
+    "swift": "Tests/FooTests.swift",
+}
+SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+# the implementation shows in the runtime probe's output for these
+IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
+                  "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
+                  "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
+SHIPPED = sorted({lang.name for lang in LANGUAGES}
+                 | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+COMMON_CASES = {"same_env_skips", "os", "arch", "libc", "matrix_leg", "env_var", "undetectable"}
+
+
+def _applies(lang: str) -> set[str]:
+    te = pick(lang).test_env if lang in {x.name for x in LANGUAGES} else None
+    if te is None:
+        return set(COMMON_CASES)
+    out = COMMON_CASES | {"runtime", "lock_in_tree", "installed_set"}
+    return out | ({"implementation"} if lang in IMPLEMENTATION else set())
+
+
+APPLIES = {lang: _applies(lang) for lang in SHIPPED}
+MATRIX = [(lang, case) for lang in SHIPPED for case in CASES if case in APPLIES[lang]]
+
+
+def _argv(component: str) -> str:
+    return " ".join(shlex.split(component.partition(":")[2]))
+
+
+class World:
+    """The faked runner: probe outputs by command line, platform values, env vars."""
+
+    def __init__(self, monkeypatch, lang: str):
+        self.mp, self.lang = monkeypatch, lang
+        te = pick(lang).test_env if lang in TEST_FILE else None
+        self.runtime = [_argv(c) for c in te.runtime] if te else []
+        self.installed = [_argv(c) for c in te.installed] if te else []
+        self.out = {a: b"v1 " + a.encode() for a in (*self.runtime, *self.installed)}
+        self.mp.setattr(env, "_run", lambda argv, cwd: self.out.get(" ".join(argv)))
+        self.plat = {"system": "Linux", "machine": "x86_64", "libc_ver": ("glibc", "2.39")}
+        for k in self.plat:
+            self.mp.setattr(env.platform, k, lambda k=k: self.plat[k])
+        self.mp.delenv("RCO_TESTS_LEG", raising=False)
+        self.mp.delenv("RCO_MATRIX_FLAG", raising=False)
+
+
+def lock_name(lang: str) -> str:
+    """The lock file the lock case commits (Python keys no lock: its probe lists the set)."""
+    te = pick(lang).test_env
+    return te.locks[0] if te.locks else "uv.lock"
+
+
+def fixture(tmp_path: Path, lang: str, lock: bool) -> tuple[Path, str, str]:
+    repo = tmp_path / lang
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    c0 = write(repo, {"README.md": "x\n"}, "base")
+    files = {TEST_FILE.get(lang) or SOURCE_FILE[lang]: "x\n"}
+    if lock:
+        files[lock_name(lang)] = "v1\n"
+    (repo / "rco.toml").write_text('[tests.env]\nadd = ["env:RCO_MATRIX_FLAG"]\n')
+    c1 = write(repo, files, "add the test")
+    return repo, c0, c1
+
+
+def check(repo: Path, base: str, head: str, rec: str, *, skips: bool) -> passed.Passed:
+    r = affected(repo, base, head, passed=[rec])
+    if skips:
+        assert r.passed.mode == "skip" and r.select == "none", r.passed
+    else:
+        assert r.passed.mode != "skip", r.passed
+        if head in TESTED:
+            assert r.select != "none", r.passed
+    return r.passed
+
+
+TESTED: set[str] = set()
+
+
+@pytest.mark.parametrize(("lang", "case"), MATRIX, ids=[f"{lg}-{c}" for lg, c in MATRIX])
+def test_matrix(tmp_path, monkeypatch, lang, case):
+    w = World(monkeypatch, lang)
+    te = pick(lang).test_env if lang in TEST_FILE else None
+    locked = case == "lock_in_tree" or (case != "installed_set" and bool(te and te.locks))
+    repo, c0, c1 = fixture(tmp_path, lang, locked)
+    if lang in TEST_FILE:
+        TESTED.add(c1)
+    if case == "undetectable" and not w.runtime:
+        (repo / "rco.toml").write_text('[tests.env]\nadd = ["cmd:rco-matrix-missing-probe"]\n')
+    before = env.detect(repo, c1)
+    rec = passed.record(repo, c1, before)
+    if case == "same_env_skips":
+        assert before.digest is not None
+        check(repo, c0, c1, rec.name(), skips=True)
+        return
+    if case == "lock_in_tree":
+        c2 = write(repo, {lock_name(lang): "v2\n"}, "lock bump")
+        after = passed.record(repo, c2, env.detect(repo, c2))
+        assert after.tree != rec.tree  # the tree keys a committed lock
+        r = affected(repo, c1, c2, passed=[rec.name()])
+        assert r.passed.mode != "skip" and r.select == "all", r.passed
+        return
+    if case == "undetectable":
+        if w.runtime:
+            del w.out[w.runtime[0]]
+        else:
+            before = None  # the missing probe was there from the start
+        now = env.detect(repo, c1)
+        assert now.digest is None and passed.record(repo, c1, now).env == env.NONE
+        p = check(repo, c0, c1, rec.name(), skips=False)
+        assert p.mode == "full" and p.env is None
+        return
+    if case == "runtime":
+        w.out[w.runtime[0]] = b"v2 " + w.runtime[0].encode()
+    elif case == "implementation":
+        w.out[w.runtime[0]] = IMPLEMENTATION[lang]
+    elif case in ("os", "arch", "libc"):
+        key = {"os": "system", "arch": "machine", "libc": "libc_ver"}[case]
+        w.plat[key] = {"system": "Darwin", "machine": "arm64", "libc_ver": ("", "")}[key]
+    elif case == "installed_set":
+        if not w.installed and lang != "python":
+            # no lock in the tree and no probe for the resolved set: not detected, runs
+            assert before.digest is None
+            check(repo, c0, c1, rec.name(), skips=False)
+            return
+        target = w.installed[0] if w.installed else w.runtime[0]
+        w.out[target] += b" x==2"
+    elif case == "matrix_leg":
+        monkeypatch.setenv("RCO_TESTS_LEG", '{"python-version": "3.13"}')
+    elif case == "env_var":
+        monkeypatch.setenv("RCO_MATRIX_FLAG", "on")
+    after = env.detect(repo, c1)
+    assert before.digest is not None and after.digest is not None
+    assert after.digest != before.digest, case
+    p = check(repo, c0, c1, rec.name(), skips=False)
+    assert p.mode == "full", p
+
+
+def test_x_reply_python_311_pass_does_not_skip_on_313(tmp_path, monkeypatch):
+    """The named regression from the X reply: a matrix runs 3.11 and 3.13 on one tree."""
+    w = World(monkeypatch, "python")
+    repo, c0, c1 = fixture(tmp_path, "python", False)
+    TESTED.add(c1)
+    w.out[w.runtime[0]] = b"cpython 3.11.9\n['pytest==9.2.0']"
+    rec311 = passed.record(repo, c1)
+    check(repo, c0, c1, rec311.name(), skips=True)
+    w.out[w.runtime[0]] = b"cpython 3.13.5\n['pytest==9.2.0']"
+    check(repo, c0, c1, rec311.name(), skips=False)
+
+
+def test_docs_matrix_matches():
+    """The matrix table in docs/guide/test-environments.md: one row per shipped
+    language, one column per case, `yes` where APPLIES says so, `n/a` elsewhere."""
+    text = (ROOT / "docs/guide/test-environments.md").read_text(encoding="utf-8")
+    section = text.split("## Language matrix", 1)[1]
+    header = re.search(r"^\| Language \|(.*)\|$", section, re.M)
+    cols = [c.strip().strip("`") for c in header.group(1).split("|")]
+    assert cols == list(CASES)
+    rows = {m.group(1): [c.strip() for c in m.group(2).split("|")]
+            for m in re.finditer(r"^\| `(\w+)` \|(.*)\|$", section, re.M)}
+    assert sorted(rows) == SHIPPED
+    for lang, cells in rows.items():
+        for case, cell in zip(CASES, cells):
+            want = "yes" if case in APPLIES[lang] else "n/a"
+            assert cell.split(" ")[0] == want, (lang, case, cell)
