@@ -4,7 +4,7 @@
 
 ## Languages
 
-Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), and Rust (partial). You install it with pip, but it reads any repo.
+Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), Protocol Buffers, GraphQL, Python stub files, and Rust (partial). You install it with pip, but it reads any repo.
 
 | Language | What rco extracts | Measured savings | Test environment digest (0.2.0) |
 |---|---|---|---|
@@ -19,6 +19,9 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 | Swift | Trees, Forest edges, diff, test selection | Alamofire 56.6% at `14467c9` | `swift --version`; lock: `Package.resolved`, else the pins `swift package resolve` writes |
 | CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% | nothing: its tests run under another language |
 | Docker (Dockerfiles, Compose files) | Trees (stages, base images, COPY/ADD, RUN, ARG/ENV, ENTRYPOINT/CMD; Compose services, build, image, depends_on, with `x-` anchors and merge keys); Forest edges (COPY/ADD sources, Compose build to its Dockerfile, `env_file`, `include`); diff; test selection: every test when CI, the top-level Makefile or a test file uses containers, else the tests that read the file | awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%, 65 of 121 ties) at `8730f35` plus `0b2fd01` | `probe:docker`: in a container, each `FROM` and Compose image by digest (`@sha256:` pinned, else `crane`, `skopeo` or `docker buildx imagetools`); none resolves: not detected (runs). Outside a container: a fixed value |
+| Protocol Buffers (`.proto`) | Trees (package, import, options, message fields, enums, services and rpcs); Forest edges (`import` paths); diff; test selection: tests that reach the file through generated stubs, or every test when no other language reaches it | feast-dev/feast 66.0% total, 87.7% median at `1c6641b36` (30 commits that touch a `.proto` or `.pyi`; 3.8% / 0.0% before) | `probe:proto`: `protoc --version` and `buf --version` (`absent` when missing), plus the well-known types beside `protoc`; `PROTOC`, `PROTOC_INCLUDE` |
+| GraphQL (`.graphql`, `.gql`) | Trees (top-level type, input, query, mutation, fragment by name); Forest edges (`#import`); graphql-codegen outputs link their schema and documents; test selection as for Protocol Buffers | not measured on a public repo; zero misses on the selection fixture | nothing: graphql-codegen is a JavaScript package the JS lock already keys |
+| Stub files (`.pyi`) | Trees (Python members in a SRCMODULE); Forest edges (beside the `.py`, or alone for a compiled module); a type-checker test links every `.pyi`; test selection | numpy/numpy 4.2% total, 1.1% median at `660310cc4d` (30 commits that touch a `.pyi`; 0.0% / 0.0% before). Low because a mypy test links every stub file | nothing: mypy is a Python package the Python probe already keys |
 | SQL | Trees (schema tables and columns); no Forest edges; diff | not measured | nothing: its tests run under another language |
 | shell | Trees, Forest edges, diff | nvm 0% at `8730f35` | nothing: no shell test file pattern |
 | PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
@@ -140,6 +143,7 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 | ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
 | ✅ shipped in 0.2.0 | Docker: Dockerfiles and Compose files, with their base images in the environment digest. Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | Docker: awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%); the pass record is not measured |
+| ✅ shipped in 0.2.1 | Protocol Buffers, GraphQL contracts, and Python stub files, with generated-stub edges so a contract change selects the tests that import the stubs | Protocol Buffers: feast 66.0% total, 87.7% median at `1c6641b36`; stub files: numpy 4.2% total, 1.1% median at `660310cc4d`; GraphQL not measured on a public repo |
 | 🗓️ upcoming, after 0.2.0 | Languages: C and C++; COBOL is pending a measurement or a user request | not measured |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |

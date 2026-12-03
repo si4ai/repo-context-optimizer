@@ -6,7 +6,7 @@ from rco.registry import LANGUAGES
 
 def test_every_language_extractor_and_sql_once_sorted_by_name():
     names = [e.name for e in EXTRACTORS]
-    assert names == sorted(names) == ["cli", "csharp", "css", "docker", "go", "java", "js", "kotlin", "php", "python",
+    assert names == sorted(names) == ["cli", "csharp", "css", "docker", "go", "graphql", "java", "js", "kotlin", "php", "proto", "pyi", "python",
                                       "routes", "ruby", "rust", "shell", "sql", "swift"]
     for lang in LANGUAGES:
         for e in (lang.extractor, *lang.extractors):

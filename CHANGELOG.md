@@ -2,6 +2,21 @@
 
 ## 0.2.1
 
+### added
+
+- Protocol Buffers: `.proto` Trees (package, import, options, message
+  fields, enums, services and rpcs) and import edges; `probe:proto` keys
+  the `protoc` and `buf` versions and the well-known types (card 1427).
+  On feast-dev/feast at `1c6641b36`, 30 commits that touch a `.proto` or
+  `.pyi`: 66.0% total and 87.7% median saving (3.8% and 0.0% before).
+- Generated stubs and Python stub files: a `.proto` change selects the
+  tests that import the generated code or name a stub the tree does not
+  hold; a `.pyi` change selects importers and type-checker tests;
+  graphql-codegen outputs link their schema and documents (card 1428).
+  On numpy/numpy at `660310cc4d`, 30 commits that touch a `.pyi`: 4.2%
+  total and 1.1% median saving (0.0% before). A test that runs mypy
+  links every `.pyi`, which keeps the numpy figure low.
+
 ### fixed
 
 - `rco tests` on Go: a change selects the tests of its own package, which

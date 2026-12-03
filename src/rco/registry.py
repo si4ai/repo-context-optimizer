@@ -83,13 +83,17 @@ from rco.lang.sh.edges import index as sh_index
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
 from rco.lang.spec import Language, TestEnv, TestPatterns
 from rco.lang.stubs.edges import index as stubs_index
-from rco.lang.stubs.pyi import PYI_EXT, PyiExtractor
+from rco.lang.pyi.extract import PYI_EXT, PyiExtractor
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 from rco.lang.swift import testenv as swift_testenv
 
 ANY = "any"  # the repo type every repo has today
+
+def _no_calls(text: str) -> set[str]:
+    return set()
+
 
 # The interpreters the tests may run in (PATH, in-tree venvs), their
 # implementation, version and flags, and the installed set the project can
@@ -167,7 +171,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         # a contract: graphql-codegen clients and their callers link it (rco.lang.stubs)
         name="graphql", exts=GRAPHQL_EXT, extractor=GraphqlExtractor(), index=graphql_index, edges=graphql_edges,
-        manifests=CODEGEN_NAMES, contract=True,
+        manifests=CODEGEN_NAMES, calls=_no_calls, contract=True,
     ),
     Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
@@ -226,11 +230,13 @@ _SPECS: tuple[Language, ...] = (
         # a contract: protoc stubs and the code that imports them link it (rco.lang.stubs)
         name="proto", exts=PROTO_EXT, extractor=ProtoExtractor(), index=proto_index, edges=proto_edges,
         test_env=TestEnv(("probe:proto", "env:PROTOC", "env:PROTOC_INCLUDE"), probe=proto_probe),
-        build_files=("buf.yaml", "buf.gen.yaml", "buf.work.yaml", "buf.lock"), contract=True,
+        build_files=("buf.yaml", "buf.gen.yaml", "buf.work.yaml", "buf.lock"),
+        calls=_no_calls, contract=True,
     ),
     Language(
         # Python stub files: read by type checkers in place of x.py (rco.lang.stubs)
         name="pyi", exts=PYI_EXT, extractor=PyiExtractor(), index=stubs_index, byte_edges=python_byte_edges,
+        calls=_no_calls,
     ),
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,

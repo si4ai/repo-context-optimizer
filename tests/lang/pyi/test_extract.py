@@ -1,6 +1,6 @@
 """Python stub file Trees (rco.lang.stubs.pyi): a SRCMODULE with the Python members."""
 from rco.core.model import Kind, SourceFile
-from rco.lang.stubs.pyi import PyiExtractor
+from rco.lang.pyi.extract import PyiExtractor
 
 
 def test_a_stub_is_a_srcmodule_with_its_members():

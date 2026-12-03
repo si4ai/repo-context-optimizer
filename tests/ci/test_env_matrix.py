@@ -46,13 +46,15 @@ TEST_FILE = {
 PROBE_RUNS = {"ruby": ["gem list"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
-SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "graphql": "api/schema.graphql", "proto": "api/shop.proto",
+              "pyi": "pkg/foo.pyi", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
                   "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
-SHIPPED = sorted({lang.name for lang in LANGUAGES}
-                 | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+SHIPPED = sorted(({lang.name for lang in LANGUAGES}
+                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+                 - {"stubs"})  # rco.lang.stubs is the stub-edge helper, not a language
 # a manifest whose resolved set a `resolved` function reads with no lock in the
 # tree, and the faked output of the commands it runs (rco.lang.jvm_testenv,
 # rco.lang.csharp.testenv, rco.lang.swift.testenv)
