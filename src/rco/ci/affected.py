@@ -32,7 +32,16 @@ each reason listed:
   `is_infra`), even when a code file names one (an infra file under
   `fixtures/`, `testdata/`, `test_data/`, `golden/` or `__tests__/` is test
   data; one under `test/` or `tests/` is not);
-- a changed file that is not code, not docs, and named by no code file.
+- a changed file that is not code, not docs, and named by no code file;
+- a changed file of a language with a `ci_infra` rule (rco.registry:
+  Dockerfiles and Compose files) when the repo's CI config
+  (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `.buildkite/`,
+  `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`,
+  `Jenkinsfile`), its top-level `Makefile` or `justfile`, or a test file
+  matches it (`docker`, `podman`, `buildah`, `kaniko`, `testcontainers`):
+  the tests may run in the image it builds. With no match, such a file
+  selects the tests that reach it by import or name it by path, and none
+  when nothing does (a deploy-only Dockerfile).
 
 Docs (`*.md`, `*.rst`, `*.adoc`, `LICENSE` and the like, anything under a
 `docs/` or `doc/` directory) that no code file names select nothing; a PR
@@ -61,6 +70,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 
@@ -98,6 +108,10 @@ _INFRA_GLOBS = tuple(n.split("*") for names in BUILD_FILES.values() for n in nam
                      if "*" in n[1:])
 _INFRA_PREFIX = ("jest.config.", "vitest.config.", "babel.config.")
 _INFRA_DIRS = (".github/workflows/",)
+# where a repo says how its tests run: read for each language's ci_infra rule
+_CI_DIRS = (".github/workflows/", ".circleci/", ".buildkite/", ".gitlab-ci/")
+_CI_NAMES = {".gitlab-ci.yml", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
+             "Jenkinsfile", "Makefile", "justfile"}
 
 
 def is_code(path: str) -> bool:
@@ -122,6 +136,32 @@ def is_infra(path: str) -> bool:
     if any(name.startswith(a) and name.endswith(b) for a, b in _INFRA_GLOBS):
         return True
     return name.startswith(_INFRA_PREFIX)
+
+
+def is_ci(path: str) -> bool:
+    """A CI config or top-level task file that says how the tests run."""
+    return path.startswith(_CI_DIRS) or path in _CI_NAMES
+
+
+@lru_cache(maxsize=None)
+def _ci_rx(lang: str) -> "re.Pattern[bytes] | None":
+    rx = pick(lang).ci_infra
+    return re.compile(rx.encode()) if rx else None
+
+
+def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
+    """Why a change to path selects every test under its language's ci_infra rule, or ""."""
+    lang = lang_of(path)
+    rx = _ci_rx(lang) if lang else None
+    if rx is None or _FIXTURE_DIRS & set(path.split("/")[:-1]):
+        return ""
+    m = rx.search(ci)
+    if m:
+        return f"the CI config or Makefile uses {m.group(0).decode()}"
+    for t in sorted(head):
+        if is_test(t) and (m := rx.search(head[t])):
+            return f"{t} uses {m.group(0).decode()}"
+    return ""
 
 
 def is_doc(path: str) -> bool:
@@ -239,8 +279,9 @@ def _reverse(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str, set[s
 
 def selection(changed: Sequence[str], head_paths: Sequence[str],
               graphs: Sequence[Mapping[str, tuple[str, ...]]], ignore: Sequence[str] = (),
-              sources: Sequence[Mapping[str, bytes]] = ()) -> Selection:
-    """Select tests for changed paths; pure, for tests. sources: code text read by path."""
+              sources: Sequence[Mapping[str, bytes]] = (), ci: bytes = b"") -> Selection:
+    """Select tests for changed paths; pure, for tests. sources: code text read by path;
+    ci: the CI config and Makefile text at HEAD (is_ci)."""
     pats = [glob_regex(g) for g in ignore]
     kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
     rev = _reverse(graphs)
@@ -259,6 +300,8 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
         elif name == "conftest.py":
             d = dir_of(p)
             tests |= {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
+        elif why := ci_infra(p, ci, sources[-1] if sources else {}):
+            reasons.append(f"{p}: {why}, so the tests may run in the image it builds")
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):
@@ -320,7 +363,10 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         graphs.append(imports.file_graph(paths, sources, local=True))
         texts.append(sources)
     head_paths = [e.path for e in he]
-    s = selection(changed, head_paths, graphs, ignore, texts)
+    ci_ents = [e for e in he if is_ci(e.path) and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
+    ci_data = gitread.read_blobs(repo, [e.blob for e in ci_ents]) if ci_ents else {}
+    ci = b"\n".join(ci_data[e.blob] for e in ci_ents)
+    s = selection(changed, head_paths, graphs, ignore, texts, ci)
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
     if s.run_all:
         sel = Nodes(all_tests, ())

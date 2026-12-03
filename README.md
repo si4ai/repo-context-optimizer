@@ -4,7 +4,7 @@
 
 ## Languages
 
-Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, and Rust (partial). You install it with pip, but it reads any repo.
+Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), and Rust (partial). You install it with pip, but it reads any repo.
 
 | Language | What rco extracts | Measured savings | Test environment digest (0.2.0) |
 |---|---|---|---|
@@ -18,6 +18,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 | Ruby | Trees, Forest edges, diff, test selection | rubocop 38.7% at `11afa3c` | `ruby -v`; lock: `Gemfile.lock`, else `gem list` |
 | Swift | Trees, Forest edges, diff, test selection | Alamofire 56.6% at `14467c9` | `swift --version`; lock: `Package.resolved`, else not detected (runs) |
 | CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% | nothing: its tests run under another language |
+| Docker (Dockerfiles, Compose files) | Trees (stages, base images, COPY/ADD, RUN, ARG/ENV, ENTRYPOINT/CMD; Compose services, build, image, depends_on); Forest edges (COPY/ADD sources, Compose build to its Dockerfile, `env_file`, `include`); diff; test selection: every test when CI, the top-level Makefile or a test file uses containers, else the tests that read the file | awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%, 65 of 121 ties) at `8730f35` plus `0b2fd01` | `probe:docker`: in a container, each `FROM` and Compose image by digest (`@sha256:` pinned, else `crane`, `skopeo` or `docker buildx imagetools`); none resolves: not detected (runs). Outside a container: a fixed value |
 | SQL | Trees (schema tables and columns); no Forest edges; diff | not measured | nothing: its tests run under another language |
 | shell | Trees, Forest edges, diff | nvm 0% at `8730f35` | nothing: no shell test file pattern |
 | PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
@@ -133,14 +134,12 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 
 ## Languages, repo types and upcoming work
 
-The per-language detail is in the [language matrix](#languages) above.
-
-| Status | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
+| Status ([per language](#languages)) | Languages and repo types | Token savings (the [support matrix](docs/support-matrix.md) gives each sha and source) |
 |---|---|---|
 | ✅ shipped in 0.1.9 | Python, SQL, JavaScript and TypeScript, Go, shell, PowerShell | Python 57.3% to 86.3%; TS/JS 77.4%; Go 83.4%; shell 0%; SQL and PowerShell not measured |
 | ✅ shipped in 0.1.9, new | Java, C#, Kotlin, PHP, Ruby, CSS, Swift | Java 82.6%; C# 78.5% and 60.6%; PHP 62.4%; Ruby 38.7%; CSS-only 40.1%; Swift 56.6% (each at the sha in the matrix) |
 | 🟡 partial | Rust: 37 of 105 files resolved an import on the 0.1.8 run | ripgrep 10.8% at `8730f35` |
-| ✅ shipped in 0.2.0 | Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | not measured |
+| ✅ shipped in 0.2.0 | Docker: Dockerfiles and Compose files, with their base images in the environment digest. Environment-aware pass record (card 1422): `rco tests --passed` skips or narrows a run only with a record from the same environment (runtime, OS, CPU arch, libc, resolved dependencies, CI matrix leg), so a pass on Python 3.11 does not skip the same tree on 3.13 | Docker: awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%); the pass record is not measured |
 | 🗓️ upcoming, after 0.2.0 | Languages: C and C++; COBOL is pending a measurement or a user request | not measured |
 | 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
 | ⚪ fallback | Any other language: the file shows by path | not measured |
