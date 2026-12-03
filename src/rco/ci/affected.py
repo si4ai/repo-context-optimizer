@@ -34,7 +34,8 @@ each reason listed:
   data; one under `test/` or `tests/` is not);
 - a changed file that is not code, not docs, and named by no code file;
 - a changed file of a language with a `ci_infra` rule (rco.registry:
-  Dockerfiles and Compose files) when the repo's CI config
+  Dockerfiles and Compose files; Terraform files when Terratest,
+  kitchen-terraform or Python `tftest` drive them) when the repo's CI config
   (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `.buildkite/`,
   `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`,
   `Jenkinsfile`), its top-level `Makefile` or `justfile`, or a test file
@@ -62,7 +63,8 @@ Test files: Python `test_*.py` and `*_test.py` (pytest's default); Go
 PHP `*Test.php`, `*Tests.php`,
 `*TestCase.php` or under `tests/` or `test/`; Swift `*Test.swift`,
 `*Tests.swift`, `*Spec.swift` or under `Tests/`, `tests/`, `Test/`, `test/`
-or a `*Tests` target folder.
+or a `*Tests` target folder; Terraform and OpenTofu `*.tftest.hcl` and
+`*.tofutest.hcl`.
 """
 from __future__ import annotations
 
@@ -330,7 +332,7 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
             tests |= under
             conf.update({t: f"{p} over it changed" for t in under})
         elif why := ci_infra(p, ci, sources[-1] if sources else {}):
-            reasons.append(f"{p}: {why}, so the tests may run in the image it builds")
+            reasons.append(f"{p}: {why}, so {pick(lang_of(p)).ci_infra_why}")
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):
