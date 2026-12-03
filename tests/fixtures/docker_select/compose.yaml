@@ -1,0 +1,15 @@
+x-app: &app
+  build:
+    context: .
+    dockerfile: deploy/app.Dockerfile
+  env_file: [config/app.env]
+
+services:
+  api:
+    <<: *app
+    depends_on: [db]
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+  db:
+    image: postgres:16

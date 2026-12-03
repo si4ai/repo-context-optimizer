@@ -33,7 +33,7 @@ Then, for each language with a source file or a manifest in the tree (not only t
 | `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | `swift package resolve`, then the pins of the `Package.resolved` it writes (revision, version or branch); a package without `Package.swift` at the root (an Xcode project, CocoaPods) is not detected: runs |
-| `docker` | `probe:docker`: in a container, every base image the tree's Dockerfiles and Compose files name, by digest (see [Docker base images](#docker-base-images)); outside one, a fixed value | - | - |
+| `docker` | `probe:docker`: in a container, or when the tests run in containers, every base image the tree's Dockerfiles and Compose files name, by digest, and when the tests run in containers the engine and Compose versions (see [Docker base images](#docker-base-images)); otherwise a fixed value | - | - |
 | `terraform` | `terraform version -json` (the CLI version and platform; OpenTofu alone has no `terraform` on `PATH`: not detected, runs), `env:TF_CLI_ARGS`, `env:TF_CLI_ARGS_*` (flags every command or one command gets), `env:TF_VAR_*` (input variables), `env:TF_WORKSPACE`, `env:TF_CLI_CONFIG_FILE`, `probe:terraform`: the modules from outside the tree (see [Terraform modules](#terraform-modules)) | `.terraform.lock.hcl` in every module a test file runs against (the root when no test file is in the tree) | not detected: runs (the providers a range picks are not in the tree) |
 
 `probe:python` runs one script in every interpreter the tests may run in: `python` on `PATH` (`python3` when there is no `python`), and each in-tree virtual environment (`.venv`, `venv`, `.tox/*`, `.nox/*`; where uv, tox and nox put them). For each it hashes:
@@ -110,12 +110,15 @@ The generated `.github/workflows/rco-tests.yml` runs a matrix of `os` and `pytho
 
 `probe:docker` reads the base images when a Dockerfile or Compose file is in the tree:
 
-- Outside a container (`container` is `none`) its value is fixed, so a repo whose Dockerfile only builds a deploy image keeps skipping on a plain runner.
+- Outside a container (`container` is `none`) its value is fixed, so a repo whose Dockerfile only builds a deploy image keeps skipping on a plain runner. When the tests run in containers (the CI config, the top-level Makefile or a test file names `docker`, `podman`, `buildah`, `kaniko` or `testcontainers`, the same rule as `rco tests`), the images are read on a plain runner too: a job that runs `docker compose run tests` is in no container itself, but its tests are.
 - In a container, every image ref is read: each `FROM` that is not an earlier stage or `scratch` (global `ARG` defaults filled in), and each Compose service `image` with no `build`. Files under the fixture and vendored directories above do not count.
 - A ref with `@sha256:` is pinned and needs no tool. A ref with a tag (or none) is resolved to its digest by `crane digest`, then `skopeo inspect`, then `docker buildx imagetools inspect`, the first that answers; a base image bump under the same tag then changes the digest, and the tests run.
 - A ref no tool resolves, or one with a variable no `ARG` default fills, makes the environment not detected: the tests run. Pin the image (`FROM python:3.12@sha256:...`) or put `crane` on the job's `PATH`.
 
-The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container and an unfilled variable.
+- When the tests run in containers, the engine version (`docker version --format {{.Server.Version}}`) and, with a Compose file in the tree, the Compose version (`docker compose version --short`) are read too (card 1430). No `docker` on `PATH` (a podman-only runner) is not detected: the tests run.
+- Compose `x-` blocks shared with anchors and merge keys (`<<: *common`, `build: *build`) count as if written in each service.
+
+The `docker_*` tests in `tests/ci/test_env_matrix.py` cover a tag bump, no resolver, the resolver order, a pinned ref with a Compose service image, a run outside a container, an unfilled variable, the tests run in Compose from a plain runner (an image, engine or Compose version change) and no engine.
 
 ## Terraform modules
 
