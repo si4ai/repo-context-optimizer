@@ -105,6 +105,11 @@ C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
+- The environment test matrix no longer drops a component's test when the
+  component is dropped from the registry: the default components are pinned by
+  name, and `php -m`, `dotnet --list-runtimes`, `go list -m all` and the other
+  runtime and installed-set commands each have a test that fails without them
+  (Validator's fold finding on card 1422).
 - `rco tests` reads, parses and scans each file once per run when base and
   head share it, instead of once per side (card 1431). Output is unchanged;
   warm runs on the-mill went from 9.7 s to 7.0 s, and cold runs on ripgrep
