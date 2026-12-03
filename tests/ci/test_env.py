@@ -413,12 +413,21 @@ def test_an_env_pattern_keys_every_matching_variable(tmp_path, monkeypatch):
     assert env.check_component("env:A-*") != ""
 
 
-def test_os_version_reads_the_release_and_the_distribution(monkeypatch):
+def test_os_version_reads_the_distribution_not_the_kernel(monkeypatch):
+    """Card 1420: a kernel bump (platform.release) must not change the digest;
+    a distro release bump must. OS name is the separate `os` component."""
     files = {"/etc/os-release": 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n'}
     monkeypatch.setattr(env, "_read", files.get)
     monkeypatch.setattr(env.platform, "release", lambda: "6.8.0-1017-azure")
+    monkeypatch.setattr(env.platform, "mac_ver", lambda: ("", ("", "", ""), ""))
+    monkeypatch.setattr(env.platform, "win32_ver", lambda: ("", "", "", ""))
     first = env.probe("os_version", Path("."), [])
-    assert "ubuntu 24.04" in env.os_version()
+    text = env.os_version()
+    assert "ubuntu 24.04" in text
+    assert "6.8.0-1017-azure" not in text
+    monkeypatch.setattr(env.platform, "release", lambda: "6.11.0-1018-azure")  # another runner kernel
+    assert env.probe("os_version", Path("."), []) == first
+    assert "6.11.0-1018-azure" not in env.os_version()
     files["/etc/os-release"] = 'ID=ubuntu\nVERSION_ID="22.04"\n'  # same kernel, older image
     assert env.probe("os_version", Path("."), []) != first
     monkeypatch.setattr(env.platform, "mac_ver", lambda: ("15.1", ("", "", ""), "arm64"))

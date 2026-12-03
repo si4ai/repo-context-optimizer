@@ -5,8 +5,9 @@ trees[].nodes[] and their children depth first, in map order, and
 returns a flat list of the node objects as they are in the map (then
 parts[].nodes[], the --for files' own nodes, card 1390), each with its
 file as `path` when the node has none (its nearest ancestor's, card
-1409), so a result says where to open it; no text lines. get always returns a list, because
-names collide. The scripts in docs/guide/examples/map-lookup.* do the
+1409) and its `module` when the map left it out (it equals the parent's),
+so a result says where to open it and stands alone; no text lines. get always
+returns a list, because names collide. The scripts in docs/guide/examples/map-lookup.* do the
 same three on the JSON with no rco code.
 """
 from __future__ import annotations
@@ -21,28 +22,38 @@ __all__ = ["LookupReport", "Query", "answer", "get", "list_nodes", "located", "n
            "search", "walk"]
 
 
-def walk(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
-    """Every node, depth first, with its file: its own path or its nearest ancestor's."""
-    def go(nodes, file: str) -> Iterator[tuple[dict, str]]:
+def walk(map_obj: Mapping) -> Iterator[tuple[dict, str, str]]:
+    """Every node, depth first, with its file and module: its own, or its nearest ancestor's.
+
+    A node leaves `module` out when it equals its parent's (the top node's parent is its tree).
+    """
+    def go(nodes, file: str, module: str) -> Iterator[tuple[dict, str, str]]:
         for n in nodes:
             here = n.get("path") or file
-            yield n, here
-            yield from go(n.get("children") or (), here)
+            mod = n["module"] if "module" in n else module
+            yield n, here, mod
+            yield from go(n.get("children") or (), here, mod)
     for t in map_obj["trees"]:
-        yield from go(t["nodes"], "")
+        yield from go(t["nodes"], "", t.get("module") or "")
     for f in map_obj["parts"]:  # the --for files' own nodes (card 1390)
-        yield from go(f["nodes"], f["path"])
+        yield from go(f["nodes"], f["path"], "")
 
 
-def _at(n: dict, file: str) -> dict:
-    """The node, with its file as `path` when it has none (card 1409); the map is not changed."""
-    return n if n.get("path") or not file else {**n, "path": file}
+def _at(n: dict, file: str, module: str) -> dict:
+    """The node, with its file as `path` and its module as `module` when it has none
+    (cards 1409, 1392); the map is not changed."""
+    add = {}
+    if file and not n.get("path"):
+        add["path"] = file
+    if module and "module" not in n:
+        add["module"] = module
+    return {**n, **add} if add else n
 
 
 def located(map_obj: Mapping) -> Iterator[tuple[dict, str]]:
-    """walk, with each node carrying its file as `path`."""
-    for n, f in walk(map_obj):
-        yield _at(n, f), f
+    """walk, with each node carrying its file as `path` and its module as `module`."""
+    for n, f, m in walk(map_obj):
+        yield _at(n, f, m), f
 
 
 def list_nodes(map_obj: Mapping, key: str | None = None) -> list[dict]:

@@ -6,9 +6,9 @@ What rco supports today, and what it saves an agent where that has been measured
 
 | Status | Meaning |
 |---|---|
-| shipped | In the 0.1.9 release (release/0.1.9, then the package and `main`). |
+| shipped | In the 0.2.0 release (release/0.2.0, then the package and `main`). |
 | partial | Shipped, but resolves only part of what it should. The row says how much. |
-| on main | In the code on `main`, not in a release yet. No language is in this state for 0.1.9. |
+| on main | In the code on `main`, not in a release yet. No language is in this state for 0.2.0. |
 | open PR | Code exists on a pull request, not on `main`. |
 | planned | A card exists, no code yet. |
 | fallback | Not a supported language. The file shows by path only. |
