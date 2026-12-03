@@ -43,6 +43,17 @@ C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
+- `rco map` JSON is shorter, with the same facts (schema `rco.agentmap/2`):
+  `lines: [begin, end]` replaces `line_begin` and `line_end`; a node
+  leaves out `module` when it equals its parent's; `hash` replaces
+  `module_hash` (on a tree) and `tree_hash` (on a forest entry and its
+  prose); `extractors` is written once on the map, not on every tree. On
+  `rco map --for src/rco/registry.py` the JSON went from 101,711 to
+  78,086 bytes (31,381 to 23,974 o200k tokens). The stored Tree
+  (`rco.tree/1`), its TreeHash and `rco tree` are unchanged, and the
+  Markdown map is unchanged. `--list`, `--search`, `--get` and the three
+  map-lookup scripts read the new form and fill in an omitted `module`;
+  a `rco.agentmap/1` map is refused.
 - The environment test matrix no longer drops a component's test when the
   component is dropped from the registry: the default components are pinned by
   name, and `php -m`, `dotnet --list-runtimes`, `go list -m all` and the other

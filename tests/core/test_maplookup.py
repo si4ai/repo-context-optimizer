@@ -160,7 +160,7 @@ def test_search_and_get_match_module_and_return_line_ranges(repo, capsys):
     got = _map(capsys, repo, "--get", "pkg.a")
     assert got and all(n.get("module") == "pkg.a" for n in got)
     assert {n["name"] for n in got} == {"pkg.a", "run", "helper"}
-    assert all(n.get("line_begin") and n.get("line_end") for n in got)
+    assert all(n.get("lines") and all(n["lines"]) for n in got)
     searched = _map(capsys, repo, "--search", r"^pkg\.a$")
     assert searched == got
     # name search is unchanged when the regex is not a module name
@@ -171,11 +171,11 @@ def test_get_carries_file_and_lines(repo, capsys):
     """Card 1409: each lookup result says where to open it: its file as `path`
     (a nested node takes its nearest ancestor's) and its line range."""
     got = _map(capsys, repo, "--get", "run")
-    where = sorted((n["path"], n["line_begin"], n["line_end"], n["kind"]) for n in got)
+    where = sorted((n["path"], *n["lines"], n["kind"]) for n in got)
     assert where == [("pkg/a.py", 1, 2, "function"), ("pkg/b.py", 1, 2, "function"),
                      ("pkg/b.py", 6, 7, "method")]
     for n in _map(capsys, repo, "--search", "^help") + _map(capsys, repo, "--list", "method"):
-        assert n["path"] and n["line_begin"]
+        assert n["path"] and n["lines"][0]
     m = _map(capsys, repo)
     assert not any("path" in c for t in m["trees"] for n in t["nodes"]
                    for c in n.get("children") or ())   # the map itself does not grow
