@@ -147,10 +147,19 @@ class BaselineCmd(ReportCommand):
                         help="grep+ctags estimate on the same files, same JSON shape")
         rp.add_argument("--pr", type=int, default=None, metavar="N",
                         help="commits of pull request N (its base..head), same JSON")
+        rp.add_argument("--tasks", action="store_true",
+                        help="tokens to finish five fixed tasks, rco against grep or git, each "
+                             "with a truth answer (rco.baseline.tasks/1); a modeled agent, not "
+                             "a live run; takes only --max-files")
 
     def report(self, args: argparse.Namespace):
         from rco.measure import baseline, metrics
         name, count = metrics.counter()
+        if args.tasks:
+            if args.grep or args.pr is not None or args.last is not None or args.since:
+                raise UsageError("--tasks takes only --max-files, not --grep, --pr, --last or --since")
+            from rco.measure import tasks
+            return tasks.tasks(repo_of(args), args.max_files, count, name)
         last = args.last
         if last is None and not args.since and args.pr is None:
             last = 10

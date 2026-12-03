@@ -86,7 +86,7 @@ The merge order puts B after A when B uses, depends on, or is stacked on A, laye
 
 An unchanged contract can still hide a behavior change, so tests still run (`rco tests` picks which).
 
-## `rco baseline [--last N] [--since DATE] [--pr N] [--grep] [--max-files N]`
+## `rco baseline [--last N] [--since DATE] [--pr N] [--grep] [--max-files N] [--tasks]`
 
 A per-commit token estimate on this repo, from its own history (card 1396). Nothing is replayed and no agent runs.
 
@@ -96,6 +96,7 @@ A per-commit token estimate on this repo, from its own history (card 1396). Noth
 - `--last N` (default 10) and `--since DATE` pick the non-merge commits that changed code (a bare `YYYY-MM-DD` means midnight local time; `--last` still caps the count when both are given). Over a window this is the roll-up the old `metrics summary` gave.
 - `--pr N` uses the commits of pull request N (its base..head), with the shared `--repo`. This is what the old `metrics measure` did, and the `rco init --metrics` CI step runs it.
 - `--max-files N` (default 50) skips commits that change more code files than that. Root commits (also the oldest commit of a shallow clone) are skipped too, and both are counted.
+- `--tasks` (card 1418) measures tokens to finish five fixed tasks instead of the per-commit estimate: T1 find a definition and open it, T2 which tests to run, T3 can a branch merge onto another, T4 contract changes of a commit, T5 merge order of two branches. It takes only `--max-files`, and prints `rco.baseline.tasks/1`: per task the truth answer and its source (git or ctags, never rco), and per side the steps, re-scans, tokens printed, tokens used, follow-up slice, task cost, density (used / cost) and whether the answer is correct. **It is a modeled agent, not a live agent run**: rco is charged only for the JSON fields the task reads (a judgement fixed in the code); grep and git are charged their full stdout plus re-scans and follow-ups. It needs `ctags` for the grep side. A task whose input the history lacks is reported as skipped. A run is in [rel021-tasks-c082ebd.md](baseline/rel021-tasks-c082ebd.md).
 - Output is JSON you look up per commit: `commits[]` by `sha`, plus a summary. Tokens are tiktoken `o200k_base` with the `tokens` extra, otherwise an estimate labelled as one. Every number carries the git sha it was measured at. Exit 0, or 2 when no commit qualifies.
 
 ## `rco verify [SHA] [--schema FILE] [--openapi FILE] [--help-text CMD=FILE]...`
