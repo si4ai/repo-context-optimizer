@@ -352,6 +352,7 @@ class Change:
     fixtures: bool  # a changed unit is an autouse fixture or a pytest_ hook
     opaque: bool  # the change cannot be cut into names
     reexports: frozenset[str] = frozenset()  # of names: bound by a changed in-repo import only
+    classes: frozenset[str] = frozenset()  # classes whose own body changed, outside their methods
 
 
 def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None = None) -> Change:
@@ -370,6 +371,7 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
     imported: set[str] = set()
     fixtures = False
     opaque = False
+    classes: set[str] = set()
     for key in a.units.keys() | b.units.keys():
         ua, ub = a.units.get(key), b.units.get(key)
         if ua is not None and ub is not None and ua.dump == ub.dump:
@@ -377,6 +379,8 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
         if key == "module":
             opaque = True
             continue
+        if key.startswith("class:"):
+            classes.add(key.removeprefix("class:"))
         for u in (ua, ub):
             if u is None:
                 continue
@@ -397,7 +401,7 @@ def change(base: bytes | None, head: bytes | None, roots: frozenset[str] | None 
             names |= u.binds
             fixtures = fixtures or u.fixture
     own = {n for m in (a, b) for u in m.units.values() if u.module is None for n in u.binds}
-    return Change(frozenset(names), fixtures, opaque, frozenset(imported - own))
+    return Change(frozenset(names), fixtures, opaque, frozenset(imported - own), frozenset(classes))
 
 
 def _dotted(path: str) -> str:
@@ -456,8 +460,20 @@ def _test_class(c: ast.ClassDef) -> bool:
 
 
 def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] | None = None,
-               fixtures: set[str] | None = None) -> tuple[list[str], str | None]:
-    """(node IDs in one test file that use a tainted name, or a whole-file reason)."""
+               fixtures: set[str] | None = None, classes: Iterable[str] = (),
+               why: dict[str, str] | None = None) -> tuple[list[str], str | None]:
+    """(node IDs in one test file that use a tainted name, or a whole-file reason).
+
+    classes: test classes of this file whose own body changed outside their methods
+    (a class attribute, a class-level pytestmark): each runs as one node, path::Class
+    (card 1421). why, when given, gets each picked node's reason: the changed
+    names it uses (card 1414)."""
+    why = {} if why is None else why
+    classes = set(classes)
+
+    def _said(hit: set[str]) -> str:
+        return "uses " + ", ".join(sorted({n.lstrip(".") for n in hit}))
+
     if _DYNAMIC.search(text):
         return [path], "imports by a computed name"
     if _INDIRECT.search(text):
@@ -479,19 +495,27 @@ def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] 
     out: list[str] = []
     for stmt in tree.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if stmt.name.startswith("test") and _uses(stmt) & tainted | ({stmt.name} & tainted):
+            hit = _uses(stmt) & tainted
+            if stmt.name.startswith("test") and (hit or stmt.name in tainted):
                 out.append(f"{path}::{stmt.name}")
+                why[out[-1]] = _said(hit) if hit else "changed"
         elif isinstance(stmt, ast.ClassDef) and _test_class(stmt):
             tests = [m for m in stmt.body
                      if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
             rest = [m for m in stmt.body if m not in tests]
             own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, rest, stmt.decorator_list,
                                getattr(stmt, "type_params", []))
-            if _uses(own) & tainted or {"." + m.name for m in rest if hasattr(m, "name")} & tainted:
+            hit = _uses(own) & tainted | {"." + m.name for m in rest if hasattr(m, "name")} & tainted
+            if stmt.name in classes or hit:
                 out.append(f"{path}::{stmt.name}")
+                why[out[-1]] = "its class body changed" if stmt.name in classes else (
+                    "its class body or a helper method " + _said(hit))
                 continue
-            out += [f"{path}::{stmt.name}::{m.name}" for m in tests
-                    if _uses(m) & tainted or "." + m.name in tainted]
+            for m in tests:
+                hit = _uses(m) & tainted
+                if hit or "." + m.name in tainted:
+                    out.append(f"{path}::{stmt.name}::{m.name}")
+                    why[out[-1]] = _said(hit) if hit else "changed"
     return out, None
 
 
@@ -523,6 +547,7 @@ def _closure(start: Iterable[str], rev: Mapping[str, set[str]]) -> set[str]:
 class Nodes:
     nodes: tuple[str, ...]  # pytest node IDs, a whole file where it fell back
     whole: tuple[tuple[str, str], ...]  # test file -> why it runs whole
+    why: tuple[tuple[str, str], ...] = ()  # node ID -> why it was picked (card 1414)
 
 
 def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[str],
@@ -541,6 +566,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     conf_dirs: list[str] = []  # a changed conftest.py whose change has no names: its whole directory
     names: set[str] = set()
     local: dict[str, set[str]] = {}  # a changed test file's names: no other file imports a test
+    own_classes: dict[str, frozenset[str]] = {}  # a changed test file's classes with a changed body
+    marked: set[str] = set()  # a changed test file whose module-level pytestmark changed
     fixture_files: set[str] = set()
     roots = frozenset(_root(q) for src in (base_src, head_src) for q in src if q.endswith(".py"))
     tests_set = set(tests)
@@ -557,6 +584,9 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                                      for src in (base_src, head_src) if i in src)}
         if p in tests_set and p in head_src and (m := parse(head_src[p])) is not None:
             local[p] = taint(kept, [parse(head_src[p], roots) or m])
+            own_classes[p] = c.classes
+            if "pytestmark" in c.names:
+                marked.add(p)
         else:
             names |= kept
         if c.opaque:
@@ -617,6 +647,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, Module | None] = {}
+    why: dict[str, str] = {}
     for t in tests:
         reason = None
         if not t.endswith(".py") or t not in head_src:
@@ -625,6 +656,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             reason = scan_whole[t]
         elif t in blind:
             reason = "reaches a change the name match cannot see"
+        elif t in marked:
+            reason = "its module-level pytestmark changed, which marks every test in it"
         elif any(t.startswith(d) for d in conf_dirs):
             reason = "a conftest.py over it changed in module-level code"
         elif t in fixture_files:
@@ -642,13 +675,14 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                     reason = f"autouse fixture, hook or pytestmark in {c} reaches a change"
                     break
         if reason is None:
-            picked, reason = pick_tests(t, head_src[t], tainted | local.get(t, set()), roots, fx)
+            picked, reason = pick_tests(t, head_src[t], tainted | local.get(t, set()), roots, fx,
+                                        own_classes.get(t, frozenset()), why)
             if reason is None:
                 out += picked
                 continue
         out.append(t)
         whole.append((t, reason))
-    return Nodes(tuple(sorted(set(out))), tuple(whole))
+    return Nodes(tuple(sorted(set(out))), tuple(whole), tuple(sorted(why.items())))
 
 
 # --- Paths a Python file resolves inside the repo (card 1410) ---------------------

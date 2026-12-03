@@ -1,0 +1,49 @@
+{
+ "lang": "java",
+ "setup": [
+  "mkdir -p out && javac -d out $(find src -name '*.java')"
+ ],
+ "tests": {
+  "src/test/java/fx/MoneyTest.java": "java -ea -cp out fx.MoneyTest",
+  "src/test/java/fx/TaxTest.java": "java -ea -cp out fx.TaxTest",
+  "src/test/java/fx/ReportTest.java": "java -ea -cp out fx.ReportTest",
+  "src/test/java/fx/UnitsTest.java": "java -ea -cp out fx.UnitsTest"
+ },
+ "mutations": [
+  {
+   "file": "src/main/java/fx/Money.java",
+   "old": "x * 100",
+   "new": "x * 10",
+   "failed": [
+    "src/test/java/fx/MoneyTest.java",
+    "src/test/java/fx/ReportTest.java",
+    "src/test/java/fx/TaxTest.java"
+   ]
+  },
+  {
+   "file": "src/main/java/fx/Tax.java",
+   "old": "RATE = 0.1",
+   "new": "RATE = 0.2",
+   "failed": [
+    "src/test/java/fx/ReportTest.java",
+    "src/test/java/fx/TaxTest.java"
+   ]
+  },
+  {
+   "file": "src/main/java/fx/report/Report.java",
+   "old": "\"tax=\"",
+   "new": "\"tax: \"",
+   "failed": [
+    "src/test/java/fx/ReportTest.java"
+   ]
+  },
+  {
+   "file": "src/main/java/fx/Units.java",
+   "old": "m / 1000",
+   "new": "m / 100",
+   "failed": [
+    "src/test/java/fx/UnitsTest.java"
+   ]
+  }
+ ]
+}
