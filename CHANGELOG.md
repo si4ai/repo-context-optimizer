@@ -2,6 +2,15 @@
 
 ## 0.2.1
 
+### changed
+
+- `rco map` with worker processes no longer scans each file a second time
+  for its import edges: the workers hand their scans back (card 1437), and
+  Go edges find a package's file from one index instead of walking every
+  path per import. Output is unchanged. Cold maps (median of 5 to 9 runs):
+  GitHub cli 5.4 s to 2.1 s, vite 2.9 s to 2.1 s, ripgrep 1.7 s to 1.3 s,
+  the-mill 3.7 s to 3.2 s; warm maps are unchanged.
+
 ### tests
 
 - tests no longer install PyYAML from the network at test time (card 1306).
