@@ -178,7 +178,8 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
-        test_env=TestEnv(("cmd:rustc -vV",), ("Cargo.lock",)),
+        test_env=TestEnv(("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
+                          "env:CARGO_BUILD_RUSTFLAGS"), ("Cargo.lock",)),
         manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),
         is_test=TestPatterns(("parent:tests", "parent:test")),
         build_files=("Cargo.toml", "Cargo.lock"),

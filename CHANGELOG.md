@@ -2,10 +2,18 @@
 
 ## 0.2.0 - 2026-12-03
 
-A pass record is keyed on the git tree and the test environment, so
-`rco tests --passed` skips or narrows a run only with a record from the
-same runtime, OS, CPU arch, libc, resolved dependencies and CI matrix
-leg. C, C++ and COBOL move after 0.2.0.
+Three changes ship in 0.2.0:
+
+- card 1422: a pass record is keyed on the git tree and the test
+  environment, so `rco tests --passed` skips or narrows a run only with
+  a record from the same runtime, OS, CPU arch, libc, resolved
+  dependencies and CI matrix leg;
+- card 1424: Rust import edges follow each crate's module tree, `use`
+  paths and `pub use` re-exports;
+- the README opens with a language table, and the PyPI summary and
+  keywords name the shipped languages (#198).
+
+C, C++ and COBOL move after 0.2.0.
 
 ### changed
 
@@ -26,6 +34,19 @@ leg. C, C++ and COBOL move after 0.2.0.
   each component (runtime, implementation, os, arch, libc, lock, installed
   set, matrix leg, opted-in env var, undetectable): a change never skips,
   the same environment does.
+
+### added
+
+- Rust import edges follow each crate's module tree the way rustc builds
+  it (card 1424): `mod x;` maps to `x.rs` or `x/mod.rs`, including
+  inline `mod` blocks and `#[path]`. `use` paths (`crate::`, `self::`,
+  `super::`, child modules, workspace crates, brace groups) walk that
+  tree, and `pub use` re-exports (including `pub(crate)` and
+  `pub extern crate`) reach the file that holds the name. On ripgrep at
+  `3e85c6c`, 77 of 105 `.rs` files have an import edge (was 37 of 105).
+  The rust digest also keys on `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`
+  and `CARGO_BUILD_RUSTFLAGS`; cargo features given only on a command
+  line stay undetected unless added with `env:NAME` or a matrix key.
 
 ## 0.1.9 - 2026-11-30
 
