@@ -36,6 +36,19 @@
   order. The events line records `planned`, `compared`, `flags` and
   `flagged`, and `docs/design/merge-planning.md` says how the weekly count
   of claim-time flags is read.
+- Vue, Svelte and Astro components (`.vue`, `.svelte`, `.astro`; card
+  1426). The JS/TS scanner and import rule read each `<script>` block and
+  an Astro file's frontmatter; `src=` blocks and `<style>` `@import` add
+  edges, and a `component` node lists props and events. `rco tests`
+  follows imports through components: on element-plus `8eb137f`, 30
+  touched `.vue` files missed 121 test files that `vitest related` lists
+  before (12 of 30 probes; 4 more ran every test) and none after; on
+  skeleton `d1739ef`, 25 `.svelte` files missed 700 before and none
+  after. The selection fixture tests/fixtures/select/sfc (vitest with
+  Vue, Svelte and Astro) misses none of its 9 mutations' failing tests;
+  release/0.2.1 missed 3 and ran every test for 3. Replay, component
+  files only: element-plus 30.3%, starlight 12.8%, skeleton 4.5% (median
+  of arms).
 
 - COBOL (card 1371): programs, paragraphs, `ENTRY` points and level 01 and
   77 data items in the Tree (fixed and free format), `COPY`, `CALL "name"`

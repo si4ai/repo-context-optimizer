@@ -60,7 +60,8 @@ Test files: Python `test_*.py` and `*_test.py` (pytest's default); Go
 `*Test.cs`, `*Tests.cs`, `*TestCase.cs`, `*Fixture.cs` or under `test/`,
 `tests/` or a `*.Tests` directory; Kotlin `*Test.kt`, `*Tests.kt`, `*IT.kt`,
 `*TestCase.kt`, `*Spec.kt` or under `test/`, `tests/` or a `*Test` source set;
-PHP `*Test.php`, `*Tests.php`,
+Vue, Svelte and Astro components are never test files (their JS/TS
+tests reach them by import). PHP `*Test.php`, `*Tests.php`,
 `*TestCase.php` or under `tests/` or `test/`; Swift `*Test.swift`,
 `*Tests.swift`, `*Spec.swift` or under `Tests/`, `tests/`, `Test/`, `test/`
 or a `*Tests` target folder; Terraform and OpenTofu `*.tftest.hcl` and
