@@ -1208,3 +1208,16 @@ ubuntu
 scripts
 requires
 dist
+vue
+svelte
+astro
+props
+badge
+button
+child
+comp
+components
+hello
+lonely
+never
+number

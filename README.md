@@ -4,7 +4,7 @@
 
 ## Languages
 
-Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), and Rust (partial). You install it with pip, but it reads any repo.
+Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), Vue, Svelte and Astro components, and Rust (partial). You install it with pip, but it reads any repo.
 
 | Language | What rco extracts | Measured savings | Test environment digest (0.2.0) |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell,
 | Swift | Trees, Forest edges, diff, test selection | Alamofire 56.6% at `14467c9` | `swift --version`; lock: `Package.resolved`, else the pins `swift package resolve` writes |
 | CSS | Trees (selectors, at-rules); `@import` / `url()` edges; diff | pdf.js CSS-only 40.1% at `39d574ca`; the-mill Wall 0% | nothing: its tests run under another language |
 | Docker (Dockerfiles, Compose files) | Trees (stages, base images, COPY/ADD, RUN, ARG/ENV, ENTRYPOINT/CMD; Compose services, build, image, depends_on); Forest edges (COPY/ADD sources, Compose build to its Dockerfile, `env_file`, `include`); diff; test selection: every test when CI, the top-level Makefile or a test file uses containers, else the tests that read the file | awesome-compose Docker only 18.0% (median of arms; per-commit median 0.0%, 65 of 121 ties) at `8730f35` plus `0b2fd01` | `probe:docker`: in a container, each `FROM` and Compose image by digest (`@sha256:` pinned, else `crane`, `skopeo` or `docker buildx imagetools`); none resolves: not detected (runs). Outside a container: a fixed value |
+| Vue, Svelte and Astro (`.vue`, `.svelte`, `.astro`) | Trees (script exports; a `component` node with props and events), Forest edges (`<script>` and Astro frontmatter imports, `src=` blocks, `<style>` `@import`), diff, test selection | component files only, median of arms: element-plus 30.3%, starlight 12.8%, skeleton 4.5% at `8730f35` plus lang/sfc | the JavaScript and TypeScript row: their tests are JS/TS files |
 | SQL | Trees (schema tables and columns); no Forest edges; diff | not measured | nothing: its tests run under another language |
 | shell | Trees, Forest edges, diff | nvm 0% at `8730f35` | nothing: no shell test file pattern |
 | PowerShell | Trees, Forest edges, diff | not measured | nothing: no shell test file pattern |
