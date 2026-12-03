@@ -10,6 +10,10 @@ Target release: 0.2.1.
   pick. held-out flat micro F1 is 0.499 against `names` 0.489; structured
   is 0.580 against 0.602. Nothing is dropped; the trainer stays out of
   the rco package
+- arm A4 of the concept A/B (card 1443): function and class node labels
+  rolled up to the file and module, with and without a one-hop call
+  graph spread. Neither is kept on validation micro F1 (0.553 and
+  0.568 against A3's 0.604); A3 stays the pick
 
 ## 0.1.9 - 2026-11-30
 

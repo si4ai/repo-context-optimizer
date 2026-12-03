@@ -1,0 +1,178 @@
+{
+  "a3_committed_val": {
+    "common_micro_f1": 0.609,
+    "macro_f1": 0.475,
+    "micro_f1": 0.604,
+    "rare_micro_f1": 0.571
+  },
+  "a3_recomputed_val": {
+    "common_micro_f1": 0.609,
+    "macro_f1": 0.475,
+    "micro_f1": 0.604,
+    "rare_micro_f1": 0.571
+  },
+  "arms": [
+    {
+      "arm": "A4",
+      "kept": false,
+      "n_choice": {
+        "model": 1,
+        "names": 42,
+        "nodes": 5
+      },
+      "nodes_chosen_for": [
+        "net.http",
+        "net.transport",
+        "ood.state_machine",
+        "parse.parser",
+        "xcut.validation"
+      ],
+      "nodes_threshold": 0.55,
+      "stacked_on": "A3",
+      "val": {
+        "common_macro_f1": 0.494,
+        "common_micro_f1": 0.563,
+        "macro_f1": 0.496,
+        "micro_f1": 0.553,
+        "rare_macro_f1": 0.502,
+        "rare_micro_f1": 0.489
+      },
+      "val_micro": {
+        "f1": 0.553,
+        "fn": 58,
+        "fp": 89,
+        "precision": 0.506,
+        "recall": 0.611,
+        "tp": 91
+      }
+    },
+    {
+      "arm": "A4p",
+      "kept": false,
+      "n_choice": {
+        "model": 2,
+        "names": 42,
+        "nodes": 4
+      },
+      "nodes_chosen_for": [
+        "net.transport",
+        "ood.state_machine",
+        "parse.parser",
+        "xcut.validation"
+      ],
+      "nodes_threshold": 0.55,
+      "stacked_on": "A3",
+      "val": {
+        "common_macro_f1": 0.497,
+        "common_micro_f1": 0.577,
+        "macro_f1": 0.499,
+        "micro_f1": 0.568,
+        "rare_macro_f1": 0.505,
+        "rare_micro_f1": 0.512
+      },
+      "val_micro": {
+        "f1": 0.568,
+        "fn": 59,
+        "fp": 78,
+        "precision": 0.536,
+        "recall": 0.604,
+        "tp": 90
+      }
+    }
+  ],
+  "best_arm": "A3",
+  "card": 1443,
+  "constants": {
+    "alpha": 0.5,
+    "max_resolve": 3,
+    "names_node_hit": 0.6,
+    "node_cap": 60,
+    "node_l2": 1.0,
+    "top_k": 3
+  },
+  "edges_in_corpus": {
+    "aider": 3098,
+    "aiohttp": 14704,
+    "attrs": 1175,
+    "axios": 1403,
+    "click": 2111,
+    "flask": 2039,
+    "gin": 4089,
+    "httpx": 2108,
+    "jinja": 3710,
+    "lark": 1321,
+    "llm": 4262,
+    "marshmallow": 2315,
+    "nanogpt": 10,
+    "pip": 7890,
+    "poetry": 9500,
+    "pytest": 21637,
+    "redis-py": 48989,
+    "requests": 1189,
+    "rich": 4410,
+    "scrapy": 15715,
+    "shell-gpt": 284,
+    "sqlite-utils": 4641,
+    "sqlmodel": 354,
+    "starlette": 3018,
+    "tox": 8449,
+    "werkzeug": 2744
+  },
+  "file_model_bytes_a3": 711244,
+  "n_train_nodes": 7148,
+  "node_model_bytes": 3618541,
+  "node_train_s": 14.124,
+  "nodes_alone_val": {
+    "A4": {
+      "macro_f1": 0.194,
+      "micro_f1": 0.189
+    },
+    "A4p": {
+      "macro_f1": 0.183,
+      "micro_f1": 0.189
+    }
+  },
+  "nodes_in_corpus": {
+    "aider": 1453,
+    "aiohttp": 5890,
+    "attrs": 1123,
+    "axios": 665,
+    "click": 1338,
+    "flask": 861,
+    "gin": 1462,
+    "httpx": 1144,
+    "jinja": 1659,
+    "lark": 1037,
+    "llm": 1806,
+    "marshmallow": 1102,
+    "nanogpt": 26,
+    "pip": 4595,
+    "poetry": 3539,
+    "pytest": 6381,
+    "redis-py": 13684,
+    "requests": 706,
+    "rich": 1774,
+    "scrapy": 8193,
+    "shell-gpt": 157,
+    "sqlite-utils": 1190,
+    "sqlmodel": 500,
+    "starlette": 1398,
+    "tox": 3381,
+    "werkzeug": 1957
+  },
+  "predict": {
+    "elapsed_s": 82.097,
+    "ms_per_item": 89.139,
+    "ms_per_node": 0.5073,
+    "n_items": 307,
+    "note": "node model predict for every node of the item repos, spread and roll-up; node extraction not included",
+    "repeats": 3
+  },
+  "seed": 0,
+  "val_repos": [
+    "gin",
+    "redis-py",
+    "werkzeug"
+  ],
+  "version": "1.0.0"
+}

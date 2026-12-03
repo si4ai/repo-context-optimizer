@@ -558,6 +558,52 @@ hybrid otherwise follows `names`. Structured micro F1 (0.580) is
 closer to `names` (0.602) than the first #124 model (0.424), but it
 does not beat it. Nothing is dropped.
 
+### A4: function-level labels (card 1443)
+
+The office human gave the OK on 2026-12-03 to run this arm. A4 labels
+each function and class node with the same two signals (the `names`
+keyword match on the node's name, and a TF-IDF plus logistic
+regression model over the node's name, argument names, docstring first
+line and the names it calls), rolls the node scores up to the
+labelled file or module (mean of the top 3 node scores), and adds the
+rolled-up nodes as a third per-concept choice next to `names` and the
+file model (ties go to `names`, then the file model). A4p adds one
+hop along the call graph: a node's score becomes half its own and half
+the mean of its resolved callees and callers (a called name with more
+than 3 definitions in the repo is not resolved). Node training labels
+are the labels of the item the node belongs to, at most 60 nodes per
+item. All constants were fixed before any score was read. Code:
+[`../../tools/concept_a4.py`](../../tools/concept_a4.py); run:
+[`concepts/model-tfidf-lr-a4-run.json`](concepts/model-tfidf-lr-a4-run.json).
+
+Same validation split and keep rule as above, stacked on A3 (A3
+recomputed here matches the committed val numbers):
+
+| arm | val micro | val macro | rare F1 | common F1 | predict ms/item | model bytes | kept? |
+|---|---:|---:|---:|---:|---:|---:|---|
+| A3 (best so far) | 0.604 | 0.475 | 0.571 | 0.609 | 1.14 (per file) | 711244 | yes |
+| A4 (+ node labels, rolled up) | 0.553 | 0.496 | 0.489 | 0.563 | not timed alone | 3618541 (node model) | no |
+| A4p (+ one-hop call graph) | 0.568 | 0.499 | 0.512 | 0.577 | 89.1 | 3618541 (node model) | no |
+
+Neither arm is kept: both lose on validation micro F1, which the keep
+rule reads first, though both raise macro F1. A4 chose the nodes for 5
+of 48 concepts (`net.http`, `net.transport`, `ood.state_machine`,
+`parse.parser`, `xcut.validation`), A4p for 4. The rolled-up nodes on
+their own reach val micro F1 0.189 (A4) and 0.189 (A4p). Node labels
+inherited from a whole module are noisy: every node of a web framework
+package carries its `layer.api` and `net.server` labels.
+
+Cost, measured on this host: 7,148 training nodes; the node model fit
+in 14 s and 23 s on two runs with 6 processes; prediction is about 0.5 ms per node,
+and 89 ms per labelled item when every node of the item's repo is
+scored for the one-hop spread (3 passes over the 307 official train
+items). Node extraction over the 26 pinned clones (67,021 nodes) takes
+about 28 s. Two runs from two extractions gave the same node file and
+the same run apart from wall times.
+
+No held-out numbers are reported, because no A4 arm was kept. A3
+stays the pick.
+
 ## Next
 
 The A/B (card 1377) keeps the #124 fit plus a val-chosen hybrid.
