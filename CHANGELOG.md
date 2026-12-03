@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+### fixed
+
+- Compose files that share an `x-` block through YAML anchors (card
+  1430): `build: *build`, `image: *img` and merge keys (`<<: *common`,
+  `<<: [*a, *b]`, an anchor alone on the line below its key) read as if
+  written in each service, so the service's Dockerfile, `env_file` and
+  base image are seen. Before, the alias read as nothing: on
+  getsentry/self-hosted, netbox-docker, apache/airflow and
+  awesome-compose, 59 of 168 services read differently from PyYAML in
+  the fields rco uses (image, build, depends_on, env_file, extends);
+  now 0.
+- `probe:docker` keys the base images on a plain runner too when the tests
+  run in containers (the CI config, top-level Makefile or a test file
+  names docker, podman, buildah, kaniko or testcontainers), and then also
+  the engine version and, with a Compose file, the Compose version. Before,
+  a job that ran `docker compose run tests` on a plain runner kept one
+  fixed value, so a base image moved under the same tag skipped the tests.
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
