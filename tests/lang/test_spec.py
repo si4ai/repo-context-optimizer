@@ -17,7 +17,8 @@ def test_a_spec_is_frozen_and_every_language_fills_the_required_algorithms():
     with pytest.raises(dataclasses.FrozenInstanceError):
         lang.name = "x"  # type: ignore[misc]
     for lang in LANGUAGES:
-        assert isinstance(lang, Language) and lang.exts and all(e.startswith(".") for e in lang.exts)
+        # a language is picked by suffix (exts) or by file name (names: Docker)
+        assert isinstance(lang, Language) and (lang.exts or lang.names) and all(e.startswith(".") for e in lang.exts)
         assert callable(lang.index) and callable(lang.is_test)
         assert (lang.edges is None) != (lang.byte_edges is None), lang.name
         if lang.dotted:  # names resolve by module path, not by declaration words

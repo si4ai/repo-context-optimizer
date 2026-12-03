@@ -77,6 +77,21 @@ C, C++ and COBOL move after 0.2.0.
   The rust digest also keys on `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`
   and `CARGO_BUILD_RUSTFLAGS`; cargo features given only on a command
   line stay undetected unless added with `env:NAME` or a matrix key.
+- Docker is a language: Dockerfiles (`Dockerfile`, `Dockerfile.*`,
+  `*.Dockerfile`, `Containerfile`) and Compose files (`compose.yaml`,
+  `docker-compose*.yml`) are picked by file name. Trees hold build stages,
+  base images, COPY/ADD, RUN, ARG/ENV and ENTRYPOINT/CMD, and Compose
+  services with build, image and depends_on. Forest edges follow COPY/ADD
+  sources in the build context and a Compose file to its Dockerfiles,
+  `env_file`, `include` and `extends`; `rco diff` reads both. `rco tests`
+  runs every test for a Docker file change when the CI config, the
+  top-level Makefile or a test file uses containers, else the tests that
+  read the file. `probe:docker` keys the environment on each base image by
+  digest when the run is in a container (`@sha256:` is pinned; a tag is
+  resolved by `crane`, `skopeo` or `docker buildx imagetools`; none: the
+  tests run). On docker/awesome-compose at `2fee7d3`, Docker only: 18.0%
+  (median of arms), per-commit median 0.0% (65 of 121 ties)
+  ([Docker replay](docs/baseline/lang-docker.md)).
 
 ## 0.1.9 - 2026-11-30
 
