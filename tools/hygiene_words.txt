@@ -598,6 +598,13 @@ validator
 value
 values
 vec
+compose
+containerfile
+digest
+dockerfile
+dockerfiles
+instr
+jenkinsfile
 verb
 verbs
 verify
@@ -1185,10 +1192,3 @@ walk
 docker
 kubernetes
 ubuntu
-compose
-containerfile
-digest
-dockerfile
-dockerfiles
-instr
-jenkinsfile

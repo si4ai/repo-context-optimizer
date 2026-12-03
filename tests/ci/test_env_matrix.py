@@ -41,7 +41,7 @@ TEST_FILE = {
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
     "swift": "Tests/FooTests.swift",
 }
-SOURCE_FILE = {"css": "web/site.css", "docker": "Dockerfile", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
@@ -68,6 +68,7 @@ def _env_vars(te) -> list[str]:
     return [c.partition(":")[2] for c in te.runtime if c.startswith("env:")] if te else []
 
 
+SOURCE_FILE["docker"] = "Dockerfile"  # picked by file name
 APPLIES = {lang: _applies(lang) for lang in SHIPPED}
 MATRIX = [(lang, case) for lang in SHIPPED for case in CASES if case in APPLIES[lang]]
 
@@ -231,23 +232,6 @@ def test_x_reply_python_311_pass_does_not_skip_on_313(tmp_path, monkeypatch):
     check(repo, c0, c1, rec311.name(), skips=False)
 
 
-def test_docs_matrix_matches():
-    """The matrix table in docs/guide/test-environments.md: one row per shipped
-    language, one column per case, `yes` where APPLIES says so, `n/a` elsewhere."""
-    text = (ROOT / "docs/guide/test-environments.md").read_text(encoding="utf-8")
-    section = text.split("## Language matrix", 1)[1]
-    header = re.search(r"^\| Language \|(.*)\|$", section, re.M)
-    cols = [c.strip().strip("`") for c in header.group(1).split("|")]
-    assert cols == list(CASES)
-    rows = {m.group(1): [c.strip() for c in m.group(2).split("|")]
-            for m in re.finditer(r"^\| `(\w+)` \|(.*)\|$", section, re.M)}
-    assert sorted(rows) == SHIPPED
-    for lang, cells in rows.items():
-        for case, cell in zip(CASES, cells):
-            want = "yes" if case in APPLIES[lang] else "n/a"
-            assert cell.split(" ")[0] == want, (lang, case, cell)
-
-
 # probe:docker (rco.lang.docker.env): the base images a container run can come from
 DIGEST_1, DIGEST_2 = "sha256:" + "a" * 64, "sha256:" + "b" * 64
 
@@ -334,3 +318,20 @@ def test_docker_unfilled_variable_is_not_detected(tmp_path, monkeypatch):
     repo, _c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "ARG BASE\nFROM ${BASE}\n"})
     w.out["crane digest ${BASE}"] = DIGEST_1.encode()
     assert env.detect(repo, c1).digest is None
+
+
+def test_docs_matrix_matches():
+    """The matrix table in docs/guide/test-environments.md: one row per shipped
+    language, one column per case, `yes` where APPLIES says so, `n/a` elsewhere."""
+    text = (ROOT / "docs/guide/test-environments.md").read_text(encoding="utf-8")
+    section = text.split("## Language matrix", 1)[1]
+    header = re.search(r"^\| Language \|(.*)\|$", section, re.M)
+    cols = [c.strip().strip("`") for c in header.group(1).split("|")]
+    assert cols == list(CASES)
+    rows = {m.group(1): [c.strip() for c in m.group(2).split("|")]
+            for m in re.finditer(r"^\| `(\w+)` \|(.*)\|$", section, re.M)}
+    assert sorted(rows) == SHIPPED
+    for lang, cells in rows.items():
+        for case, cell in zip(CASES, cells):
+            want = "yes" if case in APPLIES[lang] else "n/a"
+            assert cell.split(" ")[0] == want, (lang, case, cell)
