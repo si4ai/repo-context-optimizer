@@ -67,18 +67,16 @@ def test_gradle_and_other_builds_have_no_resolved_set():
     assert calls == []
 
 
-def test_probe_reads_java_home_and_gradle_project_properties(tmp_path, monkeypatch):
-    for k in list(os.environ):
-        if k.startswith(jvm.PROJECT_PREFIX):
-            monkeypatch.delenv(k)
+def test_probe_reads_java_home_and_the_gradle_user_home(tmp_path, monkeypatch):
     monkeypatch.delenv("JAVA_HOME", raising=False)
-    monkeypatch.setenv("GRADLE_USER_HOME", str(tmp_path / "gh"))
+    home = tmp_path / "gh"
+    monkeypatch.setenv("GRADLE_USER_HOME", str(home))
     run, _ = runner({})
     base = jvm.probe(tmp_path, run)
     assert base == b"JAVA_HOME unset"
-    monkeypatch.setenv("ORG_GRADLE_PROJECT_profile", "")
-    assert jvm.probe(tmp_path, run) == base  # empty counts as unset
-    monkeypatch.setenv("ORG_GRADLE_PROJECT_profile", "ci")
+    (home / "init.d").mkdir(parents=True)
+    assert jvm.probe(tmp_path, run) == base  # an empty init.d is the same
+    (home / "init.d" / "ci.gradle").write_text("allprojects { }\n")
     assert jvm.probe(tmp_path, run) != base
     monkeypatch.setenv("JAVA_HOME", str(tmp_path / "jdk"))
     assert jvm.probe(tmp_path, run) is None  # no java there: not detected

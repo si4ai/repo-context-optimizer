@@ -2,10 +2,10 @@
 
 probe: the `probe:java` component. Gradle and Maven start the JDK at
 JAVA_HOME, not the `java` first on PATH, so its `java -version` is read
-when JAVA_HOME is set; every ORG_GRADLE_PROJECT_* variable (a Gradle
-project property each); and the Gradle user home's gradle.properties and
+when JAVA_HOME is set; and the Gradle user home's gradle.properties and
 init.d scripts, which set project properties and change the build for
-every project on the machine.
+every project on the machine. ORG_GRADLE_PROJECT_* (a Gradle project
+property each) is the `env:ORG_GRADLE_PROJECT_*` default.
 
 projects: a Gradle lock is per project: each project directory keeps its
 own gradle.lockfile, so the tree keys the resolved set only when every
@@ -32,13 +32,12 @@ Run = Callable[[Sequence[str]], "bytes | None"]
 
 GRADLE_BUILD = ("build.gradle", "build.gradle.kts")
 GRADLE_ROOT = (*GRADLE_BUILD, "settings.gradle", "settings.gradle.kts")
-PROJECT_PREFIX = "ORG_GRADLE_PROJECT_"
 _MODULE = re.compile(rb"^\[INFO\] --- .*:list .*@ (\S+) ---\s*$")
 _RESOLVED = re.compile(rb"^\[INFO\] {4}(\S.*?)\s*$")
 
 
 def probe(top: Path, run: Run) -> bytes | None:
-    """JAVA_HOME's `java -version`, ORG_GRADLE_PROJECT_* and the Gradle user home."""
+    """JAVA_HOME's `java -version` and the Gradle user home."""
     out = []
     home = os.environ.get("JAVA_HOME", "")
     if home:
@@ -48,9 +47,6 @@ def probe(top: Path, run: Run) -> bytes | None:
         out.append(b"JAVA_HOME java -version\n" + v)
     else:
         out.append(b"JAVA_HOME unset")
-    for k in sorted(os.environ):
-        if k.startswith(PROJECT_PREFIX) and os.environ[k]:
-            out.append(f"{k}={os.environ[k]}".encode("utf-8", "surrogateescape"))
     gh = Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle")
     for f in [gh / "gradle.properties", *sorted((gh / "init.d").glob("*"))]:
         try:

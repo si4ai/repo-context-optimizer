@@ -77,7 +77,8 @@ PY_ENV = ("cmd:python -c \"import sys, importlib.metadata as m; "
 # PATH's java and JAVA_HOME's (Gradle and Maven start that one), the variables
 # Gradle and Maven read project and build properties from, a lock in every
 # Gradle project, and Maven's resolved set (rco.lang.jvm_testenv)
-JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
+JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
+                   "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
                   ("gradle.lockfile",), probe=jvm_testenv.probe, projects=jvm_testenv.projects,
                   resolved=jvm_testenv.resolved)
 # the SDK, the runtimes tests roll forward onto, and the variables that pick
