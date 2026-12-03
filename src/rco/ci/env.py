@@ -28,7 +28,9 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
   tree's absolute path reads as `<top>`, so two checkouts of one tree agree.
 - `env:NAME`: the value of an environment variable. Unset is its own value,
   and an empty value counts as unset, as the tools that read them do
-  (`RUSTFLAGS=` and no `RUSTFLAGS` build the same).
+  (`RUSTFLAGS=` and no `RUSTFLAGS` build the same). A NAME with `*` is a
+  pattern (`env:CARGO_PROFILE_*`): every variable whose name matches and
+  whose value is not empty, by name and value; none is a value too.
 - `file:PATH`: the bytes of a file under the working tree top, e.g. a lock
   file that the install writes and git does not keep.
 - `probe:LANG`: the language's own probe (rco.lang.spec TestEnv.probe), for
@@ -56,6 +58,7 @@ the environment not detected: the digest is None, the record says
 """
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import os
 import platform
@@ -66,7 +69,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
-COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG")
+# TZ and the locale change what date, collation and text tests see in every language
+COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ", "env:LC_ALL",
+          "env:LANG")
 NONE = "none"  # the record's env tag when the environment is not detected
 PROBE_TIMEOUT = 120  # seconds per cmd: probe
 _PLAIN = ("os", "arch", "libc", "os_version", "container")
@@ -78,7 +83,7 @@ _CGROUP_MARKS = re.compile(r"docker|kubepods|libpod|crio|containerd|/lxc")
 _MOUNTED = ("/etc/hostname", "/etc/hosts", "/etc/resolv.conf")
 _MOUNT_SOURCE = re.compile(r"/docker/containers/|/overlay-containers/|/kubelet/pods/|/containerd/")
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_ENV_NAME = re.compile(r"[A-Za-z_*][A-Za-z0-9_*]*")  # `*` matches any run of name characters
 _GO_DOWNLOADING = re.compile(rb"^go: downloading .*(\n|$)", re.M)
 # directories whose files are data for the tests, not the project's languages
 _NOT_SOURCE = frozenset(("fixtures", "fixture", "testdata", "test_data", "__fixtures__",
@@ -135,7 +140,7 @@ def check_component(name: str) -> str:
         known = sorted(lang.name for lang in LANGUAGES if lang.test_env and lang.test_env.probe)
         return "" if arg in known else "probe: takes one of " + ", ".join(known)
     if kind == "env" and not _ENV_NAME.fullmatch(arg):
-        return "env: takes one environment variable name"
+        return "env: takes one environment variable name, or a pattern with *"
     if kind == "cmd":
         try:
             shlex.split(arg)
@@ -285,6 +290,9 @@ def probe(name: str, top: Path, paths: Sequence[str]) -> str | None:
     if kind == "cmd":
         out = _run(shlex.split(arg), top)
         return None if out is None else _sha(out)
+    if kind == "env" and "*" in arg:
+        hits = sorted((k, v) for k, v in os.environ.items() if v and fnmatch.fnmatchcase(k, arg))
+        return _sha(b"pattern\n" + b"".join(f"{k}={v}\n".encode("utf-8", "surrogateescape") for k, v in hits))
     if kind == "env":
         val = os.environ.get(arg)
         return _sha(b"unset" if not val else b"set=" + val.encode("utf-8", "surrogateescape"))

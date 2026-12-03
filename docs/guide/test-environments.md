@@ -8,7 +8,7 @@ The digest is 16 hex digits over every component below. `rco tests --record --fo
 
 ## What feeds the digest
 
-Every run: `os`, `arch` and `libc` (Python's `platform` module; musl and non-Linux report no glibc), `os_version` (the kernel or OS release from `platform.release()`, the macOS and Windows versions, and `ID` and `VERSION_ID` from `/etc/os-release`, so a runner image upgrade under the same `runs-on` label changes the digest), `container`, and `env:RCO_TESTS_LEG`, the matrix leg. The workflow `rco init --ci-tests` writes sets `RCO_TESTS_LEG` to the whole matrix as JSON, so every matrix key (a feature flag, a tox or nox env, a build tag set) separates legs even when rco cannot see what it changes.
+Every run: `os`, `arch` and `libc` (Python's `platform` module; musl and non-Linux report no glibc), `os_version` (the kernel or OS release from `platform.release()`, the macOS and Windows versions, and `ID` and `VERSION_ID` from `/etc/os-release`, so a runner image upgrade under the same `runs-on` label changes the digest), `container`, `env:RCO_TESTS_LEG`, the matrix leg, and `env:TZ`, `env:LC_ALL` and `env:LANG`: the time zone and the locale change what date, collation and text-encoding tests see in every language. The workflow `rco init --ci-tests` writes sets `RCO_TESTS_LEG` to the whole matrix as JSON, so every matrix key (a feature flag, a tox or nox env, a build tag set) separates legs even when rco cannot see what it changes.
 
 `container` is the image the run is in, read on every run:
 
@@ -22,14 +22,14 @@ Then, for each language with a source file or a manifest in the tree (not only t
 |---|---|---|---|
 | `csharp` | `dotnet --version` | `packages.lock.json` | not detected: runs |
 | `css` | nothing: its tests run under another language | - | - |
-| `go` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT CC` (build tags through `GOFLAGS`) | `go.sum` | `go list -m all` |
+| `go` | `go version`, `go env GOOS GOARCH GOAMD64 GOARM64 GOARM GO386 CGO_ENABLED CGO_CFLAGS CGO_CPPFLAGS CGO_CXXFLAGS CGO_FFLAGS CGO_LDFLAGS GOFLAGS GOEXPERIMENT GOFIPS140 CC CXX` (build tags through `GOFLAGS`; `go env -w` settings too), `env:GODEBUG`, `env:GOWORK` | `go.sum` | `go list -m all` (a `go.sum` that `go mod download` wrote but git does not keep lets it list the set; with no `go.sum` at all, `go test` cannot build either, so not detected: runs) |
 | `java` | `java -version` (the vendor shows GraalVM, Temurin) | `gradle.lockfile` | not detected: runs (Maven has no lock; add a component) |
 | `js` | `node --version`, `env:NODE_OPTIONS`, `env:NODE_ENV`, `env:NODE_PATH`, `probe:js` (the `bun` or `deno` version when the tree has `bun.lock`, `bun.lockb`, `bunfig.toml`, `deno.json`, `deno.jsonc` or `deno.lock`; `absent` when that tool is not on `PATH`) | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, `deno.lock` | every `package.json` under each `node_modules` (the root's and each workspace package's), read from disk |
 | `kotlin` | `java -version` | `gradle.lockfile` | not detected: runs |
 | `php` | `php -v`, `php -m` (loaded extensions), every effective ini setting (`php -r "var_export(ini_get_all(null, false));"`: php.ini, `PHPRC`, each file in the scan directory), `env:PHP_INI_SCAN_DIR`, `env:PHPRC`, `env:XDEBUG_MODE`, `env:XDEBUG_CONFIG` | `composer.lock` | `composer show --no-interaction` |
 | `python` | `python -c` printing the implementation (CPython, PyPy), `sys.version` and every installed distribution | none needed: the probe lists the installed set | the same probe |
 | `ruby` | `ruby -v`, `env:RUBYOPT`, `env:RUBYLIB`, `env:GEM_HOME`, `env:GEM_PATH`, `env:BUNDLE_WITHOUT`, `env:BUNDLE_WITH`, `env:BUNDLE_PATH`, `env:BUNDLE_GEMFILE`, `probe:ruby` (the text of Bundler's `.bundle/config` in the tree and in your home, which `bundle config set --local` writes and git rarely keeps) | `Gemfile.lock` | `gem list`, and `bundle list` when the tree has a `Gemfile` or `gems.rb` (the gems in `vendor/bundle` or `BUNDLE_PATH`); not detected when `bundle list` fails |
-| `rust` | `rustc -vV` (version, host triple, LLVM), `env:RUSTFLAGS`, `env:CARGO_ENCODED_RUSTFLAGS`, `env:CARGO_BUILD_RUSTFLAGS` | `Cargo.lock` | not detected: runs |
+| `rust` | `rustc -vV` (version, host triple, LLVM); the flags cargo hands rustc and rustdoc: `env:RUSTFLAGS`, `env:CARGO_ENCODED_RUSTFLAGS`, `env:CARGO_BUILD_RUSTFLAGS`, `env:RUSTDOCFLAGS`, `env:CARGO_ENCODED_RUSTDOCFLAGS`, `env:CARGO_BUILD_RUSTDOCFLAGS`; the target and compiler: `env:CARGO_BUILD_TARGET`, `env:CARGO_BUILD_RUSTC`, `env:CARGO_BUILD_RUSTC_WRAPPER`, `env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER`, `env:RUSTC`, `env:RUSTC_WRAPPER`, `env:RUSTC_WORKSPACE_WRAPPER`, `env:RUSTC_BOOTSTRAP`, `env:RUSTUP_TOOLCHAIN`; per-target settings, profiles and unstable flags: `env:CARGO_TARGET_*_*`, `env:CARGO_PROFILE_*`, `env:CARGO_UNSTABLE_*`; `probe:rust`: cargo's config files outside the tree (`.cargo/config.toml` and `.cargo/config` in the top and every directory above it, and in `$CARGO_HOME`, by place and bytes, not by absolute path; with one present, a flag variable set but empty is told apart from unset, since cargo then ignores `build.rustflags`) | `Cargo.lock` | `cargo metadata --format-version 1 --quiet`: the resolved set, from a `Cargo.lock` git does not keep or, with none, the one it writes as `cargo test` would; when it fails (offline with an empty registry cache), not detected: runs |
 | `sh` | nothing: rco has no test file pattern for shell, so shell scripts run under another language's tests (add `cmd:bash --version` when they matter) | - | - |
 | `sql` | nothing: `rco verify --schema` reads SQL; its tests run under another language | - | - |
 | `swift` | `swift --version` (the Swift and Xcode toolchain) | `Package.resolved` | not detected: runs |
@@ -44,14 +44,14 @@ The probes run the program first on `PATH`, which in the generated workflow is t
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `csharp` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `css` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
-| `go` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `go` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `java` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `js` | yes | yes | n/a (Node probed; the Bun and Deno versions come from `probe:js`) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `kotlin` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
 | `php` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `python` | yes | yes | yes | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `ruby` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
+| `rust` | yes | yes | n/a (one implementation probed) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `sh` | yes | n/a (no shell test pattern) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `sql` | yes | n/a (no runtime of its own) | n/a | n/a (no default variable) | yes | yes | yes | yes | yes | n/a (no lock) | n/a (no dependencies) | yes | yes | yes (a configured probe that fails) |
 | `swift` | yes | yes | n/a (one implementation probed) | n/a (no default variable) | yes | yes | yes | yes | yes | yes | yes (not detected: runs) | yes | yes | yes |
@@ -73,7 +73,7 @@ These change test results but are not in the default digest. Add them in `rco.to
 - Ruby: `BUNDLE_*` variables other than the four defaults (`BUNDLE_DEPLOYMENT`, `BUNDLE_FROZEN`) show in the Bundler settings only through `.bundle/config`. A gem that Bundler loads from a path or a git checkout outside the tree is listed by version only.
 - PHP: `-d` options on the command line that runs the tests (`php -d zend.assertions=1 vendor/bin/phpunit`) are not visible; give them as an `env:NAME` or in the matrix leg. `XDEBUG_MODE` set in a `phpunit.xml` `<php><env>` element is read from the file, which the tree keys.
 - Native and system libraries and compilers that a build links: `cmd:gcc --version`, `cmd:clang --version`, `cmd:pkg-config --modversion openssl`.
-- Cargo features, Go build tags, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
+- Cargo features, `cargo +TOOLCHAIN` and `cargo --config`, Go build tags and `go test -race`, Python extras and test-only environment variables given on a command line rather than through a matrix key: `env:NAME` for each.
 - A lock file the install writes and git does not keep: `file:PATH`.
 - Services the tests talk to (a database or browser version): `cmd:` or `env:` for the version you pin.
 
@@ -87,7 +87,7 @@ add = ["cmd:gcc --version", "env:MY_FLAG"]   # added to the defaults
 # components = ["os", "arch", ...]           # or the whole list, replacing them
 ```
 
-A component is `os`, `arch`, `libc`, `os_version`, `container`, `cmd:ARGV`, `env:NAME` (unset is its own value; empty counts as unset), `file:PATH` (under the working tree top; missing is not detected), `lock:LANG` or `probe:LANG` (a language's own probe function). Anything else is a usage error (exit 2).
+A component is `os`, `arch`, `libc`, `os_version`, `container`, `cmd:ARGV`, `env:NAME` (unset is its own value; empty counts as unset; a NAME with `*` is a pattern such as `env:CARGO_PROFILE_*` or `env:ORG_GRADLE_PROJECT_*`, and every set variable it matches is hashed with its value), `file:PATH` (under the working tree top; missing is not detected), `lock:LANG` or `probe:LANG` (a language's own probe function). Anything else is a usage error (exit 2).
 
 ## Matrix
 

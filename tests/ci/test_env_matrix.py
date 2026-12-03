@@ -179,6 +179,7 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         return
     if case == "runtime_var":
         for var in w.vars:  # each default variable, alone, changes the key
+            var = var.replace("*", "X")  # a pattern (env:CARGO_PROFILE_*), by one name it matches
             monkeypatch.setenv(var, "1")
             after = env.detect(repo, c1)
             assert before.digest is not None and after.digest not in (None, before.digest), var
@@ -256,3 +257,50 @@ def test_docs_matrix_matches():
         for case, cell in zip(CASES, cells):
             want = "yes" if case in APPLIES[lang] else "n/a"
             assert cell.split(" ")[0] == want, (lang, case, cell)
+
+
+# What the card 1422 env check (envcheck R1, R2, G1) saw change Rust and Go
+# test results with the digest unchanged, pinned by name (card 1433), so
+# dropping one from the registry fails here instead of dropping its case.
+PINNED = {
+    "rust": ("env:CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS", "env:RUSTDOCFLAGS",
+             "env:CARGO_PROFILE_TEST_OPT_LEVEL", "env:CARGO_PROFILE_DEV_DEBUG_ASSERTIONS",
+             "env:CARGO_BUILD_TARGET", "env:RUSTC", "env:RUSTC_WRAPPER", "env:RUSTC_BOOTSTRAP",
+             "env:RUSTUP_TOOLCHAIN", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS", "probe:rust",
+             "lock:rust"),
+    "go": ("env:GODEBUG", "go env CGO_CFLAGS", "go env CGO_LDFLAGS", "go env GOFLAGS", "lock:go"),
+    "python": ("env:TZ", "env:LC_ALL", "env:LANG"),
+}
+
+
+@pytest.mark.parametrize("lang", sorted(PINNED))
+def test_the_variables_the_env_check_found_are_in_the_defaults(lang):
+    import fnmatch
+    names = env.default_components([TEST_FILE[lang]])
+    for want in PINNED[lang]:
+        if want.startswith("go env "):
+            assert any(c.startswith("cmd:go env ") and want.split()[-1] in c.split() for c in names), want
+        elif want.startswith("env:"):
+            assert any(c.startswith("env:") and fnmatch.fnmatchcase(want[4:], c[4:]) for c in names), want
+        else:
+            assert want in names, want
+    if lang == "rust":
+        assert "cmd:cargo metadata --format-version 1 --quiet" in pick("rust").test_env.installed
+
+
+def test_a_cargo_config_outside_the_tree_does_not_skip(tmp_path, monkeypatch):
+    """envcheck R2: rustflags in $CARGO_HOME/config.toml, the tree unchanged."""
+    World(monkeypatch, "rust")
+    home = tmp_path / "cargo-home"
+    home.mkdir()
+    monkeypatch.setenv("CARGO_HOME", str(home))
+    repo, c0, c1 = fixture(tmp_path, "rust", True)
+    TESTED.add(c1)
+    before = env.detect(repo, c1)
+    rec = passed.record(repo, c1, before)
+    check(repo, c0, c1, rec.name(), skips=True)
+    (home / "config.toml").write_text('[build]\nrustflags = ["--cfg", "foo"]\n')
+    after = env.detect(repo, c1)
+    moved = [a.name for a, b in zip(before.components, after.components) if a.sha != b.sha]
+    assert moved == ["probe:rust"], moved
+    check(repo, c0, c1, rec.name(), skips=False)
