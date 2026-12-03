@@ -158,11 +158,17 @@ class TestEnv:
     component calls with the working tree top and a command runner (argv ->
     stdout and stderr, or None), for a language whose environment one command
     line cannot read; it returns the bytes to hash, or None when not detected.
-    installed_probe: the same kind of function for the resolved set when no
-    lock is in the tree, in place of `installed`: a language whose tools exit
-    nonzero for a state that is still a state (npm ls on a missing or
-    out-of-range dependency) or whose set one command does not list
-    (Bundler's vendor/bundle).
+    projects: for a language whose lock is per project (Gradle, NuGet), a
+    function from the tree's paths to its project directories ('' is the
+    root): the tree keys the resolved set only when each has one of `locks`
+    in it, and one project's lock (or the root's) does not stand in for
+    another's; an empty set falls back to a lock at the root.
+    installed_probe: a function for the resolved set when no lock keys it, in
+    place of `installed`, called with the working tree top, the command runner
+    and the tree's paths: a language whose tools exit nonzero for a state that
+    is still a state (npm ls on a missing or out-of-range dependency), whose
+    set one command does not list (Bundler's vendor/bundle), or whose build
+    tool resolves it (Maven, NuGet restore, SwiftPM).
     """
 
     __test__ = False
@@ -171,6 +177,7 @@ class TestEnv:
     locks: tuple[str, ...] = ()
     installed: tuple[str, ...] = ()
     probe: Callable[..., bytes | None] | None = None
+    projects: Callable[[Sequence[str]], set[str]] | None = None
     installed_probe: Callable[..., bytes | None] | None = None
 
 

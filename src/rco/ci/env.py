@@ -41,10 +41,12 @@ The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
 - `lock:LANG`: the language's resolved dependencies. When one of its lock
   files is at the tree root (the root manifest's own lock, or a workspace's
   one lock; a lock in a fixture or one sub-package is not it), the tree
-  already keys them; otherwise its
-  `installed` probes (or its `installed_probe` function, which reads the set
-  where one command cannot: JavaScript's node_modules, Bundler's vendor/bundle)
-  are hashed; with no such probe it is not detected.
+  already keys them. A language whose lock is per project (Gradle, NuGet:
+  TestEnv.projects) needs one in every project directory instead. Otherwise
+  its `installed` probes (or its `installed_probe` function, which reads the
+  set where one command cannot: JavaScript's node_modules, Bundler's
+  vendor/bundle, Maven, NuGet restore, SwiftPM) are hashed; with no such
+  probe it is not detected.
 
 The defaults are COMMON plus, for each language that has a source file or a
 manifest in the tree (test file names vary: Rust's inline tests, Django's
@@ -64,6 +66,7 @@ import fnmatch
 import hashlib
 import os
 import platform
+import posixpath
 import re
 import shlex
 import subprocess
@@ -155,12 +158,14 @@ def default_components(paths: Sequence[str]) -> tuple[str, ...]:
     """COMMON plus the TestEnv of each language in the tree, for the paths of a tree."""
     from rco.registry import pick
     out = list(COMMON)
+    locked: list[object] = []  # Java and Kotlin share one TestEnv: one lock: component reads it
     for name in tree_languages(paths):
         te = pick(name).test_env
         if te is None:
             continue
         out += te.runtime
-        if te.locks:
+        if te.locks and not any(te is seen for seen in locked):
+            locked.append(te)
             out.append(f"lock:{name}")
     return tuple(dict.fromkeys(out))
 
@@ -325,11 +330,11 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
     te = pick(lang).test_env
     if te is None:
         return None
-    found = sorted(p for p in paths if p in te.locks)  # at the root only
+    found = _tree_locks(te, paths)
     if found:
         return _sha(("tree\n" + "\n".join(found)).encode())  # the tree keys their contents
     if te.installed_probe is not None:
-        out = te.installed_probe(top, lambda argv: _run(argv, top))
+        out = te.installed_probe(top, lambda argv: _run(argv, top), paths)
         return None if out is None else _sha(out)
     if not te.installed:
         return None
@@ -337,3 +342,16 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
     if any(o is None for o in outs):
         return None
     return _sha(b"\1".join(o for o in outs if o is not None))
+
+
+def _tree_locks(te, paths: Sequence[str]) -> list[str]:
+    """The lock files that key a language's resolved set, or none: a lock at the
+    root, or for a per-project lock (te.projects) one in every project."""
+    dirs = te.projects(paths) if te.projects else set()
+    if not dirs:
+        return sorted(p for p in paths if p in te.locks)  # at the root only
+    locks = {d: sorted(p for p in paths if posixpath.dirname(p) == d and posixpath.basename(p) in te.locks)
+             for d in dirs}
+    if not all(locks.values()):
+        return []  # a project without its own lock: the tree does not key its set
+    return sorted(p for found in locks.values() for p in found)

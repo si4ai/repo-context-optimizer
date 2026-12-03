@@ -22,6 +22,7 @@ from typing import Iterable, Mapping, Sequence
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
+from rco.lang.csharp import testenv as csharp_testenv
 from rco.lang.docker.edges import calls as docker_calls
 from rco.lang.docker.edges import edges as docker_edges
 from rco.lang.docker.edges import index as docker_index
@@ -45,6 +46,7 @@ from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
 from rco.lang.kotlin.extract import KotlinExtractor
+from rco.lang import jvm_testenv
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import index as php_index
 from rco.lang.php.extract import PhpExtractor
@@ -74,6 +76,7 @@ from rco.lang.spec import Language, TestEnv, TestPatterns
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
+from rco.lang.swift import testenv as swift_testenv
 
 ANY = "any"  # the repo type every repo has today
 
@@ -82,7 +85,22 @@ ANY = "any"  # the repo type every repo has today
 PY_ENV = ("cmd:python -c \"import sys, importlib.metadata as m; "
           "print(sys.implementation.name, sys.version); "
           "print(sorted(str(d.metadata['Name']).lower() + '==' + d.version for d in m.distributions()))\"")
-JVM_ENV = TestEnv(("cmd:java -version",), ("gradle.lockfile",))
+# PATH's java and JAVA_HOME's (Gradle and Maven start that one), the variables
+# Gradle and Maven read project and build properties from, a lock in every
+# Gradle project, and Maven's resolved set (rco.lang.jvm_testenv)
+JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
+                   "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
+                  ("gradle.lockfile",), probe=jvm_testenv.probe, projects=jvm_testenv.projects,
+                  installed_probe=jvm_testenv.resolved)
+# the SDK, the runtimes tests roll forward onto, and the variables that pick
+# the runtime, the host environment and culture data; a lock in every project,
+# else the restored set (rco.lang.csharp.testenv)
+CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
+                      "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
+                      "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
+                      "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"),
+                     ("packages.lock.json",), projects=csharp_testenv.projects,
+                     installed_probe=csharp_testenv.resolved)
 # go env reads the variables and the user's go env file (go env -w); a name an
 # older release does not know prints an empty line. GODEBUG is not a go env name.
 GO_RUNTIME = ("cmd:go version",
@@ -104,7 +122,7 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
 _SPECS: tuple[Language, ...] = (
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
-        test_env=TestEnv(("cmd:dotnet --version",), ("packages.lock.json",)),
+        test_env=CSHARP_ENV,
         edges=csharp_edges, manifest_suffixes=(".csproj",),
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "stemsuffix:Fixture", "dirci:test", "dirci:tests",
@@ -230,7 +248,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
-        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",)),
+        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",), installed_probe=swift_testenv.resolved),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",

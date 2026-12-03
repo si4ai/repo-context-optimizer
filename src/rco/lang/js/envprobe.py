@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 Run = Callable[[list[str]], "bytes | None"]
 
@@ -34,7 +34,7 @@ def runtime(top: Path, run: Run) -> bytes:
     return "\n".join(lines).encode()
 
 
-def installed(top: Path, run: Run) -> bytes:
+def installed(top: Path, run: Run, paths: Sequence[str] = ()) -> bytes:
     """One line per installed package, `PATH NAME VERSION`, over every node_modules
     in the tree (the root's and each workspace package's); the same bytes for a
     checkout anywhere. A package with no node_modules at all is the empty set, not an error."""
