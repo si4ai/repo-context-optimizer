@@ -81,6 +81,8 @@ def test_an_os_or_arch_change_does_not_skip(tmp_path, monkeypatch):
     runtime(monkeypatch, {"python": PY313})
     monkeypatch.setattr(env.platform, "system", lambda: "Linux")
     monkeypatch.setattr(env.platform, "machine", lambda: "x86_64")
+    # Windows and macOS report no libc, so the recorded run needs glibc for the musl step to move it
+    monkeypatch.setattr(env.platform, "libc_ver", lambda: ("glibc", "2.39"))
     rec = passed.record(repo, s["h2"]).name()
     assert pick(repo, s["b0"], s["h2"], [rec])[2] == "skip"
     monkeypatch.setattr(env.platform, "machine", lambda: "arm64")

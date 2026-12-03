@@ -10,6 +10,7 @@ default variable and the installed-set case once per language.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import shutil
 from pathlib import Path
@@ -210,7 +211,7 @@ def test_h2_real_php_reports_an_ini_file_added_through_the_scan_directory(tmp_pa
     ini = next(c for c in pick("php").test_env.runtime if "ini_get_all" in c)
     scan = tmp_path / "ini.d"
     scan.mkdir()
-    monkeypatch.setenv("PHP_INI_SCAN_DIR", ":" + str(scan))
+    monkeypatch.setenv("PHP_INI_SCAN_DIR", os.pathsep + str(scan))  # PHP splits it on ; on Windows
     monkeypatch.delenv("PHPRC", raising=False)
     (scan / "a.ini").write_text("zend.assertions=1\n")
     before = env.probe(ini, tmp_path, [])

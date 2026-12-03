@@ -275,6 +275,14 @@ def store_for_map(repo: Path, sha: str) -> Store | None:
     return store
 
 
+def _close(store: Store) -> None:
+    """Release a store this command opened: Windows cannot delete a database file
+    that is still open. A backend with no close() (a plug-in) is left as it is."""
+    close = getattr(store, "close", None)
+    if close is not None:
+        close()
+
+
 def map_store(repo: Path, sha: str, preload: bool, clear: bool, name: str | None,
               lookup: bool = False):
     """`rco map --clear` and/or `--preload` (card 1403): clear first, then publish
@@ -289,17 +297,23 @@ def map_store(repo: Path, sha: str, preload: bool, clear: bool, name: str | None
     if clear:
         store = open_store(repo, create=False)
         if store is not None:
-            store.clear(name)
+            try:
+                store.clear(name)
+            finally:
+                _close(store)
             cleared = True
         if not preload:
             return ClearReport(cleared, name)
     from rco.prose import drain_queue
     pointer = name or DEFAULT_POINTER
     store = open_store(repo, create=True)
-    res = update(repo, store, sha, pointer)
-    from rco.core.pack import preload_edges
-    preload_edges(repo, store, res.new)  # what a later `rco map` would parse again
-    drain_queue(repo, store, pointer)  # mined prose: queue is not a separate CLI step
+    try:
+        res = update(repo, store, sha, pointer)
+        from rco.core.pack import preload_edges
+        preload_edges(repo, store, res.new)  # what a later `rco map` would parse again
+        drain_queue(repo, store, pointer)  # mined prose: queue is not a separate CLI step
+    finally:
+        _close(store)
     if cleared:
         res = replace(res, notes=("cleared first", *res.notes))
     return UpdateReport(res)
