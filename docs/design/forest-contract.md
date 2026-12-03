@@ -328,6 +328,16 @@ step-0 follow-up PR, sent to every open step first.
   glob, and `pub extern crate x as y`) to the file that holds it. A file no
   crate root reaches keeps the directory rule. `std`, registry crates and
   paths written outside `use` add no edge.
+  Terraform and OpenTofu (0.2.1, card 1429): a module is a directory, so a
+  `.tf` file links the file of its own directory that declares what it
+  references (`var.X`, `local.X`, `module.X`, `data.T.N`, `T.N`); a
+  `module` block with a `./` or `../` source links every configuration file
+  of that directory, and `${path.module}/FILE` links FILE. A test file
+  (`*.tftest.hcl`) links every configuration file of the module it runs
+  against (its directory, or the one above `tests/`), the
+  `terraform.tfvars` and `*.auto.tfvars` there and beside it, and the
+  module a `run` block's `module.source` loads. Registry, git and archive
+  sources, and `.tf.json` files, add no edge.
 - Applied: modules come from the layout in tree-contract section 4
   (amended): `rco.toml`, then manifests, then directories. `rco forest`,
   `rco map` and `rco map --preload` both use the layout read at the
