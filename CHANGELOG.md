@@ -106,6 +106,11 @@
 
 ### changed
 
+- The README line-count test is dropped. The README stays a product
+  page by review, not a line count. Tests still check that every
+  command the README names exists, and that the command table matches
+  `rco --help`.
+
 - `rco map`, `rco tests` and `rco merge-check` print a measured record
   line on stderr (`rco: map 4.1k tok vs 38k (12 files)`,
   `rco: tests 14/212` or `rco: tests run_all N/N (reason)`,

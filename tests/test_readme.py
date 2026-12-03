@@ -1,7 +1,7 @@
-"""The README stays a product page: short, and it names only commands that exist.
+"""The README is a product page, and it names only commands that exist.
 
-The spec lives in docs/design/ and the per-command detail in docs/commands.md. This keeps
-the README from growing back into a spec, and from promising a command `rco --help` lacks.
+The spec lives in docs/design/ and the per-command detail in docs/commands.md, so the
+README does not promise a command `rco --help` lacks.
 """
 import re
 from pathlib import Path
@@ -10,18 +10,12 @@ from rco import cli
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
-MAX_LINES = 170
 
 
 def _commands(capsys) -> set[str]:
     assert cli.main(["--help"]) == 0
     usage = capsys.readouterr().out.split("positional arguments:", 1)[0]
     return set(re.search(r"\{([a-z,-]+)\}", usage).group(1).split(","))
-
-
-def test_readme_is_under_the_line_cap():
-    n = len(README.read_text(encoding="utf-8").splitlines())
-    assert n <= MAX_LINES, f"README.md has {n} lines, over {MAX_LINES}: move detail to docs/"
 
 
 # Card 1393 writes the docs ahead of the command cards. Drop a name from these sets as its
