@@ -117,6 +117,17 @@
   that CI installs, and skips the parse check with a reason when yaml is
   not importable.
 
+### added
+
+- `rco baseline --tasks` prints `rco.baseline.tasks/1`: tokens, steps,
+  re-scans, density and correctness for five fixed tasks (find a definition,
+  which tests to run, can a branch merge, contract changes, merge order),
+  rco against grep or git, each checked against a truth answer from git or
+  ctags (card 1418). It is a modeled agent, not a live agent run: rco is
+  charged only for the JSON fields a task reads. `rco baseline` and
+  `--grep` are unchanged. The README proof section now cites its output
+  (`docs/baseline/rel021-tasks-c082ebd.md`).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
