@@ -42,7 +42,8 @@ def _kt_file_facts(text: str) -> tuple[str, tuple[str, ...], tuple[tuple[str, bo
                      for m in _KT_IMPORT.finditer(code))
         return pk, tuple(sorted(n for n in names if n)), imps
     from rco.core import memo
-    return memo.cached("kt_facts", text, compute)
+    from rco.store.facts import cached_facts
+    return memo.cached("kt_facts", text, lambda: cached_facts("kt_facts", text, compute))
 
 
 def _kt(path: str, text: str, f: RepoFacts) -> set[str]:

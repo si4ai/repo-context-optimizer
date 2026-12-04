@@ -51,6 +51,11 @@ def has(table: str, key: object) -> bool:
     return _tables is not None and key in _tables.get(table, ())
 
 
+def count(table: str) -> int:
+    """How many results table holds; 0 with no scope active."""
+    return 0 if _tables is None else len(_tables.get(table, ()))
+
+
 def store(table: str, key: object, value: object) -> None:
     """Keep value for key while a scope is active; no-op outside a scope."""
     if _tables is None:
