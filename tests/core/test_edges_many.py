@@ -59,3 +59,16 @@ def test_computed_edges_are_stored_and_read_back_without_computing(db, monkeypat
 
 def _count(store):
     return store._db.execute("SELECT COUNT(*) FROM layer_facts WHERE kind = 'file_edges'").fetchone()[0]
+
+
+def test_files_this_process_already_scanned_are_not_sent_to_workers(db, monkeypatch):
+    from rco.core import coord, memo
+    files = _repo()
+    f = repo_facts(frozenset(files), files)
+    monkeypatch.setenv("RCO_WORKERS", "4")
+    monkeypatch.setattr(coord, "run_jobs", lambda *a, **k: pytest.fail("used the pool"))
+    with memo.scope():
+        for i in range(len(files)):
+            memo.store("scan", i, object())
+        with facts.scope():
+            assert file_edges_many(_items(files), f)["pkg/m00.py"] == ("pkg/m01.py", "pkg/m05.py")
