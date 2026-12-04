@@ -108,6 +108,7 @@ class FactsStore:
         self.path = Path(path)
         self._lock = threading.RLock()
         self._batch = 0
+        self._ek: tuple[tuple[tuple[str, str], ...], str] | None = None  # last extractors key made
         # batch() puts not yet written: ("file", blob, path, key, link) or
         # ("layer", kind, key) -> bytes, in put order
         self._pending: dict[tuple, bytes] = {}
@@ -125,6 +126,15 @@ class FactsStore:
                         c.execute(stmt)
         except _CACHE_ERRORS as e:
             self._disable(e)
+
+    def _key_of(self, extractors: tuple[tuple[str, str], ...]) -> str:
+        """_extractors_key, made once for the versions a run keeps asking with."""
+        last = self._ek
+        if last is not None and last[0] == extractors:
+            return last[1]
+        key = _extractors_key(extractors)
+        self._ek = (extractors, key)
+        return key
 
     @property
     def usable(self) -> bool:
@@ -250,7 +260,7 @@ class FactsStore:
 
     def get(self, blob: str, path: str, extractors: tuple[tuple[str, str], ...],
             link: bool) -> tuple[Node, ...] | None:
-        raw = self._get(("file", blob, path, _extractors_key(extractors), int(link)))
+        raw = self._get(("file", blob, path, self._key_of(extractors), int(link)))
         if raw is None:
             return None
         return tuple(node_from_obj(n) for n in json.loads(raw))
@@ -258,7 +268,7 @@ class FactsStore:
     def put(self, blob: str, path: str, extractors: tuple[tuple[str, str], ...],
             link: bool, nodes: tuple[Node, ...]) -> None:
         b = canonical_json([node_to_obj(n) for n in nodes])
-        self._put(("file", blob, path, _extractors_key(extractors), int(link)), b)
+        self._put(("file", blob, path, self._key_of(extractors), int(link)), b)
 
     def get_layer(self, kind: str, key: str) -> bytes | None:
         return self._get(("layer", kind, key))
