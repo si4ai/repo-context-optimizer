@@ -99,7 +99,11 @@ def file_edges_many(items: Sequence[tuple[str, bytes]], f: RepoFacts, local: boo
         else:
             keys[p] = key
             todo.append((p, data))
-    workers = coord.worker_count(len(todo))
+    # a worker has no memo: when this process already scanned most of these files
+    # (a map build just did), computing here is cheaper than scanning them again
+    from rco.core import memo
+    scanned = memo.count("scan") >= len(todo) // 2
+    workers = 0 if scanned else coord.worker_count(len(todo))
     if workers > 0:
         n = min(len(todo), workers * 4)
         jobs = [(f, local, todo[i::n]) for i in range(n)]
