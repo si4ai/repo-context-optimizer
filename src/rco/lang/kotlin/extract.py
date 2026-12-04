@@ -402,7 +402,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
 
 class KotlinExtractor:
     name: ClassVar[str] = "kotlin"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(KT_EXT)
