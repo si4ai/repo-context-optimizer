@@ -39,10 +39,15 @@ one note on stderr. `--help` and
 | `flags` | int | `--planned` only: how many of those overlap the planned list |
 | `flagged` | list | `--planned` only: `card:NAME` or `branch:NAME` of the first 8 that overlap |
 
-Each line is one `O_APPEND` write of at most 4096 bytes, so concurrent runs on
-a local disk never tear or mix lines; no lock is taken. On a network
-filesystem `O_APPEND` is not guaranteed atomic, so lines may interleave
-there. A failure to write the log, including a short write, is one note on
+Each line is one append-only write of at most 4096 bytes: `O_APPEND` on POSIX,
+and on Windows a handle opened with `FILE_APPEND_DATA` only, so the system
+appends in one step. Concurrent runs on a local disk never tear, overwrite or
+mix lines, and no lock is taken. A network filesystem is not guaranteed, so
+lines may interleave there. Fallback: if the append-only write ever fails (a
+torn, lost or overwritten line, for example `test_parallel_runs_no_torn_lines`
+going red), take a byte-range lock around each write (`LockFileEx` on Windows,
+`fcntl` or `flock` on POSIX). That costs one extra call per run and ends the
+"no lock" claim. A failure to write the log, including a short write, is one note on
 stderr and never changes the exit code. A usage error still writes a line
 (`cmd` null, exit 2). Read it with `cat .rco/events.jsonl` or, for example,
 `jq -c 'select(.cmd == "map")' .rco/events.jsonl`.

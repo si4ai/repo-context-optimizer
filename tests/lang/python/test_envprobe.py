@@ -80,7 +80,7 @@ def test_each_manifest_declares_roots(world, manifest):
         (top / inc).parent.mkdir(parents=True, exist_ok=True)
         (top / inc).write_text(inc_text)
     dist(site, "requests", "2.32.0")
-    out = run(top, site).decode()
+    out = run(top, site).decode().replace("\r\n", "\n")  # the script prints in text mode: CRLF on Windows
     assert "\nclosure\n" in out and "requests==2.32.0" in out
     dist(site, "rich", "13.0.0")
     assert "rich==" not in run(top, site).decode()
