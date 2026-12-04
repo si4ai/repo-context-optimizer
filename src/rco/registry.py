@@ -91,6 +91,7 @@ from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
 from rco.lang.rust.env import cargo_config
+from rco.lang.rust.cli import RustCliExtractor
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
 from rco.lang.sfc.blocks import SFC_EXT
 from rco.lang.sfc.edges import _sfc as sfc_edges
@@ -335,6 +336,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
+        extractors=(RustCliExtractor(),),
         test_env=TestEnv(RUST_RUNTIME, ("Cargo.lock",), ("cmd:cargo metadata --format-version 1 --quiet",),
                          probe=cargo_config),
         manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),
