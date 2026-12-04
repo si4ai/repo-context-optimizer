@@ -433,6 +433,14 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     if not memo.active():  # base and head are mostly the same blobs: parse each once
         with memo.scope():
             return affected(repo, base, head, snapshot, ignore, passed, env)
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:  # one facts store for the run: the cut modules and edges kept by blob
+        with facts_scope():
+            return affected(repo, base, head, snapshot, ignore, passed, env)
+    facts = facts_active()
+    if not facts.in_batch():  # one commit for the run's puts, not one per file
+        with facts.batch():
+            return affected(repo, base, head, snapshot, ignore, passed, env)
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.2 - 2026-12-04
+
+### changed
+
+- Speed: the facts store keeps Trees, the cut of each Python file, and
+  the per-file index facts of PHP, Ruby, C#, Kotlin and Java, so a later
+  command does not extract them again. Uncached import edges run on the
+  worker pool. `rco map` reads the working tree once and builds its JSON
+  once when counting tokens. Measured wall time (median, 2026-12-04,
+  America/Los_Angeles): on urfave/cli, cold `rco tests` 4.09 s to 1.23 s,
+  cold `rco forest` 4.34 s to 2.01 s, cold `rco map --preload` 11.02 s to
+  5.03 s; on laravel-framework, a warm `rco forest` 15.21 s to 1.51 s,
+  cold `rco map --preload` 47.39 s to 26.57 s. Peak RSS can rise where
+  work moves to the worker pool (cold preload on urfave/cli, 73 MB to
+  217 MB). The full table is `docs/baseline/perf-022.md`.
+
 ## 0.2.1 - 2026-12-03
 
 ### added
