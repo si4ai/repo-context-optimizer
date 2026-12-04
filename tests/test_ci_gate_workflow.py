@@ -709,3 +709,16 @@ def test_the_once_collector_reads_the_jobs_of_runs_still_in_flight(monkeypatch):
     gate.make_collector(lazy=False)("r", "s", "t")
     assert seen == [1]
 
+
+def test_the_published_ci_gate_check_is_not_one_of_the_jobs_it_judges():
+    """A check run posted with the workflow token is listed as a job of a
+    run on the same sha. A red ci_gate from an earlier signal job must not
+    fail every later one."""
+    assert "ci_gate" in gate.SKIP_JOBS
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED]
+    jobs = [{"name": "pytest", "status": "completed", "conclusion": "success", "workflow": "CI"},
+            {"name": "ci_gate", "status": "completed", "conclusion": "failure", "workflow": "Validator checks"}]
+    ok, bad, _ = evaluate(jobs)
+    assert ok and bad == []
+    assert pending("pull_request", runs, [{"name": "ci_gate", "status": "in_progress", "conclusion": ""}]) == []
+

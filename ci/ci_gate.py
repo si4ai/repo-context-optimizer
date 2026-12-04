@@ -38,7 +38,9 @@ OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
 # Card 1225: not a required check until the job is green and stable.
 ADVISORY_JOBS = ("pytest_windows",)
-SKIP_JOBS = frozenset(ADVISORY_JOBS + SIGNAL_JOBS)
+# The check this gate publishes is listed as a job on the same sha; it
+# must not be judged by the next pass.
+SKIP_JOBS = frozenset(ADVISORY_JOBS + SIGNAL_JOBS + (SELF_WORKFLOW,))
 # A tag on a main commit starts the release workflow on that same sha. A
 # newer release run for the tag supersedes one in flight and its jobs end
 # cancelled; that says nothing about the tests, so on a push a cancelled
