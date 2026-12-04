@@ -262,7 +262,7 @@ def _strings(path: Path) -> list[str]:
 
 
 def corpus(root: Path) -> dict[str, list[list[str]]]:
-    """Bucket -> sorted [mode, text] pairs: each package's fixtures and test strings in its
+    """For each bucket, sorted [mode, text] pairs: each package's fixtures and test strings in its
     scan modes; NEUTRAL: every other fixture in every mode."""
     pkgs = packages(root)
     modes = {p: _scan_modes(root, p) for p in pkgs}
@@ -312,7 +312,7 @@ json.dump(out, sys.stdout, sort_keys=True)
 
 
 def fingerprints(src: Path, corpus_file: Path) -> dict[str, str]:
-    """Bucket -> sha256 of the scanner's output, with the rco package under src."""
+    """For each bucket, the sha256 of the scanner's output, with the rco package under src."""
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     env["RCO_WORKERS"] = "1"
     proc = subprocess.run([sys.executable, "-c", _FP_SCRIPT, str(src), str(corpus_file)],
@@ -335,7 +335,7 @@ def unpack(root: Path, rev: str, dest: Path, *paths: str) -> Path:
 
 
 def diff_fingerprints(head: Path, base_src_dir: Path, work: Path) -> set[str]:
-    """Buckets whose scanner output differs between BASE's code and HEAD's, both run over
+    """The buckets whose scanner output differs between BASE's code and HEAD's, both run over
     HEAD's corpus. head: HEAD's tree (src/rco and tests)."""
     cfile = work / "corpus.json"
     cfile.write_text(json.dumps(corpus(head)), encoding="utf-8")
