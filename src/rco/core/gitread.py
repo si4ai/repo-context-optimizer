@@ -7,6 +7,7 @@ commit object first, so every reader still sees a commit.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -202,6 +203,41 @@ def worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
     new = _git(repo, "ls-files", "-z", "--others", "--exclude-standard")
     return tuple(sorted({p.decode("utf-8", "surrogateescape")
                          for p in (*out.split(b"\0"), *new.split(b"\0")) if p}))
+
+
+_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def diff_lines(repo: Path, base: str, head: str) -> dict[str, tuple[tuple[int, ...], tuple[tuple[int, str], ...]]]:
+    """path -> (added line numbers at head, removed (line number at base, text)) between two commits.
+
+    One `git diff -U0` with no renames, so a moved file is a removal plus an addition. A
+    binary file has no entry. Reads git objects only (card 1466)."""
+    out = _git(repo, "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff",
+               "--src-prefix=a/", "--dst-prefix=b/", base, head).decode("utf-8", "replace")
+    got: dict[str, tuple[list[int], list[tuple[int, str]]]] = {}
+    cur: tuple[list[int], list[tuple[int, str]]] | None = None
+    header = False
+    old = new = 0
+    for ln in out.split("\n"):
+        if ln.startswith("diff --git "):
+            cur, header = None, True
+        elif header and ln.startswith("--- "):
+            if ln != "--- /dev/null":
+                cur = got.setdefault(ln[6:], ([], []))
+        elif header and ln.startswith("+++ "):
+            if ln != "+++ /dev/null":
+                cur = got.setdefault(ln[6:], ([], []))
+        elif (m := _HUNK.match(ln)) and cur is not None:
+            header = False
+            old, new = int(m.group(1)), int(m.group(3))
+        elif not header and cur is not None and ln.startswith("+"):
+            cur[0].append(new)
+            new += 1
+        elif not header and cur is not None and ln.startswith("-"):
+            cur[1].append((old, ln[1:]))
+            old += 1
+    return {p: (tuple(a), tuple(r)) for p, (a, r) in got.items()}
 
 
 def commits_behind(repo: Path, sha: str, head: str) -> int | None:
