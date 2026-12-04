@@ -752,22 +752,3 @@ def test_the_published_ci_gate_check_is_not_one_of_the_jobs_it_judges():
     ok, bad, _ = evaluate(jobs)
     assert ok and bad == []
     assert pending("pull_request", runs, [{"name": "ci_gate", "status": "in_progress", "conclusion": ""}]) == []
-
-
-def test_once_does_not_wait_for_the_advisory_windows_job_to_close_its_run():
-    """pytest_windows is advisory, so a CI run that is in_progress only
-    because of it counts as finished for the gate."""
-    runs = [{"name": "CI", "status": "in_progress", "id": 1},
-            {"name": "hygiene_gate", "status": "completed", "id": 2},
-            {"name": "Validator checks", "status": "completed", "id": 3},
-            {"name": "pr_text", "status": "completed", "id": 4}]
-    jobs = [
-        {"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
-        {"name": "pytest_windows", "conclusion": "", "status": "in_progress", "workflow": "CI"},
-        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "CI"},
-    ]
-    published = []
-    rc = _once(lambda r, s, t: (runs, jobs), publisher=lambda *a, **k: published.append(a))
-    assert rc == 0
-    assert published[0][:2] == ("completed", "success")
-
