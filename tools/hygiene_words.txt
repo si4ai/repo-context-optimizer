@@ -158,6 +158,8 @@ broker
 buf
 buffer
 buffers
+bucket
+buckets
 bugsnag
 build
 builder
@@ -1776,4 +1778,5 @@ length
 retry
 seconds
 judge
+meters
 opts
