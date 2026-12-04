@@ -1,0 +1,38 @@
+"""Card 1230: a cold adopter can find the adopting guide from the wheel, and the workflow
+`rco init` writes pins the same Node 24 actions this repo's own CI pins."""
+import re
+import tomllib
+from pathlib import Path
+
+from rco import init
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDE_URL = "https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md"
+
+
+def test_the_guide_exists_where_the_url_points():
+    assert (ROOT / "docs" / "guide" / "adopting-rco.md").is_file()
+
+
+def test_wheel_metadata_links_the_adopting_guide():
+    urls = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["urls"]
+    assert urls["Adopting rco"] == GUIDE_URL
+
+
+def test_readme_links_the_guide_by_absolute_url_so_the_pypi_page_resolves_it():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"]({GUIDE_URL})" in text
+    assert "](docs/guide/adopting-rco.md)" not in text
+
+
+def _pins(text: str) -> dict[str, str]:
+    return dict(re.findall(r"(actions/[a-z-]+)@([0-9a-f]{40})", text))
+
+
+def test_init_pins_the_same_action_shas_as_this_repos_ci():
+    ci = _pins((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    written = _pins(" ".join([init._CHECKOUT, init._PYTHON, init._CACHE, init._UPLOAD]))
+    assert set(written) == {"actions/checkout", "actions/setup-python", "actions/cache",
+                            "actions/upload-artifact"}
+    for name, sha in written.items():
+        assert ci[name] == sha, name

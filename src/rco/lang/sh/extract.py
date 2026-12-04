@@ -18,7 +18,7 @@ _SH_CONST = re.compile(r"(?:export\s+|readonly\s+|declare\s+-\w+\s+)?(?P<name>[A
 
 class ShellExtractor:
     name: ClassVar[str] = "shell"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SH_EXT)
@@ -31,7 +31,7 @@ class ShellExtractor:
             text = re.sub(r"<#.*?#>", lambda m: re.sub(r"[^\n]", "#", m.group(0)), text, flags=re.S)
         s = scan(text, "sh")
         nodes: list[Node] = []
-        for k in line_starts(s, 0, len(s.code), 0):
+        for k in line_starts(s, 0, len(s.code), 0 if ps else _top_depth(s)):
             if ps:
                 m = _PS_FUNC.match(s.code, k)
                 if m:
@@ -65,6 +65,19 @@ class ShellExtractor:
             seen.add(key)
             uniq.append(n)
         return _container(src, "powershell" if ps else "sh", s, uniq)
+
+
+def _top_depth(s: Scan) -> int:
+    """Depth of a shell file's top-level lines: 1 when one `{ ... }` group wraps the whole file.
+
+    nvm.sh opens with `{ # this ensures the entire script is downloaded #` and closes with the
+    matching `}` on its last line, so a half-fetched copy runs nothing. Every function inside
+    is at brace depth 1; read at depth 0 the file has no function, constant or source node.
+    """
+    starts = list(line_starts(s, 0, len(s.code), 0))
+    if len(starts) == 1 and s.code[starts[0]] == "{" and s.code.rstrip().endswith("}"):
+        return 1
+    return 0
 
 
 def _sh_value_end(s: Scan, i: int) -> int:

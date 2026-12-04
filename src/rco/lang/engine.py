@@ -131,6 +131,10 @@ def _scan(text: str, lang: str) -> Scan:
                 i = end
                 last = '"'
                 continue
+        if lang == "sh" and c == "\\" and i + 1 < n and text[i + 1] != "\n":
+            i += 2  # outside quotes a backslash escapes the next character: `\'` opens no string
+            last = "x"
+            continue
         # comments
         if lang == "sh" and c == "#" and (i == 0 or text[i - 1] in " \t\n;|&(") \
                 and not (i > 0 and text[i - 1] == "$"):
@@ -301,6 +305,12 @@ def _scan(text: str, lang: str) -> Scan:
             i = end + 1
             last = q
             continue
+        if q == '"' and lang == "sh":
+            end = _sh_dq_end(text, i + 1)
+            _blank(code, i + 1, end)
+            i = end + 1
+            last = q
+            continue
         if q:
             j = i + 1
             raw = (lang == "go" and q == "`") or (lang == "sh" and q == "'")
@@ -332,6 +342,52 @@ def _scan(text: str, lang: str) -> Scan:
         elif ch == "}":
             d = max(0, d - 1)
     return Scan(text, "".join(nc), "".join(code), tuple(comments), tuple(depth))
+
+
+def _sh_dq_end(text: str, j: int) -> int:
+    """Index of the `"` that closes the shell string whose body starts at j.
+
+    A `$( ... )` inside the string is a command with its own quotes: `"$(a "$b" 'c')"` is one
+    string, so the quotes inside the substitution do not close it (card 1423, nvm.sh).
+    """
+    n = len(text)
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == '"':
+            return j
+        if ch == "$" and text.startswith("$(", j):
+            j = _sh_subst_end(text, j + 2) + 1
+            continue
+        j += 1
+    return n
+
+
+def _sh_subst_end(text: str, j: int) -> int:
+    """Index of the `)` that closes a `$(` whose body starts at j."""
+    n, d = len(text), 1
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "'":
+            k = text.find("'", j + 1)
+            j = (n - 1 if k < 0 else k) + 1
+            continue
+        if ch == '"':
+            j = _sh_dq_end(text, j + 1) + 1
+            continue
+        if ch == "(":
+            d += 1
+        elif ch == ")":
+            d -= 1
+            if d == 0:
+                return j
+        j += 1
+    return n
 
 
 def _kt_string_end(text: str, i: int) -> int:
