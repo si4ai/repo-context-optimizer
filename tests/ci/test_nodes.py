@@ -594,6 +594,15 @@ def test_a_namesake_another_module_defines_and_imports_is_not_the_changed_functi
     assert _edit(lib, test, b"return x", b"return x + 0", {"other.py": other}) == ()
 
 
+def test_a_namesake_imported_inside_a_function_is_not_the_changed_function():
+    lib = b"def helper(x):\n    return x\n"
+    other = b"def helper(x):\n    return -x\n"
+    body = b"import lib\n\n\ndef test_run():\n    from %s import helper\n    assert helper(1)\n"
+    assert _edit(lib, body % b"other", b"return x", b"return x + 0", {"other.py": other}) == ()
+    assert _edit(lib, body % b"lib", b"return x", b"return x + 0", {"other.py": other}) == (
+        "tests/test_t.py::test_run",)
+
+
 def test_a_method_of_a_private_class_reaches_through_the_code_that_builds_it():
     lib = (b"class _Parser:\n    def next(self):\n        return 1\n\n\n"
            b"def parse():\n    return _Parser().next()\n")
