@@ -47,7 +47,6 @@ def test_each_watched_workflow_has_a_final_signal_job():
         "pr_text.yml": ["pr_text"],
         "validator.yml": ["select", "readme_ledger", "pytest_full", "config_tamper"],
     }
-    needed["ci.yml"].remove("pytest_windows")  # advisory: never delays the gate
     for name, expect in needed.items():
         data = yaml.safe_load(_workflow(name))
         job = data["jobs"]["ci_gate_signal"]
@@ -313,23 +312,55 @@ def test_advisory_windows_job_does_not_fail_the_gate():
     assert not ok and "pytest=failure" in bad
 
 
-def test_pending_does_not_wait_for_the_advisory_windows_job():
-    """A long or hung windows run must not stall ci_gate (its wait
-    timeout would otherwise fail the required gate).
-    """
+def test_pending_waits_for_a_running_advisory_job():
+    """An advisory job may end red, but while it runs its workflow is not
+    finished, so the gate stays pending. A skipped one does not delay it."""
     runs = [{"name": n, "status": "completed"} for n in EXPECTED]
     jobs = [
         {"name": "pytest", "status": "completed", "conclusion": "success"},
         {"name": "pytest_windows", "status": "in_progress", "conclusion": ""},
     ]
+    assert pending("pull_request", runs, jobs) == ["job pytest_windows=in_progress"]
+    jobs[1] = {"name": "pytest_windows", "status": "completed", "conclusion": "skipped"}
     assert pending("pull_request", runs, jobs) == []
+
+
+def test_every_job_that_runs_is_in_the_signal_needs():
+    """The signal job must run after every other job of its workflow, or
+    the last finisher has no signal left to publish the gate."""
+    import yaml
+    for name in ("ci.yml", "hygiene_gate.yml", "pr_text.yml", "validator.yml"):
+        jobs = yaml.safe_load(_workflow(name))["jobs"]
+        signal = jobs["ci_gate_signal"]
+        got = signal["needs"] if isinstance(signal["needs"], list) else [signal["needs"]]
+        others = set(jobs) - set(SIGNAL_JOBS)
+        assert others - set(got) == set(), name
+
+
+def test_once_stays_pending_while_the_advisory_job_runs_in_the_ci_run():
+    """RCO #263 race: on 27bd1ce6 CI's signal saw every required job green,
+    pytest_windows in_progress, and published success at 19:41:49Z; the
+    queue merged at 19:42:16Z and pytest_windows ended at 19:51:09Z."""
+    runs = [{"name": "CI", "status": "in_progress", "id": 1},
+            {"name": "hygiene_gate", "status": "completed", "id": 2},
+            {"name": "Validator checks", "status": "completed", "id": 3}]
     jobs = [
-        {"name": "pytest", "status": "in_progress", "conclusion": ""},
-        {"name": "pytest_windows", "status": "in_progress", "conclusion": ""},
+        {"name": "select", "status": "completed", "conclusion": "success", "workflow": "CI"},
+        {"name": "pytest", "status": "completed", "conclusion": "success", "workflow": "CI"},
+        {"name": "package", "status": "completed", "conclusion": "success", "workflow": "CI"},
+        {"name": "pytest_windows", "status": "in_progress", "conclusion": "", "workflow": "CI"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": "", "workflow": "CI"},
+        {"name": "hygiene / hygiene_report", "status": "completed", "conclusion": "success",
+         "workflow": "hygiene_gate"},
     ]
-    reasons = pending("pull_request", runs, jobs)
-    assert "job pytest=in_progress" in reasons
-    assert all("pytest_windows" not in r for r in reasons)
+    published = []
+    rc = _once(lambda *a: (runs, jobs), event="merge_group", publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published == []
+    jobs[3] = dict(jobs[3], status="completed", conclusion="failure")
+    rc = _once(lambda *a: (runs, jobs), event="merge_group", publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][:2] == ("completed", "success")
 
 
 def _release_job(name, conclusion):
