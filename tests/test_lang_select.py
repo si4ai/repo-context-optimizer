@@ -53,7 +53,7 @@ def test_one_language_edit_selects_no_other_language(pkg):
 
 
 def test_a_lex_file_keeps_its_owner_and_the_changed_fingerprints():
-    pl, kept = _kept(["src/rco/lang/kotlin/lex.py"], fps=lambda: {"swift"})
+    pl, kept = _kept([L.LANG + "kotlin/lex.py"], fps=lambda: {"swift"})  # no lex.py exists yet
     assert pl.keep == {"kotlin", "swift"} and pl.engine and pl.neutral
     owners = {L.test_owner(t, PKGS) for t in kept} - {""}
     assert owners <= {"kotlin", "swift"}
