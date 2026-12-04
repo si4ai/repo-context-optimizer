@@ -41,3 +41,12 @@ def test_rust_pub_items_impls_and_lifetimes():
     assert flat["JobId"].sig == "= u64"
     assert dict(flat["MAX_JOBS"].attrs)["value"] == "64"
     assert flat["pub use"].sig == '["crate::queue::{Queue, Item}"]'
+
+
+def test_a_tuple_struct_shows_its_pub_fields_by_position():
+    src = ("pub struct Meters(pub f64, f64, pub Vec<u8>);\npub struct Unit;\n"
+           "pub struct Pt<T>(pub(crate) T) where T: Copy;\nstruct Hidden(pub u8);\n")
+    nodes = {n.name: n for n in _nodes(RustExtractor(), "a.rs", src)[0].children}
+    assert [(f.name, f.sig) for f in nodes["Meters"].children] == [("0", "f64"), ("2", "Vec<u8>")]
+    assert [(f.name, f.sig, dict(f.attrs)) for f in nodes["Pt"].children] == [("0", "T", {"vis": "pub(crate)"})]
+    assert nodes["Unit"].children == () and "Hidden" not in nodes
