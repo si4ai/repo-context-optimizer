@@ -1736,7 +1736,6 @@ lowercase
 marshal
 menu
 pods
-post
 precision
 programs
 resolve
@@ -1781,3 +1780,5 @@ length
 retry
 seconds
 judge
+meters
+customer
