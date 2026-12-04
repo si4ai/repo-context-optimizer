@@ -6,7 +6,6 @@ those parsers change.
 """
 import argparse
 import importlib.util
-import os
 from pathlib import Path
 
 import pytest
@@ -15,6 +14,7 @@ from rco.ci import check
 from rco.core import build, canon, fixture
 from rco.lang.python.cli import CliExtractor
 from rco.core.model import Kind, Module, Node, SourceFile, walk
+from tests.golden_io import check_golden
 
 HERE = Path(__file__).resolve().parents[2]
 ROOT = HERE.parent
@@ -241,10 +241,7 @@ def test_golden(tmp_path):
              for p in sorted(FIX.rglob("*")) if p.is_file() and "__pycache__" not in p.parts}
     repo, sha = fixture.make_repo(tmp_path / "cli_basic", files)
     got = canon.canonical_json(canon.map_to_obj(build.build_map(repo, sha))) + b"\n"
-    golden = HERE / "golden" / "cli_basic.json"
-    if os.environ.get("RCO_REGEN") == "1":
-        golden.write_bytes(got)
-    assert got == golden.read_bytes()
+    check_golden(HERE / "golden" / "cli_basic.json", got)
 
 
 def test_a_command_subclass_gets_its_flags_and_the_shared_ones():
