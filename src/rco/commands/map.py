@@ -53,8 +53,7 @@ class MapCommand(Command):
         else:
             store = update.store_for_map(repo, sha)  # read and lazily filled, never created
             # match untracked --for paths against the same snapshot pack() will use
-            warn_unmatched_for(repo, pack.live_sha(repo, sha), args.for_paths)
-            p = pack.pack(repo, sha, args.for_paths, store)
+            p = pack.live_pack(repo, sha, args.for_paths, store, warn_unmatched_for)
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))

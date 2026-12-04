@@ -107,7 +107,8 @@ def _php_file_facts(text: str):
         first = nss[0][1] if nss else ""
         return first, tuple(dict.fromkeys(decls)), tuple(uses), reqs
     from rco.core import memo
-    return memo.cached("php_facts", text, compute)
+    from rco.store.facts import cached_facts
+    return memo.cached("php_facts", text, lambda: cached_facts("php_facts", text, compute))
 
 
 def _php_psr4_file(fq: str, f: RepoFacts) -> str | None:

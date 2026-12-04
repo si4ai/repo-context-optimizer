@@ -199,6 +199,12 @@ def worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
     Untracked files honour the standard excludes (.gitignore, info/exclude),
     so .rco/ never shows up. Sorted, unique.
     """
+    from rco.core import memo
+    return memo.cached("worktree_differs", (str(Path(repo).resolve()), sha),
+                       lambda: _worktree_differs(repo, sha))
+
+
+def _worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
     out = _git(repo, "diff", "--name-only", "-z", "--no-renames", sha)
     new = _git(repo, "ls-files", "-z", "--others", "--exclude-standard")
     return tuple(sorted({p.decode("utf-8", "surrogateescape")
