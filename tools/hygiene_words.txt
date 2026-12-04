@@ -1780,3 +1780,4 @@ classes
 boolean
 picocli
 mixin
+cli
