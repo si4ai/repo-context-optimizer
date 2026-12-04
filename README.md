@@ -182,7 +182,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | Language | required (emitted and tested) | planned (not emitted yet) | optional | n/a |
 |---|---|---|---|---|
 | Python | 16: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `lines`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions` | 1: `deps` | none | 7 |
-| JavaScript and TypeScript | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
+| JavaScript and TypeScript | 10: `class`, `function`, `method`, `field`, `constant`, `route`, `sig`, `doc`, `edges`, `owns.routes` | 7: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `deps`, `test_functions` | none | 7 |
 | Go | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | Java | 7: `class`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 8 |
 | C# | 7: `class`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 8 |
