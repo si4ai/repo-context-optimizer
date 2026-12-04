@@ -55,3 +55,34 @@ def test_ls_tree_and_read_blobs_are_cached_inside_a_memo_scope(tmp_path, monkeyp
     # outside the scope the next call hits git again
     gitread.ls_tree(repo, sha)
     assert calls.count("ls-tree") == 2
+
+
+def test_diff_lines_gives_added_head_lines_and_removed_base_lines(tmp_path):
+    repo, base = fixture.make_repo(tmp_path / "r", {"a.py": "one\ntwo\nthree\n", "b.py": "keep\n"})
+    head = fixture.commit(repo, {"a.py": "one\nTWO\nthree\nfour\n", "c.py": "new\n"})
+    got = gitread.diff_lines(repo, base, head)
+    assert got["a.py"] == ((2, 4), ((2, "two"),))
+    assert got["c.py"] == ((1,), ())
+    assert "b.py" not in got
+
+
+def test_diff_lines_reports_a_moved_file_as_a_removal_and_an_addition(tmp_path):
+    repo, base = fixture.make_repo(tmp_path / "r", {"old/a.py": "x = 1\ny = 2\n"})
+    fixture.git(repo, "mv", "old/a.py", "new_a.py")
+    head = fixture.commit(repo, {})
+    got = gitread.diff_lines(repo, base, head)
+    assert got["old/a.py"] == ((), ((1, "x = 1"), (2, "y = 2")))
+    assert got["new_a.py"] == ((1, 2), ())
+
+
+def test_diff_lines_has_no_entry_for_a_binary_file(tmp_path):
+    repo, base = fixture.make_repo(tmp_path / "r", {"a.bin": b"\x00\x01\x02"})
+    head = fixture.commit(repo, {"a.bin": b"\x00\x01\x03"})
+    assert "a.bin" not in gitread.diff_lines(repo, base, head)
+
+
+def test_diff_lines_reads_a_commit_not_the_worktree(tmp_path):
+    repo, base = fixture.make_repo(tmp_path / "r", {"a.py": "x = 1\n"})
+    head = fixture.commit(repo, {"a.py": "x = 2\n"})
+    (repo / "a.py").write_text("x = 3\n")
+    assert gitread.diff_lines(repo, base, head)["a.py"] == ((1,), ((1, "x = 1"),))
