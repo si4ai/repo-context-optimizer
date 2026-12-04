@@ -1,10 +1,10 @@
 """Routes extractor: decorators, route tables, handler dispatch, purity, parse errors."""
-import os
 from pathlib import Path
 
 from rco.core import build, canon, fixture
 from rco.lang.python.routes import RoutesExtractor
 from rco.core.model import Kind, Node, SourceFile
+from tests.golden_io import check_golden
 
 EX = RoutesExtractor()
 HERE = Path(__file__).resolve().parents[2]
@@ -134,10 +134,7 @@ def test_golden_routes_basic(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / CASE, _files(HERE / "fixtures" / CASE))
     got = canon.canonical_json(canon.map_to_obj(build.build_map(repo, sha))) + b"\n"
     assert got == canon.canonical_json(canon.map_to_obj(build.build_map(repo, sha))) + b"\n"
-    golden = HERE / "golden" / f"{CASE}.json"
-    if os.environ.get("RCO_REGEN") == "1":
-        golden.write_bytes(got)
-    assert got == golden.read_bytes()
+    check_golden(HERE / "golden" / f"{CASE}.json", got)
 
 
 def test_file_without_a_quoted_slash_is_not_parsed():
