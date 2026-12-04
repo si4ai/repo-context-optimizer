@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
+from collections.abc import Callable
 from typing import Sequence
 
 from rco.core import build, canon, forest, gitread, imports, memo, modules
@@ -271,6 +272,10 @@ def live_sha(repo: Path, sha: str, as_if_head: bool = False) -> str:
     """
     if as_if_head or not gitread.has_commit(repo):
         return sha
+    return memo.cached("live_sha", (str(Path(repo).resolve()), sha), lambda: _live_sha(repo, sha))
+
+
+def _live_sha(repo: Path, sha: str) -> str:
     head = gitread.resolve(repo, "HEAD")
     if sha != head or not gitread.worktree_differs(repo, sha):
         return sha
@@ -427,17 +432,34 @@ def map_json(p: Pack) -> bytes:
     return canon.canonical_json(pack_to_obj(p)) + b"\n"
 
 
+# a number no map holds, in the place of `used`: the JSON is built once and the digits swapped in
+_USED_MARK = 987654321098765
+
+
 def _measure(p: Pack) -> Pack:
     """p with `used` = estimated tokens of its own JSON (card 1388: measured from the
     JSON the command emits, not from markdown). `used` is part of that JSON, so repeat
     until the digit length settles."""
+    text = map_json(replace(p, used=_USED_MARK)).decode("utf-8")
+    head, mark, tail = text.partition(str(_USED_MARK))
+    if not mark or str(_USED_MARK) in tail:  # `used` is the only number that can look like this
+        text = None
     used = 0
     for _ in range(4):
-        nxt = estimate_tokens(map_json(replace(p, used=used)).decode("utf-8"))
+        body = head + str(used) + tail if text is not None else map_json(replace(p, used=used)).decode("utf-8")
+        nxt = estimate_tokens(body)
         if nxt == used:
             break
         used = nxt
     return replace(p, used=used)
+
+
+def live_pack(repo: Path, sha: str, for_paths: list[str] | None, store: Store | None,
+              on_live: Callable[[Path, str, list[str] | None], None]) -> Pack:
+    """pack() for one CLI run: on_live(repo, snapshot sha, for_paths) runs first, and the working tree is read once."""
+    with memo.scope():
+        on_live(repo, live_sha(repo, sha), for_paths)
+        return pack(repo, sha, for_paths, store)
 
 
 def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
