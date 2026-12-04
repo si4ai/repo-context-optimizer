@@ -69,10 +69,12 @@ def _js_class_members(s: Scan, o: int, close: int, ts: bool) -> list[Node]:
         if m and m.group("name") not in _JS_KW:
             name = m.group("name")
             mods = m.group("mods").split()
-            if name.startswith(("#", "_")) or "private" in mods or "protected" in mods:
+            if name.startswith(("#", "_")) or "private" in mods:
                 continue
             sig, _ = _js_params_sig(s, m.end())
             attrs = []
+            if "protected" in mods:
+                attrs.append(("vis", "protected"))
             if "async" in mods:
                 attrs.append(("async", "1"))
             if "static" in mods:
@@ -89,12 +91,17 @@ def _js_class_members(s: Scan, o: int, close: int, ts: bool) -> list[Node]:
                 (ts and f.group("type")) or (not f.group("type") and f.group("end"))):
             mods = f.group("mods").split()
             name = f.group("name")
-            if name.startswith("_") or "private" in mods or "protected" in mods:
+            if name.startswith("_") or "private" in mods:
                 continue
+            attrs = []
+            if "static" in mods:
+                attrs.append(("static", "1"))
+            if "protected" in mods:
+                attrs.append(("vis", "protected"))
             kids.append(Node(Kind.FIELD, name,
                              sig=norm(s.nc[f.start("type"):f.end("type")]) if f.group("type") else "",
                              doc=doc_before(s, k),
-                             attrs=(("static", "1"),) if "static" in mods else ()))
+                             attrs=tuple(sorted(attrs))))
     return kids
 
 
@@ -215,7 +222,7 @@ _JS_MODULE = re.compile(r"^\s*(?:import\s*[\w{*'\"(]|export\b)", re.M)
 
 class JsExtractor:
     name: ClassVar[str] = "js"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JS_EXT) and not path.endswith(".d.ts.map")

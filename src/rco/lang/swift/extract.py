@@ -175,6 +175,9 @@ def _accessors(s: Scan, o: int, close: int) -> str:
 def _attrs(kind: str | None, mods: list[str]) -> tuple[tuple[str, str], ...]:
     a = [("kind", kind)] if kind else []
     a += [(m, "1") for m in _KEEP if m in mods]
+    acc = _access(mods)
+    if acc in ("open", "package"):
+        a.append(("vis", acc))
     return tuple(sorted(a))
 
 
@@ -357,7 +360,7 @@ def _merge(nodes: list[Node]) -> list[Node]:
 
 class SwiftExtractor:
     name: ClassVar[str] = "swift"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SWIFT_EXT)
