@@ -51,6 +51,7 @@ from rco.lang.graphql.edges import index as graphql_index
 from rco.lang.graphql.extract import GRAPHQL_EXT, GraphqlExtractor
 from rco.lang.go.edges import index as go_index
 from rco.lang.go.extract import GO_EXT, GoExtractor
+from rco.lang.go import env as go_env
 from rco.lang.java.edges import _java as java_edges
 from rco.lang.java.edges import index as java_index
 from rco.lang.java.extract import JavaExtractor
@@ -220,7 +221,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
-        test_env=TestEnv(GO_RUNTIME, ("go.sum",), ("cmd:go list -m all",)),
+        test_env=TestEnv(GO_RUNTIME, ("go.sum",), installed_probe=go_env.installed),
         manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
         build_files=("go.mod", "go.sum"),
         decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
