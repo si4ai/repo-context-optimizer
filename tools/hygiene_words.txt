@@ -627,6 +627,8 @@ where
 which
 while
 who
+depth
+manager
 why
 will
 windows

@@ -33,3 +33,30 @@ def test_shell_and_powershell_functions():
     assert ps["Install-Tools"].sig == '([string]$Version = "1.0", [switch]$Force)'
     assert ps["Install-Tools"].doc == "Install the toolchain."
     assert ps["Test-Ready"].sig == "($Path)"
+
+
+def test_a_file_wrapped_in_one_brace_group_keeps_its_functions():
+    """nvm.sh is `{ ... }` from its first code line to its last (card 1423 shell finding)."""
+    text = ("# Node Version Manager\n{ # this ensures the entire script is downloaded #\n"
+            "NVM_DIR=/x\nnvm_has() {\n  command -v \"${1-}\" >/dev/null 2>&1\n}\n"
+            "nvm_echo() {\n  printf %s \"$*\"\n}\n}\n")
+    flat = _flat(_nodes(ShellExtractor(), "nvm.sh", text))
+    assert {"nvm_has", "nvm_echo", "NVM_DIR"} <= set(flat)
+
+
+def test_a_group_that_is_not_the_whole_file_is_left_alone():
+    text = "a() {\n  echo a\n}\n{ echo group; }\nb() {\n  echo b\n}\n"
+    flat = _flat(_nodes(ShellExtractor(), "x.sh", text))
+    assert {"a", "b"} <= set(flat)
+
+
+def test_quotes_inside_a_command_substitution_do_not_end_the_string():
+    text = ("a() {\n  I=\"$(which \"$X\") ($(t \"$X\" | sed -e \"s/\\`|'//g\"))\"\n}\n"
+            "b() {\n  echo b\n}\n")
+    assert {"a", "b"} <= set(_flat(_nodes(ShellExtractor(), "x.sh", text)))
+
+
+def test_an_escaped_quote_in_a_case_pattern_opens_no_string():
+    text = ("a() {\n  case \"$1\" in\n    *\\`* | *\\\\* | *\\'* | *\\(* | *' '* ) return 1 ;;\n  esac\n}\n"
+            "b() {\n  echo b\n}\n")
+    assert {"a", "b"} <= set(_flat(_nodes(ShellExtractor(), "x.sh", text)))
