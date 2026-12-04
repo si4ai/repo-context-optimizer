@@ -1377,3 +1377,8 @@ treat
 limit
 pays
 edit
+execute
+flags
+persistent
+short
+var
