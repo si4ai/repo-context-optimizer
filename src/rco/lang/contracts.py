@@ -68,8 +68,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "go": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class function method field constant sig doc edges test_functions",
+        "planned": f"{_CLI_HTTP} lines entry_points deps",
         "n/a": f"export {_DB}",
     },
     "java": {
