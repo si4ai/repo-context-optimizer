@@ -80,7 +80,7 @@ def _go_type(s: Scan, k: int, name: str, tp: str, eq: bool, rest_at: int) -> Nod
 
 class GoExtractor:
     name: ClassVar[str] = "go"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(GO_EXT)
@@ -113,8 +113,9 @@ class GoExtractor:
             if m:
                 p = s.code.index("(", k)
                 pe = match_paren(s.code, p)
+                last: list[str] = ["", "..."]   # a const spec without a type or value repeats the one before
                 for k2 in _paren_lines(s, p + 1, pe):
-                    self._decl(s, k2, m.group("kw"), nodes)
+                    self._decl(s, k2, m.group("kw"), nodes, last=last)
                 continue
             for kw in ("type", "const", "var"):
                 if re.match(rf"{kw}\b", s.code[k:k + 6]):
@@ -125,7 +126,8 @@ class GoExtractor:
         return _container(src, "go", s, _merge(nodes), [("package", pkg)] if pkg else [])
 
     @staticmethod
-    def _decl(s: Scan, k: int, kw: str, nodes: list[Node], at: int | None = None) -> None:
+    def _decl(s: Scan, k: int, kw: str, nodes: list[Node], at: int | None = None,
+              last: list[str] | None = None) -> None:
         doc_at = k if at is None else at
         while k < len(s.code) and s.code[k] in " \t":
             k += 1
@@ -148,8 +150,12 @@ class GoExtractor:
             typ = norm(t)
             eq = k + m.start(2) + rest.index("=") + 1
             val = _value(s, eq, _stmt_end(s, eq))
+        elif kw == "const" and not rest.strip() and last is not None:
+            typ, val = last
         else:
             typ = norm(rest)
+        if kw == "const" and last is not None:
+            last[:] = [typ, val]
         for nm in (x.strip() for x in m.group(1).split(",")):
             if _go_public(nm):
                 attrs = [("value", val)] if val else []
