@@ -546,3 +546,58 @@ def test_a_test_files_own_private_helper_carries_the_change():
     n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py"],
                      {"lib.py": lib, "tests/test_lib.py": tests}, head, {})
     assert n.nodes == ("tests/test_lib.py::test_scan",)
+
+
+def _edit(lib, test, old, new, extra=None, cautious=False):
+    """Nodes picked when lib.py changes old to new and tests/test_t.py imports it."""
+    base = {"lib.py": lib, "tests/test_t.py": test, **(extra or {})}
+    head = {**base, "lib.py": lib.replace(old, new)}
+    return select_nodes(["lib.py"], ["tests/test_t.py"], ["lib.py", "tests/test_t.py"], base, head,
+                        {"lib.py": {"tests/test_t.py"}}, cautious=cautious).nodes
+
+
+def test_a_module_function_named_like_a_builtin_method_is_not_a_str_method_call():
+    lib = b"def index(x):\n    return [x]\n"
+    test = (b"from lib import index\n\n\ndef test_str():\n    assert 'ab'.index('b') == 1\n\n\n"
+            b"def test_module():\n    assert index(1)\n")
+    assert _edit(lib, test, b"[x]", b"[x, x]") == ("tests/test_t.py::test_module",)
+    assert "tests/test_t.py::test_str" in _edit(lib, test, b"[x]", b"[x, x]", cautious=True)
+
+
+def test_a_name_a_class_defines_as_a_field_is_not_a_call_of_a_module_function():
+    lib = b"def source(x):\n    return x\n"
+    model = b"from dataclasses import dataclass\n\n\n@dataclass\nclass Row:\n    source: str\n"
+    test = (b"import lib\nfrom model import Row\n\n\ndef test_field():\n    assert Row('a').source == 'a'\n\n\n"
+            b"def test_module():\n    assert lib.source(1)\n")
+    got = _edit(lib, test, b"return x", b"return x + 0", {"model.py": model})
+    assert got == ("tests/test_t.py::test_module",)
+    wide = _edit(lib, test, b"return x", b"return x + 0", {"model.py": model}, cautious=True)
+    assert "tests/test_t.py::test_field" in wide
+
+
+def test_a_string_or_keyword_naming_a_function_is_not_a_call_in_the_direct_set():
+    lib = b"def tokens(x):\n    return [x]\n"
+    test = (b"from lib import tokens\n\n\ndef test_key():\n    assert {'tokens': 1}['tokens'] == 1\n\n\n"
+            b"def test_keyword():\n    assert dict(tokens=1)\n\n\ndef test_call():\n    assert tokens(1)\n\n\n"
+            b"def test_named():\n    assert getattr(__import__('lib'), 'tokens')\n")
+    got = _edit(lib, test, b"[x]", b"[x, x]")
+    assert "tests/test_t.py::test_call" in got and "tests/test_t.py::test_named" in got
+    assert "tests/test_t.py::test_key" not in got and "tests/test_t.py::test_keyword" not in got
+    wide = _edit(lib, test, b"[x]", b"[x, x]", cautious=True)
+    assert wide == ("tests/test_t.py",)  # the computed import runs the file whole
+
+
+def test_a_namesake_another_module_defines_and_imports_is_not_the_changed_function():
+    lib = b"def helper(x):\n    return x\n"
+    other = b"def helper(x):\n    return -x\n"
+    test = (b"from other import helper\n\n\ndef test_other():\n    assert helper(1)\n")
+    assert _edit(lib, test, b"return x", b"return x + 0", {"other.py": other}) == ()
+
+
+def test_a_method_of_a_private_class_reaches_through_the_code_that_builds_it():
+    lib = (b"class _Parser:\n    def next(self):\n        return 1\n\n\n"
+           b"def parse():\n    return _Parser().next()\n")
+    test = (b"from lib import parse\n\n\ndef test_parse():\n    assert parse()\n\n\n"
+            b"def test_iter():\n    assert next(iter([1])) == 1\n    class It:\n        def next(self):\n            return 1\n"
+            b"    assert It().next()\n")
+    assert _edit(lib, test, b"return 1\n\n\ndef parse", b"return 2\n\n\ndef parse") == ("tests/test_t.py::test_parse",)

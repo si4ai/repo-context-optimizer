@@ -158,6 +158,8 @@ broker
 buf
 buffer
 buffers
+bucket
+buckets
 bugsnag
 build
 builder
@@ -1733,7 +1735,6 @@ lowercase
 marshal
 menu
 pods
-post
 precision
 programs
 resolve
@@ -1778,3 +1779,4 @@ length
 retry
 seconds
 judge
+meters

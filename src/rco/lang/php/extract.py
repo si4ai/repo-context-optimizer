@@ -59,6 +59,8 @@ def _visible(mods: list[str], owner: str) -> bool:
 def _attrs(kind: str | None, mods: list[str], extra: tuple = ()) -> tuple[tuple[str, str], ...]:
     a = [("kind", kind)] if kind else []
     a += [(m, "1") for m in _KEEP if m in mods]
+    if "protected" in mods:
+        a.append(("vis", "protected"))
     return tuple(sorted(a + list(extra)))
 
 
@@ -260,7 +262,7 @@ def _scope(s: Scan, lo: int, hi: int, nodes: list[Node], info: dict) -> None:
 
 class PhpExtractor:
     name: ClassVar[str] = "php"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PHP_EXT)
