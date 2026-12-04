@@ -1,0 +1,186 @@
+"""The contracts each language owes, per language (card 1459). This table is the source of record.
+
+An item is a node kind on a map Tree (micro), a node field (`sig`, `doc`,
+`lines`) or a fact about the repo (macro: import edges, Forest entry points
+and owns, external dependencies, test-function selection). Each language
+gives every item one status:
+
+- `required`: rco emits it today; the parity test (tests/lang/test_contracts.py)
+  fails when the language's fixture under tests/fixtures/contracts stops
+  showing it;
+- `planned`: the language has this contract, but rco does not emit it yet;
+  the parity test fails when the fixture starts showing it, so the cell is
+  moved to `required` in the same change;
+- `optional`: emitted for some code only (the fixture is not checked);
+- `n/a`: the language has no such contract; the parity test fails when the
+  fixture shows one.
+
+Add an item only when a measured task needs it. The README "Contract parity"
+table is generated from this file by tools/contracts_matrix.py.
+"""
+from __future__ import annotations
+
+STATUSES = ("required", "planned", "optional", "n/a")
+
+# item -> (micro or macro, what it means)
+ITEMS: dict[str, tuple[str, str]] = {
+    "class": ("micro", "a type: class, struct, interface, enum, alias (attrs.kind says which)"),
+    "function": ("micro", "a top-level function"),
+    "method": ("micro", "a function inside a type"),
+    "field": ("micro", "a field or property of a type"),
+    "constant": ("micro", "a named constant"),
+    "export": ("micro", "an exported value"),
+    "command": ("micro", "a command-line command"),
+    "flag": ("micro", "a command-line flag or argument"),
+    "route": ("micro", "an HTTP route"),
+    "table": ("micro", "a database table"),
+    "view": ("micro", "a database view"),
+    "column": ("micro", "a table column"),
+    "index": ("micro", "a table index"),
+    "procedure": ("micro", "a stored procedure or COBOL paragraph"),
+    "sig": ("micro", "signature text on a node"),
+    "doc": ("micro", "the leading doc line on a node"),
+    "lines": ("micro", "line_begin and line_end on a node"),
+    "edges": ("macro", "import edges between files"),
+    "entry_points": ("macro", "Forest entry points of a module"),
+    "owns.commands": ("macro", "Forest: the commands a module owns"),
+    "owns.routes": ("macro", "Forest: the HTTP routes a module owns"),
+    "owns.tables": ("macro", "Forest: the tables and views a module owns"),
+    "deps": ("macro", "external dependencies read from the manifest (not modeled yet)"),
+    "test_functions": ("macro", "rco tests selects test functions, not whole test files"),
+}
+
+_DB = "table view column index procedure owns.tables"
+_CLI_HTTP = "command flag route owns.commands owns.routes"
+_TODO = "lines entry_points deps test_functions"  # what every code language still lacks but Python
+
+# language -> status -> items, space separated; every item appears once per language
+CONTRACTS: dict[str, dict[str, str]] = {
+    "python": {
+        "required": f"class function method field constant {_CLI_HTTP} sig doc lines edges entry_points "
+                    "test_functions",
+        "planned": "deps",
+        "n/a": f"export {_DB}",
+    },
+    "js": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "go": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "java": {
+        "required": "class method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"function export {_DB}",
+    },
+    "csharp": {
+        "required": "class method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"function export {_DB}",
+    },
+    "kotlin": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "php": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "ruby": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "rust": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "swift": {
+        "required": "class function method field constant sig doc edges",
+        "planned": f"{_CLI_HTTP} {_TODO}",
+        "n/a": f"export {_DB}",
+    },
+    "c": {
+        "required": "class function field constant sig doc edges",
+        "planned": f"command flag owns.commands {_TODO}",
+        "optional": "method",
+        "n/a": f"export route owns.routes {_DB}",
+    },
+    "sh": {
+        "required": "function sig doc edges",
+        "planned": "command flag owns.commands lines entry_points",
+        "n/a": f"class method field constant export route owns.routes deps test_functions {_DB}",
+    },
+    "pyi": {
+        "required": "class function method field constant sig doc lines",
+        "optional": "edges",
+        "n/a": f"export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+    },
+    "sfc": {
+        "required": "class field constant sig doc edges",
+        "planned": "lines",
+        "optional": "function",
+        "n/a": f"method export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+    },
+    "css": {
+        "required": "field constant doc edges",
+        "planned": "lines",
+        "n/a": f"class function method export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
+    },
+    "sql": {
+        "required": "table view column index procedure owns.tables sig doc",
+        "planned": "lines",
+        "n/a": f"class function method field constant export {_CLI_HTTP} edges entry_points deps "
+               "test_functions",
+    },
+    "docker": {
+        "required": "class function field constant sig",
+        "planned": "lines entry_points",
+        "optional": "doc edges",
+        "n/a": f"method export {_CLI_HTTP} deps test_functions {_DB}",
+    },
+    "proto": {
+        "required": "class field method sig edges",
+        "planned": "doc lines",
+        "optional": "constant",
+        "n/a": f"function export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+    },
+    "graphql": {
+        "required": "class doc edges",
+        "planned": "field lines",
+        "n/a": f"function method constant export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
+    },
+    "terraform": {
+        "required": "class field constant export sig doc edges",
+        "planned": "lines deps",
+        "optional": "function",  # a `run` block of a .tftest.hcl file
+        "n/a": f"method {_CLI_HTTP} entry_points test_functions {_DB}",
+    },
+    "cobol": {
+        "required": "class field procedure sig doc edges",
+        "planned": "lines",
+        "n/a": "function method constant export command flag route owns.commands owns.routes table view "
+               "column index owns.tables entry_points deps test_functions",
+    },
+}
+
+
+def cells(lang: str) -> dict[str, str]:
+    """item -> status for one language."""
+    return {item: status for status, items in CONTRACTS[lang].items() for item in items.split()}
+
+
+NAMES: dict[str, str] = {  # language -> the name the README uses
+    "python": "Python", "js": "JavaScript and TypeScript", "go": "Go", "java": "Java", "csharp": "C#",
+    "kotlin": "Kotlin", "php": "PHP", "ruby": "Ruby", "rust": "Rust", "swift": "Swift", "c": "C and C++",
+    "sh": "shell, PowerShell", "pyi": "Stub files (`.pyi`)", "sfc": "Vue, Svelte and Astro", "css": "CSS",
+    "sql": "SQL", "docker": "Docker", "proto": "Protocol Buffers", "graphql": "GraphQL",
+    "terraform": "Terraform and OpenTofu", "cobol": "COBOL",
+}
