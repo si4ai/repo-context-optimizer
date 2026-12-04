@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.2.1 and its nine commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `baseline`, `verify` and `init`. All nine are in the 0.2.1 CLI; if you install a different version, check its CHANGELOG first.
+Written against rco 0.2.1 and its nine commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `baseline`, `verify` and `init`. All nine are in the 0.2.1 CLI; 0.2.2 adds `suspects` and `fingerprint` (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
@@ -87,6 +87,28 @@ Limits of the generated workflow:
 - The checkout drops its token (`persist-credentials: false`). On a private repository, fetching another PR's head then fails and the cross-PR step exits 3. Either let the checkout keep its token or delete those lines from the step.
 - If your repo already has a CI workflow and you want rco inside it, copy the `rco` job from the generated `rco.yml` instead of keeping two files.
 
+## Narrowing shared code with an output fingerprint (optional)
+
+Shared code (a parser, a scanner, a renderer) is reached by the tests of every module that uses it, so `rco tests` runs most of the suite for any change to it, even a refactor that changes no output. A `[[tests.fingerprint]]` entry in `rco.toml` lets the selection ask what changed instead. It is opt-in, per scope, and a repo without one gets the usual selection.
+
+```toml
+[[tests.fingerprint]]
+paths = ["src/pkg/render.py"]                 # the scope: a module, a subtree, any globs
+own = ["tests/test_render.py"]                # the scope's own tests, always run
+command = ["rco", "fingerprint", "--path", "src", "--call", "pkg.render:render",
+           "--key", "html", "--key", "text", "--dir", "tests", "--py-strings",
+           "--generate", "2000", "--seed", "1", "--pieces-json", "[\"<\", \"&\", \"a\", \" \"]"]
+entry = ["render"]                            # optional: what the command calls
+```
+
+When every changed file is in `paths`, `rco tests` runs `command` on a copy of the BASE tree and of the HEAD tree. No key changed: only `own` runs. Some keys changed: `own`, the selected tests that name a changed key, and the selected tests that name no key. A failing command, a change outside `paths`, or `--cautious` gives the usual selection. In this repo a refactor of the shared scanner that changes no output runs 2 test files instead of about 170.
+
+- When it is worth it: one module many others call, a fixed corpus that exercises it (test data, the strings in the tests, generated text), output that is deterministic, and keys that split it (a format, a plugin, a mode) so a real change still runs the tests that care.
+- `rco fingerprint` fits a Python function called as `func(text, arg)`. For any other language or shape, give your own `command`: any program run from the top of the tree that prints a JSON object of keys to hashes.
+- What it can miss: output for an input the corpus does not hold, output the command does not read (time, order, side effects), a key the command does not list, and helpers the scope shares with code outside `entry`. A key one side lacks counts as changed. Keep the CI job that records full passes on `--cautious` (the `rco init --ci-tests` workflow does); `--cautious` never narrows by fingerprint.
+
+Details: [test selection](test-selection.md#scope-not-language) and [`rco fingerprint`](../commands.md).
+
 ## The local store
 
 `rco map` fills a SQLite cache at `.rco/rco.db` as it reads, and `rco map --preload` fills it ahead of time (the default; `rco.toml` can move it). It is per checkout and rebuilt from git, so nothing is shared or synced between people or agents. First use adds `.rco/` to `.git/info/exclude`, never to `.gitignore`. The store runs in WAL mode, which needs every process on one machine: never put it on a network share or on a host that several users share. Cross-checkout views come from GitHub instead: the CI cache of `.rco/` and `rco merge-check`, which reads open PR heads. A shared store would be a backend adapter, which is designed but not shipped. `rco map --clear` empties it; the next `rco map` refills it.
@@ -112,6 +134,7 @@ Codes are used in every table and diagram. Shipped = in the 0.2.1 CLI or wheel. 
 | OR | `rco merge-check --order BRANCH BRANCH...` | what does each branch change that another uses, which tests see both, and in what order should they merge? | 0 clean, 1 findings |
 | BL | `rco baseline [--last N] [--since DATE] [--pr N] [--grep]` | what would rco send on my last N code commits, since DATE, or for pull request N, and what would grep plus ctags send? A labelled estimate, not an agent measurement | 0; 2 if no commit qualifies |
 | VF | `rco verify [SHA] --schema/--openapi/--help-text` | does the map match a real schema dump, OpenAPI file or `--help` output? | 0 ok, 1 findings |
+| FP | `rco fingerprint --call MODULE:FUNCTION --key K ...` (0.2.2) | did a change to shared code change its output? One sha256 per key of a function's output over a fixed corpus, for a `[[tests.fingerprint]]` entry | 0; 2 usage; 3 when the function fails |
 | IN | `rco init [--hooks] [--metrics] [--ci-tests]` | set up `rco.toml`, a CI workflow (DF, TS, MC on PRs; PL on push; optional BL `--pr` artifact), an optional test workflow that runs each tree's tests once, and hooks in one step | 0 |
 | AG | `rco init --agents` | point agent instruction files at `rco map` with one marked block; see [Cloud agents and rco](cloud-agents.md) | 0 |
 | EV | `.rco/events.jsonl` | one line per rco run, once `.rco/` exists: what ran, its exit, the store pointer and HEAD | n/a |
