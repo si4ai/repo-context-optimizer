@@ -49,14 +49,16 @@ PROBE_RUNS = {"ruby": ["gem list"]}
 RUNTIME_RUNS = {"js": ["node --version"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
-SOURCE_FILE = {"css": "web/site.css", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "graphql": "api/schema.graphql", "proto": "api/shop.proto",
+              "pyi": "pkg/foo.pyi", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
                   "go": b"go version go1.22 gccgo (GCC) 14.1.0",
                   "c": b"Ubuntu clang version 18.1.3 (1ubuntu1)"}
-SHIPPED = sorted({lang.name for lang in LANGUAGES}
-                 | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+SHIPPED = sorted(({lang.name for lang in LANGUAGES}
+                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+                 - {"stubs"})  # rco.lang.stubs is the stub-edge helper, not a language
 # a manifest whose resolved set a `resolved` function reads with no lock in the
 # tree, and the faked output of the commands it runs (rco.lang.jvm_testenv,
 # rco.lang.csharp.testenv, rco.lang.swift.testenv)
@@ -682,7 +684,7 @@ INVENTORY_LOCKS = {
     "php": ("composer.lock",), "ruby": ("Gemfile.lock",), "rust": ("Cargo.lock",), "swift": ("Package.resolved",),
 }
 INVENTORY_INSTALLED = {
-    "csharp": "fn", "go": "cmd:go list -m all", "java": "fn", "kotlin": "fn", "js": "fn",
+    "csharp": "fn", "go": "fn", "java": "fn", "kotlin": "fn", "js": "fn",
     "php": "cmd:composer show --no-interaction", "ruby": "fn",
     "rust": "cmd:cargo metadata --format-version 1 --quiet", "swift": "fn",
 }

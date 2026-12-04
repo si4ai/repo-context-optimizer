@@ -4,6 +4,18 @@
 
 ### added
 
+- Protocol Buffers: `.proto` Trees (package, import, options, message
+  fields, enums, services and rpcs) and import edges; `probe:proto` keys
+  the `protoc` and `buf` versions and the well-known types (card 1427).
+  On feast-dev/feast at `1c6641b36`, 30 commits that touch a `.proto` or
+  `.pyi`: 66.0% total and 87.7% median saving (3.8% and 0.0% before).
+- Generated stubs and Python stub files: a `.proto` change selects the
+  tests that import the generated code or name a stub the tree does not
+  hold; a `.pyi` change selects importers and type-checker tests;
+  graphql-codegen outputs link their schema and documents (card 1428).
+  On numpy/numpy at `660310cc4d`, 30 commits that touch a `.pyi`: 4.2%
+  total and 1.1% median saving (0.0% before). A test that runs mypy
+  links every `.pyi`, which keeps the numpy figure low.
 - Terraform and OpenTofu are a language (card 1429): `.tf`, `.tofu` and
   `.tfvars` files, and `*.tftest.hcl` test files. Trees hold variables
   (type, default or required), outputs, module calls (source, version,
@@ -60,6 +72,13 @@
 
 ### fixed
 
+- `rco merge-check` reads the same CI text as `rco tests` (card 1436): its
+  plan path now passes the HEAD CI config and Makefile text, and the head
+  test sources, to the selection, so a Dockerfile or compose change counts
+  as a file whose readers are unknown when the CI or a test names docker,
+  podman, buildah, kaniko or testcontainers. Before, the plan never saw
+  that text and missed the rule `rco tests` applied (card 1434). Fixture
+  dockerfiles stay excluded.
 - Shell files get their functions in the map again when a string holds a command
   substitution with its own quotes (`"$(a "$b" 'c')"`), when a case pattern escapes a
   quote (`*\'*`), or when one `{ ... }` group wraps the whole file (`nvm.sh`). Before,
@@ -130,6 +149,16 @@
 
 ### changed
 
+- 0.1.6 dogfood findings (card 1278). `rco diff --format markdown` lists
+  changes in test files in their own `Test symbols` section after the
+  others, with their count in the headline; the JSON and the exit code are
+  unchanged. A changed code file with no contract change is named in one
+  line of the markdown and as `body_only` in the JSON, because the diff does
+  not read inside bodies or settings values; it never sets exit 1. The
+  workflow `rco init` writes also posts the report as the summary of a
+  neutral check run named `rco-report` (`checks: write`, skipped for a
+  fork's pull request), so a bot can read it; a job summary is not
+  readable through the API.
 - `rco init` writes the workflow with Node 24 action pins: checkout v7.0.1,
   setup-python v7.1.0 and cache v6.1.0, the same shas this repo's CI uses.
   The old pins (v4.4.0, v5.6.0, v4.3.0) run on Node 20 and made a cold
@@ -176,6 +205,14 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+- Go with no go.sum (go.mod requires a module, nothing downloaded): when
+  `go list -m all` fails, the env digest reads the modules the packages
+  and their tests use (`go list -deps -test ./...`), so a tree whose
+  required modules no package imports is detected instead of always
+  running (G3: envnone before, skip after when nothing moved); when that
+  fails too, `go test` cannot build either and the tests still run. A
+  module replaced by a local directory outside the tree is read by path,
+  size and modification time (card 1439).
 - With no dependency manifest in the tree (no pyproject, setup.cfg,
   requirements or Pipfile), `probe:python` keys the distributions the
   tree's files import, with their closure, instead of every installed
@@ -220,6 +257,9 @@
   `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
   that CI installs, and skips the parse check with a reason when yaml is
   not importable.
+- Go: tests pin that `go test -race` or `-tags` typed on a command line is
+  not seen, with the workarounds the guide now names: `GOFLAGS`, a matrix
+  key, or the test command kept in a workflow or Makefile (card 1439).
 - Symlink tests skip with a reason when `os.symlink` is refused (Windows
   needs Developer Mode or admin). `tests/test_spin_run.py` skips when
   `bash` is not on PATH (card 1225).

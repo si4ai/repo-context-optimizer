@@ -43,6 +43,10 @@ each reason listed:
   the tests may run in the image it builds. With no match, such a file
   selects the tests that reach it by import or name it by path, and none
   when nothing does (a deploy-only Dockerfile).
+- a changed contract (rco.registry `contract`: `.proto`, `.graphql`)
+  outside test data that no file of another language reaches through
+  the import graph, stub edges included (rco.lang.stubs): its generated
+  code is built where rco cannot see, so its readers are unknown.
 
 Docs (`*.md`, `*.rst`, `*.adoc`, `LICENSE` and the like, anything under a
 `docs/` or `doc/` directory) that no code file names select nothing; a PR
@@ -165,6 +169,25 @@ def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
         if is_test(t) and (m := rx.search(head[t])):
             return f"{t} uses {m.group(0).decode()}"
     return ""
+
+
+def unread_contract(path: str, rev: Mapping[str, set[str]]) -> bool:
+    """A contract (rco.registry `contract`: .proto, .graphql) outside test data that no file of
+    another language reaches through the import graph: its stubs are built where rco cannot see."""
+    lang = lang_of(path)
+    if not lang or not pick(lang).contract or _TEST_DATA_DIRS & set(path.split("/")[:-1]):
+        return False
+    seen, work = {path}, [path]
+    while work:
+        for q in rev.get(work.pop(), ()):
+            if q in seen:
+                continue
+            ql = lang_of(q)
+            if ql and not pick(ql).contract:
+                return False
+            seen.add(q)
+            work.append(q)
+    return True
 
 
 def is_doc(path: str) -> bool:
@@ -334,6 +357,9 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
             conf.update({t: f"{p} over it changed" for t in under})
         elif why := ci_infra(p, ci, sources[-1] if sources else {}):
             reasons.append(f"{p}: {why}, so {pick(lang_of(p)).ci_infra_why}")
+        elif unread_contract(p, rev):
+            reasons.append(f"{p}: a contract no code of another language reaches, so its generated code's "
+                           "readers are unknown")
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):
@@ -371,10 +397,11 @@ def _why(test: str, via: Mapping[str, tuple[str, str]]) -> str:
 
 def select(changed: Sequence[str], head_paths: Sequence[str],
            graphs: Sequence[Mapping[str, tuple[str, ...]]],
-           ignore: Sequence[str] = (), sources: Sequence[Mapping[str, bytes]] = ()
-           ) -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
-    """(files, tests, run_all, reasons) for changed paths; pure, for tests."""
-    s = selection(changed, head_paths, graphs, ignore, sources)
+           ignore: Sequence[str] = (), sources: Sequence[Mapping[str, bytes]] = (),
+           ci: bytes = b"") -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
+    """(files, tests, run_all, reasons) for changed paths; pure, for tests. ci is
+    forwarded to selection(): without it a language's ci_infra rule never sees the CI text."""
+    s = selection(changed, head_paths, graphs, ignore, sources, ci)
     return s.files, s.tests, s.run_all, s.reasons
 
 
@@ -384,6 +411,15 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[
             and (is_code(e.path) or is_manifest(e.path))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return [e.path for e in entries], {e.path: data[e.blob] for e in ents}
+
+
+def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
+    """The text of every CI config and top-level task file (is_ci) in entries, the
+    HEAD text each language's ci_infra rule reads."""
+    ents = [e for e in entries if is_ci(e.path)
+            and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
+    data = gitread.read_blobs(repo, [e.blob for e in ents]) if ents else {}
+    return b"\n".join(data[e.blob] for e in ents)
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
@@ -414,10 +450,7 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         graphs.append(imports.file_graph(paths, sources, local=True))
         texts.append(sources)
     head_paths = [e.path for e in he]
-    ci_ents = [e for e in he if is_ci(e.path) and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
-    ci_data = gitread.read_blobs(repo, [e.blob for e in ci_ents]) if ci_ents else {}
-    ci = b"\n".join(ci_data[e.blob] for e in ci_ents)
-    s = selection(changed, head_paths, graphs, ignore, texts, ci)
+    s = selection(changed, head_paths, graphs, ignore, texts, ci_text(repo, he))
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
     if s.run_all:
         sel = Nodes(all_tests, ())
