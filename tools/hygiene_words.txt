@@ -1716,3 +1716,15 @@ zstandard
 limit
 pays
 edit
+execute
+flags
+persistent
+short
+var
+area
+circle
+has
+point
+rgb
+shapes
+sized
