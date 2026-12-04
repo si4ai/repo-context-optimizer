@@ -418,7 +418,8 @@ jobs:
         id: record
         run: |
           # detected once, after the tests: the environment they finished in
-          rco tests --record --format markdown > "$RUNNER_TEMP/rco-passed.txt"
+          # --cautious: the selection above ran with it, a full-strength pass
+          rco tests --record --cautious --format markdown > "$RUNNER_TEMP/rco-passed.txt"
           echo "name=$(cat "$RUNNER_TEMP/rco-passed.txt")" >> "$GITHUB_OUTPUT"
       - uses: {_UPLOAD}
         with:

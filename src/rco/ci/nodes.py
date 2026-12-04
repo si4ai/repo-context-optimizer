@@ -307,10 +307,13 @@ def _entries(stmt: ast.stmt, outside: frozenset[str],
 
 def _path_keys(path: str) -> list[str]:
     """The parts of an import path that name a plugin: `rco.lang.docker.parse.NAMES`
-    names docker, not the file `parse` every plugin has or the name taken from it
-    (drop the last part of four, the last two of five or more)."""
+    names docker and NAMES, not the file `parse` (a file name a test names in prose
+    by accident). Of four parts the last is dropped; of five or more the one before
+    the last."""
     parts = path.split(".")
-    return parts[:3] if len(parts) >= 5 else parts[:-1] if len(parts) == 4 else parts
+    if len(parts) >= 5:
+        return [*parts[:-2], parts[-1]]
+    return parts[:-1] if len(parts) == 4 else parts
 
 
 def _qualify(e: ast.AST, uses: set[str], aliases: Mapping[str, str]) -> set[str]:
@@ -485,7 +488,7 @@ def _hosted(cls: ast.ClassDef, tree: ast.Module, roots: frozenset[str] | None) -
 
 
 # Bump when `_parse` or the Unit shape changes what a cached module holds.
-_PARSE_VERSION = "14"
+_PARSE_VERSION = "15"
 
 
 def _unit_obj(u: Unit) -> dict:
@@ -1095,7 +1098,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             names |= kept
             methods |= c.methods
             if (d := _import_path(p, roots)) is not None:
-                qualified |= {f"{'.'.join(d.split('.')[j:])}:{n}" for n in kept if not n.startswith(".")
+                qualified |= {f"{'.'.join(d.split('.')[j:])}:{n}"
+                              for n in kept | {q.split(".", 1)[0] for q in c.methods} if not n.startswith(".")
                               for j in range(d.count(".") + 1)}
                 for n in kept | {q.split(".", 1)[0] for q in c.methods}:  # a method taints its class
                     if not n.startswith(".") and (not cautious or n.startswith("_") and not n.startswith("__")):

@@ -154,3 +154,35 @@ def test_summary_says_why_a_record_did_not_skip(tmp_path, capsys):
     run("aa", "bb", tmp_path, ["--collect-only", "-q"], loader=lambda *_: (report, ""))
     out = capsys.readouterr().out
     assert "pass record: full (no --passed record has this environment (env0123456789abcdef))" in out
+
+
+def test_only_a_run_of_every_test_records_a_full_pass(tmp_path, monkeypatch):
+    """The direct set is not every test: after it, or with no note of the run, the record
+    is narrowed (skips the same tree, never the base of a later selection)."""
+    import ci.run_selected_tests as R
+    (tmp_path / ".git").mkdir()
+    calls = []
+    monkeypatch.setattr(R.subprocess, "run", lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0))
+    monkeypatch.setattr(R, "describe_env", lambda *a: "env")
+
+    def flags(mode):
+        calls.clear()
+        if mode:
+            R.kind_file(tmp_path).write_text(mode + "\n", encoding="utf-8")
+        R.record(tmp_path)
+        return calls[0]
+
+    assert "--full" not in flags(None)
+    assert "--full" not in flags("tests")
+    assert "--full" not in flags("none")
+    assert "--full" in flags("all")
+
+
+def test_run_notes_what_ran_for_the_record(tmp_path, monkeypatch):
+    import ci.run_selected_tests as R
+    (tmp_path / ".git").mkdir()
+    report = {"select": "tests", "tests": ["tests/test_a.py"], "changed": ["a.py"], "docs": []}
+    run("aa", "bb", tmp_path, ["--collect-only", "-q"], loader=lambda *_: (report, ""))
+    assert R.kind_file(tmp_path).read_text().strip() == "tests"
+    run("aa", "bb", tmp_path, ["--collect-only", "-q"], loader=lambda *_: (None, "rco failed"))
+    assert R.kind_file(tmp_path).read_text().strip() == "all"

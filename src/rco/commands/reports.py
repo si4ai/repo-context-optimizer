@@ -60,7 +60,11 @@ class Tests(ReportCommand):
                             "tree is one; only records from this environment count")
         a.add_argument("--record", action="store_true",
                        help="print HEAD's record for --passed (its tree, parents and environment "
-                            "digest), and stop")
+                            "digest), and stop. A run of the direct set is not a full pass: the "
+                            "record ends in -narrowed (it skips the same tree, never a base for "
+                            "a later selection) unless --full or --cautious")
+        a.add_argument("--full", action="store_true",
+                       help="with --record: every test passed on this tree")
         a.add_argument("--cautious", action="store_true",
                        help="widen the selection wherever rco is unsure (also [tests] cautious = "
                             "true in rco.toml); without it, only the tests that directly reach "
@@ -72,12 +76,8 @@ class Tests(ReportCommand):
         repo = repo_of(args)
         if args.record:
             from rco.ci import passed
-            if args.snapshot or args.passed is not None:
-                raise UsageError("--record takes no --passed, --staged or --worktree")
-            from rco.ci.env import detect
-            rev = args.head or args.base or "HEAD"
-            env = detect(repo, rev)
-            return passed.RecordReport(passed.record(repo, rev, env), env)
+            return passed.record_report(repo, args.head or args.base or "HEAD", args.snapshot,
+                                        args.passed, args.full or args.cautious)
         if args.passed is not None and args.snapshot:
             raise UsageError("--passed compares commits, not --staged or --worktree")
         cfg = config.load(repo)

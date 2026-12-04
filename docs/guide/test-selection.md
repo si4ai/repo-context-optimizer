@@ -23,8 +23,20 @@ table says which ones `--cautious` covers and which only a full run covers.
    - A method name that two or more classes define, or that a builtin type also has
      (`.get`, `.extract`), is followed through its class, not through every
      `x.extract()` call.
-   - A private name (`_strings`) is the defining module's own; a namesake in another
-     module is a different function.
+   - A name a module defines (`source`, `_strings`) is that module's own; a namesake
+     another module defines is a different function. `from a.b import n` takes `a.b`'s
+     `n`: a changed `n` of another module does not reach it. A relative import has no
+     path rco can read, so there it falls back to the name.
+   - A module function is reached as the bare name, as `mod.name` through an import
+     alias, or as `x.name` when no class defines the attribute `name` (a method, a
+     class field, a `self.name = ...`) and no builtin type has a method `name`.
+     `s.index(x)` on a str, or `row.source` on a dataclass, is not a call of a module
+     function `index` or `source`.
+   - A string or keyword argument that only looks like a name (`{"tokens": 1}`,
+     `Pack(tokens=1)`) is not a call of a function `tokens`. The name argument of
+     `getattr`, `setattr`, `hasattr`, `patch` and `import_module` is.
+   - A changed method of a private class (`_Parser.next`) reaches the code that names
+     the class (the function that builds it), not every `x.next()`.
    - A plugin table (a tuple, list, dict or comprehension whose entries each name a
      different plugin, such as the language registry) does not make one plugin reach
      the others. A change to one entry reaches the table's users only in tests that
@@ -54,9 +66,12 @@ table says which ones `--cautious` covers and which only a full run covers.
 | 10 | generated code | `_pb2.py` stubs regenerated from a `.proto` change, or code written at import time | no | the generator's own test, a full run |
 | 11 | order and global state | a selected test passes alone but failed in the full suite because an earlier test leaves a cache, an env var or a module global behind; or the reverse | no | full run (ideally in random order) |
 | 12 | non-Python callers | a shell script, a Makefile, a GitHub workflow or JS code calls a Python entry point; a Python test runs a script by path | partly: a script a Python test runs by a path in a string is mapped (both modes); infra and workflow files run every test | full run |
-| 13 | name collisions the other way | the direct set treats two modules' private `_x` as different and a test's own `_x` as its own; code that reaches a private name through `module._x` from elsewhere is followed only when that module is in the import graph | no | full run |
-| 14 | strings that name code | `getattr(obj, "run")`, `mock.patch("rco.core.facts.load")` in a test body | partly: identifier-shaped strings count as names in test functions in both modes; `--cautious` also counts them in autouse fixtures | full run, for a name built at runtime |
+| 13 | name collisions the other way | the direct set treats two modules' `_x` (or `source`) as different functions, and a test's own `_x` as its own; code that reaches a name through `module.x` from elsewhere is followed only when that module is in the import graph, and a `from . import x` relative import is followed by name | partly: private names stay per module, everything else is followed by name | full run |
+| 14 | strings and keywords that name code | `getattr(obj, "run")`, `mock.patch("rco.core.facts.load")` in a test body; or a dict key `"run"` that is also a function name | partly: the name argument of `getattr`, `setattr`, `hasattr`, `patch` and `import_module` counts as a use in both modes; every other identifier-shaped string or keyword (`{"run": 1}`, `f(run=1)`) counts only with `--cautious`, in source and in tests alike, and in autouse fixtures | full run, for a name built at runtime |
 | 15 | selection bugs in rco itself | a construct rco's parser misreads | no | full run; report it |
+| 17 | attributes that share a module function's name | `cfg.source` read from a dataclass field `source` while another module defines `def source(...)`; a module passed around as an argument and used as `mod.source()` while some class also has a `source` | yes: `x.source` reaches the function again | `--cautious`, or a full run |
+| 18 | methods of a private class | `_Parser.next` is edited and another module calls `p.next()` on a `_Parser` it received from a public function | yes: a method taints its name again | `--cautious`, or a full run |
+| 19 | pass records of a narrowed run | CI ran the direct set, recorded the tree as passed, and a later run starts from that record, so a failure the direct set missed is never run for the earlier diff | n/a: a direct-set run records `-narrowed` (it still skips an identical tree, and is never the base of a later selection); a run of every test, or of `--cautious`, records a full pass | the full run in the release fold, which reads no record |
 
 When rco cannot tell at all, it runs every test in both modes and says why in
 `reasons`: a changed build, lock, CI or config file (`pyproject.toml`, `setup.cfg`,
