@@ -12,8 +12,10 @@ import re
 from typing import Mapping
 
 from rco.lang.engine import match_brace, match_paren, scan
+from rco.registry import lang_of, pick
 
-_EXT = (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs")
+_JS = lang_of("main.js")
+_EXT = pick(_JS).exts
 _FN = re.compile(r"(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(")
 _ARROW = re.compile(r"(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?")
 _METHOD = re.compile(r"(?:async\s+)?(\w+)\s*\(")
@@ -24,7 +26,12 @@ _IDENT = re.compile(r"[A-Za-z_$]\w*")
 
 
 def _lang(path: str) -> str:
-    return "ts" if path.endswith((".ts", ".tsx")) else "js"
+    rest = path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
+    keys = sorted(pick(_JS).fn_words, key=len, reverse=True)
+    for key in keys:
+        if rest == key or rest.startswith(key) or key in rest:
+            return key
+    return _JS
 
 
 def is_js_test(path: str) -> bool:

@@ -12,14 +12,21 @@ import re
 from typing import Mapping
 
 from rco.lang.engine import find_open, line_starts, match_brace, scan
+from rco.registry import lang_of
 
 _FN = re.compile(r"(?:pub(?:\s*\([^)]*\))?\s+)?(?:async\s+)?(?:const\s+)?(?:unsafe\s+)?fn\s+(\w+)\s*[<(]")
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 _TEST_ATTR = re.compile(r"#\[\s*(?:(?:[\w:]+::)*test|tokio::test|async_std::test)\s*\]")
 
+_RUST = lang_of("main.rs")
+
+
+def is_rust_file(path: str) -> bool:
+    return lang_of(path) == _RUST
+
 
 def is_rust_test(path: str) -> bool:
-    if not path.endswith(".rs"):
+    if not is_rust_file(path):
         return False
     parts = path.replace("\\", "/").split("/")
     return "tests" in parts or "test" in parts or path.endswith("_test.rs")
@@ -27,7 +34,7 @@ def is_rust_test(path: str) -> bool:
 
 def _scan(text: bytes):
     try:
-        return scan(text.decode("utf-8", errors="replace"), "rust")
+        return scan(text.decode("utf-8", errors="replace"), _RUST)
     except Exception:  # noqa: BLE001
         return None
 
@@ -104,7 +111,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
     names: set[str] = set()
     own: dict[str, set[str]] = {}
     for p in changed:
-        if not p.endswith(".rs"):
+        if not is_rust_file(p):
             continue
         got = changed_names(base_src.get(p), head_src.get(p))
         if is_rust_test(p):

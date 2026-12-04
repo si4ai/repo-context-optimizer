@@ -62,7 +62,7 @@ from typing import Iterable, Mapping, Sequence
 from rco.ci.go_nodes import is_go_test, pick_go_tests, tainted_from as go_tainted
 from rco.ci.java_nodes import is_java_test, pick_java_tests, tainted_from as java_tainted
 from rco.ci.js_nodes import is_js_test, pick_js_tests, tainted_from as js_tainted
-from rco.ci.rust_nodes import is_rust_test, pick_rust_tests, tainted_from as rust_tainted
+from rco.ci.rust_nodes import is_rust_file, is_rust_test, pick_rust_tests, tainted_from as rust_tainted
 
 _LANG_TESTS = (
     (is_go_test, pick_go_tests),
@@ -763,7 +763,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         whole.append((t, reason))
     # Rust unit tests live in the source file (a cfg(test) module, or a test fn).
     for p in changed:
-        if p.endswith(".rs") and p in head_src and not is_rust_test(p):
+        if is_rust_file(p) and p in head_src and not is_rust_test(p):
             picked, greason = pick_rust_tests(p, head_src[p], lang_names | lang_own.get(p, set()),
                                               why, lang_own.get(p, set()))
             if greason is None and picked:

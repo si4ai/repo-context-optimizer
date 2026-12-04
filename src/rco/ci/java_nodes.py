@@ -13,6 +13,7 @@ import re
 from typing import Mapping
 
 from rco.lang.engine import find_open, line_starts, match_brace, match_paren, scan
+from rco.registry import lang_of
 
 _METH = re.compile(
     r"(?:public|protected|private|static|final|synchronized|native|abstract|default|\s)+"
@@ -25,9 +26,11 @@ _ANN = re.compile(r"@((?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*)")
 _KW = frozenset({"if", "for", "while", "switch", "catch", "synchronized", "return", "new",
                  "class", "interface", "enum"})
 
+_JAVA = lang_of("Main.java")
+
 
 def is_java_test(path: str) -> bool:
-    if not path.endswith(".java"):
+    if lang_of(path) != _JAVA:
         return False
     name = path.rsplit("/", 1)[-1]
     stem = name[:-5]
@@ -39,7 +42,7 @@ def is_java_test(path: str) -> bool:
 
 def _scan(text: bytes):
     try:
-        return scan(text.decode("utf-8", errors="replace"), "java")
+        return scan(text.decode("utf-8", errors="replace"), _JAVA)
     except Exception:  # noqa: BLE001
         return None
 
@@ -143,7 +146,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
     names: set[str] = set()
     own: dict[str, set[str]] = {}
     for p in changed:
-        if not p.endswith(".java"):
+        if lang_of(p) != _JAVA:
             continue
         got = changed_names(base_src.get(p), head_src.get(p))
         if is_java_test(p):
