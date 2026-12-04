@@ -4,6 +4,11 @@
 
 ### added
 
+- `rco fingerprint`: hashes a function's output per key over a fixed corpus, for a
+  `[[tests.fingerprint]]` entry, so a change to shared code that leaves the output
+  the same runs only the scope's own tests. It replaces RCO's
+  `ci/scan_fingerprint.py` with the same hashes. See the adoption guide.
+
 - Merge queue: `ci/queue_batch.py` (card 1477) picks which armed pull requests
   enter the merge queue together. It asks `rco merge-check --order` which of
   them overlap each other or what is already queued, keeps a non-overlapping

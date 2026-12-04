@@ -91,6 +91,10 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
         tested = {_lang(p) for p in files if is_test(p)}  # proto and graphql changes would run every test
         change |= {p: b + b"\n" for p, b in files.items()
                    if p != CHANGED and _lang(p) in tested and _plain_source(p)}
+        go = "go/lib/lib.go"
+        if go in files:
+            src = change.get(go, files[go])
+            change[go] = src.replace(b"return &Store{}", b"return &Store{Name: \"x\"}")
         head = fixture.commit(repo, change)
         for node in affected(repo, sha, head).nodes:
             if "::" in node:

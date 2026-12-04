@@ -60,7 +60,15 @@ class Tests(ReportCommand):
                             "tree is one; only records from this environment count")
         a.add_argument("--record", action="store_true",
                        help="print HEAD's record for --passed (its tree, parents and environment "
-                            "digest), and stop")
+                            "digest), and stop. A run of the direct set is not a full pass: the "
+                            "record ends in -narrowed (it skips the same tree, never a base for "
+                            "a later selection) unless --full or --cautious")
+        a.add_argument("--full", action="store_true",
+                       help="with --record: every test passed on this tree")
+        a.add_argument("--cautious", action="store_true",
+                       help="widen the selection wherever rco is unsure (also [tests] cautious = "
+                            "true in rco.toml); without it, only the tests that directly reach "
+                            "the change (docs/guide/test-selection.md)")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
@@ -68,16 +76,15 @@ class Tests(ReportCommand):
         repo = repo_of(args)
         if args.record:
             from rco.ci import passed
-            if args.snapshot or args.passed is not None:
-                raise UsageError("--record takes no --passed, --staged or --worktree")
-            from rco.ci.env import detect
-            rev = args.head or args.base or "HEAD"
-            env = detect(repo, rev)
-            return passed.RecordReport(passed.record(repo, rev, env), env)
+            return passed.record_report(repo, args.head or args.base or "HEAD", args.snapshot,
+                                        args.passed, args.full or args.cautious)
         if args.passed is not None and args.snapshot:
             raise UsageError("--passed compares commits, not --staged or --worktree")
-        ignore = (*config.load(repo).tests_ignore, *args.ignore)
-        res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed)
+        cfg = config.load(repo)
+        ignore = (*cfg.tests_ignore, *args.ignore)
+        res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed,
+                                cautious=args.cautious or cfg.tests_cautious,
+                                fingerprints=cfg.tests_fingerprints)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:
@@ -250,6 +257,40 @@ class SuspectsCmd(ReportCommand):
                                  args.scope, args.min_confidence, args.strict)
 
 
+class FingerprintCmd(ReportCommand):
+    name = "fingerprint"
+    help = "one hash per key of a function's output over a fixed corpus (for [[tests.fingerprint]])"
+
+    def add_arguments(self, f: argparse.ArgumentParser) -> None:
+        f.add_argument("--call", required=True, metavar="MODULE:FUNCTION",
+                       help="the function to measure, called as func(text, arg) for every corpus "
+                            "text and key")
+        f.add_argument("--path", action="append", default=[], metavar="DIR",
+                       help="a directory of the current tree put first on the import path "
+                            "(repeatable)")
+        f.add_argument("--key", dest="keys", action="append", default=[], metavar="NAME[=ARG]",
+                       help="a key to hash under; ARG is what func gets (default NAME) (repeatable)")
+        f.add_argument("--keys-from", action="append", default=[], metavar="MODULE:ATTR",
+                       help="also every key of this mapping or iterable, when the code has it")
+        f.add_argument("--fields", default="", metavar="A,B",
+                       help="hash these attributes of each result, not its repr")
+        f.add_argument("--dir", default="", metavar="DIR",
+                       help="corpus: every readable text file under DIR (200000 bytes at most)")
+        f.add_argument("--py-strings", action="store_true",
+                       help="corpus: also the string constants of the Python files under --dir")
+        f.add_argument("--generate", type=int, default=0, metavar="N",
+                       help="corpus: N random texts joined from the pieces")
+        f.add_argument("--seed", type=int, default=0, help="seed of the random texts (default 0)")
+        f.add_argument("--pieces-json", default='["a"]', metavar="JSON",
+                       help="the pieces to join, a JSON list of strings")
+        f.add_argument("--max-pieces", type=int, default=40, metavar="N",
+                       help="most pieces in one random text (default 40)")
+
+    def report(self, args: argparse.Namespace):
+        from rco.ci import fingerprint
+        return fingerprint.compute(args, repo_of(args))
+
+
 DIFF = Diff().spec()
 TESTS = Tests().spec()
 INIT = InitCmd().spec()
@@ -258,3 +299,4 @@ BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
 SUSPECTS = SuspectsCmd().spec()
+FINGERPRINT = FingerprintCmd().spec()

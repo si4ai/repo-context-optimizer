@@ -1,5 +1,4 @@
 """SQL extractor: shapes per the contract table, dialects, purity, parse errors."""
-import os
 import random
 from pathlib import Path
 
@@ -7,6 +6,7 @@ from rco.ci import check
 from rco.core import build, canon, fixture
 from rco.lang.sql.extract import SqlExtractor
 from rco.core.model import Kind, Node, SourceFile, walk
+from tests.golden_io import check_golden
 
 EX = SqlExtractor()
 HERE = Path(__file__).resolve().parents[2]
@@ -193,10 +193,7 @@ def test_golden_sql_basic(tmp_path):
     repo, sha = fixture.make_repo(tmp_path / CASE, _files(HERE / "fixtures" / CASE))
     got = canon.canonical_json(canon.map_to_obj(build.build_map(repo, sha))) + b"\n"
     assert got == canon.canonical_json(canon.map_to_obj(build.build_map(repo, sha))) + b"\n"
-    golden = HERE / "golden" / f"{CASE}.json"
-    if os.environ.get("RCO_REGEN") == "1":
-        golden.write_bytes(got)
-    assert got == golden.read_bytes()
+    check_golden(HERE / "golden" / f"{CASE}.json", got)
 
 def test_check_identifiers_are_lower_cased():
     """D2: unquoted names inside CHECK are lower-cased (contract s6)."""
