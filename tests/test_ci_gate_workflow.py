@@ -365,8 +365,14 @@ def test_a_ghost_job_of_a_completed_run_is_not_pending(monkeypatch, capsys):
     _ghost_world(monkeypatch, "success", "success")
     runs, jobs = gate.collect("o/r", "sha", "t")
     assert pending("merge_group", runs, jobs) == []
+    clock = [0.0]
     sleeps = []
-    rc = wait_and_evaluate("o/r", "sha", "t", "merge_group", sleep=sleeps.append)
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    rc = wait_and_evaluate("o/r", "sha", "t", "merge_group", sleep=sleep, now=lambda: clock[0])
     assert rc == 0 and sleeps == []
     assert "ci_gate ok" in capsys.readouterr().out
 
@@ -380,7 +386,12 @@ def test_a_ghost_job_with_no_conclusion_takes_the_run_conclusion(monkeypatch):
 
 def test_a_ghost_job_of_a_failed_run_still_fails_the_gate(monkeypatch, capsys):
     _ghost_world(monkeypatch, "failure", "")
-    rc = wait_and_evaluate("o/r", "sha", "t", "merge_group", sleep=lambda s: None)
+    clock = [0.0]
+
+    def sleep(seconds):
+        clock[0] += seconds
+
+    rc = wait_and_evaluate("o/r", "sha", "t", "merge_group", sleep=sleep, now=lambda: clock[0])
     assert rc == 1
     assert "role_trailer_report=failure" in capsys.readouterr().out
 
