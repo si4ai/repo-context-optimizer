@@ -47,6 +47,40 @@ Add a merge queue only when the repo needs one, that is, when several PRs land o
 
 Keep a second ruleset or tag protection for release tags (`v*`) if you publish them: no updates, no deletions, no force-pushes.
 
+## Release branches and the CI gate
+
+A product release uses a `release/X.Y.Z` branch, not `main`, for card
+merges. Push the branch first, then create its per-branch merge-queue
+ruleset. If the ruleset already exists, disable it, push the branch,
+then re-enable the ruleset. Creating or leaving the ruleset active first
+blocks the push.
+
+Before arming auto-merge, read the target's ruleset and confirm it
+requires the always-running checks. On a release branch, arm with
+`gh pr merge N --auto` and no method flag, so the ruleset chooses the
+merge method.
+
+`ci_gate` must not poll while it holds a runner. A gate that waits in a
+loop takes a runner for the whole wait. On 2026-12-04, 18 polling gates
+filled the org's concurrent-job limit, so the test jobs they were
+waiting on never got runners: a deadlock, with 80 runs queued. The gate
+should be a final job in the same workflow, with `needs:` on the test
+jobs and `if: always()`, or a separate workflow that starts on
+`workflow_run` completion. It must not start until the jobs it checks
+have finished. If gates need a rerun, rerun a few at a time, after the
+tests have finished.
+
+A GitHub API rate limit fails the gate red. The message must say it is
+a rate limit and give the reset time. Do not wait the limit out in the
+job. The fix is fewer API calls: slower polls if any remain, cached
+results for a finished run, and no one `gh run watch` process per open
+PR at the same time.
+
+A workflow rerun on a Dependabot PR keeps the original event payload, so
+`pr_text` and `check_pack` re-read the old PR text. Push a fresh commit
+to retrigger those checks on the current text. When a lock file bump
+lands, check that it does not drop setuptools or pip.
+
 ## rco's own jobs
 
 These jobs are report-only: keep them off the required checks and out of the merge-queue gate.
