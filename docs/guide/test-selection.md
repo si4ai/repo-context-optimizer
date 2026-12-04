@@ -73,6 +73,18 @@ tree and of the HEAD tree and compares the hashes:
   `paths`, or (with `entry`) a changed name is reached by code other than the
   entries: the usual selection.
 
+A selected test that names no key is kept, because it may feed any mode. In this repo
+a Kotlin change that does alter Kotlin output (a lexer rule) keeps 18 test files: the
+Kotlin tests, the two `own` files, and 13 that name no key. Of those 13, five read
+every file under `src/rco/lang/` as text (layout, architecture and docs checks), and
+eight reach the scanner through calls: `test_registry` and `test_extract` loop over
+every language, `test_spec` and the jvm env test build a repo, and `test_affected`
+runs `rco tests`, which refreshes the map through the scanner. None names a
+scanner mode, but each can run one; rco cannot tell from the names whether its
+fixtures hold Kotlin. That is a reach of the code, not a selection rule to fix.
+Naming the mode in the test (a fixture path under the language's directory) makes
+the key match and drops it from the other languages' runs.
+
 `--cautious` never narrows by fingerprint. This repo's command hashes
 `rco.lang.engine.scan` in every scanner mode over every text file under tests/,
 every string in the test files, and 8000 generated texts.
