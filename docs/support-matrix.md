@@ -51,49 +51,11 @@ None. A dropped language is a deliberate decision: it stays listed here, never d
 
 ## Commands by language
 
-What each command does per language, so the token density of a map is clear: the agent reads only the fields it needs, and the fields differ by language. Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` means not verified.
+The language x command grid, including node kinds, `sig`, `doc` and `lines`, lives in the [README](../README.md#commands-by-language). This page keeps the sources and the limits, with no second copy of the tables.
 
-### What `rco map` and `rco tree` emit
+Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` in the README means not verified. Command cells for languages that shipped in 0.2.1 are `unknown` in the README where they were not verified.
 
-Every node has `kind`, `name` and `path`; `sig`, `doc`, `attrs` and `children` appear when the language has them. `lines` is `[begin, end]`, and only the Python extractor sets it today (`line_begin` appears in `src/rco/lang/python/extract.py` and nowhere else under `src/rco/lang`); in every other language `lines` is absent. `rco map --for FILE` returns each file's nodes in `parts`, and `--list KIND`, `--search` and `--get` filter by the kinds below.
-
-| Language | Node kinds (and `attrs.kind` of a class) | `sig` | `doc` | `lines` |
-|---|---|---|---|---|
-| Python | `pymodule`, `class`, `function`, `method`, `field`, `constant`; `command` and `flag` (argparse); `route` (HTTP) | with type hints | first docstring line | yes |
-| JavaScript, TypeScript | `srcmodule`, `class` (class, interface, enum, type), `function`, `method`, `field`, `constant` | with types | leading comment | no |
-| Go | `srcmodule`, `class` (struct, interface), `function`, `method`, `field`, `constant` | yes | leading comment | no |
-| Java | `srcmodule`, `class` (class, interface, enum, record, annotation), `method` (constructors too), `field`, `constant` | yes | leading comment | no |
-| C# | `srcmodule`, `class` (class, struct, interface, enum, record, delegate), `method`, `field` (fields, events, properties), `constant` | yes | leading comment, XML tags kept | no |
-| Kotlin | `srcmodule`, `class` (class, interface, object, enum, annotation, typealias), `method` (top-level functions too), `field`, `constant` | yes | leading comment | no |
-| PHP | `srcmodule`, `class` (class, interface, trait, enum), `method` (top-level functions too), `field`, `constant` | yes | leading comment | no |
-| Ruby | `srcmodule`, `class` (class, module), `method`, `field` (attributes), `constant` | parameter names | leading comment | no |
-| Rust | `srcmodule`, `class` (struct, enum, trait, mod), `function`, `method`, `field`, `constant` | yes | leading comment | no |
-| Swift | `srcmodule`, `class` (struct, enum, protocol, actor, extension, typealias), `function`, `method`, `field`, `constant` | yes | leading comment | no |
-| shell, PowerShell | `srcmodule`, `function` | parameters (`()` in shell) | leading comment | no |
-| CSS | `srcmodule`, `field` (a rule or at-rule), `constant` (a custom property) | none | leading comment | no |
-| SQL | `table`, `view`, `column`, `index`, `procedure` | column types | unknown | no |
-| Docker | `srcmodule`, `class` (stage, service), `function` (CMD, ENTRYPOINT, HEALTHCHECK), `field` (COPY, ADD, RUN and more), `constant` (ARG, ENV) | yes | unknown | no |
-
-### Which commands work for each language
-
-| Language | `forest` | `diff` callers | `rco tests` selection | `verify` | `merge-check` uses |
-|---|---|---|---|---|---|
-| Python | edges; entry points (`[project.scripts]`, `__main__.py`); owns commands and routes | yes, resolved through imports, `self` and annotations | test functions (`path::test_fn`) | `--openapi` against routes, `--help-text` against argparse flags | yes (documented) |
-| JavaScript, TypeScript | edges; `package.json` directories are modules | yes | whole test files | no | yes (documented) |
-| Go | edges | yes, same-package files too | whole test files, with the limits below | no | yes (documented) |
-| Java | edges | yes | whole test files | no | unknown |
-| C# | edges | yes | whole test files | no | unknown |
-| Kotlin | edges | yes | whole test files | no | unknown |
-| PHP | edges | none found on the sample: a `->` call is not matched, the member separator is `.` | whole test files | no | unknown |
-| Ruby | edges | yes | whole test files | no | unknown |
-| Rust | edges; `Cargo.toml` directories are modules | yes | whole test files | no | yes (documented) |
-| Swift | edges | yes | whole test files | no | unknown |
-| shell, PowerShell | edges | yes for PowerShell; shell documented | none: no test file pattern | no | yes (documented) |
-| CSS | edges | no callers | none: no test file pattern | no | unknown |
-| SQL | none; owns tables and views | no callers; columns and tables added, removed or changed | a changed `.sql` file selects every test unless a code file names it | `--schema` against tables, views and columns | unknown |
-| Docker | edges | no callers; `CMD` changes show | none of its own: a change selects every test when CI, the top-level Makefile or a test file uses containers, else the tests that name the file | no | unknown |
-
-`rco baseline` works for every language that has an extractor: it estimates the tokens of the outlined `parts` of the files each commit changed, so its numbers follow the node fields above. `rco init --ci-tests` writes a pytest workflow; another test runner means editing that line.
+`rco baseline` works for every language that has an extractor: it estimates the tokens of the outlined `parts` of the files each commit changed, so its numbers follow the node fields in the README. `rco init --ci-tests` writes a pytest workflow; another test runner means editing that line.
 
 Limits found by running the sample, each real today:
 
@@ -101,6 +63,9 @@ Limits found by running the sample, each real today:
 - **PHP.** `rco diff` finds no callers for a method called with `->`.
 - **Kotlin and PHP.** Top-level functions have kind `method`, not `function`.
 - **SQL.** Nothing names a `.sql` file in code, so any change to one makes `rco tests` select every test.
+- **`lines`.** Only the Python extractor sets `line_begin` (`src/rco/lang/python/extract.py`); in every other language `lines` is absent.
+
+`merge-check` uses are documented for Python, JS/TS, Go, Rust, shell and PowerShell. The other languages are `unknown` because that command was not run on the sample.
 
 ## Repo types
 
