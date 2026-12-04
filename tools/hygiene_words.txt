@@ -101,6 +101,7 @@ columns
 commit
 commits
 compare
+completeness
 compresses
 config
 conflict
