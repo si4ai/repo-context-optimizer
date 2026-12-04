@@ -1,9 +1,17 @@
 """One JSON line per rco run in .rco/events.jsonl (card 1314).
 
-Each run appends one line with a single append write of at most 4096 bytes
-(O_APPEND; on Windows a handle opened for append only), so concurrent runs on a
-local filesystem never tear, overwrite or interleave lines. No lock and no daemon. On a network filesystem O_APPEND is not guaranteed to be
-atomic, so lines from runs at the same instant may interleave there.
+Each run appends one line with a single append-only write of at most 4096
+bytes: O_APPEND on POSIX, and on Windows a handle opened with FILE_APPEND_DATA
+only (the C runtime's O_APPEND seeks and then writes, so two runs could write
+at the same offset and one line overwrite the other). The system then appends
+in one step, so concurrent runs on a local disk never tear, overwrite or
+interleave lines. No lock and no daemon. A network filesystem is not
+guaranteed: lines from runs at the same instant may interleave there.
+
+Fallback, if the append-only write ever fails (a torn, lost or overwritten
+line, for example test_parallel_runs_no_torn_lines going red): take a
+byte-range lock around each write, LockFileEx on Windows and fcntl or flock on
+POSIX. That costs one extra call per run and ends the "no lock" claim.
 
 The file is written only when .rco/ already exists at the top of the working
 tree (the first `rco map --preload` creates it), so read-only commands in a fresh
