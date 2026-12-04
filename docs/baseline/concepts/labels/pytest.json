@@ -230,9 +230,13 @@
     {
      "id": "layer.cli",
      "prov": "judged"
+    },
+    {
+     "id": "se.release",
+     "prov": "auto"
     }
    ],
-   "evidence": "release task script"
+   "evidence": "release task script; auto-seed: name stem matches se.release"
   },
   {
    "kind": "file",

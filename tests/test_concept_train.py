@@ -133,9 +133,9 @@ def test_committed_model_schema_and_run_scores():
     run = json.loads((DATA / "model-tfidf-lr-run.json").read_text(encoding="utf-8"))
     assert model["algorithm"] == "tfidf-ovr-lr"
     assert model["seed"] == 0
-    assert model["taxonomy_version"] == "2.0.0"
+    assert model["taxonomy_version"] == "3.0.0"
     assert model["corpus_version"] == "1.0.0"
-    assert len(model["concepts"]) == 48
+    assert len(model["concepts"]) == 52
     assert len(model["vocab"]) == len(model["idf"]) == 913
     for cid in model["concepts"]:
         assert len(model["weights"][cid]) == 913
@@ -145,10 +145,10 @@ def test_committed_model_schema_and_run_scores():
     st = run["splits"]["heldout_structured"]
     fl = run["splits"]["heldout_flat"]
     assert tr["model"]["micro"]["f1"] == 0.805
-    assert st["model"]["micro"]["f1"] == 0.424
-    assert fl["model"]["micro"]["f1"] == 0.343
-    assert st["baseline"]["micro"]["f1"] == 0.602
-    assert fl["baseline"]["micro"]["f1"] == 0.489
+    assert st["model"]["micro"]["f1"] == 0.422
+    assert fl["model"]["micro"]["f1"] == 0.341
+    assert st["baseline"]["micro"]["f1"] == 0.601
+    assert fl["baseline"]["micro"]["f1"] == 0.498
     assert st["beats_micro_f1"] is False
     assert fl["beats_micro_f1"] is False
     assert run["drop_decisions"] == []

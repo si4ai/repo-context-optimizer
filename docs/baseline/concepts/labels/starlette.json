@@ -226,9 +226,13 @@
     {
      "id": "pattern.factory",
      "prov": "judged"
+    },
+    {
+     "id": "se.test_fixture",
+     "prov": "auto"
     }
    ],
-   "evidence": "conftest: test client factory fixture"
+   "evidence": "conftest: test client factory fixture; auto-seed: name stem matches se.test_fixture"
   },
   {
    "kind": "file",
