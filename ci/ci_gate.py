@@ -487,12 +487,12 @@ def finished_runs(runs: list[dict], jobs: list[dict]) -> list[dict]:
     """Runs whose own jobs are all done, with the run marked completed.
 
     The signal job runs inside the workflow it reports on, so that run
-    stays in_progress until the signal job ends. Judge it by its other
-    jobs instead."""
+    stays in_progress until the signal job ends, and an advisory job may run
+    on after the rest. Read it by its other jobs instead."""
     out = []
     for run in runs:
         mine = [j for j in jobs if (j.get("workflow") or "") == (run.get("name") or "")
-                and (j.get("name") or "") not in SIGNAL_JOBS]
+                and (j.get("name") or "") not in SKIP_JOBS]
         if (run.get("status") or "").lower() != "completed" and mine and all(
             (j.get("status") or "").lower() == "completed" for j in mine
         ):
