@@ -128,9 +128,10 @@ them. A faked command is not a substitute. Each line is the reason:
 The JDK an `org.gradle.java.home` names, `gcc`, `pkg-config` and its library
 list, and `env:BUNDLE_*` have tests that run the real tools this box has.
 
-The `gcc` and `pkg-config` test skips itself when either is not on `PATH`. On the
-Windows CI job one of them is missing (the test failed there on a missing
-executable), so it is untested on Windows. The JDK test runs there with the real JDK.
+The `gcc` and `pkg-config` test skips itself when either cannot be run. On the
+Windows CI job `pkg-config` is a name on `PATH` that the process cannot execute,
+so the real `gcc` and `pkg-config` probe is untested on Windows. The JDK test
+runs there with the real JDK.
 
 
 ## rco.toml

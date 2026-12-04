@@ -87,6 +87,11 @@ def test_off_macos_the_xcode_probe_keeps_the_digest(tmp_path, lang, monkeypatch)
 def test_real_gcc_and_pkg_config_are_in_the_c_digest(tmp_path, monkeypatch):
     if not shutil.which("gcc") or not shutil.which("pkg-config"):
         pytest.skip("gcc or pkg-config is not on this box")
+    try:
+        subprocess.check_output(["gcc", "--version"], stderr=subprocess.STDOUT)
+        subprocess.check_output(["pkg-config", "--version"], stderr=subprocess.STDOUT)
+    except (OSError, subprocess.SubprocessError):
+        pytest.skip("gcc or pkg-config is on PATH but this process cannot run it")
     monkeypatch.delenv("PKG_CONFIG_LIBDIR", raising=False)
     repo, c0, c1, rec = recorded(tmp_path, "c")
     out = c_testenv.probe(repo, lambda argv: env._run(list(argv), repo))

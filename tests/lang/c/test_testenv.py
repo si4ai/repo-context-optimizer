@@ -24,9 +24,17 @@ def _out(argv: list[str]) -> bytes:
     return subprocess.check_output(argv, stderr=subprocess.STDOUT)
 
 
+def _runnable(argv: list[str]) -> bool:
+    try:
+        subprocess.check_output(argv, stderr=subprocess.STDOUT)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def test_real_gcc_and_pkg_config_are_in_the_probe():
-    if shutil.which("gcc") is None or shutil.which("pkg-config") is None:
-        pytest.skip("needs a real gcc and pkg-config on PATH (the Windows runner has no pkg-config)")
+    if not _runnable(["gcc", "--version"]) or not _runnable(["pkg-config", "--version"]):
+        pytest.skip("needs a real gcc and pkg-config this process can run (on Windows, pkg-config is a PATH name CreateProcess cannot execute)")
     out = probe()
     assert out is not None
     assert _out(["gcc", "--version"]) in out
