@@ -767,6 +767,13 @@ def _import_path(path: str, roots: frozenset[str] | None) -> str | None:
     return None
 
 
+def _names_file(text: str, path: str) -> bool:
+    """Whether a string is a path to path: the whole path, its name, or a path ending
+    in it (`root / "docs/BUILD.md"` or `"dev/BUILD.md"`)."""
+    t = text.strip().strip("/")
+    return bool(_PATHISH.fullmatch(t)) and (path == t or path.endswith("/" + t))
+
+
 def _code_uses(u: Unit) -> set[str]:
     """What a unit uses by name in its code: its uses without the identifier-shaped
     strings it passes (`mktemp("facts")` names a directory, not the facts function)."""
@@ -956,7 +963,11 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 readers.add(r)
                 continue
             # named only in a comment or the module docstring: nothing runs that text
-            hits = [u for u in m.units.values() if any(name in t for t in u.strs)]
+            # the direct set: a string that is the path (`"docs/BUILD.md"`, `"BUILD.md"`),
+            # not prose that mentions the name ("see BUILD.md, then run ..."); --cautious
+            # takes any string that holds the name
+            hits = [u for u in m.units.values()
+                    if any(name in t and (cautious or _names_file(t, p)) for t in u.strs)]
             if any(not u.binds for u in hits):
                 readers.add(r)
             for u in hits:

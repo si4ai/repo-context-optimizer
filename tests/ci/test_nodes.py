@@ -522,3 +522,15 @@ def test_polymorphic_names_include_builtin_methods():
     m = parse(b"class Store:\n    def get(self, k):\n        return k\n\n    def only(self):\n        return 1\n")
     poly = polymorphic([m])
     assert ".get" in poly and ".only" not in poly
+
+
+def test_prose_that_mentions_a_file_is_not_a_read_in_the_direct_set():
+    lib = (b'def hint():\n    return "see BUILD.md, then run make"\n\n\n'
+           b'def read():\n    return open("docs/BUILD.md").read()\n')
+    tests = b"from lib import hint, read\n\n\ndef test_hint():\n    assert hint()\n\n\ndef test_read():\n    assert read()\n"
+    src = {"lib.py": lib, "tests/test_lib.py": tests, "docs/BUILD.md": b"x\n"}
+    head = {**src, "docs/BUILD.md": b"y\n"}
+    args = (["docs/BUILD.md"], ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py"], src, head,
+            {"lib.py": {"tests/test_lib.py"}}, {"docs/BUILD.md": ["lib.py"]})
+    assert select_nodes(*args).nodes == ("tests/test_lib.py::test_read",)
+    assert "tests/test_lib.py::test_read" in select_nodes(*args, cautious=True).nodes
