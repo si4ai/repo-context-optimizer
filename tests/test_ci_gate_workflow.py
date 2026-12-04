@@ -159,12 +159,12 @@ def test_api_retries_a_dropped_connection_with_backoff(monkeypatch):
     assert naps == [2.0, 4.0, 8.0]
 
 
-def test_api_retries_github_5xx_and_rate_limit_but_not_a_real_4xx(monkeypatch):
+def test_api_retries_github_5xx_but_not_a_rate_limit_or_a_real_4xx(monkeypatch):
     err = lambda code: urllib.error.HTTPError("u", code, "m", {}, None)  # noqa: E731
-    fake, calls = _flaky_get([err(502), err(429)])
+    fake, calls = _flaky_get([err(502), err(503)])
     monkeypatch.setattr(gate, "_get", fake)
     assert gate._api("u", "t", sleep=lambda _n: None) == {"ok": True}
-    for code in (401, 403, 404):
+    for code in (401, 403, 404, 429):
         fake, calls = _flaky_get([err(code)])
         monkeypatch.setattr(gate, "_get", fake)
         with pytest.raises(urllib.error.HTTPError):
@@ -409,34 +409,6 @@ def _http(code, headers=None, body=""):
     return exc
 
 
-def test_a_rate_limit_403_is_retried_after_the_reset_the_headers_name(monkeypatch):
-    # the ci_gate 403s on #258, #264 and #268: a bare 403 was treated as a real failure
-    limited = _http(403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1030"},
-                    '{"message": "API rate limit exceeded for installation"}')
-    fake, calls = _flaky_get([limited])
-    monkeypatch.setattr(gate, "_get", fake)
-    naps = []
-    assert gate._api("u", "t", sleep=naps.append, rand=lambda: 0.0, now=lambda: 1000.0) == {"ok": True}
-    assert len(calls) == 2
-    assert naps == [31.0]
-
-
-def test_a_retry_after_is_honored_and_jittered_upward(monkeypatch):
-    fake, calls = _flaky_get([_http(403, {"Retry-After": "40"}), _http(429, {"retry-after": "10"})])
-    monkeypatch.setattr(gate, "_get", fake)
-    naps = []
-    gate._api("u", "t", sleep=naps.append, rand=lambda: 1.0)
-    assert naps == [40 * (1 + gate.JITTER), 10 * (1 + gate.JITTER)]
-
-
-def test_a_403_whose_message_says_rate_limit_is_retried(monkeypatch):
-    fake, calls = _flaky_get([_http(403, {}, "You have exceeded a secondary rate limit.")])
-    monkeypatch.setattr(gate, "_get", fake)
-    naps = []
-    gate._api("u", "t", sleep=naps.append, rand=lambda: 0.0)
-    assert naps == [gate.RATE_DEFAULT_WAIT]
-
-
 def test_a_permission_403_is_not_retried_and_says_why(monkeypatch, capsys):
     denied = _http(403, {"x-ratelimit-remaining": "4990"}, '{"message": "Resource not accessible by integration"}')
     assert not gate.rate_limited(denied)
@@ -449,23 +421,6 @@ def test_a_permission_403_is_not_retried_and_says_why(monkeypatch, capsys):
     assert "Resource not accessible by integration" in out
 
 
-def test_rate_limit_waits_stop_at_the_budget_and_the_cap(monkeypatch):
-    fake, calls = _flaky_get([_http(429, {"retry-after": "9999"})] * 99)
-    monkeypatch.setattr(gate, "_get", fake)
-    naps = []
-    with pytest.raises(urllib.error.HTTPError):
-        gate._api("u", "t", sleep=naps.append, rand=lambda: 0.0)
-    assert naps == [gate.RATE_WAIT_MAX] * int(gate.RATE_WAIT_BUDGET // gate.RATE_WAIT_MAX)
-    assert sum(naps) <= gate.RATE_WAIT_BUDGET
-
-
-def test_rate_limit_waiting_does_not_use_up_the_failure_attempts(monkeypatch):
-    seq = [_http(429, {"retry-after": "1"})] * 3 + [http.client.RemoteDisconnected("x")] * (gate.API_ATTEMPTS - 1)
-    fake, calls = _flaky_get(seq)
-    monkeypatch.setattr(gate, "_get", fake)
-    assert gate._api("u", "t", sleep=lambda _n: None, rand=lambda: 0.0) == {"ok": True}
-
-
 def test_backoff_is_jittered_so_gates_do_not_wake_together(monkeypatch):
     runs = []
     for r in (0.0, 1.0):
@@ -475,20 +430,6 @@ def test_backoff_is_jittered_so_gates_do_not_wake_together(monkeypatch):
         gate._api("u", "t", sleep=naps.append, rand=lambda r=r: r)
         runs.append(naps[0])
     assert runs == [gate.API_BACKOFF, gate.API_BACKOFF * (1 + gate.JITTER)]
-
-
-def test_wait_survives_a_rate_limited_poll():
-    runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
-    seen = []
-
-    def collector(repo, sha, token):
-        seen.append(1)
-        if len(seen) <= 2:
-            raise _http(403, {"x-ratelimit-remaining": "0"})
-        return runs, [{"name": "pytest", "conclusion": "success", "status": "completed"}]
-
-    assert _wait(collector) == 0
-    assert len(seen) == 3
 
 
 def test_a_poll_costs_one_request_until_a_run_finishes_and_jobs_are_fetched_once(monkeypatch):
@@ -552,5 +493,37 @@ def test_get_keeps_the_body_and_headers_of_a_403():
     finally:
         server.shutdown()
     assert gate.rate_limited(info.value)
-    assert gate.rate_limit_wait(info.value, now=lambda: 1990.0) == 11.0
+    assert "in 10s" in gate.rate_limit_message(info.value, now=lambda: 1990.0)
     assert "API rate limit exceeded" in gate.error_detail(info.value)
+
+
+def test_a_rate_limit_is_not_retried_and_the_gate_goes_red_saying_so(monkeypatch, capsys):
+    # the ci_gate 403s on #258, #264 and #268 said only "HTTP Error 403: Forbidden"
+    limited = _http(403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796397500"},
+                    '{"message": "API rate limit exceeded for installation"}')
+    assert gate.rate_limited(limited) and not gate.transient(limited)
+    fake, calls = _flaky_get([limited])
+    monkeypatch.setattr(gate, "_get", fake)
+    with pytest.raises(urllib.error.HTTPError):
+        gate._api("u", "t", sleep=lambda _n: pytest.fail("a rate limit must not be waited out"))
+    assert len(calls) == 1
+    seen = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        raise limited
+
+    assert _wait(collector) == 1
+    assert len(seen) == 1
+    out = capsys.readouterr().out
+    assert "ci_gate failed: GitHub API rate limit exceeded; resets at 15:18:20 UTC" in out
+    assert "07:18:20 PT" in out
+    assert "x-ratelimit-remaining=0" in out
+
+
+def test_a_429_with_retry_after_names_the_reset_and_a_message_only_403_is_a_rate_limit(monkeypatch):
+    now = lambda: 1000.0  # noqa: E731
+    assert "in 40s" in gate.rate_limit_message(_http(429, {"retry-after": "40"}), now=now)
+    secondary = _http(403, {}, "You have exceeded a secondary rate limit.")
+    assert gate.rate_limited(secondary)
+    assert "no reset time" in gate.rate_limit_message(secondary, now=now)

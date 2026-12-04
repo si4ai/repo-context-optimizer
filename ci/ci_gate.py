@@ -62,20 +62,16 @@ def evaluate(jobs: list[dict], event: str = "") -> tuple[bool, list[str], dict[s
 
 
 # GitHub answers these with a retryable failure; any other 4xx is real.
-# A 403 is real unless it is a rate limit (see rate_limited).
-RETRY_STATUS = {429, 500, 502, 503, 504}
+# A rate limit (429, or a 403 that says so) is deliberately not retried:
+# the gate goes red and says so, because a red gate is how an exhausted
+# budget gets noticed. The fix for it is fewer requests (POLL_INTERVAL).
+RETRY_STATUS = {500, 502, 503, 504}
 API_ATTEMPTS = 6
 API_BACKOFF = 2.0
 API_BACKOFF_MAX = 30.0
 # Added to every sleep as a random share of it, so gates that started
 # together do not wake and poll together.
 JITTER = 0.5
-# A rate-limited call sleeps for Retry-After or until x-ratelimit-reset
-# (or RATE_DEFAULT_WAIT when neither is sent), at most RATE_WAIT_MAX each
-# time and RATE_WAIT_BUDGET in all; waiting does not use up API_ATTEMPTS.
-RATE_DEFAULT_WAIT = 60.0
-RATE_WAIT_MAX = 300.0
-RATE_WAIT_BUDGET = 900.0
 # Poll rounds in a row that may fail after the per-call retries are spent
 # before the gate gives up; one good poll resets the count.
 MAX_POLL_ERRORS = 5
@@ -120,21 +116,31 @@ def rate_limited(exc: BaseException) -> bool:
     )
 
 
-def rate_limit_wait(exc: BaseException, now=time.time) -> float:
-    """Seconds GitHub asks us to wait: Retry-After, else until the reset."""
-    after = _header(exc, "retry-after")
-    if after:
-        try:
-            return max(0.0, float(after))
-        except ValueError:
-            pass
+def rate_limit_message(exc: BaseException, now=time.time) -> str:
+    """One plain sentence for a rate-limit failure, with the reset time."""
+    at = None
     reset = _header(exc, "x-ratelimit-reset")
-    if reset:
-        try:
-            return max(0.0, float(reset) - now()) + 1.0
-        except ValueError:
-            pass
-    return RATE_DEFAULT_WAIT
+    after = _header(exc, "retry-after")
+    try:
+        if reset:
+            at = float(reset)
+        elif after:
+            at = now() + float(after)
+    except ValueError:
+        at = None
+    if at is None:
+        return "GitHub API rate limit exceeded (no reset time sent)"
+    utc = time.strftime("%H:%M:%S", time.gmtime(at))
+    text = "GitHub API rate limit exceeded; resets at %s UTC (in %ds)" % (utc, max(0, int(at - now())))
+    try:
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+
+        local = datetime.fromtimestamp(at, timezone.utc).astimezone(ZoneInfo("America/Los_Angeles"))
+        text += ", %s PT" % local.strftime("%H:%M:%S")
+    except Exception:  # noqa: BLE001 - the zone is a convenience only
+        pass
+    return text
 
 
 def error_detail(exc: BaseException) -> str:
@@ -157,13 +163,13 @@ def error_detail(exc: BaseException) -> str:
 
 
 def transient(exc: BaseException) -> bool:
-    """A connection drop, timeout, GitHub 5xx or a rate limit: worth another try.
+    """A connection drop, timeout or GitHub 5xx: worth another try.
 
     RemoteDisconnected, a reset, a refused or timed-out socket and a
-    URLError wrapping any of them are transient; a 429 or a rate-limit 403
-    is too. A 401, a permission 403, a 404 or a malformed answer is not."""
+    URLError wrapping any of them are transient. A rate limit, a 401, a
+    permission 403, a 404 or a malformed answer is not."""
     if isinstance(exc, urllib.error.HTTPError):
-        return exc.code in RETRY_STATUS or rate_limited(exc)
+        return exc.code in RETRY_STATUS
     if isinstance(exc, urllib.error.URLError):
         return True
     return isinstance(exc, (http.client.HTTPException, ConnectionError, socket.timeout, TimeoutError))
@@ -175,36 +181,24 @@ def _api(
     sleep=time.sleep,
     attempts: int = API_ATTEMPTS,
     rand=random.random,
-    now=time.time,
 ) -> dict | list:
     """GET url as json; retry transient failures with jittered exponential
-    backoff, and a rate limit after the wait GitHub asked for."""
+    backoff. A rate limit is raised at once."""
     delay = API_BACKOFF
     failures = 0
-    rate_slept = 0.0
     while True:
         try:
             return _get(url, token)
         except Exception as exc:  # noqa: BLE001 - only transient ones are retried
             if not transient(exc):
                 raise
-            detail = error_detail(exc)
-            if rate_limited(exc):
-                wait = rate_limit_wait(exc, now)
-                wait = min(wait + rand() * JITTER * wait, RATE_WAIT_MAX)
-                if rate_slept + wait > RATE_WAIT_BUDGET:
-                    raise
-                print("ci_gate: rate limited (%s), waiting %.0fs" % (detail, wait), flush=True)
-                rate_slept += wait
-                sleep(wait)
-                continue
             failures += 1
             if failures >= attempts:
                 raise
             wait = delay + rand() * JITTER * delay
             print(
                 "ci_gate: %s on attempt %d of %d, retrying in %.0fs %s"
-                % (type(exc).__name__, failures, attempts, wait, detail),
+                % (type(exc).__name__, failures, attempts, wait, error_detail(exc)),
                 flush=True,
             )
             sleep(wait)
@@ -385,8 +379,11 @@ def wait_and_evaluate(
         except Exception as exc:  # noqa: BLE001 - only transient ones are survived
             errors += 1
             if not transient(exc) or errors >= MAX_POLL_ERRORS:
-                print("ci_gate failed: GitHub API error: %s: %s %s"
-                      % (type(exc).__name__, exc, error_detail(exc)))
+                if rate_limited(exc):
+                    print("ci_gate failed: %s. %s" % (rate_limit_message(exc), error_detail(exc)))
+                else:
+                    print("ci_gate failed: GitHub API error: %s: %s %s"
+                          % (type(exc).__name__, exc, error_detail(exc)))
                 return 1
             print("ci_gate: poll %d of %d failed (%s: %s %s); polling again"
                   % (errors, MAX_POLL_ERRORS, type(exc).__name__, exc, error_detail(exc)), flush=True)
