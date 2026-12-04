@@ -7,10 +7,9 @@ atomic, so lines from runs at the same instant may interleave there.
 
 The file is written only when .rco/ already exists at the top of the working
 tree (the first `rco map --preload` creates it), so read-only commands in a fresh
-clone still write nothing in the tree. A map run still prints its token
-and skipped fields as one stderr note when `.rco/` is missing (cards 1351,
-1388). A log failure never changes the exit code: any failure is one
-note on stderr.
+clone still write nothing in the tree. The map, tests and merge-check record
+line is printed by those commands themselves (even when `.rco/` exists). A
+log failure never changes the exit code: any failure is one note on stderr.
 """
 from __future__ import annotations
 
@@ -136,21 +135,13 @@ def line_for(cmd: str | None, exit_code: int, t0: float, start_wall: float,
     return _fit(obj)
 
 
-def _map_note(fields: Mapping[str, object]) -> str:
-    """One stderr summary of map fields when no events file is written."""
-    skipped = fields.get("map_skipped")
-    return (f"map tokens={fields.get('map_tokens')} "
-            f"skipped={'true' if skipped else 'false'}")
-
-
 def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: float | None = None,
            for_paths: Sequence[str] | None = None,
            fields: Mapping[str, object] | None = None) -> None:
     """One line for this run when .rco/ exists; never raises, never changes the exit.
 
     Map fields (card 1351) are included when provided. If `.rco/` is missing,
-    a map run still prints those fields as one stderr note and does not
-    create `.rco/` or write inside the work tree.
+    nothing is written in the tree; the command itself prints the record line.
     """
     try:
         from rco.core.config import worktree_top
@@ -158,12 +149,8 @@ def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: f
         try:
             top = worktree_top(Path(repo))
         except UsageError:
-            if fields and "map_tokens" in fields:
-                note(_map_note(fields))
             return  # not a git repository: nothing to log against
         if not (top / ".rco").is_dir():
-            if fields and "map_tokens" in fields:
-                note(_map_note(fields))
             return  # read-only promise: never create .rco/
         if start_wall is None:
             start_wall = time.time() - (time.monotonic() - t0)

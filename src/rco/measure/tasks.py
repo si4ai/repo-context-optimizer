@@ -237,11 +237,11 @@ def _t1(repo: Path, s: Subject, count) -> dict:
         found = []
     rows_nt = [n for n in found if not is_test(n.get("path", ""))] or found
     pick = rows_nt[0] if rows_nt else None
-    used = _cj([{k: n.get(k) for k in ("path", "line_begin", "line_end", "sig")}
+    used = _cj([{k: n.get(k) for k in ("path", "lines", "sig")}
                 for n in found]) if found else ""
-    ok = bool(pick and pick["path"] == cand.path and pick["line_begin"] <= cand.line <= pick["line_end"])
-    follow = (_slice(_blob(repo, s.sha, pick["path"]) or "", pick["line_begin"], pick["line_end"])
-              if pick else "")
+    begin, end = (pick["lines"] if pick else (0, 0))  # the map's `lines` pair
+    ok = bool(pick and pick["path"] == cand.path and begin <= cand.line <= end)
+    follow = (_slice(_blob(repo, s.sha, pick["path"]) or "", begin, end) if pick else "")
     rows.append(_row("rco", 2, out, used, count, follow=follow, correct=ok))
     # grep: git grep -n -w -F NAME, pick the first non-test hit that looks like a definition
     rc, gout = _git(repo, "grep", "-n", "-w", "-F", cand.name, s.sha, "--")

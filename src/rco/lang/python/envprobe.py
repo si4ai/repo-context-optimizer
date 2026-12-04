@@ -11,8 +11,11 @@ script prints, for that interpreter:
   project's declared requirements (pyproject.toml, setup.cfg,
   requirements*.txt, Pipfile), the project itself, and every pytest plugin,
   as name==version, so an unrelated `pip install` does not rerun the tests.
-  A project with none of those files, or a pyproject.toml this interpreter
-  cannot parse, lists every distribution;
+  A project with none of those files keys, in an interpreter outside the
+  tree, the closure of what its files import (card 1438), with editable
+  installs, plugins (entry points) and pytest; an import that loads a
+  module by a name in a string, an in-tree venv, or a pyproject.toml this
+  interpreter cannot parse lists every distribution;
 - every `.pth` file and `sitecustomize` / `usercustomize` module (code that
   runs at startup), by content;
 - the files of each editable install and each PYTHONPATH directory outside
@@ -147,6 +150,73 @@ if declared is not None:
             declared = True
             for k in ("packages", "dev-packages"):
                 roots.update(norm(n) for n in (data.get(k) or {}))
+def file_line(p):
+    # a path under the interpreter's prefix reads relative to it: two venvs
+    # with the same packages and hooks probe the same
+    shown = p
+    for name, pre in (("<prefix>", sys.prefix), ("<base>", sys.base_prefix)):
+        if p.startswith(pre + os.sep):
+            shown = name + p[len(pre):]
+            break
+    with open(p, "rb") as f:
+        return shown + " " + hashlib.sha256(f.read()).hexdigest()
+# a tree that declares no requirements: the distributions its imports name
+DYNAMIC = re.compile(r"import_module\s*\(|__import__\s*\(|pytest_plugins|entry_points\s*\(|iter_entry_points|load_entry_point")
+IMPORT = re.compile(r"^[ \t]*(?:>>>[ \t]*)?(?:from[ \t]+([A-Za-z_][\w.]*)[ \t]+import\b|import[ \t]+([^\n#;]+))", re.M)
+PLUGIN_OPT = re.compile(r"(^|[\s\"'=])-p[\s\"']*[A-Za-z_]|required_plugins")
+SCAN_SKIP = {".git", "__pycache__", ".tox", ".nox", ".venv", "venv", "node_modules", ".mypy_cache", ".pytest_cache", ".eggs"}
+def scan_imports():
+    """The top-level module names the tree's Python, doctest and text files import,
+    or None when one loads modules by a name in a string (rco cannot list them)."""
+    names = set()
+    for dirpath, dirnames, filenames in os.walk(top):
+        dirnames[:] = sorted(x for x in dirnames if x not in SCAN_SKIP and not x.endswith(".egg-info")
+                             and not os.path.isfile(os.path.join(dirpath, x, "pyvenv.cfg")))
+        for fn in filenames:
+            p = os.path.join(dirpath, fn)
+            if fn in ("pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "conftest.py"):
+                try:
+                    with open(p, encoding="utf-8", errors="replace") as f:
+                        if PLUGIN_OPT.search(f.read()):
+                            return None
+                except OSError:
+                    return None
+            if not fn.endswith((".py", ".pyi", ".pyx", ".rst", ".md", ".txt")):
+                continue
+            try:
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+            except OSError:
+                return None
+            if fn.endswith((".py", ".pyx")) and DYNAMIC.search(text):
+                return None
+            for m in IMPORT.finditer(text):
+                if m.group(1):
+                    names.add(m.group(1).split(".")[0])
+                else:
+                    for part in m.group(2).split(","):
+                        w = part.strip().split()
+                        if w and re.fullmatch(r"[A-Za-z_][\w.]*", w[0]):
+                            names.add(w[0].split(".")[0])
+    return names
+def module_place(mod):
+    """Where an import no distribution provides resolves: the tree, the standard
+    library, missing, or a file elsewhere (by content)."""
+    if mod in getattr(sys, "stdlib_module_names", ()) or mod in sys.builtin_module_names:
+        return "stdlib"
+    try:
+        spec = importlib.util.find_spec(mod)
+    except Exception:
+        return "unreadable"
+    if spec is None:
+        return "missing"
+    origin = spec.origin if spec.origin and os.path.isfile(spec.origin) else None
+    places = [origin] if origin else list(spec.submodule_search_locations or ())
+    if places and all(inside(x) for x in places):
+        return "tree"
+    if origin:
+        return file_line(origin)
+    return "at " + " ".join(sorted(os.path.realpath(x) for x in places))
 editables = {}
 for n, d in dists.items():
     e = editable_dir(d)
@@ -157,8 +227,27 @@ for n, d in dists.items():
 for n, d in dists.items():
     if any(ep.group == "pytest11" for ep in d.entry_points):
         roots.add(n)
-if declared:
+imports = None
+if declared is False and not inside(sys.prefix):
+    # the shared interpreter: only what the tree imports. An in-tree venv
+    # (.venv, .tox/*) is this project's own, so all it holds was put there for it
+    imports = scan_imports()
+    if imports is not None:
+        roots.update(n for n, e in editables.items())
+        for n, d in dists.items():
+            if any(ep.group not in ("console_scripts", "gui_scripts") for ep in d.entry_points):
+                roots.add(n)  # a plugin: found by entry point, not by an import
+        by_module = md.packages_distributions() if hasattr(md, "packages_distributions") else None
+        if by_module is None:
+            imports = None
+if declared or imports is not None:
     roots.add("pytest")
+    unmapped = []
+    for mod in sorted(imports or ()):
+        found = [norm(x) for x in by_module.get(mod, ())]
+        roots.update(x for x in found if x in dists)
+        if not any(x in dists for x in found):
+            unmapped.append(mod)
     want, todo = set(), sorted(roots)
     while todo:
         n = todo.pop()
@@ -171,23 +260,19 @@ if declared:
             if m and m not in want:
                 todo.append(m)
     names = sorted(want)
-    out.append("closure")
+    if imports is None:
+        out.append("closure")
+    else:
+        out.append("no manifest: closure of the tree's imports")
+        for mod in unmapped:
+            out.append("import " + mod + " " + module_place(mod))
 else:
     names = sorted(dists)
-    out.append("every distribution" if declared is False else "unreadable manifest: every distribution")
+    out.append("every distribution: a module loaded by name" if declared is False
+               else "unreadable manifest: every distribution")
 for n in names:
     d = dists.get(n)
     out.append(n + "==" + (d.version if d else "MISSING"))
-def file_line(p):
-    # a path under the interpreter's prefix reads relative to it: two venvs
-    # with the same packages and hooks probe the same
-    shown = p
-    for name, pre in (("<prefix>", sys.prefix), ("<base>", sys.base_prefix)):
-        if p.startswith(pre + os.sep):
-            shown = name + p[len(pre):]
-            break
-    with open(p, "rb") as f:
-        return shown + " " + hashlib.sha256(f.read()).hexdigest()
 sites = []
 for s in list(site.getsitepackages() if hasattr(site, "getsitepackages") else []) + [site.getusersitepackages()]:
     if s not in sites and os.path.isdir(s):
