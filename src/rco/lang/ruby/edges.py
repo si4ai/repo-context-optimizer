@@ -125,7 +125,8 @@ def _rb_file_facts(text: str):
             refs.append((tuple(dict.fromkeys(scopes)), m.group("r")))
         return tuple(loads), tuple(dict.fromkeys(strong)), tuple(dict.fromkeys(refs))
     from rco.core import memo
-    return memo.cached("rb_facts", text, compute)
+    from rco.store.facts import cached_facts
+    return memo.cached("rb_facts", text, lambda: cached_facts("rb_facts", text, compute))
 
 
 def _with_rb(p: str) -> str:
