@@ -60,12 +60,10 @@ Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](com
 Limits found by running the sample, each real today:
 
 - **Go.** An import edge still links the first non-test `.go` file of the package by name. As of 0.2.1, `rco tests` also treats the other files of that package, including `_test.go`, as mates, so a change to any of them selects the package's tests.
-- **PHP.** rco matches `.` (its member_sep), not `->`, so `$b->set(1)` gives no callers.
-- **Kotlin and PHP.** Top-level functions have kind `method`, not `function`.
 - **SQL.** Nothing names a `.sql` file in code, so any change to one makes `rco tests` select every test.
 - **`lines`.** Python and stub files (`.pyi`) set `line_begin`; other languages omit lines.
 
-`merge-check` uses on the 0.2.1 sample were yes for Python, JS/TS, Java, C#, Kotlin, Ruby, Rust, Swift, PowerShell and C; none found for PHP (rco matches `.`, not `->`). Go callers showed up in `diff` (same-package tests). CSS had file overlap only. SQL, Docker, Protocol Buffers, GraphQL, stub files, Terraform, COBOL and Vue had no uses in that run. Shell was not measured.
+`merge-check` uses on the 0.2.1 sample were yes for Python, JS/TS, Java, C#, Kotlin, Ruby, Rust, Swift, PowerShell and C; none found for PHP (rco matched `.`, not `->`; 0.2.2 matches `->`, `?->` and `::`, not rerun on the sample). Go callers showed up in `diff` (same-package tests). CSS had file overlap only. SQL, Docker, Protocol Buffers, GraphQL, stub files, Terraform, COBOL and Vue had no uses in that run. Shell was not measured.
 
 ## Repo types
 
