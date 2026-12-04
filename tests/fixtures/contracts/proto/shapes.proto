@@ -1,0 +1,4 @@
+syntax = "proto3";
+package shop;
+message Point { int32 x = 1; }
+enum Color { RED = 0; GREEN = 1; }
