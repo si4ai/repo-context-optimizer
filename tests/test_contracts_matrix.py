@@ -15,7 +15,8 @@ def test_readme_table_is_the_generated_one():
 def test_a_stale_table_fails_the_check_and_a_rewrite_fixes_it(tmp_path):
     readme = tmp_path / "README.md"
     fresh = (ROOT / "README.md").read_text(encoding="utf-8")
-    readme.write_text(fresh.replace("| Go | 8:", "| Go | 9:"), encoding="utf-8")
+    row = cm.table().splitlines()[2]
+    readme.write_text(fresh.replace(row, row.replace("|", "| stale", 1)), encoding="utf-8")
     assert cm.main(["--check", "--readme", str(readme)]) == 1
     assert cm.main(["--readme", str(readme)]) == 0
     assert readme.read_text(encoding="utf-8") == fresh
