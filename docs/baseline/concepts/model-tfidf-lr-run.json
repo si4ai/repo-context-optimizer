@@ -6,7 +6,7 @@
   "drop_decisions": [],
   "drops_applied": false,
   "drops_skipped_reason": "the model did not beat the names baseline on held-out structured micro F1, so no concept is marked dropped",
-  "n_concepts_trained": 48,
+  "n_concepts_trained": 52,
   "n_train": 307,
   "n_vocab": 913,
   "overall_beats_baseline": {
@@ -15,6 +15,71 @@
     "train": true
   },
   "per_concept": {
+    "api.conditional_request": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "support": 1
+      }
+    },
     "arch.client_server": {
       "heldout_structured": {
         "baseline": {
@@ -2682,6 +2747,245 @@
         "support": 3
       }
     },
+    "se.metrics": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.5,
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.333,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "support": 1
+      }
+    },
+    "se.microbenchmark": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      }
+    },
+    "se.release": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "baseline_support": 0,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 0
+      },
+      "train": {
+        "baseline": {
+          "f1": 0.667,
+          "fn": 0,
+          "fp": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": true,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "support": 1
+      }
+    },
+    "se.test_fixture": {
+      "heldout_flat": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "heldout_structured": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 0.0,
+          "fn": 1,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "support": 1
+      },
+      "train": {
+        "baseline": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "baseline_support": 1,
+        "beats_f1": false,
+        "model": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 1
+        },
+        "support": 1
+      }
+    },
     "ser.serialization": {
       "heldout_flat": {
         "baseline": {
@@ -2752,7 +3056,7 @@
         "baseline": {
           "f1": 0.0,
           "fn": 0,
-          "fp": 5,
+          "fp": 0,
           "precision": 0.0,
           "recall": 0.0,
           "tp": 0
@@ -2771,14 +3075,14 @@
       },
       "heldout_structured": {
         "baseline": {
-          "f1": 0.571,
-          "fn": 2,
-          "fp": 1,
-          "precision": 0.667,
-          "recall": 0.5,
-          "tp": 2
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
         },
-        "baseline_support": 4,
+        "baseline_support": 0,
         "beats_f1": false,
         "model": {
           "f1": 0.0,
@@ -2792,14 +3096,14 @@
       },
       "train": {
         "baseline": {
-          "f1": 0.4,
-          "fn": 3,
-          "fp": 3,
-          "precision": 0.4,
-          "recall": 0.4,
-          "tp": 2
+          "f1": 0.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
         },
-        "baseline_support": 5,
+        "baseline_support": 0,
         "beats_f1": true,
         "model": {
           "f1": 1.0,
@@ -3339,18 +3643,18 @@
       "baseline": {
         "items": 109,
         "macro": {
-          "f1": 0.387,
-          "precision": 0.491,
-          "recall": 0.394
+          "f1": 0.412,
+          "precision": 0.506,
+          "recall": 0.428
         },
-        "macro_over": 34,
+        "macro_over": 36,
         "micro": {
-          "f1": 0.489,
+          "f1": 0.498,
           "fn": 142,
-          "fp": 86,
-          "precision": 0.559,
-          "recall": 0.434,
-          "tp": 109
+          "fp": 82,
+          "precision": 0.575,
+          "recall": 0.439,
+          "tp": 111
         }
       },
       "beats_macro_f1": false,
@@ -3358,17 +3662,17 @@
       "model": {
         "items": 109,
         "macro": {
-          "f1": 0.142,
-          "precision": 0.179,
-          "recall": 0.152
+          "f1": 0.134,
+          "precision": 0.17,
+          "recall": 0.144
         },
-        "macro_over": 34,
+        "macro_over": 36,
         "micro": {
-          "f1": 0.343,
-          "fn": 191,
+          "f1": 0.341,
+          "fn": 193,
           "fp": 39,
           "precision": 0.606,
-          "recall": 0.239,
+          "recall": 0.237,
           "tp": 60
         },
         "per_concept": {
@@ -3604,6 +3908,22 @@
             "recall": 0.0,
             "tp": 0
           },
+          "se.microbenchmark": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "se.test_fixture": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
           "ser.serialization": {
             "f1": 0.143,
             "fn": 8,
@@ -3667,17 +3987,17 @@
       "baseline": {
         "items": 116,
         "macro": {
-          "f1": 0.433,
-          "precision": 0.514,
-          "recall": 0.415
+          "f1": 0.455,
+          "precision": 0.532,
+          "recall": 0.44
         },
-        "macro_over": 44,
+        "macro_over": 45,
         "micro": {
-          "f1": 0.602,
-          "fn": 127,
-          "fp": 62,
-          "precision": 0.698,
-          "recall": 0.53,
+          "f1": 0.601,
+          "fn": 129,
+          "fp": 61,
+          "precision": 0.701,
+          "recall": 0.526,
           "tp": 143
         }
       },
@@ -3686,17 +4006,17 @@
       "model": {
         "items": 116,
         "macro": {
-          "f1": 0.214,
-          "precision": 0.287,
-          "recall": 0.187
+          "f1": 0.204,
+          "precision": 0.274,
+          "recall": 0.179
         },
-        "macro_over": 44,
+        "macro_over": 46,
         "micro": {
-          "f1": 0.424,
-          "fn": 182,
+          "f1": 0.422,
+          "fn": 184,
           "fp": 57,
           "precision": 0.607,
-          "recall": 0.326,
+          "recall": 0.324,
           "tp": 88
         },
         "per_concept": {
@@ -3988,6 +4308,22 @@
             "recall": 0.0,
             "tp": 0
           },
+          "se.microbenchmark": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
+          "se.test_fixture": {
+            "f1": 0.0,
+            "fn": 1,
+            "fp": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0
+          },
           "ser.serialization": {
             "f1": 0.0,
             "fn": 15,
@@ -4067,18 +4403,18 @@
       "baseline": {
         "items": 307,
         "macro": {
-          "f1": 0.46,
-          "precision": 0.673,
-          "recall": 0.404
+          "f1": 0.497,
+          "precision": 0.694,
+          "recall": 0.451
         },
-        "macro_over": 48,
+        "macro_over": 51,
         "micro": {
-          "f1": 0.571,
-          "fn": 353,
-          "fp": 160,
-          "precision": 0.681,
+          "f1": 0.573,
+          "fn": 355,
+          "fp": 158,
+          "precision": 0.685,
           "recall": 0.492,
-          "tp": 342
+          "tp": 344
         }
       },
       "beats_macro_f1": true,
@@ -4086,20 +4422,28 @@
       "model": {
         "items": 307,
         "macro": {
-          "f1": 0.804,
+          "f1": 0.803,
           "precision": 0.706,
-          "recall": 0.968
+          "recall": 0.97
         },
-        "macro_over": 48,
+        "macro_over": 52,
         "micro": {
           "f1": 0.805,
           "fn": 35,
-          "fp": 284,
-          "precision": 0.699,
+          "fp": 287,
+          "precision": 0.698,
           "recall": 0.95,
-          "tp": 660
+          "tp": 664
         },
         "per_concept": {
+          "api.conditional_request": {
+            "f1": 0.667,
+            "fn": 0,
+            "fp": 1,
+            "precision": 0.5,
+            "recall": 1.0,
+            "tp": 1
+          },
           "arch.mvc": {
             "f1": 0.75,
             "fn": 0,
@@ -4404,6 +4748,30 @@
             "recall": 1.0,
             "tp": 3
           },
+          "se.metrics": {
+            "f1": 0.5,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.333,
+            "recall": 1.0,
+            "tp": 1
+          },
+          "se.release": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 1
+          },
+          "se.test_fixture": {
+            "f1": 1.0,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "tp": 1
+          },
           "ser.serialization": {
             "f1": 0.727,
             "fn": 5,
@@ -4488,6 +4856,6 @@
       }
     }
   },
-  "taxonomy_version": "2.0.0",
+  "taxonomy_version": "3.0.0",
   "threshold": 0.5
 }
