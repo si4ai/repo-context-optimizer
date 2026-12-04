@@ -64,7 +64,7 @@ def write_files(repo: Path, files: Mapping[str, str | bytes]) -> None:
         if isinstance(body, bytes):
             f.write_bytes(body)
         else:
-            f.write_text(body, encoding="utf-8")
+            f.write_bytes(body.encode("utf-8"))  # text mode would write CRLF on Windows and change the SHA
 
 
 def commit(repo: Path, files: Mapping[str, str | bytes], message: str = "fixture",

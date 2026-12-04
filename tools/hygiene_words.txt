@@ -122,6 +122,7 @@ counters
 counts
 create
 criterion
+ctags
 cut
 data
 db
@@ -388,6 +389,7 @@ pending
 per
 performant
 performance
+perl
 personal
 ping
 pipfile
@@ -519,6 +521,7 @@ still
 stop
 storage
 store
+strawberry
 strength
 strict
 string
@@ -584,6 +587,7 @@ under
 understands
 unit
 unblocked
+universal
 unreleased
 until
 unplanned
