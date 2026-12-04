@@ -6,6 +6,10 @@ class Store
   def get(key)
     key
   end
+  protected
+  def tag
+    @name
+  end
 end
 
 # Open a store.

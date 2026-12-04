@@ -76,6 +76,8 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
                 if n.kind is Kind.CLASS:
                     out[lang] |= _shapes(lang, n)
                 out[lang] |= {f for f, v in (("sig", n.sig), ("doc", n.doc), ("lines", n.line_begin)) if v}
+                if dict(n.attrs).get("vis"):
+                    out[lang].add("vis")
         for path, targets in imports.file_graph(sorted(files), files).items():
             if targets:
                 out[_lang(path)].add("edges")
