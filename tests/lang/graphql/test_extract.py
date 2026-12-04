@@ -1,4 +1,4 @@
-"""GraphQL contract index (rco.lang.graphql.extract): top-level definitions by name, no fields."""
+"""GraphQL contract index (rco.lang.graphql.extract): top-level definitions by name, with fields and enum values."""
 from rco.core.model import Kind, SourceFile
 from rco.lang.graphql.extract import GraphqlExtractor, definitions
 
@@ -36,3 +36,16 @@ def test_extractor_wraps_the_file():
     assert ex.claims("a/s.graphql") and ex.claims("a/q.gql") and ex.claims("a/s.graphqls")
     [mod] = ex.extract(SourceFile("a/s.graphql", "0", SDL.encode()))
     assert mod.kind is Kind.SRCMODULE and dict(mod.attrs) == {"lang": "graphql"} and mod.doc == "The schema."
+
+
+def test_types_show_their_fields_and_enums_show_their_values():
+    by = {n.name: n for n in definitions(SDL) if n.kind is Kind.CLASS}
+    assert [(f.name, f.sig) for f in by["User"].children] == [("id", "ID!")]
+    assert [(f.name, f.sig) for f in by["NewUser"].children] == [("name", "String!")]
+    assert [(f.name, f.sig) for f in by["Node"].children] == [("id", "ID!")]
+    assert [f.name for f in by["Role"].children] == ["ADMIN", "USER"]
+    assert by["Item"].children == () and by["Date"].children == ()
+    src = "input Filter { name: String, age: Int }\ntype Q { search(q: String!, n: Int = 1): [User!]! }\n"
+    got = {n.name: [(f.name, f.sig) for f in n.children] for n in definitions(src)}
+    assert got["Filter"] == [("name", "String"), ("age", "Int")]
+    assert got["Q"] == [("search", "(q: String!, n: Int = 1) [User!]!")]
