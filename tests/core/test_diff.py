@@ -98,7 +98,11 @@ def test_body_and_file_only_changes_are_clean(tmp_path):
     repo, a, b = _two(tmp_path, {"pkg/core.py": body, "README.md": "# changed\n", "NOTES.txt": "n\n"})
     rep = diff.diff(repo, a, b)
     assert rep.changes == () and rep.exit_code() is Exit.OK
-    assert rep.to_markdown().endswith("no contract changes\n")
+    # the note names the one code file whose body changed; README and NOTES are not code
+    assert rep.body_only == ("pkg/core.py",)
+    md = rep.to_markdown()
+    assert "no contract changes\n\n1 changed code file with no contract change" in md
+    assert md.endswith("inside bodies): `pkg/core.py`\n") and md.count("\n\n1 changed") == 1
 
 
 def test_same_sha_no_changes(tmp_path):
@@ -183,3 +187,53 @@ def test_diff_progress_pluralizes_one_file(tmp_path, capsys):
     err = capsys.readouterr().err
     assert "1 changed file," in err
     assert "changed files" not in err
+
+
+TESTED = {
+    "src/app.py": "def run() -> int:\n    return 0\n",
+    "tests/test_app.py": "from src.app import run\n\n\ndef test_run():\n    assert run() == 0\n",
+}
+
+
+def test_test_symbols_get_their_own_section_after_the_rest(tmp_path):
+    """Card 1278: a changed test function is listed under "Test symbols", apart from the
+    contracts a reader acts on; the JSON and the exit code do not move."""
+    repo, a = fixture.make_repo(tmp_path / "r", TESTED)
+    b = fixture.commit(repo, {
+        "src/app.py": "def run(n: int = 0) -> int:\n    return n\n",
+        "tests/test_app.py": TESTED["tests/test_app.py"] + "\n\ndef test_more():\n    assert run() == 0\n",
+    })
+    rep = diff.diff(repo, a, b)
+    md = rep.to_markdown()
+    assert "2 contract change(s), 0 doc-only; 1 of the contract changes are test symbols" in md
+    assert md.index("## src/app.py") < md.index("## Test symbols") < md.index("### tests/test_app.py")
+    assert md.index("`run`") < md.index("## Test symbols") < md.index("`test_more`")
+    assert md.count("## src/app.py") == 1
+    assert rep.exit_code() is Exit.FINDINGS
+    assert [c.path for c in rep.changes] == ["src/app.py", "tests/test_app.py"]  # same changes as before
+
+
+def test_no_test_section_when_no_test_symbol_changed(tmp_path):
+    repo, a, b = _two(tmp_path, {"pkg/core.py": HEAD_CORE})
+    md = diff.diff(repo, a, b).to_markdown()
+    assert "Test symbols" not in md and "test symbols" not in md
+
+
+def test_body_only_note_is_one_line_and_caps_the_names(tmp_path):
+    files = {f"m{i:02d}.py": "def f() -> int:\n    return 1\n" for i in range(12)}
+    repo, a = fixture.make_repo(tmp_path / "r", {**files, "tests/test_m.py": "def test_m():\n    assert True\n"})
+    b = fixture.commit(repo, {**{k: v.replace("1", "2") for k, v in files.items()},
+                              "tests/test_m.py": "def test_m():\n    assert 1\n"})
+    rep = diff.diff(repo, a, b)
+    assert rep.changes == () and len(rep.body_only) == 12  # the test file's body is not listed
+    note = [ln for ln in rep.to_markdown().splitlines() if "no contract change (" in ln]
+    assert len(note) == 1 and note[0].startswith("12 changed code files with no contract change")
+    assert note[0].endswith("`m09.py` and 2 more") and "`m10.py`" not in note[0]
+    assert json.loads(canon.canonical_json(rep.to_obj()))["body_only"] == list(rep.body_only)
+
+
+def test_body_only_note_skips_a_file_whose_contract_changed(tmp_path):
+    repo, a, b = _two(tmp_path, {"pkg/core.py": HEAD_CORE, "pkg/use.py": BASE["pkg/use.py"].replace("'k'", "'z'")})
+    rep = diff.diff(repo, a, b)
+    assert rep.body_only == ("pkg/use.py",)
+    assert rep.to_markdown().count("changed code file") == 1

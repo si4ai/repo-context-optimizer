@@ -347,6 +347,10 @@ def test_junk_symlink_and_gitlink_are_findings(tmp_path: Path) -> None:
     assert ("byte-order mark", "x.orig") not in staged_kinds
 
 
+@pytest.mark.skipif(
+    os.name == "nt",
+    reason="Windows file names are UTF-16 text, so a name with a non-UTF-8 byte cannot exist there",
+)
 def test_non_utf8_path_blob_is_read_by_oid(tmp_path: Path, capsys) -> None:
     repo, base = _base_repo(tmp_path)
     rel = b"caf\xe9.txt"

@@ -16,11 +16,15 @@ def _vers():
     return extract.versions()
 
 
+# default_path reads LOCALAPPDATA on Windows and XDG_CACHE_HOME elsewhere
+CACHE_HOME = "LOCALAPPDATA" if os.name == "nt" else "XDG_CACHE_HOME"
+
+
 def test_default_path_honours_env_and_is_not_under_rco(tmp_path, monkeypatch):
     monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "custom.db"))
     assert default_path() == tmp_path / "custom.db"
     monkeypatch.delenv("RCO_FACTS_DB")
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv(CACHE_HOME, str(tmp_path / "xdg"))
     assert default_path() == tmp_path / "xdg" / "rco" / "facts.db"
     assert ".rco" not in default_path().parts
 
@@ -172,6 +176,7 @@ def test_get_keys_on_path_and_versions(tmp_path):
     s.close()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows directories have no POSIX 0700 mode bits to check")
 def test_new_cache_dirs_are_private(tmp_path):
     db = tmp_path / "xdg" / "rco" / "facts.db"
     s = FactsStore(db)
@@ -199,6 +204,8 @@ def _ro_dir(tmp_path):
 def test_an_unusable_cache_runs_without_it(tmp_path, monkeypatch, capsys, case):
     if case == "read_only_dir" and hasattr(os, "geteuid") and os.geteuid() == 0:
         pytest.skip("root ignores directory modes")
+    if case == "read_only_dir" and os.name == "nt":
+        pytest.skip("chmod does not make a directory read-only on Windows")
     repo, sha = fixture.make_repo(tmp_path / "r", {
         "pkg/__init__.py": "",
         "pkg/a.py": "def run() -> int:\n    return 1\n",
@@ -209,12 +216,12 @@ def test_an_unusable_cache_runs_without_it(tmp_path, monkeypatch, capsys, case):
 
     if case == "read_only_dir":
         monkeypatch.delenv("RCO_FACTS_DB")
-        monkeypatch.setenv("XDG_CACHE_HOME", str(_ro_dir(tmp_path)))
+        monkeypatch.setenv(CACHE_HOME, str(_ro_dir(tmp_path)))
     elif case == "cache_home_is_a_file":
         f = tmp_path / "cache-file"
         f.write_text("not a dir\n")
         monkeypatch.delenv("RCO_FACTS_DB")
-        monkeypatch.setenv("XDG_CACHE_HOME", str(f))
+        monkeypatch.setenv(CACHE_HOME, str(f))
     else:
         bad = tmp_path / f"{case}.db"
         head = b"SQLite format 3\x00" if case == "sqlite_header_plus_garbage" else b""

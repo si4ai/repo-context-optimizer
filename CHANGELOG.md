@@ -72,6 +72,13 @@
 
 ### fixed
 
+- `rco merge-check` reads the same CI text as `rco tests` (card 1436): its
+  plan path now passes the HEAD CI config and Makefile text, and the head
+  test sources, to the selection, so a Dockerfile or compose change counts
+  as a file whose readers are unknown when the CI or a test names docker,
+  podman, buildah, kaniko or testcontainers. Before, the plan never saw
+  that text and missed the rule `rco tests` applied (card 1434). Fixture
+  dockerfiles stay excluded.
 - Shell files get their functions in the map again when a string holds a command
   substitution with its own quotes (`"$(a "$b" 'c')"`), when a case pattern escapes a
   quote (`*\'*`), or when one `{ ... }` group wraps the whole file (`nvm.sh`). Before,
@@ -142,6 +149,16 @@
 
 ### changed
 
+- 0.1.6 dogfood findings (card 1278). `rco diff --format markdown` lists
+  changes in test files in their own `Test symbols` section after the
+  others, with their count in the headline; the JSON and the exit code are
+  unchanged. A changed code file with no contract change is named in one
+  line of the markdown and as `body_only` in the JSON, because the diff does
+  not read inside bodies or settings values; it never sets exit 1. The
+  workflow `rco init` writes also posts the report as the summary of a
+  neutral check run named `rco-report` (`checks: write`, skipped for a
+  fork's pull request), so a bot can read it; a job summary is not
+  readable through the API.
 - `rco init` writes the workflow with Node 24 action pins: checkout v7.0.1,
   setup-python v7.1.0 and cache v6.1.0, the same shas this repo's CI uses.
   The old pins (v4.4.0, v5.6.0, v4.3.0) run on Node 20 and made a cold

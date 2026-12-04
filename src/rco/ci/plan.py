@@ -209,7 +209,9 @@ def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco
     base_owner = {n.path: t.module for t in bmap.trees for n in t.nodes if n.path} if bmap else {}
     breaking = tuple(sorted({owner.get(c.path) or base_owner.get(c.path) for c in changes
                              if c.op != "added"} - {None}))
-    _, _, _, reasons = affected.select(list(changed), [e.path for e in entries], ())
+    # the same text `rco tests` reads, so a Dockerfile change is infra here when it is there
+    _, _, _, reasons = affected.select(list(changed), [e.path for e in entries], (), (),
+                                       [sources], affected.ci_text(repo, entries))
     unseen = tuple(r.split(": ", 1)[0] for r in reasons)
     side = Side(branch, sha, changed, changes, modules, tuple(sorted(touched)), breaking, unseen)
     return _Head(side, entries, sources, owner, deps, _graph(repo, entries))
