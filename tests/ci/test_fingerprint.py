@@ -65,7 +65,7 @@ def test_fingerprint_config_and_json(tmp_path, capsys):
     s2 = fixture.commit(repo, {"app/engine.py": ENGINE.replace("text.lower()", "str.lower(text)")})
     # rco.toml is read from the working tree, not from a commit
     (repo / "rco.toml").write_text('[[tests.fingerprint]]\npaths = ["app/engine.py"]\n'
-                                   f'command = ["{sys.executable}", "fp.py"]\nown = ["tests/test_engine.py"]\n')
+                                   f"command = ['{sys.executable}', 'fp.py']\nown = [\"tests/test_engine.py\"]\n")
     assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
     assert obj["fingerprint"] == {"keys": ["go", "kotlin"], "changed": []}

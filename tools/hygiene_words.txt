@@ -1784,3 +1784,4 @@ needs
 pairs
 meters
 customer
+hashes  # rco.ci.fingerprint.Hashes, the report of rco fingerprint
