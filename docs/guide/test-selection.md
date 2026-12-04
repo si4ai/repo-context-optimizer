@@ -37,6 +37,34 @@ table says which ones `--cautious` covers and which only a full run covers.
    does. An autouse fixture, hook or `pytestmark` in a `conftest.py` above a test
    runs every test under it when its code reaches the change.
 
+## Output fingerprints for shared code
+
+Shared code (a scanner, a parser, a renderer) reaches every consumer's tests, so
+the direct set for a change to it is most of the suite, even for a refactor that
+changes no output. A fingerprint lets the repo say what changed instead:
+
+```toml
+[[tests.fingerprint]]
+paths = ["src/rco/lang/engine.py", "src/rco/lang/lexkit.py", "src/rco/lang/*/lex.py"]
+command = ["python", "ci/scan_fingerprint.py"]   # prints {"kotlin": "<sha256>", ...}
+own = ["tests/lang/test_engine.py", "tests/lang/test_lexkit.py"]
+entry = ["scan", "_scan"]                       # optional: what the command runs
+```
+
+When every changed file is in `paths`, rco runs `command` in a copy of the BASE
+tree and of the HEAD tree and compares the hashes:
+
+- no key changed: only the `own` tests run;
+- some keys changed: `own`, the selected tests that name a changed key (in their
+  path or text, as a whole word), and the selected tests that name no key;
+- the command fails or prints something else, a changed file is outside
+  `paths`, or (with `entry`) a changed name is reached by code other than the
+  entries: the usual selection.
+
+`--cautious` never narrows by fingerprint. This repo's command hashes
+`rco.lang.engine.scan` in every scanner mode over every text file under tests/,
+every string in the test files, and 8000 generated texts.
+
 ## Ways a selection can miss a failure
 
 | # | what fails | example | `--cautious` | what catches it |
@@ -57,6 +85,8 @@ table says which ones `--cautious` covers and which only a full run covers.
 | 13 | name collisions the other way | the direct set treats two modules' private `_x` as different and a test's own `_x` as its own; code that reaches a private name through `module._x` from elsewhere is followed only when that module is in the import graph | no | full run |
 | 14 | strings that name code | `getattr(obj, "run")`, `mock.patch("rco.core.facts.load")` in a test body | partly: identifier-shaped strings count as names in test functions in both modes; `--cautious` also counts them in autouse fixtures | full run, for a name built at runtime |
 | 15 | selection bugs in rco itself | a construct rco's parser misreads | no | full run; report it |
+| 17 | a fingerprint that misses an input | a Kotlin rule changes how `"""a""""` closes, and no fixture, test string or generated text holds four closing quotes, so the hash does not move and only the own tests run | yes: `--cautious` never narrows by fingerprint | a wider fingerprint corpus, or a full run |
+| 18 | a fingerprint key a test does not name | a test feeds `x.kt` to the extractor and never says `kotlin`, and lives outside `tests/lang/kotlin/` | yes, as above | full run |
 
 When rco cannot tell at all, it runs every test in both modes and says why in
 `reasons`: a changed build, lock, CI or config file (`pyproject.toml`, `setup.cfg`,

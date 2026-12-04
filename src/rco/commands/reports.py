@@ -83,7 +83,8 @@ class Tests(ReportCommand):
         cfg = config.load(repo)
         ignore = (*cfg.tests_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed,
-                                cautious=args.cautious or cfg.tests_cautious)
+                                cautious=args.cautious or cfg.tests_cautious,
+                                fingerprints=cfg.tests_fingerprints)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:
