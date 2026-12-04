@@ -33,7 +33,8 @@ def _cs_file_facts(text: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[t
                      for m in _CS_USING.finditer(code))
         return nss, tuple(sorted(types)), uses
     from rco.core import memo
-    return memo.cached("cs_facts", text, compute)
+    from rco.store.facts import cached_facts
+    return memo.cached("cs_facts", text, lambda: cached_facts("cs_facts", text, compute))
 
 
 def _cs_index(paths: frozenset[str], sources: Mapping[str, bytes]):
