@@ -155,8 +155,57 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             continue
         cm = _CONST.match(code, k, le)
         if cm and not singleton:
-            out.kids.append(Node(Kind.CONSTANT, cm.group("name"), doc=doc_before(s, k),
-                                 attrs=(("value", _value(s, cm.end(), le)),)))
+            if not _as_struct(s, blocks, k, cm, le, depth, out):
+                out.kids.append(Node(Kind.CONSTANT, cm.group("name"), doc=doc_before(s, k),
+                                     attrs=(("value", _value(s, cm.end(), le)),)))
+
+
+
+_STRUCT_NEW = re.compile(r"(?:::+)?Struct\.new\s*\(")
+
+
+def _struct_fields(args: str) -> list[str]:
+    """Member names of a Struct.new call: symbols, plus non-leading string names."""
+    out, first = [], True
+    for m in _SYMS.finditer(args):
+        if m.group("n"):
+            out.append(m.group("n"))
+        elif first and m.group("s") and m.group("s")[:1].isupper():
+            pass  # Struct.new("Point", :x): the string is the class name, not a field
+        elif m.group("s"):
+            out.append(m.group("s"))
+        first = False
+    return out
+
+
+def _as_struct(s: Scan, blocks, k: int, cm: re.Match, le: int, depth: int, out: "_Body") -> bool:
+    """If this assignment is `Name = Struct.new(...)`, emit a class node with kind struct; True when so."""
+    j = cm.end()
+    while j < le and s.code[j] in " \t":
+        j += 1
+    m = _STRUCT_NEW.match(s.code, j)
+    if not m:
+        return False
+    o = j + m.end() - m.start() - 1
+    # m.end() is after '(', so the '(' is at m.end()-1
+    o = m.end() - 1
+    close = match_paren(s.code, o)
+    fields = _struct_fields(s.nc[o + 1:close])
+    kids = [Node(Kind.FIELD, f) for f in fields]
+    # an optional do...end or { } block may add methods
+    p = close + 1
+    while p < len(s.code) and s.code[p] in " \t":
+        p += 1
+    if p < len(s.code) and (s.code[p] == "{" or s.code.startswith("do", p)):
+        for b in blocks:
+            if b[1] == p or (b[0] in ("do", "{") and b[1] >= p and b[1] <= p + 3):
+                body = _Body()
+                _body(s, blocks, b[2] if len(b) > 2 else p, b[3], depth + 1, False, body, [])
+                kids.extend(body.kids)
+                break
+    out.kids.append(Node(Kind.CLASS, cm.group("name"), doc=doc_before(s, k),
+                         attrs=(("kind", "struct"),), children=tuple(kids)))
+    return True
 
 
 def _uniq(kids: list[Node], hidden: set[str]) -> list[Node]:
