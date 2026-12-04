@@ -539,6 +539,7 @@ filters
 find
 finding
 findings
+fingerprint
 fingerprints
 finished
 first
@@ -1783,6 +1784,7 @@ needs
 pairs
 meters
 customer
+hashes  # rco.ci.fingerprint.Hashes, the report of rco fingerprint
 parser
 subcommand
 args

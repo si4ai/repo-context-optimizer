@@ -49,6 +49,76 @@ table says which ones `--cautious` covers and which only a full run covers.
    does. An autouse fixture, hook or `pytestmark` in a `conftest.py` above a test
    runs every test under it when its code reaches the change.
 
+## Output fingerprints for shared code
+
+Shared code (a scanner, a parser, a renderer) reaches every consumer's tests, so
+the direct set for a change to it is most of the suite, even for a refactor that
+changes no output. A fingerprint lets the repo say what changed instead:
+
+```toml
+[[tests.fingerprint]]
+paths = ["src/rco/lang/engine.py", "src/rco/lang/lexkit.py", "src/rco/lang/*/lex.py"]
+command = ["rco", "fingerprint", "--call", "rco.lang.engine:_scan", "..."]   # prints {"kotlin": "<sha256>", ...}
+own = ["tests/lang/test_engine.py", "tests/lang/test_lexkit.py"]
+entry = ["scan", "_scan"]                       # optional: what the command runs
+```
+
+When every changed file is in `paths`, rco runs `command` in a copy of the BASE
+tree and of the HEAD tree and compares the hashes:
+
+- no key changed: only the `own` tests run;
+- some keys changed: `own`, the selected tests that name a changed key (in their
+  path or text, as a whole word), and the selected tests that name no key;
+- the command fails or prints something else, a changed file is outside
+  `paths`, or (with `entry`) a changed name is reached by code other than the
+  entries: the usual selection.
+
+### Scope, not language
+
+An entry is about a scope, not a language: `paths` is any module, subtree or set of
+globs of shared code, `command` is any program that prints a JSON object of keys to
+hashes, and `own` is that scope's own tests. A key is whatever the repo partitions its
+output by (a format, a plugin, a route, a locale); rco only compares the hashes and
+matches a key against a test's path and text as a whole word. rco does not know which
+keys are languages. Each entry is opt-in, and a repo without `[[tests.fingerprint]]`
+gets the usual selection.
+
+`rco fingerprint` is a command for the common shape, a Python function measured over
+a fixed corpus; any other repo or language can give its own command instead. It runs
+the function as `func(text, arg)` for every key and every corpus text and prints each
+key's sha256:
+
+```toml
+command = ["rco", "fingerprint", "--call", "pkg.mod:render", "--key", "html", "--key", "text",
+           "--dir", "tests", "--py-strings", "--generate", "2000", "--seed", "1",
+           "--pieces-json", "[\"<\", \">\", \"&\", \"a\", \" \"]"]
+```
+
+A command that starts with `rco` runs the same rco that is selecting (not another on
+`PATH`), in a copy of the BASE or HEAD tree, and measures the code in that tree.
+
+What the hashes cover is the miss mode of this section: output for an input the corpus
+does not hold, output the command does not read (time, order, side effects), and keys
+the command does not list. A key one side lacks counts as changed. The corpus a repo
+chooses (its test data, the string constants of its tests, seeded random text) should
+hold what its tests feed the code.
+
+A selected test that names no key is kept, because it may feed any mode. In this repo
+a Kotlin change that does alter Kotlin output (a lexer rule) keeps 18 test files: the
+Kotlin tests, the two `own` files, and 13 that name no key. Of those 13, five read
+every file under `src/rco/lang/` as text (layout, architecture and docs checks), and
+eight reach the scanner through calls: `test_registry` and `test_extract` loop over
+every language, `test_spec` and the jvm env test build a repo, and `test_affected`
+runs `rco tests`, which refreshes the map through the scanner. None names a
+scanner mode, but each can run one; rco cannot tell from the names whether its
+fixtures hold Kotlin. That is a reach of the code, not a selection rule to fix.
+Naming the mode in the test (a fixture path under the language's directory) makes
+the key match and drops it from the other languages' runs.
+
+`--cautious` never narrows by fingerprint. This repo's command hashes
+`rco.lang.engine.scan` in every scanner mode over every text file under tests/,
+every string in the test files, and 8000 generated texts.
+
 ## Ways a selection can miss a failure
 
 | # | what fails | example | `--cautious` | what catches it |
@@ -72,6 +142,8 @@ table says which ones `--cautious` covers and which only a full run covers.
 | 17 | attributes that share a module function's name | `cfg.source` read from a dataclass field `source` while another module defines `def source(...)`; a module passed around as an argument and used as `mod.source()` while some class also has a `source` | yes: `x.source` reaches the function again | `--cautious`, or a full run |
 | 18 | methods of a private class | `_Parser.next` is edited and another module calls `p.next()` on a `_Parser` it received from a public function | yes: a method taints its name again | `--cautious`, or a full run |
 | 19 | pass records of a narrowed run | CI ran the direct set, recorded the tree as passed, and a later run starts from that record, so a failure the direct set missed is never run for the earlier diff | n/a: a direct-set run records `-narrowed` (it still skips an identical tree, and is never the base of a later selection); a run of every test, or of `--cautious`, records a full pass | the full run in the release fold, which reads no record |
+| 20 | a fingerprint that misses an input | a Kotlin rule changes how `"""a""""` closes, and no fixture, test string or generated text holds four closing quotes, so the hash does not move and only the own tests run | yes: `--cautious` never narrows by fingerprint | a wider fingerprint corpus, or a full run |
+| 21 | a fingerprint key a test does not name | a test feeds `x.kt` to the extractor and never says `kotlin`, and lives outside `tests/lang/kotlin/` | yes, as above | full run |
 
 When rco cannot tell at all, it runs every test in both modes and says why in
 `reasons`: a changed build, lock, CI or config file (`pyproject.toml`, `setup.cfg`,
