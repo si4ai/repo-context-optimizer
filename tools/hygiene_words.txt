@@ -1382,3 +1382,11 @@ flags
 persistent
 short
 var
+area
+circle
+filter
+has
+point
+rgb
+shapes
+sized
