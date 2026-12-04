@@ -99,12 +99,12 @@ def test_script():
 """
 
 
-def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",)):
+def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",), cautious=False):
     head = {"lib.py": head_lib, "tests/test_lib.py": tests, **(extra or {})}
     base = {"lib.py": base_lib, "tests/test_lib.py": tests, **(extra or {})}
     rev = {"lib.py": {"tests/test_lib.py"}}
     return select_nodes(list(changed), ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py", *(extra or {})],
-                        base, head, rev)
+                        base, head, rev, cautious=cautious)
 
 
 def test_change_cuts_units_and_ignores_moves_and_comments():
@@ -172,10 +172,14 @@ def test_whole_file_fallbacks():
     opaque = _pick(LIB, LIB + b"\nprint('x')\n")
     assert opaque.nodes == ("tests/test_lib.py",)
     assert opaque.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
-    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n")
+    # unsure what a file imports or feeds a fixture: --cautious runs it whole, the
+    # direct set picks the tests that name the change
+    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n", cautious=True)
     assert dyn.whole == (("tests/test_lib.py", "imports by a computed name"),)
+    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n")
+    assert dyn.whole == () and dyn.nodes == ("tests/test_lib.py::test_mul",)
     ind = _pick(LIB, LIB.replace(b"a * b", b"b * a"),
-                TESTS + INDIRECT)
+                TESTS + INDIRECT, cautious=True)
     assert ind.whole == (("tests/test_lib.py", "parametrize indirect="),)
     conf = CONFTEST
     # a plain fixture is matched by the argument that asks for it
@@ -452,3 +456,157 @@ def test_a_method_a_framework_base_calls_reaches_its_class_users():
     n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py"], base, head,
                      {"lib.py": {"tests/test_lib.py"}})
     assert n.nodes == ("tests/test_lib.py::test_p",)
+
+
+# the direct set across plugins (0.2.3): one plugin's change selects its own tests only
+PLUG = {
+    "app/__init__.py": b"",
+    "app/go.py": b"class Go:\n    def extract(self, s):\n        return _strings(s)\n\n\n"
+                 b"def _strings(s):\n    return s.upper()\n",
+    "app/kt.py": b"class Kt:\n    def extract(self, s):\n        return _strings(s)\n\n\n"
+                 b"def _strings(s):\n    return s.lower()\n",
+    "app/registry.py": b"from app.go import Go\nfrom app.kt import Kt\n\n"
+                       b"TABLE = (dict(name='go', ext='.go', x=Go()), dict(name='kotlin', ext='.kt', x=Kt()))\n\n\n"
+                       b"def pick(path):\n    return [e for e in TABLE if path.endswith(e['ext'])][0]['x'].extract(path)\n",
+    "tests/test_go.py": b"from app.registry import pick\n\n\ndef test_go():\n    assert pick('a.go') == 'A.GO'\n",
+    "tests/test_kt.py": b"from app.registry import pick\n\n\ndef test_kt():\n    assert pick('A.kt') == 'a.kt'\n",
+    "tests/test_any.py": b"from app.registry import pick\n\n\ndef test_any(ext):\n    assert pick('a' + ext)\n",
+}
+
+
+def _plug(path, old, new, cautious=False):
+    head = {**PLUG, path: PLUG[path].replace(old, new)}
+    rev = {"app/kt.py": {"app/registry.py"}, "app/go.py": {"app/registry.py"},
+           "app/registry.py": {"tests/test_go.py", "tests/test_kt.py", "tests/test_any.py"}}
+    tests = ["tests/test_go.py", "tests/test_kt.py", "tests/test_any.py"]
+    return select_nodes([path], tests, [path, "app/registry.py", *tests], PLUG, head,
+                        {k: set(v) for k, v in _closure_rev(rev).items()}, cautious=cautious)
+
+
+def _closure_rev(rev):
+    out = {k: set(v) for k, v in rev.items()}
+    for k in out:
+        todo = list(out[k])
+        while todo:
+            x = todo.pop()
+            for y in rev.get(x, ()):
+                if y not in out[k]:
+                    out[k].add(y)
+                    todo.append(y)
+    return out
+
+
+def test_one_plugins_change_selects_only_tests_that_name_its_key():
+    n = _plug("app/kt.py", b"s.lower()", b"s.casefold()")
+    assert n.nodes == ("tests/test_kt.py::test_kt",)
+
+
+def test_a_method_many_classes_define_reaches_through_its_class_only():
+    n = _plug("app/kt.py", b"return _strings(s)", b"return _strings(s) or s")
+    assert n.nodes == ("tests/test_kt.py::test_kt",)
+
+
+def test_a_private_namesake_in_another_module_is_not_reached():
+    n = _plug("app/go.py", b"s.upper()", b"s.swapcase()")
+    assert n.nodes == ("tests/test_go.py::test_go",)
+
+
+def test_the_table_itself_changing_reaches_every_user():
+    n = _plug("app/registry.py", b"[0]['x']", b"[-1]['x']")
+    assert set(n.nodes) == {"tests/test_go.py::test_go", "tests/test_kt.py::test_kt",
+                            "tests/test_any.py::test_any"}
+
+
+def test_polymorphic_names_include_builtin_methods():
+    from rco.ci.nodes import parse, polymorphic
+    m = parse(b"class Store:\n    def get(self, k):\n        return k\n\n    def only(self):\n        return 1\n")
+    poly = polymorphic([m])
+    assert ".get" in poly and ".only" not in poly
+
+
+def test_prose_that_mentions_a_file_is_not_a_read_in_the_direct_set():
+    lib = (b'def hint():\n    return "see BUILD.md, then run make"\n\n\n'
+           b'def read():\n    return open("docs/BUILD.md").read()\n')
+    tests = b"from lib import hint, read\n\n\ndef test_hint():\n    assert hint()\n\n\ndef test_read():\n    assert read()\n"
+    src = {"lib.py": lib, "tests/test_lib.py": tests, "docs/BUILD.md": b"x\n"}
+    head = {**src, "docs/BUILD.md": b"y\n"}
+    args = (["docs/BUILD.md"], ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py"], src, head,
+            {"lib.py": {"tests/test_lib.py"}}, {"docs/BUILD.md": ["lib.py"]})
+    assert select_nodes(*args).nodes == ("tests/test_lib.py::test_read",)
+    assert "tests/test_lib.py::test_read" in select_nodes(*args, cautious=True).nodes
+
+
+def test_a_test_files_own_private_helper_carries_the_change():
+    # the test reaches the change only through its own private helper
+    lib = b"def scan(x):\n    return _fails(x)\n\n\ndef _fails(x):\n    return [x]\n"
+    # it loads lib by path, so the import graph does not walk it (it is not in files)
+    tests = (b"import importlib\n\n\ndef _head_in(repo):\n    return importlib.import_module('lib').scan(repo)\n\n\n"
+             b"def test_scan():\n    assert _head_in(1)\n\n\ndef test_other():\n    assert True\n")
+    head = {"lib.py": lib.replace(b"[x]", b"[]"), "tests/test_lib.py": tests}
+    n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py"],
+                     {"lib.py": lib, "tests/test_lib.py": tests}, head, {})
+    assert n.nodes == ("tests/test_lib.py::test_scan",)
+
+
+def _edit(lib, test, old, new, extra=None, cautious=False):
+    """Nodes picked when lib.py changes old to new and tests/test_t.py imports it."""
+    base = {"lib.py": lib, "tests/test_t.py": test, **(extra or {})}
+    head = {**base, "lib.py": lib.replace(old, new)}
+    return select_nodes(["lib.py"], ["tests/test_t.py"], ["lib.py", "tests/test_t.py"], base, head,
+                        {"lib.py": {"tests/test_t.py"}}, cautious=cautious).nodes
+
+
+def test_a_module_function_named_like_a_builtin_method_is_not_a_str_method_call():
+    lib = b"def index(x):\n    return [x]\n"
+    test = (b"from lib import index\n\n\ndef test_str():\n    assert 'ab'.index('b') == 1\n\n\n"
+            b"def test_module():\n    assert index(1)\n")
+    assert _edit(lib, test, b"[x]", b"[x, x]") == ("tests/test_t.py::test_module",)
+    assert "tests/test_t.py::test_str" in _edit(lib, test, b"[x]", b"[x, x]", cautious=True)
+
+
+def test_a_name_a_class_defines_as_a_field_is_not_a_call_of_a_module_function():
+    lib = b"def source(x):\n    return x\n"
+    model = b"from dataclasses import dataclass\n\n\n@dataclass\nclass Row:\n    source: str\n"
+    test = (b"import lib\nfrom model import Row\n\n\ndef test_field():\n    assert Row('a').source == 'a'\n\n\n"
+            b"def test_module():\n    assert lib.source(1)\n")
+    got = _edit(lib, test, b"return x", b"return x + 0", {"model.py": model})
+    assert got == ("tests/test_t.py::test_module",)
+    wide = _edit(lib, test, b"return x", b"return x + 0", {"model.py": model}, cautious=True)
+    assert "tests/test_t.py::test_field" in wide
+
+
+def test_a_string_or_keyword_naming_a_function_is_not_a_call_in_the_direct_set():
+    lib = b"def tokens(x):\n    return [x]\n"
+    test = (b"from lib import tokens\n\n\ndef test_key():\n    assert {'tokens': 1}['tokens'] == 1\n\n\n"
+            b"def test_keyword():\n    assert dict(tokens=1)\n\n\ndef test_call():\n    assert tokens(1)\n\n\n"
+            b"def test_named():\n    assert getattr(__import__('lib'), 'tokens')\n")
+    got = _edit(lib, test, b"[x]", b"[x, x]")
+    assert "tests/test_t.py::test_call" in got and "tests/test_t.py::test_named" in got
+    assert "tests/test_t.py::test_key" not in got and "tests/test_t.py::test_keyword" not in got
+    wide = _edit(lib, test, b"[x]", b"[x, x]", cautious=True)
+    assert wide == ("tests/test_t.py",)  # the computed import runs the file whole
+
+
+def test_a_namesake_another_module_defines_and_imports_is_not_the_changed_function():
+    lib = b"def helper(x):\n    return x\n"
+    other = b"def helper(x):\n    return -x\n"
+    test = (b"from other import helper\n\n\ndef test_other():\n    assert helper(1)\n")
+    assert _edit(lib, test, b"return x", b"return x + 0", {"other.py": other}) == ()
+
+
+def test_a_namesake_imported_inside_a_function_is_not_the_changed_function():
+    lib = b"def helper(x):\n    return x\n"
+    other = b"def helper(x):\n    return -x\n"
+    body = b"import lib\n\n\ndef test_run():\n    from %s import helper\n    assert helper(1)\n"
+    assert _edit(lib, body % b"other", b"return x", b"return x + 0", {"other.py": other}) == ()
+    assert _edit(lib, body % b"lib", b"return x", b"return x + 0", {"other.py": other}) == (
+        "tests/test_t.py::test_run",)
+
+
+def test_a_method_of_a_private_class_reaches_through_the_code_that_builds_it():
+    lib = (b"class _Parser:\n    def next(self):\n        return 1\n\n\n"
+           b"def parse():\n    return _Parser().next()\n")
+    test = (b"from lib import parse\n\n\ndef test_parse():\n    assert parse()\n\n\n"
+            b"def test_iter():\n    assert next(iter([1])) == 1\n    class It:\n        def next(self):\n            return 1\n"
+            b"    assert It().next()\n")
+    assert _edit(lib, test, b"return 1\n\n\ndef parse", b"return 2\n\n\ndef parse") == ("tests/test_t.py::test_parse",)
