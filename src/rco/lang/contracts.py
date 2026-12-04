@@ -41,6 +41,11 @@ ITEMS: dict[str, tuple[str, str]] = {
     "sig": ("micro", "signature text on a node"),
     "doc": ("micro", "the leading doc line on a node"),
     "lines": ("micro", "line_begin and line_end on a node"),
+    "shape.struct": ("micro", "a record-like type with fields: struct, record, data class, message"),
+    "shape.interface": ("micro", "an interface, protocol or trait"),
+    "shape.enum": ("micro", "an enum type"),
+    "shape.enum_members": ("micro", "the members of an enum, as children of it"),
+    "shape.alias": ("micro", "a type alias"),
     "edges": ("macro", "import edges between files"),
     "entry_points": ("macro", "Forest entry points of a module"),
     "owns.commands": ("macro", "Forest: the commands a module owns"),
@@ -68,8 +73,9 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "go": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        # cobra gives command, flag, owns.commands and, through the root command, entry_points
+        "required": "class function method field constant command flag owns.commands entry_points sig doc edges",
+        "planned": "route owns.routes lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "java": {
@@ -172,9 +178,54 @@ CONTRACTS: dict[str, dict[str, str]] = {
 }
 
 
+# Type shapes. language -> shape -> (status, how the language's own Tree nodes spell it): a class node
+# whose attrs.kind is one of the words, or `attr:NAME` for a class node with that attr set. A required
+# or planned shape names its spelling; the enum spelling is also what shape.enum_members looks under.
+# A shape missing here is n/a for the language (it has no such construct).
+SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
+    "python": {"struct": ("planned", ("struct",)), "interface": ("planned", ("protocol",)),
+               "enum": ("planned", ("enum",)), "enum_members": ("planned", ("enum",)),
+               "alias": ("planned", ("alias",))},
+    "pyi": {"struct": ("planned", ("struct",)), "interface": ("planned", ("protocol",)),
+            "enum": ("planned", ("enum",)), "enum_members": ("planned", ("enum",)),
+            "alias": ("planned", ("alias",))},
+    "js": {"interface": ("required", ("interface",)), "enum": ("required", ("enum",)),
+           "enum_members": ("required", ("enum",)), "alias": ("required", ("type",))},
+    "go": {"struct": ("required", ("struct",)), "interface": ("required", ("interface",)),
+           "alias": ("required", ("alias",))},
+    "java": {"struct": ("required", ("record",)), "interface": ("required", ("interface",)),
+             "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",))},
+    "csharp": {"struct": ("required", ("struct", "record")), "interface": ("required", ("interface",)),
+               "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",))},
+    "kotlin": {"struct": ("required", ("attr:data",)), "interface": ("required", ("interface",)),
+               "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+               "alias": ("required", ("typealias",))},
+    "php": {"interface": ("required", ("interface", "trait")), "enum": ("required", ("enum",)),
+            "enum_members": ("required", ("enum",))},
+    "ruby": {"struct": ("planned", ("struct",))},
+    "rust": {"struct": ("required", ("struct", "union")), "interface": ("required", ("trait",)),
+             "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+             "alias": ("required", ("type",))},
+    "swift": {"struct": ("required", ("struct",)), "interface": ("required", ("protocol",)),
+              "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+              "alias": ("required", ("typealias",))},
+    "c": {"struct": ("required", ("struct", "union")), "enum": ("required", ("enum",)),
+          "enum_members": ("required", ("enum",)), "alias": ("required", ("typedef",))},
+    "proto": {"struct": ("required", ("message",)), "enum": ("required", ("enum",)),
+              "enum_members": ("required", ("enum",))},
+    "graphql": {"struct": ("required", ("type", "input")), "interface": ("required", ("interface",)),
+                "enum": ("required", ("enum",)), "enum_members": ("planned", ("enum",))},
+    "sfc": {"interface": ("optional", ("interface",))},
+}
+SHAPE_ITEMS = tuple(i for i in ITEMS if i.startswith("shape."))
+
+
 def cells(lang: str) -> dict[str, str]:
     """item -> status for one language."""
-    return {item: status for status, items in CONTRACTS[lang].items() for item in items.split()}
+    out = {item: status for status, items in CONTRACTS[lang].items() for item in items.split()}
+    for item in SHAPE_ITEMS:
+        out[item] = SHAPES.get(lang, {}).get(item.split(".", 1)[1], ("n/a", ()))[0]
+    return out
 
 
 NAMES: dict[str, str] = {  # language -> the name the README uses
