@@ -59,6 +59,8 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
                 if n.kind.value not in CONTAINERS:
                     out[lang].add(n.kind.value)
                 out[lang] |= {f for f, v in (("sig", n.sig), ("doc", n.doc), ("lines", n.line_begin)) if v}
+                if dict(n.attrs).get("vis"):
+                    out[lang].add("vis")
         for path, targets in imports.file_graph(sorted(files), files).items():
             if targets:
                 out[_lang(path)].add("edges")
