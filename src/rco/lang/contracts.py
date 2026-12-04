@@ -105,8 +105,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "rust": {
-        "required": "vis class function method field constant sig doc edges test_functions",
-        "planned": f"{_CLI_HTTP} lines entry_points deps",
+        "required": "vis class function method field constant command flag sig doc edges owns.commands entry_points test_functions",
+        "planned": "route owns.routes lines deps",
         "n/a": f"export {_DB}",
     },
     "swift": {

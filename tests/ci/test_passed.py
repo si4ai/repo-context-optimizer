@@ -172,7 +172,7 @@ def test_unknown_or_unusable_records_fall_back_to_the_usual_range(tmp_path):
 def test_record_and_passed_on_the_command_line(tmp_path, capsys):
     repo, s = setup(tmp_path)
     m = merge(repo, s["b0"], s["h2"])
-    assert cli.main(["tests", m, "--record", "--format", "markdown", "--repo", str(repo)]) == 0
+    assert cli.main(["tests", m, "--record", "--full", "--format", "markdown", "--repo", str(repo)]) == 0
     rec = capsys.readouterr().out.strip()
     assert rec == "-".join(("rco-passed-" + git(repo, "rev-parse", m + "^{tree}"),
                             s["b0"], s["h2"], "env" + passed.detect(repo, m).tag))
@@ -194,7 +194,7 @@ def test_init_ci_tests_writes_the_workflow_that_records_and_reuses_green_trees(t
     assert cli.main(["init", "--ci-tests", "--no-config", "--no-ci", "--repo", str(repo)]) == 0
     text = wf.read_text(encoding="utf-8")
     for want in ("merge_group:", "pull_request:", "actions: read", '--passed "$r"',
-                 "rco tests --record --format markdown", "startswith(\"rco-passed-\")",
+                 "rco tests --record --cautious --format markdown", "startswith(\"rco-passed-\")",
                  "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls"):
         assert want in text, want
     # the record step runs last, after the tests passed
@@ -502,3 +502,44 @@ def test_an_octopus_merge_records_its_tree_without_parents(tmp_path):
     git(repo, "merge", "-q", "--no-ff", "-m", "octopus", s["h2"], c)
     rec = passed.record(repo, "HEAD")
     assert rec.parents == () and passed.parse(rec.name()) == rec
+
+
+def test_a_narrowed_record_names_itself_and_round_trips():
+    rec = passed.Record("a" * 40, ("b" * 40, "c" * 40), "0123456789abcdef", True)
+    assert rec.name().endswith("-env0123456789abcdef-narrowed")
+    assert passed.parse(rec.name()) == rec
+    assert passed.parse(rec.name().removesuffix("-narrowed")).narrowed is False
+
+
+def test_a_narrowed_record_skips_its_own_tree_but_is_never_a_base(tmp_path):
+    """The direct set ran, not every test: its tree is not a full pass. It still skips a run
+    on the same tree; a later selection never starts from it, or the tests it left out would
+    never run for the diff before it."""
+    repo, s = setup(tmp_path)
+    ci = tmp_path / "pr-run"
+    subprocess.run(["git", "clone", "-q", "--no-local", str(repo), str(ci)], check=True)
+    git(ci, "fetch", "-q", "origin", "pr:pr")
+    rec = passed.record(ci, merge(ci, s["b1"], s["h2"]), narrowed=True).name()  # PR run on b1 + PR
+    same = merge(repo, s["b1"], s["h2"])  # the queue builds the same tree
+    assert pick(repo, s["b1"], same, [rec]) == ("none", (), "skip")
+    git(repo, "checkout", "-q", "main")
+    b2 = write(repo, {"app/b.py": "def b():\n    return 3\n"}, "base moved again")
+    moved = squash(repo, b2, s["h2"])
+    sel, tests, mode = pick(repo, b2, moved, [rec])
+    assert mode == "full" and tests == ("tests/test_a.py",)  # the PR's own change runs again
+    r = affected(repo, b2, moved, passed=[rec])
+    assert "narrowed" in r.passed.reason
+
+
+def test_record_flags_decide_whether_a_record_is_a_full_pass(tmp_path, capsys):
+    repo, s = setup(tmp_path)
+    git(repo, "checkout", "-q", "main")
+    names = {}
+    for flags in ([], ["--full"], ["--cautious"]):
+        assert cli.main(["tests", "--record", "--repo", str(repo), "--format", "markdown", *flags]) == 0
+        names[tuple(flags)] = capsys.readouterr().out.strip()
+    assert names[()].endswith("-narrowed")
+    assert not names[("--full",)].endswith("-narrowed") and not names[("--cautious",)].endswith("-narrowed")
+    (repo / "rco.toml").write_text("[tests]\ncautious = true\n", encoding="utf-8")
+    assert cli.main(["tests", "--record", "--repo", str(repo), "--format", "markdown"]) == 0
+    assert not capsys.readouterr().out.strip().endswith("-narrowed")
