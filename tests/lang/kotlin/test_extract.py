@@ -149,3 +149,13 @@ def test_measure_counts_a_signature_change_on_a_kotlin_signature_change(tmp_path
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
     assert doc["without_rco"]["importer_files"] == 1
     assert doc["without_rco"]["tokens"] > 0
+
+
+def test_top_level_functions_are_functions_and_members_are_methods():
+    """Card 1458: a top-level `fun` (an extension too) is kind function, a member stays method."""
+    flat, _ = _flat("package p\nfun top(a: Int): Int = a\nfun String.shout() = this\n"
+                    "class K {\n    fun m() {}\n    constructor(x: Int)\n}\n")
+    assert flat["top"].kind.value == "function"
+    assert flat["String.shout"].kind.value == "function"
+    assert flat["K.m"].kind.value == "method"
+    assert flat["K.constructor"].kind.value == "method"

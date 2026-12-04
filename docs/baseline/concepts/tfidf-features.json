@@ -1029,7 +1029,8 @@
     {
       "concepts": [
         "cs.ml",
-        "layer.build"
+        "layer.build",
+        "se.microbenchmark"
       ],
       "kind": "module",
       "layout": "flat",
@@ -10329,7 +10330,8 @@
       "concepts": [
         "layer.persistence",
         "layer.tests",
-        "pattern.factory"
+        "pattern.factory",
+        "se.test_fixture"
       ],
       "kind": "file",
       "layout": "flat",
@@ -10979,6 +10981,7 @@
       "concepts": [
         "layer.build",
         "layer.cli",
+        "se.microbenchmark",
         "ser.serialization"
       ],
       "kind": "file",
@@ -15388,7 +15391,8 @@
       "concepts": [
         "layer.build",
         "layer.cli",
-        "scm.vcs"
+        "scm.vcs",
+        "se.release"
       ],
       "kind": "file",
       "layout": "structured",
@@ -16849,6 +16853,7 @@
     },
     {
       "concepts": [
+        "se.metrics",
         "xcut.logging"
       ],
       "kind": "file",
@@ -25191,7 +25196,8 @@
     {
       "concepts": [
         "layer.tests",
-        "pattern.factory"
+        "pattern.factory",
+        "se.test_fixture"
       ],
       "kind": "file",
       "layout": "structured",
@@ -27348,6 +27354,7 @@
     },
     {
       "concepts": [
+        "api.conditional_request",
         "cs.data_structures",
         "net.http",
         "xcut.caching"
@@ -27751,7 +27758,8 @@
       "concepts": [
         "layer.tests",
         "net.client",
-        "net.server"
+        "net.server",
+        "se.test_fixture"
       ],
       "kind": "file",
       "layout": "structured",
@@ -28408,6 +28416,6 @@
   "labelled_taxonomy_version": "1.0.0",
   "n_items": 532,
   "seed": 0,
-  "taxonomy_version": "2.0.0",
+  "taxonomy_version": "3.0.0",
   "version": "1.0.0"
 }

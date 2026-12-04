@@ -212,9 +212,13 @@
     {
      "id": "cs.data_structures",
      "prov": "judged"
+    },
+    {
+     "id": "api.conditional_request",
+     "prov": "auto"
     }
    ],
-   "evidence": "ETag and ETagSet"
+   "evidence": "ETag and ETagSet; auto-seed: name stem matches api.conditional_request"
   },
   {
    "kind": "file",
@@ -340,9 +344,13 @@
     {
      "id": "net.client",
      "prov": "judged"
+    },
+    {
+     "id": "se.test_fixture",
+     "prov": "auto"
     }
    ],
-   "evidence": "dev server fixtures and client"
+   "evidence": "dev server fixtures and client; auto-seed: name stem matches se.test_fixture"
   },
   {
    "kind": "file",
