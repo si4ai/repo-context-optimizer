@@ -81,6 +81,11 @@ class Unit:
     # and what the assignment uses outside its entries
     entries: list[tuple[frozenset[str], tuple[str, ...]]] = field(default_factory=list)
     shell: set[str] = field(default_factory=set)
+    # names in uses that only an identifier-shaped string gives (`"index"`), not code
+    # and not the name argument of getattr, setattr or patch: the direct set skips them
+    weak: set[str] = field(default_factory=set)
+    # attributes the unit defines: a class's fields (`source: str`), `self.x = ...`
+    attrs: set[str] = field(default_factory=set)
 
 
 @dataclass(slots=True)
@@ -89,10 +94,33 @@ class Module:
     opaque: bool  # module-level code that is not a def, class, import or assignment
 
 
-def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
+# calls whose string argument names code: getattr(x, "run"), patch("mod.f"), setattr
+_NAMING_CALLS = frozenset({"getattr", "hasattr", "setattr", "delattr", "patch", "setitem",
+                           "import_module", "__import__", "attrgetter", "methodcaller"})
+
+
+def _chain(n: ast.AST) -> list[str] | None:
+    """`a.b.c` as ["a", "b", "c"]; None for anything else."""
+    parts: list[str] = []
+    while isinstance(n, ast.Attribute):
+        parts.append(n.attr)
+        n = n.value
+    if isinstance(n, ast.Name):
+        return [n.id, *reversed(parts)]
+    return None
+
+
+def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset(),
+             aliases: Mapping[str, str] = {}, weak: set[str] | None = None) -> set[str]:
     """Names a unit uses. A name the unit itself assigns is local, not a use (a
     `global` or `nonlocal` one stays). outside: aliases of modules outside the repo
     (`pytest`, `json`); an attribute of one (`pytest.fixture`, `json.get`) is theirs.
+
+    aliases: a name an import binds -> the dotted path it imports. `mod.f` with mod an
+    alias is also the use `a.b.mod:f`, which only that module's own `f` answers (a
+    module function named like a builtin method, `index`, is reached no other way).
+
+    weak, when given, gets the names only an identifier-shaped string gave.
 
     A bare name is `name`; an attribute is `.name`. A method is reached only as an
     attribute (`self.run`, `cmd.run`): a bare `run` is the module's own (a helper, an
@@ -105,6 +133,20 @@ def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
     theirs = {id(k) for n in ast.walk(node) if isinstance(n, ast.Call)
               and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)
               and n.func.value.id in outside for k in n.keywords}
+    named = {id(a) for n in ast.walk(node) if isinstance(n, ast.Call)
+             and (_chain(n.func) or [""])[-1] in _NAMING_CALLS for a in n.args}
+    from_strings: set[str] = set()
+    local = dict(aliases)  # plus the imports inside the unit
+    for n in ast.walk(node):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                local[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
+            for a in n.names:
+                local[a.asname or a.name] = f"{n.module}.{a.name}"
+        elif isinstance(n, ast.ImportFrom):  # relative: the module path is not known here
+            for a in n.names:
+                local[a.asname or a.name] = "?"
     for n in ast.walk(node):
         if isinstance(n, ast.Name):
             (stores if isinstance(n.ctx, ast.Store) else out).add(n.id)
@@ -113,10 +155,16 @@ def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
         elif isinstance(n, ast.Attribute):
             if not (isinstance(n.value, ast.Name) and n.value.id in outside):
                 out.add("." + n.attr)
+                chain = _chain(n.value) if local else None
+                if chain and local.get(chain[0]) == "?":
+                    out.add("?" + n.attr)  # an attribute of a module imported by a relative path
+                elif chain and chain[0] in local:
+                    out.add(f"{'.'.join([local[chain[0]], *chain[1:]])}:{n.attr}")
         elif isinstance(n, ast.arg):
             stores.add(n.arg)  # a parameter is local; a fixture request is Unit.requests
         elif isinstance(n, ast.keyword) and n.arg and id(n) not in theirs:
             out |= {n.arg, "." + n.arg}
+            from_strings |= {n.arg, "." + n.arg}  # a parameter name, not a call of a module's name
         elif isinstance(n, ast.ImportFrom):
             # the names it takes from the module, not the module path: `from rco.core
             # import redact` uses `redact`; a name that happens to be `rco` or `core`
@@ -126,7 +174,19 @@ def _uses_in(node: ast.AST, outside: frozenset[str] = frozenset()) -> set[str]:
             out.update(a.asname for a in n.names if a.asname)
         elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _IDENT.fullmatch(n.value):
             out |= {n.value, "." + n.value}
-    return (out - (stores - shared)) | (out & shared)
+            if id(n) not in named:
+                from_strings |= {n.value, "." + n.value}
+    got = (out - (stores - shared)) | (out & shared)
+    if weak is not None:
+        # a name code also uses is strong; so is one a getattr-style call names
+        strong = got - from_strings
+        for n in ast.walk(node):
+            if isinstance(n, ast.Name):
+                strong.add(n.id)
+            elif isinstance(n, ast.Attribute):
+                strong.add("." + n.attr)
+        weak |= from_strings & got - strong
+    return got
 
 
 def _uses(node: ast.AST) -> set[str]:
@@ -224,7 +284,7 @@ def _entries(stmt: ast.stmt, outside: frozenset[str],
     strs = [tuple(dict.fromkeys(n.value for n in ast.walk(e)
                                 if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value))
             for e in elts]
-    strs = [(*ks, *dict.fromkeys(part for n in u if n in aliases for part in aliases[n].split(".")))
+    strs = [(*ks, *dict.fromkeys(part for n in u if aliases.get(n, "?") != "?" for part in _path_keys(aliases[n])))
             for ks, u in zip(strs, uses)]
     seen: dict[str, int] = {}
     for ks in strs:
@@ -245,6 +305,14 @@ def _entries(stmt: ast.stmt, outside: frozenset[str],
     return entries, shell
 
 
+def _path_keys(path: str) -> list[str]:
+    """The parts of an import path that name a plugin: `rco.lang.docker.parse.NAMES`
+    names docker, not the file `parse` every plugin has or the name taken from it
+    (drop the last part of four, the last two of five or more)."""
+    parts = path.split(".")
+    return parts[:3] if len(parts) >= 5 else parts[:-1] if len(parts) == 4 else parts
+
+
 def _qualify(e: ast.AST, uses: set[str], aliases: Mapping[str, str]) -> set[str]:
     """An entry's uses with `mod.NAME`, mod an import, as `path.of.mod:NAME`: every
     entry of `(_go_lex.LEXER, _kotlin_lex.LEXER)` names `.LEXER`, but each a different
@@ -255,7 +323,7 @@ def _qualify(e: ast.AST, uses: set[str], aliases: Mapping[str, str]) -> set[str]
              and not (isinstance(n.value, ast.Name) and n.value.id in aliases)}
     out = set(uses)
     for attr, q in quals:
-        out.add(q)
+        out.add("?" + attr if q.startswith("?:") else q)
         if attr not in plain:
             out.discard("." + attr)
     return out
@@ -271,11 +339,19 @@ def _same_nodes(a: ast.AST, b: ast.AST, ids: set[int]) -> list[ast.AST]:
 
 
 def _add(units: dict[str, Unit], key: str, binds: Iterable[str], node: ast.AST,
-         fixture: bool = False, outside: frozenset[str] = frozenset()) -> None:
+         fixture: bool = False, outside: frozenset[str] = frozenset(),
+         aliases: Mapping[str, str] = {}) -> None:
     u = units.get(key)
     if u is None:
         u = units[key] = Unit(key, frozenset(binds), fixture=fixture)
-    u.uses |= _uses_in(node, outside)
+    u.uses |= _uses_in(node, outside, aliases, u.weak)
+    u.attrs |= {"." + n.attr for n in ast.walk(node)
+                if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)}
+    if key.startswith("class:"):
+        for st in (node.body if isinstance(node, ast.ClassDef) else [node]):
+            for t in (st.targets if isinstance(st, ast.Assign) else [st.target] if isinstance(st, ast.AnnAssign) else []):
+                if isinstance(t, ast.Name):
+                    u.attrs.add("." + t.id)
     u.dump += ast.dump(node)
     u.strs += _strings(node)
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -347,12 +423,25 @@ def _strings(node: ast.AST) -> list[str]:
             if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
 
 
+def _module_aliases(tree: ast.Module) -> dict[str, str]:
+    """A name a top-level import binds -> the dotted path it imports (`?` when relative)."""
+    out: dict[str, str] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Import):
+            for a in stmt.names:
+                out[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(stmt, ast.ImportFrom):
+            for a in stmt.names:
+                out[a.asname or a.name] = f"{stmt.module}.{a.name}" if stmt.module and not stmt.level else "?"
+    return out
+
+
 def _outside(tree: ast.Module, roots: frozenset[str] | None) -> frozenset[str]:
-    """Top-level import aliases of modules outside the repo (none when roots is None)."""
+    """Import aliases of modules outside the repo, in a function too (none when roots is None)."""
     if roots is None:
         return frozenset()
     out: set[str] = set()
-    for stmt in tree.body:
+    for stmt in ast.walk(tree):  # an import inside a function too
         if isinstance(stmt, ast.Import):
             out |= {a.asname or a.name.split(".")[0] for a in stmt.names
                     if a.name.split(".")[0] not in roots}
@@ -396,20 +485,22 @@ def _hosted(cls: ast.ClassDef, tree: ast.Module, roots: frozenset[str] | None) -
 
 
 # Bump when `_parse` or the Unit shape changes what a cached module holds.
-_PARSE_VERSION = "5"
+_PARSE_VERSION = "14"
 
 
 def _unit_obj(u: Unit) -> dict:
     return {"key": u.key, "binds": sorted(u.binds), "uses": sorted(u.uses), "dump": u.dump,
             "fixture": u.fixture, "module": u.module, "requests": sorted(u.requests),
             "provides": u.provides, "strs": u.strs,
-            "entries": [[sorted(e), list(k)] for e, k in u.entries], "shell": sorted(u.shell)}
+            "entries": [[sorted(e), list(k)] for e, k in u.entries], "shell": sorted(u.shell),
+            "weak": sorted(u.weak), "attrs": sorted(u.attrs)}
 
 
 def _unit_from(o: dict) -> Unit:
     return Unit(o["key"], frozenset(o["binds"]), set(o["uses"]), o["dump"], o["fixture"], o["module"],
                 set(o["requests"]), o["provides"], list(o["strs"]),
-                [(frozenset(e), tuple(k)) for e, k in o.get("entries", [])], set(o.get("shell", [])))
+                [(frozenset(e), tuple(k)) for e, k in o.get("entries", [])], set(o.get("shell", [])),
+                set(o.get("weak", [])), set(o.get("attrs", [])))
 
 
 def _parse_obj(text: bytes, roots: frozenset[str] | None) -> dict:
@@ -461,20 +552,20 @@ def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
     aliases: dict[str, str] = {}  # a name an import binds -> the dotted path it imports
     for stmt in body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            _add(units, f"def:{stmt.name}", [stmt.name], stmt, _is_fixture(stmt), out)
+            _add(units, f"def:{stmt.name}", [stmt.name], stmt, _is_fixture(stmt), out, aliases)
         elif isinstance(stmt, ast.ClassDef):
             own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, [], stmt.decorator_list,
                                getattr(stmt, "type_params", []))
-            _add(units, f"class:{stmt.name}", [stmt.name], own, outside=out)
+            _add(units, f"class:{stmt.name}", [stmt.name], own, outside=out, aliases=aliases)
             hosted = _hosted(stmt, tree, roots)
             for m in stmt.body:
                 if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     # a method binds its own name; its callers name it. It binds its class
                     # too only when code that does not name it calls it (see _implicit)
                     binds = ["." + m.name, *([stmt.name] if hosted or _implicit(m.name) else [])]
-                    _add(units, f"def:{stmt.name}.{m.name}", binds, m, _is_fixture(m), out)
+                    _add(units, f"def:{stmt.name}.{m.name}", binds, m, _is_fixture(m), out, aliases)
                 else:
-                    _add(units, f"class:{stmt.name}", [stmt.name], m, outside=out)
+                    _add(units, f"class:{stmt.name}", [stmt.name], m, outside=out, aliases=aliases)
         elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
             for a in stmt.names:
                 bound = a.asname or a.name.split(".")[0]
@@ -485,11 +576,13 @@ def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
                     aliases[bound] = a.name if a.asname else bound
                 elif stmt.module and not stmt.level:
                     aliases[bound] = f"{stmt.module}.{a.name}"
+                else:
+                    aliases[bound] = "?"
                 units[f"import:{bound}"].module = (
                     "" if isinstance(stmt, ast.ImportFrom) and stmt.level else
                     (stmt.module if isinstance(stmt, ast.ImportFrom) else a.name) or "")
         elif (names := _targets(stmt)) is not None:
-            _add(units, "assign:" + ",".join(names), names, stmt, outside=out)
+            _add(units, "assign:" + ",".join(names), names, stmt, outside=out, aliases=aliases)
             table = _entries(stmt, out, aliases)
             if table is not None:
                 units["assign:" + ",".join(names)].entries, units["assign:" + ",".join(names)].shell = table
@@ -497,7 +590,7 @@ def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
             continue  # a script entry point: tests import the module, they do not run it
         else:
             opaque = True
-            _add(units, "module", [], stmt, outside=out)
+            _add(units, "module", [], stmt, outside=out, aliases=aliases)
     for u in units.values():  # only compared for equality: keep the digest, not the dump
         u.dump = hashlib.sha256(u.dump.encode()).hexdigest()
     return Module(units, opaque)
@@ -616,14 +709,36 @@ _BUILTIN_METHODS = frozenset("." + n for t in (dict, list, set, str, bytes, tupl
                              for n in dir(t) if not (n.startswith("__") and n.endswith("__")))
 
 
-def _unit_reach(u: Unit, poly: frozenset[str]) -> set[str]:
+def attribute_names(modules: Iterable[Module]) -> frozenset[str]:
+    """Attribute names (`.source`) some class defines: a method, a class field, a
+    `self.x = ...`. A use `x.source` is likely that one, not a module function `source`."""
+    return frozenset(a for m in modules for u in m.units.values()
+                     for a in (*u.attrs, *(b for b in u.binds if b.startswith("."))))
+
+
+def _reach_direct(binds: Iterable[str], cautious: bool, attrs: frozenset[str] = frozenset()) -> set[str]:
+    """_reach, except in the direct set a module-level name is not reached as the
+    attribute `.name` when a class defines that attribute (attrs) or it is the name of
+    a builtin method (`index`, `get`):
+    `s.index(x)` on a str is not a call of a module function `index`. It is reached as
+    the bare name, as `a.b.mod:name` (an attribute of an imported module, see
+    _qualified) and as `?name` (an attribute of a module imported by a relative path)."""
+    if cautious:
+        return _reach(binds)
+    return {u for b in binds for u in (
+        (b,) if b.startswith(".") else
+        (b, "?" + b) if "." + b in _BUILTIN_METHODS or "." + b in attrs else (b, "?" + b, "." + b))}
+
+
+def _unit_reach(u: Unit, poly: frozenset[str], cautious: bool = True,
+                attrs: frozenset[str] = frozenset()) -> set[str]:
     """What a tainted unit taints: its binds, but a method of a polymorphic name taints
     its class instead (see polymorphic)."""
-    if poly and u.key.startswith("def:") and "." in u.key:
+    if u.key.startswith("def:") and "." in u.key:
         cls, name = u.key.removeprefix("def:").split(".", 1)
-        if "." + name in poly:
+        if "." + name in poly or (not cautious and _private_class(cls)):
             return _reach((u.binds - {"." + name}) | {cls})
-    return _reach(u.binds)
+    return _reach_direct(u.binds, cautious, attrs)
 
 
 def _collected_only(u: Unit) -> bool:
@@ -633,34 +748,61 @@ def _collected_only(u: Unit) -> bool:
     return all(re.fullmatch(r"\.?(test_\w*|Test\w*)", b) for b in u.binds)
 
 
-def seed_names(names: Iterable[str], methods: Iterable[str], poly: frozenset[str]) -> set[str]:
-    """Changed names with each changed method of a polymorphic name as its class."""
+def _private_class(cls: str) -> bool:
+    return cls.startswith("_") and not cls.startswith("__")
+
+
+def seed_names(names: Iterable[str], methods: Iterable[str], poly: frozenset[str],
+               cautious: bool = True) -> set[str]:
+    """Changed names with each changed method of a polymorphic name as its class; in
+    the direct set also each method of a private class (`_Parser.next`: an instance
+    reaches code outside its module only through the code that makes it)."""
     out = set(names)
     for qual in methods:
         cls, name = qual.split(".", 1)
-        if "." + name in poly:
+        if "." + name in poly or (not cautious and _private_class(cls)):
             out.discard("." + name)
             out.add(cls)
     return out
 
 
 def _qualified(u: Unit, dotted: Sequence[str | None], i: int) -> set[str]:
-    """`a.b:NAME` for each module-level NAME u binds in module a.b (see taint)."""
+    """`a.b:NAME` for each module-level NAME u binds in module a.b (see taint), and
+    `b:NAME`: the module may be imported from below its root (`app.models` for
+    backend/app/models.py)."""
     d = dotted[i] if i < len(dotted) else None
-    return {f"{d}:{b}" for b in u.binds if not b.startswith(".")} if d else set()
+    if not d:
+        return set()
+    parts = d.split(".")
+    return {f"{'.'.join(parts[j:])}:{b}" for b in u.binds if not b.startswith(".")
+            for j in range(len(parts))}
 
 
-def _own_private(m: Module) -> set[str]:
-    """Private names (`_x`) a module defines itself, not by import: a use of one there
-    is that module's own, never a namesake's in another module."""
+def _own(m: Module, cautious: bool = True) -> set[str]:
+    """Names a module defines itself, not by import: a use of one there is that
+    module's own, never a namesake's in another module. Private names (`_x`); in the
+    direct set every module-level name."""
     return {b for k, u in m.units.items() if not k.startswith("import:") for b in u.binds
-            if b.startswith("_") and not b.startswith("__")}
+            if (b.startswith("_") if cautious else not b.startswith("."))
+            and not b.startswith("__")}
+
+
+def _imported(m: Module) -> dict[str, list[tuple[str, str]]]:
+    """A name an import binds -> the (module path, name there) it takes: `from a.b import
+    n as k` gives k -> (a.b, n). A relative import (path unknown here) is left out."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for k, u in m.units.items():
+        if k.startswith("import:") and u.module:
+            for b in u.binds:
+                out.setdefault(b, []).extend((u.module, o) for o in ((u.uses - u.binds) or {b}))
+    return out
 
 
 def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | None = None,
           poly: frozenset[str] = frozenset(), cautious: bool = True,
           dotted: Sequence[str | None] = (),
-          seed_from: Mapping[str, Iterable[str]] = {}) -> set[str]:
+          seed_from: Mapping[str, Iterable[str]] = {},
+          attrs: frozenset[str] = frozenset()) -> set[str]:
     """Every name whose unit reaches a seed name, to a fixed point: through what it
     uses, or a fixture it asks for by argument name (fixtures: every fixture name;
     default, the fixtures defined in modules). poly: see polymorphic.
@@ -675,13 +817,14 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
     dotted: each module's import path; a tainted module-level name NAME of module
     a.b also taints `a.b:NAME`, what a table entry `b.NAME` uses (see _qualify).
     seed_from: a private seed name -> the modules (import paths) whose own it is."""
-    tainted = _reach(seed)
+    tainted = _reach_direct(seed, cautious, attrs)
     modules = list(modules)
     fx = fixture_names(modules) if fixtures is None else fixtures
-    owns = [_own_private(m) for m in modules]
+    owns = [_own(m, cautious) for m in modules]
+    imported = [{} if cautious else _imported(m) for m in modules]
     origin: dict[str, set[int]] = {  # a private name tainted by a module's own definition
         n: {i for i, d in enumerate(dotted) if d in set(mods)} for n, mods in seed_from.items()}
-    units = [(i, u, _unit_reach(u, poly) | _qualified(u, dotted, i))
+    units = [(i, u, _unit_reach(u, poly, cautious, attrs) | _qualified(u, dotted, i))
              for i, m in enumerate(modules) for u in m.units.values()
              if u.binds and not _collected_only(u)]
     grew = True
@@ -695,7 +838,13 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
                 hit = bool(u.shell & tainted) or bool(u.requests & asked) or (
                     cautious and any(e & tainted and not k for e, k in u.entries))
             else:
-                used = u.uses & tainted
+                used = (u.uses if cautious else u.uses - u.weak) & tainted
+                if imported[i]:
+                    # `from a.b import n` takes a.b's n: not a namesake's elsewhere
+                    used = {n for n in used if n not in imported[i]
+                            or any(f"{p}:{o}" in tainted for p, o in imported[i][n])}
+                if not cautious and u.module and u.key.startswith("import:"):
+                    used = {n for n in used if f"{u.module}:{n}" in tainted}
                 if used & owns[i]:  # namesakes tainted elsewhere are not this module's
                     used = {n for n in used if n not in owns[i] or i in origin.get(n, {i})}
                 hit = bool(used or u.requests & asked)
@@ -712,15 +861,16 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
 
 def keyed_taint(tainted: set[str], modules: Iterable[Module], fixtures: set[str],
                 poly: frozenset[str] = frozenset(),
-                dotted: Sequence[str | None] = ()) -> dict[str, frozenset[str]]:
+                dotted: Sequence[str | None] = (), cautious: bool = False,
+                attrs: frozenset[str] = frozenset()) -> dict[str, frozenset[str]]:
     """Names reached through a plugin table entry, each with the keys (strings only
     that entry names: its id, its suffixes) an input must name to pick the entry.
     A name already in tainted is not here."""
     keyed: dict[str, frozenset[str]] = {}
     modules = list(modules)
-    owns = [_own_private(m) for m in modules]
+    owns = [_own(m, cautious) for m in modules]
     origin: dict[str, set[int]] = {}
-    units = [(i, u, _unit_reach(u, poly) | _qualified(u, dotted, i))
+    units = [(i, u, _unit_reach(u, poly, cautious, attrs) | _qualified(u, dotted, i))
              for i, m in enumerate(modules) for u in m.units.values()
              if u.binds and not _collected_only(u)]
     grew = True
@@ -732,7 +882,7 @@ def keyed_taint(tainted: set[str], modules: Iterable[Module], fixtures: set[str]
                 continue
             ks: set[str] = set()
             for e, k in u.entries:
-                if e & tainted:
+                if (e if cautious else e - u.weak) & tainted:
                     ks.update(k)
             for n in u.uses & keyed.keys():
                 if n not in owns[i] or i in origin.get(n, {i}):
@@ -824,11 +974,15 @@ def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] 
     except (SyntaxError, ValueError):
         return [path], "does not parse"
     out_mods = _outside(tree, roots)
+    aliases = _module_aliases(tree)
     own = parse(text, roots)
     fx = (fixtures or set()) | (fixture_names([own]) if own is not None else set())
 
     def _uses(node: ast.AST) -> set[str]:
-        got = _uses_in(node, out_mods)
+        weak: set[str] = set()
+        got = _uses_in(node, out_mods, aliases, weak)
+        if not cautious:
+            got -= weak  # a string or keyword is not a call
         for f in ast.walk(node):
             if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 got |= _requests(f) & fx
@@ -941,9 +1095,10 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             names |= kept
             methods |= c.methods
             if (d := _import_path(p, roots)) is not None:
-                qualified |= {f"{d}:{n}" for n in kept if not n.startswith(".")}
-                for n in kept:
-                    if n.startswith("_") and not n.startswith("__"):
+                qualified |= {f"{'.'.join(d.split('.')[j:])}:{n}" for n in kept if not n.startswith(".")
+                              for j in range(d.count(".") + 1)}
+                for n in kept | {q.split(".", 1)[0] for q in c.methods}:  # a method taints its class
+                    if not n.startswith(".") and (not cautious or n.startswith("_") and not n.startswith("__")):
                         seed_from.setdefault(n, set()).add(d)
         if c.opaque:
             opaque.add(p)
@@ -1011,11 +1166,13 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
              for d, (_, m) in zip(dotted, mod_paths) if d}
     # over every Python file, not only the importers: the other classes that define a
     # method are what make a call to it polymorphic, and they do not import the change
-    poly = polymorphic(m for p, src in head_src.items() if p.endswith(".py") and p not in tests_set
-                       and (m := parse(src, roots)) is not None)
-    names = seed_names(names, methods, poly) | qualified
-    tainted = taint(names, every, fx, poly, cautious, dotted, seed_from)
-    keyed = keyed_taint(tainted, every, fx, poly, dotted)
+    every_src = [m for p, src in head_src.items() if p.endswith(".py") and p not in tests_set
+                 and (m := parse(src, roots)) is not None]
+    poly = polymorphic(every_src)
+    attrs = attribute_names(every_src)
+    names = seed_names(names, methods, poly, cautious) | qualified
+    tainted = taint(names, every, fx, poly, cautious, dotted, seed_from, attrs)
+    keyed = keyed_taint(tainted, every, fx, poly, dotted, cautious, attrs)
     data = [q for q in paths if set(q.split("/")[:-1]) & _FIXTURE_DIRS] if cautious else []
     hits: dict[tuple[str, frozenset[str]], bool] = {}
 
@@ -1061,7 +1218,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         # namesakes dropped above may be its own, and a file loaded by path was not
         # in taint at all
         if m is not None:
-            got = taint(got, [m], fx | fixture_names([m]), poly, cautious)
+            got = taint(got, [m], fx | fixture_names([m]), poly, cautious, attrs=attrs)
         return got
     out: list[str] = []
     whole: list[tuple[str, str]] = []
