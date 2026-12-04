@@ -1049,8 +1049,6 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 if x in got and (u.module not in known  # imports nothing changed
                                  or (f"{u.module}:{x}" not in tainted and x in known[u.module])):
                     got.discard(x)
-        if not keyed:
-            return got
         for n, ks in keyed.items():
             key = (t, ks)
             if key not in hits:
@@ -1059,6 +1057,11 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 hits[key] = key_hits(ks, texts_named[t])
             if hits[key]:
                 got.add(n)
+        # the file's own helpers (`_head_in` calls mod.scan_head_message), again: the
+        # namesakes dropped above may be its own, and a file loaded by path was not
+        # in taint at all
+        if m is not None:
+            got = taint(got, [m], fx | fixture_names([m]), poly, cautious)
         return got
     out: list[str] = []
     whole: list[tuple[str, str]] = []

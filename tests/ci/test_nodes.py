@@ -534,3 +534,15 @@ def test_prose_that_mentions_a_file_is_not_a_read_in_the_direct_set():
             {"lib.py": {"tests/test_lib.py"}}, {"docs/BUILD.md": ["lib.py"]})
     assert select_nodes(*args).nodes == ("tests/test_lib.py::test_read",)
     assert "tests/test_lib.py::test_read" in select_nodes(*args, cautious=True).nodes
+
+
+def test_a_test_files_own_private_helper_carries_the_change():
+    # the test reaches the change only through its own private helper
+    lib = b"def scan(x):\n    return _fails(x)\n\n\ndef _fails(x):\n    return [x]\n"
+    # it loads lib by path, so the import graph does not walk it (it is not in files)
+    tests = (b"import importlib\n\n\ndef _head_in(repo):\n    return importlib.import_module('lib').scan(repo)\n\n\n"
+             b"def test_scan():\n    assert _head_in(1)\n\n\ndef test_other():\n    assert True\n")
+    head = {"lib.py": lib.replace(b"[x]", b"[]"), "tests/test_lib.py": tests}
+    n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py"],
+                     {"lib.py": lib, "tests/test_lib.py": tests}, head, {})
+    assert n.nodes == ("tests/test_lib.py::test_scan",)
