@@ -1716,3 +1716,6 @@ zstandard
 limit
 pays
 edit
+classes
+boolean
+picocli

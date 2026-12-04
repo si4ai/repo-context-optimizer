@@ -73,8 +73,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "java": {
-        "required": "class method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class method field constant command flag sig doc edges owns.commands entry_points",
+        "planned": "route owns.routes lines deps test_functions",
         "n/a": f"function export {_DB}",
     },
     "csharp": {
@@ -83,8 +83,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"function export {_DB}",
     },
     "kotlin": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class function method field constant command flag sig doc edges owns.commands entry_points",
+        "planned": "route owns.routes lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "php": {
