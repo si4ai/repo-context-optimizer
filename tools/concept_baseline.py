@@ -197,7 +197,12 @@ def check(tax: dict, corpus: dict, labels: dict[str, dict]) -> list[str]:
     labelled = corpus.get("taxonomy_version")
     if labelled != tax.get("version"):
         # Labels may stay on v1 while the taxonomy is a later superset.
-        if not (labelled == "1.0.0" and tax.get("version") == "2.0.0" and not missing_v1):
+        # v3 is also a superset of v1; a full v3 label pass sets both to 3.0.0.
+        if not (
+            labelled == "1.0.0"
+            and tax.get("version") in ("2.0.0", "3.0.0")
+            and not missing_v1
+        ):
             errs.append("corpus: taxonomy_version does not match taxonomy version")
     rids = [r["id"] for r in corpus["repos"]]
     if len(rids) != len(set(rids)):
