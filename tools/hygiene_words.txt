@@ -3,6 +3,7 @@
 # mid-line title-case tokens must appear here; line and sentence starts
 # may also use lower-case words found in the tree.
 
+# card 1466 (rco suspects)
 absence
 absolute
 abstract
@@ -18,6 +19,7 @@ active
 adapter
 adaptive
 add
+added
 addr
 address
 addressing
@@ -67,6 +69,7 @@ architectural
 architecture
 architectures
 archive
+area
 aren
 arr
 array
@@ -94,6 +97,7 @@ august
 auth
 authentication
 authorization
+authorize
 auto
 automagic
 automating
@@ -174,6 +178,7 @@ buschmann
 but
 button
 by
+bypass
 bytes
 cache
 caching
@@ -196,6 +201,7 @@ cards
 cargo
 cascading
 case
+cases
 caught
 caveats
 cbl
@@ -218,6 +224,8 @@ checking
 checks
 cherry
 child
+chrome
+circle
 citus
 claim
 claims
@@ -275,6 +283,7 @@ component
 components
 compose
 composed
+composer
 compresses
 computed
 computer
@@ -286,6 +295,7 @@ concurrent
 cond
 condition
 conditional
+confidence
 config
 configuration
 conflict
@@ -314,6 +324,7 @@ contradicts
 control
 controller
 converts
+cookies
 coordinator
 cop
 copilot
@@ -340,9 +351,11 @@ cryptographic
 css
 ctags
 cunningham
+current
 cursor
 custom
 cut
+cyrillic
 darwin
 data
 database
@@ -362,6 +375,7 @@ decomposing
 decorator
 deep
 default
+defaults
 define
 defines
 definition
@@ -395,12 +409,15 @@ developer
 developers
 development
 devin
+diagnostics
+dial
 dict
 dictionary
 diff
 digest
 dir
 directory
+disabled
 disaster
 display
 disposability
@@ -442,6 +459,7 @@ each
 earlier
 edge
 edges
+edit
 effective
 effectively
 either
@@ -449,6 +467,7 @@ elasticsearch
 election
 element
 elements
+elixir
 else
 email
 emit
@@ -480,6 +499,7 @@ essentials
 establishing
 estimates
 eureka
+evaluate
 evans
 event
 events
@@ -492,6 +512,7 @@ exact
 example
 exception
 exe
+execute
 exit
 expect
 expected
@@ -547,16 +568,19 @@ fixture
 fixtures
 flag
 flagged
+flags
 flask
 flat
 flink
 floor
+floors
 focus
 folders
 follow
 follows
 foo
 for
+forbidden
 force
 forest
 forests
@@ -615,6 +639,7 @@ graphql
 graphs
 gray
 great
+greek
 green
 greeter
 greetings
@@ -630,6 +655,7 @@ handle
 handler
 handling
 harness
+has
 hashable
 hashing
 head
@@ -646,6 +672,7 @@ hidden
 high
 history
 hit
+hits
 hoare
 hohpe
 hold
@@ -667,6 +694,7 @@ hygiene
 hypothesis
 identifier
 identity
+ignore
 ignored
 illuminate
 impacted
@@ -680,6 +708,7 @@ include
 incremental
 independent
 index
+indexes
 indicator
 info
 information
@@ -756,6 +785,7 @@ kinds
 kircher
 kit
 kleppmann
+known
 kotlin
 kubernetes
 kustomize
@@ -774,6 +804,7 @@ larger
 lark
 last
 later
+latin
 layer
 layout
 lazy
@@ -784,6 +815,7 @@ leasing
 least
 left
 legacy
+length
 let
 letter
 letters
@@ -798,6 +830,7 @@ licences
 license
 licensed
 like
+limit
 limits
 line
 lines
@@ -805,6 +838,7 @@ link
 linter
 linux
 list
+listen
 lists
 lite
 literal
@@ -813,6 +847,7 @@ live
 liveness
 living
 load
+loader
 loading
 local
 location
@@ -822,6 +857,7 @@ locking
 log
 logger
 logging
+login
 lonely
 long
 lookups
@@ -831,6 +867,7 @@ lose
 loses
 losses
 low
+lowercase
 lucene
 machine
 macro
@@ -854,6 +891,7 @@ march
 mark
 markdown
 marketo
+marshal
 mask
 match
 matcher
@@ -873,6 +911,7 @@ measured
 median
 medians
 member
+menu
 merge
 mesh
 message
@@ -997,6 +1036,7 @@ optimal
 option
 optional
 options
+opts
 ord
 order
 orderb
@@ -1049,6 +1089,7 @@ path
 paths
 pattern
 patterns
+pays
 peak
 peek
 pending
@@ -1057,6 +1098,7 @@ performance
 performant
 perl
 permissions
+persistent
 person
 personal
 phase
@@ -1083,7 +1125,9 @@ plug
 plugin
 plugins
 podfile
+pods
 poetry
+point
 points
 policy
 poll
@@ -1095,11 +1139,13 @@ port
 portability
 portfolio
 possible
+post
 potvin
 power
 powershell
 pre
 precedence
+precision
 precondition
 prefix
 preload
@@ -1123,6 +1169,7 @@ processor
 producer
 program
 programming
+programs
 project
 projects
 prometheus
@@ -1187,6 +1234,7 @@ readme
 reads
 ready
 reason
+recall
 receiver
 recipe
 recipient
@@ -1245,6 +1293,7 @@ require
 required
 requires
 reset
+resolve
 resource
 resources
 response
@@ -1257,6 +1306,7 @@ results
 retag
 retrieval
 retrigger
+retry
 return
 returns
 reusable
@@ -1264,6 +1314,7 @@ reuter
 review
 rewrite
 rfc
+rgb
 richardson
 right
 ring
@@ -1326,10 +1377,12 @@ scripted
 scripting
 scripts
 sdk
+seconds
 secret
 secrets
 sections
 secure
+secured
 security
 see
 seed
@@ -1369,8 +1422,10 @@ several
 sha
 shallow
 shape
+shapes
 shapiro
 sharding
+share
 shared
 shavit
 shed
@@ -1380,8 +1435,10 @@ ship
 shipped
 shipper
 shop
+short
 show
 shows
+shrinks
 shutdown
 side
 sign
@@ -1395,6 +1452,7 @@ single
 sink
 site
 size
+sized
 skip
 skipped
 slack
@@ -1439,10 +1497,12 @@ standard
 starlette
 starred
 start
+startup
 stash
 state
 statements
 status
+stdin
 step
 still
 stop
@@ -1576,6 +1636,7 @@ tree
 treehash
 trees
 triggers
+trojan
 trouble
 true
 truth
@@ -1636,6 +1697,7 @@ validation
 validator
 value
 values
+var
 variables
 vattani
 vault
@@ -1646,6 +1708,7 @@ verification
 verify
 vernon
 version
+veto
 via
 view
 visa
@@ -1713,61 +1776,3 @@ zendesk
 zero
 zipkin
 zstandard
-# card 1466 (rco suspects)
-authorize
-bypass
-composer
-confidence
-cookies
-diagnostics
-disabled
-evaluate
-hits
-ignore
-indexes
-listen
-login
-lowercase
-marshal
-menu
-pods
-post
-precision
-programs
-resolve
-secured
-startup
-trojan
-veto
-chrome
-cyrillic
-dial
-greek
-latin
-loader
-stdin
-share
-cases
-current
-defaults
-elixir
-floors
-known
-recall
-shrinks
-limit
-pays
-edit
-execute
-flags
-persistent
-short
-var
-area
-circle
-has
-point
-rgb
-shapes
-sized
-opts

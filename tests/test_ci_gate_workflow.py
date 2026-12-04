@@ -154,17 +154,17 @@ def test_api_retries_a_dropped_connection_with_backoff(monkeypatch):
                               TimeoutError("timed out")])
     monkeypatch.setattr(gate, "_get", fake)
     naps = []
-    assert gate._api("https://api.github.com/x", "t", sleep=naps.append) == {"ok": True}
+    assert gate._api("https://api.github.com/x", "t", sleep=naps.append, rand=lambda: 0.0) == {"ok": True}
     assert len(calls) == 4
     assert naps == [2.0, 4.0, 8.0]
 
 
-def test_api_retries_github_5xx_and_rate_limit_but_not_a_real_4xx(monkeypatch):
+def test_api_retries_github_5xx_but_not_a_rate_limit_or_a_real_4xx(monkeypatch):
     err = lambda code: urllib.error.HTTPError("u", code, "m", {}, None)  # noqa: E731
-    fake, calls = _flaky_get([err(502), err(429)])
+    fake, calls = _flaky_get([err(502), err(503)])
     monkeypatch.setattr(gate, "_get", fake)
     assert gate._api("u", "t", sleep=lambda _n: None) == {"ok": True}
-    for code in (401, 403, 404):
+    for code in (401, 403, 404, 429):
         fake, calls = _flaky_get([err(code)])
         monkeypatch.setattr(gate, "_get", fake)
         with pytest.raises(urllib.error.HTTPError):
@@ -177,7 +177,7 @@ def test_api_gives_up_after_its_attempts_and_caps_the_backoff(monkeypatch):
     monkeypatch.setattr(gate, "_get", fake)
     naps = []
     with pytest.raises(http.client.RemoteDisconnected):
-        gate._api("u", "t", sleep=naps.append, attempts=8)
+        gate._api("u", "t", sleep=naps.append, attempts=8, rand=lambda: 0.0)
     assert len(calls) == 8
     assert naps == [2.0, 4.0, 8.0, 16.0, 30.0, 30.0, 30.0]
 
@@ -401,3 +401,142 @@ def test_a_running_job_of_a_live_run_is_still_pending():
     jobs = settle_jobs(run, [{"name": "pytest", "status": "in_progress", "conclusion": ""}])
     assert jobs[0]["status"] == "in_progress"
     assert pending("merge_group", [], jobs)[-1] == "job pytest=in_progress"
+
+
+def _http(code, headers=None, body=""):
+    exc = urllib.error.HTTPError("u", code, "Forbidden", headers or {}, None)
+    exc.gate_body = body
+    return exc
+
+
+def test_a_permission_403_is_not_retried_and_says_why(monkeypatch, capsys):
+    denied = _http(403, {"x-ratelimit-remaining": "4990"}, '{"message": "Resource not accessible by integration"}')
+    assert not gate.rate_limited(denied)
+    fake, calls = _flaky_get([denied])
+    monkeypatch.setattr(gate, "_get", fake)
+    rc = _wait(lambda repo, sha, token: (_ for _ in ()).throw(denied))
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "status=403" in out and "x-ratelimit-remaining=4990" in out
+    assert "Resource not accessible by integration" in out
+
+
+def test_backoff_is_jittered_so_gates_do_not_wake_together(monkeypatch):
+    runs = []
+    for r in (0.0, 1.0):
+        fake, calls = _flaky_get([http.client.RemoteDisconnected("x")])
+        monkeypatch.setattr(gate, "_get", fake)
+        naps = []
+        gate._api("u", "t", sleep=naps.append, rand=lambda r=r: r)
+        runs.append(naps[0])
+    assert runs == [gate.API_BACKOFF, gate.API_BACKOFF * (1 + gate.JITTER)]
+
+
+def test_a_poll_costs_one_request_until_a_run_finishes_and_jobs_are_fetched_once(monkeypatch):
+    names = list(EXPECTED)
+    live = [{"name": n, "status": "in_progress", "id": i, "updated_at": "t0"} for i, n in enumerate(names, 1)]
+    done = [dict(r, status="completed", conclusion="success", updated_at="t1") for r in live]
+    state = {"runs": live}
+    requests = []
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: (requests.append("runs"), state["runs"])[1])
+    monkeypatch.setattr(gate, "list_jobs", lambda repo, rid, token: (requests.append(rid), [
+        {"name": "j%d" % rid, "conclusion": "success", "status": "completed", "workflow": ""}])[1])
+    collector = gate.make_collector()
+    for _ in range(3):
+        collector("o/r", "sha", "t")
+    assert requests == ["runs"] * 3
+    state["runs"] = done
+    for _ in range(3):
+        runs, jobs = collector("o/r", "sha", "t")
+    assert sorted(j["name"] for j in jobs) == ["j1", "j2", "j3", "j4"]
+    assert requests.count("runs") == 6
+    assert sorted(r for r in requests if r != "runs") == [1, 2, 3, 4]
+
+
+def test_a_rerun_of_a_run_fetches_its_jobs_again(monkeypatch):
+    run = {"name": "CI", "status": "completed", "conclusion": "failure", "id": 7, "run_attempt": 1, "updated_at": "a"}
+    state = {"run": run}
+    fetched = []
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: [state["run"]])
+    monkeypatch.setattr(gate, "list_jobs", lambda repo, rid, token: (fetched.append(1), [
+        {"name": "x", "conclusion": "failure", "status": "completed"}])[1])
+    collector = gate.make_collector()
+    collector("o/r", "s", "t")
+    collector("o/r", "s", "t")
+    state["run"] = dict(run, run_attempt=2, updated_at="b")
+    collector("o/r", "s", "t")
+    assert len(fetched) == 2
+
+
+def test_get_keeps_the_body_and_headers_of_a_403():
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            body = b'{"message": "API rate limit exceeded"}'
+            self.send_response(403)
+            self.send_header("x-ratelimit-remaining", "0")
+            self.send_header("x-ratelimit-reset", "2000")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as info:
+            gate._get("http://127.0.0.1:%d/x" % server.server_port, "t")
+    finally:
+        server.shutdown()
+    assert gate.rate_limited(info.value)
+    assert "in 10s" in gate.rate_limit_message(info.value, now=lambda: 1990.0)
+    assert "API rate limit exceeded" in gate.error_detail(info.value)
+
+
+def test_a_rate_limit_is_not_retried_and_the_gate_goes_red_saying_so(monkeypatch, capsys):
+    # the ci_gate 403s on #258, #264 and #268 said only "HTTP Error 403: Forbidden"
+    limited = _http(403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796397500"},
+                    '{"message": "API rate limit exceeded for installation"}')
+    assert gate.rate_limited(limited) and not gate.transient(limited)
+    fake, calls = _flaky_get([limited])
+    monkeypatch.setattr(gate, "_get", fake)
+    with pytest.raises(urllib.error.HTTPError):
+        gate._api("u", "t", sleep=lambda _n: pytest.fail("a rate limit must not be waited out"))
+    assert len(calls) == 1
+    seen = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        raise limited
+
+    assert _wait(collector) == 1
+    assert len(seen) == 1
+    out = capsys.readouterr().out
+    assert "ci_gate failed: GitHub API rate limit exceeded; resets at 15:18:20 UTC" in out
+    assert "07:18:20 PT" in out
+    assert "x-ratelimit-remaining=0" in out
+
+
+def test_a_429_with_retry_after_names_the_reset_and_a_message_only_403_is_a_rate_limit(monkeypatch):
+    now = lambda: 1000.0  # noqa: E731
+    assert "in 40s" in gate.rate_limit_message(_http(429, {"retry-after": "40"}), now=now)
+    secondary = _http(403, {}, "You have exceeded a secondary rate limit.")
+    assert gate.rate_limited(secondary)
+    assert "no reset time" in gate.rate_limit_message(secondary, now=now)
+
+
+def test_pacific_hms_uses_the_us_dst_rule():
+    # 2026-12-04 15:18:20 UTC is 07:18:20 PT (standard, UTC-8)
+    assert gate.pacific_hms(1796397500) == "07:18:20"
+    # 2nd sunday of March 2026 is the 8th; DST starts at 10:00 UTC
+    start = 1772964000  # 2026-03-08 10:00:00 UTC
+    assert gate.pacific_hms(start - 1) == "01:59:59"
+    assert gate.pacific_hms(start) == "03:00:00"
+    # 1st sunday of November 2026 is the 1st; DST ends at 09:00 UTC
+    end = 1793523600  # 2026-11-01 09:00:00 UTC
+    assert gate.pacific_hms(end - 1) == "01:59:59"
+    assert gate.pacific_hms(end) == "01:00:00"
