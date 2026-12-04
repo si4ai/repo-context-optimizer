@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import hashlib
 import posixpath
 import re
 from dataclasses import dataclass, field
@@ -301,8 +302,57 @@ def _hosted(cls: ast.ClassDef, tree: ast.Module, roots: frozenset[str] | None) -
     return False
 
 
+# Bump when `_parse` or the Unit shape changes what a cached module holds.
+_PARSE_VERSION = "1"
+
+
+def _unit_obj(u: Unit) -> dict:
+    return {"key": u.key, "binds": sorted(u.binds), "uses": sorted(u.uses), "dump": u.dump,
+            "fixture": u.fixture, "module": u.module, "requests": sorted(u.requests),
+            "provides": u.provides, "strs": u.strs}
+
+
+def _unit_from(o: dict) -> Unit:
+    return Unit(o["key"], frozenset(o["binds"]), set(o["uses"]), o["dump"], o["fixture"], o["module"],
+                set(o["requests"]), o["provides"], list(o["strs"]))
+
+
+def _parse_obj(text: bytes, roots: frozenset[str] | None) -> dict:
+    """The JSON form of parse(): units in order, or {"units": None} for a file that does not parse."""
+    m = _parse(text, roots)
+    if m is None:
+        return {"units": None}
+    return {"units": [_unit_obj(u) for u in m.units.values()], "opaque": m.opaque}
+
+
+def _parse_from(o: dict) -> Module | None:
+    if o["units"] is None:
+        return None
+    return Module({u["key"]: _unit_from(u) for u in o["units"]}, o["opaque"])
+
+
 def parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
-    """A module cut into units, or None when it does not parse. roots: see change."""
+    """A module cut into units, or None when it does not parse. roots: see change.
+
+    Kept in memo.scope() by text and roots, and in the facts store (card 1373) by the
+    digest of both: the same file is cut once per run, and once per machine while its
+    bytes and the repo's top-level names stay put. The callers only read the result."""
+    from rco.core import memo
+    return memo.cached("py_parse", (text, roots), lambda: _parse_cached(text, roots))
+
+
+def _parse_cached(text: bytes, roots: frozenset[str] | None) -> Module | None:
+    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    if facts_active() is None:
+        return _parse(text, roots)
+    import sys
+    key = layer_key("py_parse", _PARSE_VERSION, list(sys.version_info[:2]),
+                    hashlib.sha256(text).hexdigest(),
+                    None if roots is None else sorted(roots))
+    return _parse_from(cached_layer("py_parse", key, lambda: _parse_obj(text, roots)))
+
+
+def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
@@ -345,6 +395,8 @@ def parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
         else:
             opaque = True
             _add(units, "module", [], stmt, outside=out)
+    for u in units.values():  # only compared for equality: keep the digest, not the dump
+        u.dump = hashlib.sha256(u.dump.encode()).hexdigest()
     return Module(units, opaque)
 
 

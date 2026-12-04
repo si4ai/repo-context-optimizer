@@ -68,6 +68,16 @@ def _java(path: str, text: str, f: RepoFacts) -> set[str]:
     return hits
 
 
+def _java_package(text: str) -> str:
+    """The package a Java file declares, as a path ("" for none)."""
+    def compute() -> str:
+        pm = _JAVA_PACKAGE.search(scan(text, "java").code)
+        return re.sub(r"\s+", "", pm.group("name")).replace(".", "/") if pm else ""
+    from rco.core import memo
+    from rco.store.facts import cached_facts
+    return memo.cached("java_pkg", text, lambda: cached_facts("java_pkg", text, compute))
+
+
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """.java paths by stem, by directory and by the package each one declares."""
     stems: dict[str, list[str]] = {}
@@ -79,8 +89,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             stems.setdefault(PurePosixPath(p).stem, []).append(p)
             jdirs.setdefault(dir_of(p), []).append(p)
             if p in sources:
-                pm = _JAVA_PACKAGE.search(scan(sources[p].decode("utf-8-sig", "replace"), "java").code)
-                jpkg[p] = re.sub(r"\s+", "", pm.group("name")).replace(".", "/") if pm else ""
+                jpkg[p] = _java_package(sources[p].decode("utf-8-sig", "replace"))
                 jpkgs.setdefault(jpkg[p], []).append(p)
     return {"java_stems": {k: tuple(v) for k, v in stems.items()},
             "java_dirs": {k: tuple(v) for k, v in jdirs.items()}, "java_pkg": jpkg,
