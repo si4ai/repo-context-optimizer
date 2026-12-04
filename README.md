@@ -199,7 +199,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | SQL | 8: `table`, `view`, `column`, `index`, `procedure`, `sig`, `doc`, `owns.tables` | 1: `lines` | none | 20 |
 | Docker | 5: `class`, `function`, `field`, `constant`, `sig` | 2: `lines`, `entry_points` | `doc`, `edges` | 20 |
 | Protocol Buffers | 8: `class`, `method`, `field`, `sig`, `shape.struct`, `shape.enum`, `shape.enum_members`, `edges` | 2: `doc`, `lines` | `constant` | 18 |
-| GraphQL | 6: `class`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `edges` | 3: `field`, `lines`, `shape.enum_members` | none | 20 |
+| GraphQL | 9: `class`, `field`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges` | 1: `lines` | none | 19 |
 | Terraform and OpenTofu | 7: `class`, `field`, `constant`, `export`, `sig`, `doc`, `edges` | 2: `lines`, `deps` | `function` | 19 |
 | COBOL | 6: `class`, `field`, `procedure`, `sig`, `doc`, `edges` | 1: `lines` | none | 22 |
 <!-- contracts:end -->

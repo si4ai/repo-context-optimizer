@@ -159,9 +159,9 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"function export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "graphql": {
-        "required": "class doc edges",
-        "planned": "field lines",
-        "n/a": f"function method constant export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "required": "class field sig doc edges",
+        "planned": "lines",
+        "n/a": f"function method constant export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "terraform": {
         "required": "class field constant export sig doc edges",
@@ -214,7 +214,7 @@ SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     "proto": {"struct": ("required", ("message",)), "enum": ("required", ("enum",)),
               "enum_members": ("required", ("enum",))},
     "graphql": {"struct": ("required", ("type", "input")), "interface": ("required", ("interface",)),
-                "enum": ("required", ("enum",)), "enum_members": ("planned", ("enum",))},
+                "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",))},
     "sfc": {"interface": ("optional", ("interface",))},
 }
 SHAPE_ITEMS = tuple(i for i in ITEMS if i.startswith("shape."))
