@@ -139,9 +139,12 @@ REPO = {
 def test_affected_on_a_repo_with_sibling_imports_and_js(tmp_path):
     repo, s1 = fixture.make_repo(tmp_path / "r", REPO)
     s2 = fixture.commit(repo, {"src/app/core.py": "def f():\n    return 2\n"})
-    r = affected(repo, s1, s2)
+    r = affected(repo, s1, s2, cautious=True)
     assert r.changed == ("src/app/core.py",)
-    assert r.tests == ("tests/test_cli.py",) and not r.run_all
+    assert r.tests == ("tests/test_cli.py",) and not r.run_all and r.cautious
+    # the direct set: test_cli imports the change, but no test in it reaches f
+    r = affected(repo, s1, s2)
+    assert r.tests == () and r.select == "none" and not r.cautious
     s3 = fixture.commit(repo, {"web/a.ts": "export function a(x) {}\n"})
     assert affected(repo, s2, s3).tests == ("web/a.test.ts",)
     s4 = fixture.commit(repo, {"data.csv": "y\n"})

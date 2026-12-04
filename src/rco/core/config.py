@@ -10,6 +10,12 @@ rules (`[[module]]`) in the same file are read from git at each SHA instead
     path = ".rco/rco.db"        # sqlite only; relative to the working tree top
     [tests]
     ignore = ["docs/**"]        # added to every `rco tests --ignore`
+    cautious = false            # true: every `rco tests` widens where unsure (--cautious)
+    [[tests.fingerprint]]       # shared code whose output a command can hash (rco.ci.fingerprint)
+    paths = ["src/app/engine.py"]                   # the shared code (globs)
+    command = ["python", "ci/engine_fingerprint.py"]  # prints {"key": "hash", ...}
+    own = ["tests/test_engine.py"]                  # its own tests, always kept
+    entry = ["scan"]                                # optional: what the command runs
     [tests.env]                 # what a pass record is keyed on besides the tree (rco.ci.env)
     add = ["env:MY_FLAG"]       # components added to the defaults
     components = ["os", ...]    # or: the whole list, replacing the defaults
@@ -58,6 +64,17 @@ class Config:
     top: Path | None = None
     env_components: tuple[str, ...] | None = None  # [tests.env] components: None keeps the defaults
     env_add: tuple[str, ...] = ()  # [tests.env] add
+    tests_cautious: bool = False  # [tests] cautious
+    tests_fingerprints: tuple["Fingerprint", ...] = ()  # [[tests.fingerprint]]
+
+
+@dataclass(frozen=True)
+class Fingerprint:
+    """[[tests.fingerprint]]: see rco.ci.fingerprint."""
+    paths: tuple[str, ...]
+    command: tuple[str, ...]
+    own: tuple[str, ...] = ()
+    entry: tuple[str, ...] = ()
 
 
 def worktree_top(repo: Path) -> Path:
@@ -89,7 +106,27 @@ def parse(text: str, top: Path | None = None) -> Config:
     if not isinstance(ignore, list) or not all(isinstance(g, str) for g in ignore):
         raise UsageError(f"{CONFIG_FILE}: [{section}] ignore must be a list of globs")
     comps, add = _env_section(sel if isinstance(sel, dict) else {}, section)
-    return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add)
+    cautious = sel.get("cautious", False) if isinstance(sel, dict) else False
+    if not isinstance(cautious, bool):
+        raise UsageError(f"{CONFIG_FILE}: [{section}] cautious must be true or false")
+    fps = _fingerprints(sel.get("fingerprint", []) if isinstance(sel, dict) else [], section)
+    return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add, cautious, fps)
+
+
+def _fingerprints(raw: Any, section: str) -> tuple[Fingerprint, ...]:
+    where = f"{CONFIG_FILE}: [[{section}.fingerprint]]"
+    if not isinstance(raw, list) or not all(isinstance(t, dict) for t in raw):
+        raise UsageError(f"{where} must be an array of tables")
+    out = []
+    for t in raw:
+        vals = {k: t.get(k, []) for k in ("paths", "command", "own", "entry")}
+        if not all(isinstance(v, list) and all(isinstance(x, str) and x for x in v) for v in vals.values()):
+            raise UsageError(f"{where}: paths, command, own and entry must be lists of strings")
+        if not vals["paths"] or not vals["command"]:
+            raise UsageError(f"{where}: paths and command are required")
+        out.append(Fingerprint(tuple(vals["paths"]), tuple(vals["command"]), tuple(vals["own"]),
+                               tuple(vals["entry"])))
+    return tuple(out)
 
 
 def _env_section(sel: dict, section: str) -> tuple[tuple[str, ...] | None, tuple[str, ...]]:

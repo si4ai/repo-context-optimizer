@@ -148,7 +148,7 @@ def test_the_shared_flags_parse_the_same_in_every_command():
 
 
 def _required(name: str) -> list[str]:
-    return {"merge-check": ["a"]}.get(name, [])
+    return {"merge-check": ["a"], "fingerprint": ["--call", "m:f", "--key", "k"]}.get(name, [])
 
 
 def test_cli_only_parses_and_routes():

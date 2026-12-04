@@ -251,7 +251,7 @@ def test_record_json_shows_the_digest_and_each_component(tmp_path, monkeypatch, 
     from rco import cli
     repo, s = setup(tmp_path)
     runtime(monkeypatch, {"python": PY313})
-    assert cli.main(["tests", "--record", "--format", "json", "--repo", str(repo)]) == 0
+    assert cli.main(["tests", "--record", "--full", "--format", "json", "--repo", str(repo)]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["schema"] == "rco.tests.record/2"
     assert data["record"].endswith("-env" + data["env"]["digest"])
