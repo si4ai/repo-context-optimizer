@@ -15,9 +15,12 @@ import re
 from typing import Mapping
 
 from rco.lang.engine import find_open, line_starts, match_brace, scan
+from rco.registry import lang_of
 
 _FN = re.compile(r"func\s+(?:\([^)]*\)\s+)?(\w+)\s*\(")
 _IDENT = re.compile(r"[A-Za-z_]\w*")
+# the language id and test suffix come from the registry, not from a literal here
+_GO = lang_of("main.go")
 _TEST_KIND = re.compile(r"^(?:Test|Benchmark|Example|Fuzz)(?:$|[^a-z])")
 
 
@@ -32,7 +35,7 @@ def is_test_func(name: str) -> bool:
 def _funcs(text: bytes) -> dict[str, str]:
     """name -> body text (s.nc, so strings stay; comments already gone in s.code span)."""
     try:
-        s = scan(text.decode("utf-8", errors="replace"), "go")
+        s = scan(text.decode("utf-8", errors="replace"), _GO)
     except Exception:  # noqa: BLE001
         return {}
     out: dict[str, str] = {}
@@ -95,7 +98,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
     names: set[str] = set()
     own: dict[str, set[str]] = {}
     for p in changed:
-        if not p.endswith(".go"):
+        if lang_of(p) != _GO:
             continue
         got = changed_names(base_src.get(p), head_src.get(p))
         if is_go_test(p):
