@@ -341,6 +341,7 @@ cross
 cryptographic
 css
 ctags
+ctx
 cunningham
 cursor
 custom
@@ -792,6 +793,7 @@ letters
 level
 levels
 levenberg
+lexer
 lexical
 lib
 library
