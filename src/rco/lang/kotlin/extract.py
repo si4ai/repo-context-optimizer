@@ -91,6 +91,8 @@ def _attrs(kind: str | None, mods: list[str], extra: tuple = ()) -> tuple[tuple[
     a = [("kind", kind)] if kind else []
     a += [(m, "1") for m in _KEEP if m in mods]
     a += list(extra)
+    if "protected" in mods:
+        a.append(("vis", "protected"))
     return tuple(sorted(a))
 
 
@@ -432,7 +434,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
 
 class KotlinExtractor:
     name: ClassVar[str] = "kotlin"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(KT_EXT)
