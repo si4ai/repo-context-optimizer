@@ -189,7 +189,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | Kotlin | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | PHP | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | Ruby | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
-| Rust | 12: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `sig`, `doc`, `edges`, `entry_points`, `owns.commands` | 5: `route`, `lines`, `owns.routes`, `deps`, `test_functions` | none | 7 |
+| Rust | 14: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `edges`, `entry_points`, `owns.commands`, `owns.routes` | 3: `lines`, `deps`, `test_functions` | none | 7 |
 | Swift | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | C and C++ | 7: `class`, `function`, `field`, `constant`, `sig`, `doc`, `edges` | 7: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `deps`, `test_functions` | `method` | 9 |
 | shell, PowerShell | 4: `function`, `sig`, `doc`, `edges` | 5: `command`, `flag`, `lines`, `entry_points`, `owns.commands` | none | 15 |
