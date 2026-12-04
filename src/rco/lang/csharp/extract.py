@@ -45,6 +45,8 @@ _ACCESS = re.compile(r"(?P<mods>(?:(?:private|protected|internal)\s+)*)(?P<kw>ge
 def _attrs(kind: str | None, mods: list[str], extra: tuple[tuple[str, str], ...] = ()):
     a = [("kind", kind)] if kind else []
     a += [(m, "1") for m in _KEEP if m in mods]
+    if "protected" in mods and "private" not in mods:
+        a.append(("vis", "protected"))
     return tuple(sorted(a + list(extra)))
 
 
@@ -325,7 +327,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
 
 class CSharpExtractor:
     name: ClassVar[str] = "csharp"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(CS_EXT)
