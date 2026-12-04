@@ -96,33 +96,48 @@ def test_org_gradle_java_home_is_read_from_gradle_properties(tmp_path, line, nam
     assert jvm.java_home_property(tmp_path / "missing.properties") == ""
 
 
-def test_the_jdk_gradle_properties_names_is_probed_from_the_tree_and_the_user_home(tmp_path, monkeypatch):
-    """Card 1442: the tree keys `org.gradle.java.home=/opt/jdk21` but not the JDK it names."""
+
+def _java_home() -> Path | None:
+    """The JDK this box's `java` belongs to, or None when there is no java."""
+    import shutil
+    import subprocess
+    exe = shutil.which("java")
+    if not exe:
+        return None
+    shown = subprocess.run([exe, "-XshowSettings:properties", "-version"],
+                           capture_output=True, text=True, check=False)
+    for line in (shown.stdout + shown.stderr).splitlines():
+        if "java.home =" in line:
+            return Path(line.split("=", 1)[1].strip())
+    return Path(exe).resolve().parent.parent
+
+
+def test_the_real_jdk_org_gradle_java_home_names_is_in_the_probe(tmp_path, monkeypatch):
+    """Uses this box's real JDK, not a faked `java -version`."""
+    home = _java_home()
+    if home is None:
+        pytest.skip("no java on this box")
     monkeypatch.delenv("JAVA_HOME", raising=False)
-    home = tmp_path / "gh"
-    home.mkdir()
-    monkeypatch.setenv("GRADLE_USER_HOME", str(home))
-    jdk = {"/opt/jdk21": b'openjdk version "21.0.4"', "/opt/jdk17": b'openjdk version "17.0.12"'}
-
-    def run(argv):
-        return jdk.get(Path(argv[0]).parent.parent.as_posix())
-
+    gh = tmp_path / "gh"
+    gh.mkdir()
+    monkeypatch.setenv("GRADLE_USER_HOME", str(gh))
+    from rco.ci.env import _run
+    run = lambda argv: _run(list(argv), tmp_path)  # noqa: E731
     base = jvm.probe(tmp_path, run)
-    (tmp_path / "gradle.properties").write_text("org.gradle.java.home=/opt/jdk21\n")
-    tree21 = jvm.probe(tmp_path, run)
-    assert tree21 not in (None, base)
-    jdk["/opt/jdk21"] = b'openjdk version "21.0.5"'  # the JDK upgraded in place, the properties file the same
-    assert jvm.probe(tmp_path, run) not in (None, tree21)
+    (tmp_path / "gradle.properties").write_text(f"org.gradle.java.home={home}\n")
+    named = jvm.probe(tmp_path, run)
+    ver = _run([str(home / "bin" / "java"), "-version"], tmp_path)
+    assert named not in (None, base) and ver and ver in named
+    (gh / "gradle.properties").write_text(f"org.gradle.java.home={home}\n")
     (tmp_path / "gradle.properties").unlink()
-    (home / "gradle.properties").write_text("org.gradle.java.home=/opt/jdk17\n")
-    user17 = jvm.probe(tmp_path, run)
-    assert user17 not in (None, base)
-    jdk["/opt/jdk17"] = b'openjdk version "17.0.13"'
-    assert jvm.probe(tmp_path, run) not in (None, user17)
+    from_user = jvm.probe(tmp_path, run)
+    assert from_user not in (None, base) and ver in from_user
 
 
-def test_a_jdk_gradle_properties_names_that_cannot_run_is_not_detected(tmp_path, monkeypatch):
+def test_a_missing_jdk_org_gradle_java_home_names_is_not_detected(tmp_path, monkeypatch):
     monkeypatch.delenv("JAVA_HOME", raising=False)
     monkeypatch.setenv("GRADLE_USER_HOME", str(tmp_path / "gh"))
-    (tmp_path / "gradle.properties").write_text("org.gradle.java.home=/opt/missing\n")
-    assert jvm.probe(tmp_path, lambda argv: None) is None
+    (tmp_path / "gh").mkdir()
+    (tmp_path / "gradle.properties").write_text(f"org.gradle.java.home={tmp_path / 'missing-jdk'}\n")
+    from rco.ci.env import _run
+    assert jvm.probe(tmp_path, lambda argv: _run(list(argv), tmp_path)) is None

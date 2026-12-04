@@ -124,7 +124,13 @@
   test-only variables given on a command line, Gradle toolchain downloads,
   other MSBuild properties and libraries with no `pkg-config` file stay
   documented under "What is not detected", each with a test that pins it
-  (`tests/ci/test_env_nonpath.py`).
+  (`tests/ci/test_env_nonpath.py`). The JDK `org.gradle.java.home` names,
+  `gcc`, `pkg-config` and `env:BUNDLE_*` have tests that run the real tools.
+  The Xcode SDK, a .NET SDK via `DOTNET_ROOT`, `clang` when it is installed,
+  and a Ruby path gem's files are listed under "Untested" in
+  docs/guide/test-environments.md: this box and the Ubuntu runners do not
+  have `xcodebuild`, `dotnet`, `clang` or Bundler, and a faked command is
+  not a substitute.
 - A prose write for a module's superseded TreeHash no longer becomes its
   newest prose (card 1354). Two `rco map --preload` runs at once could
   leave a module reading stale with nothing queued to repair it, which made

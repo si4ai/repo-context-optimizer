@@ -1,50 +1,47 @@
-"""rco.lang.c.testenv: the compilers and system libraries a C build uses (card 1442)."""
+"""rco.lang.c.testenv: the compilers and system libraries a C build uses (card 1442).
+
+Runs the real `gcc` and `pkg-config` on this box. `clang` and the Xcode SDK are
+untested as installed tools: this box has no clang and is not macOS.
+"""
 from __future__ import annotations
 
-import platform
+import shutil
+import subprocess
 from pathlib import Path
 
-import pytest
-
+from rco.ci.env import _run
 from rco.lang.c import testenv as c
 
-OUTS = {"gcc --version": b"gcc 13.2", "clang --version": b"clang 18.1", "pkg-config --version": b"1.8.1",
-        "pkg-config --list-all": b"openssl OpenSSL - Secure Sockets Layer\nzlib zlib - compression\n",
-        "pkg-config --modversion openssl zlib": b"3.0.13\n1.3\n"}
+
+def probe() -> bytes:
+    cwd = Path(".").resolve()
+    return c.probe(cwd, lambda argv: _run(list(argv), cwd))
 
 
-@pytest.fixture(autouse=True)
-def linux(monkeypatch):
-    monkeypatch.setattr(platform, "system", lambda: "Linux")
+def _out(argv: list[str]) -> bytes:
+    return subprocess.check_output(argv, stderr=subprocess.STDOUT)
 
 
-def probe(outs):
-    return c.probe(Path("."), lambda argv: outs.get(" ".join(argv)))
+def test_real_gcc_and_pkg_config_are_in_the_probe():
+    out = probe()
+    assert out is not None
+    assert _out(["gcc", "--version"]) in out
+    assert _out(["pkg-config", "--version"]).strip() in out
+    listed = _out(["pkg-config", "--list-all"])
+    assert listed in out
+    assert b"pkg-config libraries" in out
 
 
-@pytest.mark.parametrize("moved", sorted(OUTS))
-def test_each_tool_and_library_version_moves_the_value(moved):
-    assert probe(dict(OUTS, **{moved: b"changed"})) != probe(OUTS)
+def test_a_compiler_that_is_not_installed_reads_as_absent():
+    out = probe()
+    if shutil.which("clang") is None:
+        assert b"clang --version\nabsent" in out
+    else:
+        assert _out(["clang", "--version"]) in out
 
 
-def test_a_library_installed_later_moves_the_value():
-    after = dict(OUTS, **{"pkg-config --list-all": OUTS["pkg-config --list-all"] + b"libpng PNG - images\n",
-                          "pkg-config --modversion openssl zlib libpng": b"3.0.13\n1.3\n1.6\n"})
-    assert probe(after) != probe(OUTS)
-
-
-def test_a_tool_that_is_not_installed_is_a_value_not_undetected():
-    out = probe({})
-    assert out is not None and out.count(b"absent") >= 4  # gcc, clang, pkg-config, its libraries
-    assert out != probe(OUTS)
-
-
-def test_versions_that_cannot_be_read_still_key_the_list():
-    outs = {k: v for k, v in OUTS.items() if "modversion" not in k}
-    assert probe(outs) is not None and probe(outs) != probe(OUTS)
-
-
-def test_macos_adds_the_xcode_sdk(monkeypatch):
-    base = probe(OUTS)
-    monkeypatch.setattr(platform, "system", lambda: "Darwin")
-    assert probe(dict(OUTS, **{"xcrun --show-sdk-version": b"15.0"})) != base
+def test_off_macos_the_xcode_portion_is_fixed():
+    import platform
+    if platform.system() == "Darwin":
+        return
+    assert b"xcode\nnot macOS" in probe()

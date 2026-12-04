@@ -96,6 +96,32 @@ These change test results but are not in the default digest. Add them in `rco.to
 - A lock file the install writes and git does not keep: `file:PATH`.
 - Services the tests talk to (a database or browser version): `cmd:` or `env:` for the version you pin.
 
+## Untested
+
+These items are in the default digest (or the probe that feeds it) but have no
+test that runs the real tool. This box and the Ubuntu CI runners do not have
+them. A faked command is not a substitute. Each line is the reason:
+
+- The Xcode SDK (`xcodebuild -version`, `xcrun --show-sdk-version`) for Swift
+  and C: this box and the Ubuntu runners are not macOS, so `probe:swift` and
+  the Xcode part of `probe:c` only have a test for the off-macOS value
+  (`not macOS`).
+- A .NET SDK via `DOTNET_ROOT` (`probe:csharp`: that install's
+  `dotnet --version` and `dotnet --list-sdks`): no `dotnet` on this box or the
+  Ubuntu runners. The `DOTNET_ROOT` unset value is tested. The MSBuild
+  properties `Configuration`, `Platform`, `TargetFramework` and
+  `RuntimeIdentifier` are pinned by name in the default inventory; their
+  effect on a live C# digest is untested for the same reason.
+- `clang` when it is installed: no `clang` on this box or, typically, the
+  Ubuntu runners. The probe's `absent` value is tested.
+- A Ruby gem Bundler loads from a path or a git checkout outside the tree
+  (the files of that directory, when the tree has no `Gemfile.lock`): no
+  Bundler (`bundle`) on this box. `env:BUNDLE_*` is tested with a real `ruby`.
+
+The JDK an `org.gradle.java.home` names, `gcc`, `pkg-config` and its library
+list, and `env:BUNDLE_*` have tests that run the real tools this box has.
+
+
 ## rco.toml
 
 `rco init` writes the defaults for the languages in the repo, commented out:

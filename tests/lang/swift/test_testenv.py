@@ -32,13 +32,3 @@ def test_not_detected_without_a_package_or_swift(tmp_path):
     assert sw.resolved(tmp_path, lambda argv: None, ["Package.swift"]) is None
     (tmp_path / "Package.resolved").write_text("not json")
     assert sw.resolved(tmp_path, run_ok, ["Package.swift"]) is None
-
-
-def test_probe_is_the_xcode_toolchain(monkeypatch):
-    import platform
-    monkeypatch.setattr(platform, "system", lambda: "Darwin")
-    seen = {"xcodebuild -version": b"Xcode 16.0"}
-    run = lambda argv: seen.get(" ".join(argv))  # noqa: E731
-    base = sw.probe(None, run)
-    seen["xcodebuild -version"] = b"Xcode 16.1"
-    assert sw.probe(None, run) != base
