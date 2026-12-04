@@ -9,7 +9,7 @@ from rco.core.output import Exit
 
 def test_registry_sorted_and_complete():
     names = [e.name for e in extract.EXTRACTORS]
-    assert names == sorted(names) == ["c", "cli", "csharp", "css", "docker", "go", "graphql", "java", "js", "kotlin", "php", "proto", "pyi", "python", "routes",
+    assert names == sorted(names) == ["c", "cli", "cobol", "csharp", "css", "docker", "go", "graphql", "java", "js", "kotlin", "php", "proto", "pyi", "python", "routes",
                                       "ruby", "rust", "sfc", "shell", "sql", "swift", "terraform"]
     vers = extract.versions()
     assert vers == tuple(sorted(vers))

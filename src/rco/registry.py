@@ -29,6 +29,11 @@ from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
 from rco.lang.csharp import testenv as csharp_testenv
+from rco.lang.cobol.edges import TEST_PATTERNS as COBOL_TEST_PATTERNS
+from rco.lang.cobol.edges import _cobol as cobol_edges
+from rco.lang.cobol.edges import calls as cobol_calls
+from rco.lang.cobol.edges import index as cobol_index
+from rco.lang.cobol.extract import COBOL_EXT, CobolExtractor
 from rco.lang.docker.edges import calls as docker_calls
 from rco.lang.docker.edges import edges as docker_edges
 from rco.lang.docker.edges import index as docker_index
@@ -148,6 +153,9 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
+COBOL_ENV = TestEnv(("cmd:cobc --version", "env:COB_COPY_DIR", "env:COBCPY", "env:COB_LIBRARY_PATH",
+                     "env:COB_CFLAGS", "env:COB_LDFLAGS", "env:COB_LIBS", "env:COB_CONFIG_DIR",
+                     "env:COB_PRE_LOAD"))
 # JS/TS declaration shapes for the call graph; Vue, Svelte and Astro components share them
 JS_DECLS = (r"function\s*\*?\s*{n}\s*[(<]",
             r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
@@ -178,6 +186,13 @@ _SPECS: tuple[Language, ...] = (
         fn_words={"c": "", "cpp": ""},
         # tests that run the built program from a script: no include reaches them
         ci_infra=r"\b(?:runtest|tclsh|bats|pytest|prove)\b",
+    ),
+    Language(
+        # programs, paragraphs and data items give the Tree; COPY, CALL and CICS LINK/XCTL the edges
+        name="cobol", exts=COBOL_EXT, extractor=CobolExtractor(), index=cobol_index, edges=cobol_edges,
+        test_env=COBOL_ENV, is_test=TestPatterns(COBOL_TEST_PATTERNS), calls=cobol_calls,
+        # tests driven by a script or a COBOL test framework read no COPY or CALL of the code they run
+        ci_infra=r"\b(?:cobolcheck|cobol-check|zunit|runtest|bats|pytest|prove)\b",
     ),
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,

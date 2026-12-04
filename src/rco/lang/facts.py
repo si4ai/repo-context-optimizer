@@ -47,6 +47,8 @@ class RepoFacts:
     c_targets: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # C/C++ file -> files of its CMake command
     c_support: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # directory -> its C/C++ non-test sources
     c_names: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # file name -> paths an include may name
+    cobol_books: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # COBOL upper-case stem -> files
+    cobol_programs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # PROGRAM-ID -> COBOL files
     docker_contexts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # Dockerfile -> Compose build contexts
     proto_files: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # x.proto -> its repo paths
     stub_contract: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # generated stub -> its .proto

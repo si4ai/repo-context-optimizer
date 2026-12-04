@@ -62,7 +62,24 @@
   files only: element-plus 30.3%, starlight 12.8%, skeleton 4.5% (median
   of arms).
 
+- COBOL (card 1371): programs, paragraphs, `ENTRY` points and level 01 and
+  77 data items in the Tree (fixed and free format), `COPY`, `CALL "name"`
+  and `EXEC CICS LINK`/`XCTL` edges in the Forest (through `PROGRAM-ID`),
+  and `rco tests` selection. A changed COBOL file read whole against rco's
+  outlined parts on carddemo: 76.5% (median of arms, 7 commits, 0 worse);
+  on cobol-programming-course 44.4% (66 commits, 10 worse). Its selection
+  fixture, run with GnuCOBOL, has 0 misses.
+
 ### fixed
+
+- `os_version` in the environment digest no longer includes the kernel
+  (`platform.release()`) (card 1420). It still keys on the Linux
+  distribution and release from `/etc/os-release`, and the macOS and
+  Windows versions. GitHub's pull_request and merge_group jobs for the
+  same tree often ran on different kernel builds, so a pass record never
+  skipped in the queue (nine merge-queue runs on release/0.2.0, digests
+  differed only in `os_version`). A distro release change still reruns
+  the tests.
 
 - `rco tests` on Go: a change selects the tests of its own package, which
   compile with it and import nothing. Before, the Go selection fixture
@@ -118,6 +135,22 @@
 
 ### changed
 
+- `rco map` JSON is shorter, with the same facts (schema `rco.agentmap/2`;
+  the same change ships in 0.2.0): `lines: [begin, end]` replaces
+  `line_begin` and `line_end`; a node leaves out `module` when it equals its parent's; `hash` replaces
+  `module_hash` (on a tree) and `tree_hash` (on a forest entry and its
+  prose); `extractors` is written once on the map, not on every tree. On
+  `rco map --for src/rco/registry.py` the JSON went from 101,711 to
+  78,086 bytes (31,381 to 23,974 o200k tokens). The stored Tree
+  (`rco.tree/1`), its TreeHash and `rco tree` are unchanged, and the
+  Markdown map is unchanged. `--list`, `--search`, `--get` and the three
+  map-lookup scripts read the new form and fill in an omitted `module`;
+  a `rco.agentmap/1` map is refused.
+- The README line-count test is dropped. The README stays a product
+  page by review, not a line count. Tests still check that every
+  command the README names exists, and that the command table matches
+  `rco --help`.
+
 - `rco map`, `rco tests` and `rco merge-check` print a measured record
   line on stderr (`rco: map 4.1k tok vs 38k (12 files)`,
   `rco: tests 14/212` or `rco: tests run_all N/N (reason)`,
@@ -139,6 +172,13 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+- With no dependency manifest in the tree (no pyproject, setup.cfg,
+  requirements or Pipfile), `probe:python` keys the distributions the
+  tree's files import, with their closure, instead of every installed
+  distribution (card 1438). Installing an unrelated package no longer
+  reruns the tests (P9: full before, skip after); a bump of an imported
+  package, an import that appears later, and an in-tree venv change still
+  run them. A file that loads a module by name keeps the old behavior.
 - CI: a `windows-latest` job (`pytest_windows`) runs the tests `rco tests`
   selects, with the same path map as the ubuntu `pytest` job. It is not a
   required check: `continue-on-error` is set, and `ci_gate` ignores it
