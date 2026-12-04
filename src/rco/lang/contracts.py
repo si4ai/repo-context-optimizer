@@ -75,8 +75,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
     },
     "go": {
         # cobra gives command, flag, owns.commands and, through the root command, entry_points
-        "required": "class function method field constant command flag owns.commands entry_points sig doc edges",
-        "planned": "route owns.routes lines deps test_functions",
+        "required": "class function method field constant command flag owns.commands entry_points sig doc edges test_functions",
+        "planned": "route owns.routes lines deps",
         "n/a": f"vis export {_DB}",
     },
     "java": {

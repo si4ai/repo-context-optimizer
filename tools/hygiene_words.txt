@@ -1792,3 +1792,6 @@ arg
 scaffold
 clap
 cli
+benchmark
+fuzz
+put
