@@ -40,6 +40,8 @@ def _attrs(kind: str | None, mods: list[str]) -> tuple[tuple[str, str], ...]:
     a += [(m, "1") for m in _KEEP if m in mods]
     if "non-sealed" in mods:
         a.append(("non-sealed", "1"))
+    if "protected" in mods:
+        a.append(("vis", "protected"))
     return tuple(sorted(a))
 
 
@@ -218,7 +220,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
 
 class JavaExtractor:
     name: ClassVar[str] = "java"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JAVA_EXT)

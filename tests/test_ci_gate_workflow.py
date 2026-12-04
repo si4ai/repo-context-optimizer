@@ -12,21 +12,53 @@ import urllib.error
 import pytest
 
 import ci.ci_gate as gate
-from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, RELEASE_WORKFLOW, SELF_WORKFLOW, evaluate, latest_runs, pending,
-                        settle_jobs, wait_and_evaluate)
+from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, RELEASE_WORKFLOW, SELF_WORKFLOW, SIGNAL_JOBS, evaluate,
+                        evaluate_once, latest_runs, pending, settle_jobs, wait_and_evaluate)
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
 
-def test_gate_lives_outside_the_watched_ci_yml():
-    text = WF.read_text(encoding="utf-8")
-    assert "ci_gate:" in text
-    assert "if: always()" in text
-    assert "python3 ci/ci_gate.py --wait" in text
-    # ci.yml is watched by config_tamper; this change must not touch it.
-    assert "ci_gate" not in CI.read_text(encoding="utf-8")
+def _workflow(name: str) -> str:
+    return (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+
+
+def test_no_workflow_holds_a_runner_to_wait_for_jobs():
+    """A polling ci_gate job holds a runner until the tests it waits for
+    finish. When many of those jobs are in flight they starve the test
+    jobs (org concurrent-job limit). The gate must decide in one pass
+    and exit, from a short final job in each watched workflow."""
+    for name in ("ci_gate.yml", "ci.yml", "hygiene_gate.yml", "pr_text.yml", "validator.yml"):
+        text = _workflow(name)
+        assert "ci/ci_gate.py --wait" not in text
+        assert "timeout-minutes: 60" not in text or name != "ci_gate.yml"
+
+
+def test_each_watched_workflow_has_a_final_signal_job():
+    import yaml
+    needed = {
+        "ci.yml": [
+            "select", "pytest", "pytest_windows", "package", "hidden_code_report",
+            "hygiene_report", "role_trailer_report", "notice_report",
+            "diff_affected_report", "update_store",
+        ],
+        "hygiene_gate.yml": ["select", "hygiene", "copy_matches_shared"],
+        "pr_text.yml": ["pr_text"],
+        "validator.yml": ["select", "readme_ledger", "pytest_full", "config_tamper"],
+    }
+    needed["ci.yml"].remove("pytest_windows")  # advisory: never delays the gate
+    for name, expect in needed.items():
+        data = yaml.safe_load(_workflow(name))
+        job = data["jobs"]["ci_gate_signal"]
+        assert job["if"].replace(" ", "").startswith("always()")
+        got = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
+        assert set(got) == set(expect)
+        assert int(job["timeout-minutes"]) <= 5
+        assert job["permissions"]["checks"] == "write"
+        assert job["permissions"]["actions"] == "read"
+        blob = yaml.dump(job)
+        assert "ci/ci_gate.py --once --publish-check" in blob
 
 
 def test_evaluate_treats_skipped_and_success_as_ok():
@@ -540,3 +572,171 @@ def test_pacific_hms_uses_the_us_dst_rule():
     end = 1793523600  # 2026-11-01 09:00:00 UTC
     assert gate.pacific_hms(end - 1) == "01:59:59"
     assert gate.pacific_hms(end) == "01:00:00"
+
+
+def _once(collector, publisher=None, event="pull_request", sleep=None, **kw):
+    return evaluate_once(
+        "si4ai/repo-context-optimizer",
+        "abc",
+        "token",
+        event,
+        collector=collector,
+        publisher=publisher,
+        sleep=sleep or (lambda _n: pytest.fail("evaluate_once must not wait")),
+        **kw,
+    )
+
+
+def test_once_exits_zero_without_sleeping_when_jobs_are_pending():
+    expected_runs = [{"name": n, "status": "in_progress", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    published = []
+
+    def collector(repo, sha, token):
+        return expected_runs, []
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    # No in_progress check run: an early signal job would leave it open for
+    # good. The last workflow to finish publishes the result.
+    assert published == []
+
+
+def test_once_fails_at_once_on_a_red_job_even_if_others_are_pending():
+    runs = [{"name": "CI", "status": "completed", "id": 1},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2}]
+    jobs = [{"name": "pytest", "conclusion": "failure", "status": "completed"}]
+    published = []
+
+    def collector(repo, sha, token):
+        return runs, jobs
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1
+    assert published[0][0] == "completed"
+    assert published[0][1] == "failure"
+
+
+def test_once_succeeds_when_every_expected_workflow_is_green():
+    runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    jobs = [{"name": "pytest", "conclusion": "success", "status": "completed"},
+            {"name": "spin", "conclusion": "skipped", "status": "completed"}]
+    published = []
+
+    def collector(repo, sha, token):
+        return runs, jobs
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][0] == "completed"
+    assert published[0][1] == "success"
+
+
+def test_once_fails_red_on_a_rate_limit_and_does_not_wait(monkeypatch, capsys):
+    limited = _http(403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796397500"}, "API rate limit exceeded")
+    seen = []
+    published = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        raise limited
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1
+    assert len(seen) == 1
+    out = capsys.readouterr().out
+    assert "GitHub API rate limit exceeded" in out
+    assert published[0][0] == "completed"
+    assert published[0][1] == "failure"
+
+
+def test_pending_and_evaluate_ignore_the_signal_job():
+    """The signal job is in_progress in the workflow that just called
+    the gate. Waiting for itself would never finish."""
+    assert "ci_gate_signal" in SIGNAL_JOBS
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED]
+    jobs = [
+        {"name": "pytest", "status": "completed", "conclusion": "success"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": ""},
+    ]
+    assert pending("pull_request", runs, jobs) == []
+    ok, bad, _ = evaluate(jobs)
+    assert ok and bad == []
+    ok, bad, _ = evaluate([{"name": "ci_gate_signal", "conclusion": "failure", "status": "completed"}])
+    assert ok and bad == []
+
+
+def test_once_succeeds_while_its_own_workflow_run_is_still_in_progress():
+    """The signal job runs inside the workflow it reports on, so that run
+    is in_progress. A gate that waits for run status would never finish."""
+    runs = [{"name": "CI", "status": "in_progress", "id": 1},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2},
+            {"name": "Validator checks", "status": "completed", "id": 3},
+            {"name": "pr_text", "status": "completed", "id": 4}]
+    jobs = [
+        {"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "CI"},
+        {"name": "hygiene", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "hygiene_gate"},
+    ]
+    published = []
+    rc = _once(lambda r, s, t: (runs, jobs), publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][:2] == ("completed", "success")
+
+
+def test_once_stays_quiet_while_a_sibling_workflow_still_has_a_running_job():
+    runs = [{"name": "CI", "status": "in_progress", "id": 1},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2},
+            {"name": "Validator checks", "status": "completed", "id": 3},
+            {"name": "pr_text", "status": "completed", "id": 4}]
+    jobs = [
+        {"name": "pytest", "conclusion": "", "status": "queued", "workflow": "CI"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "CI"},
+        {"name": "hygiene", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "hygiene_gate"},
+    ]
+    published = []
+    rc = _once(lambda r, s, t: (runs, jobs), publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published == []
+
+
+def test_the_once_collector_reads_the_jobs_of_runs_still_in_flight(monkeypatch):
+    seen = []
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: [
+        {"id": 1, "name": "CI", "status": "in_progress", "event": "pull_request", "created_at": "t"}])
+    monkeypatch.setattr(gate, "list_jobs", lambda repo, rid, token: seen.append(rid) or [])
+    gate.make_collector(lazy=False)("r", "s", "t")
+    assert seen == [1]
+
+
+def test_the_published_ci_gate_check_is_not_one_of_the_jobs_it_judges():
+    """A check run posted with the workflow token is listed as a job of a
+    run on the same sha. A red ci_gate from an earlier signal job must not
+    fail every later one."""
+    assert "ci_gate" in gate.SKIP_JOBS
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED]
+    jobs = [{"name": "pytest", "status": "completed", "conclusion": "success", "workflow": "CI"},
+            {"name": "ci_gate", "status": "completed", "conclusion": "failure", "workflow": "Validator checks"}]
+    ok, bad, _ = evaluate(jobs)
+    assert ok and bad == []
+    assert pending("pull_request", runs, [{"name": "ci_gate", "status": "in_progress", "conclusion": ""}]) == []
+
+
+def test_once_does_not_wait_for_the_advisory_windows_job_to_close_its_run():
+    """pytest_windows is advisory, so a CI run that is in_progress only
+    because of it counts as finished for the gate."""
+    runs = [{"name": "CI", "status": "in_progress", "id": 1},
+            {"name": "hygiene_gate", "status": "completed", "id": 2},
+            {"name": "Validator checks", "status": "completed", "id": 3},
+            {"name": "pr_text", "status": "completed", "id": 4}]
+    jobs = [
+        {"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
+        {"name": "pytest_windows", "conclusion": "", "status": "in_progress", "workflow": "CI"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "CI"},
+    ]
+    published = []
+    rc = _once(lambda r, s, t: (runs, jobs), publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][:2] == ("completed", "success")
+
