@@ -1716,3 +1716,10 @@ zstandard
 limit
 pays
 edit
+parser
+subcommand
+args
+arg
+scaffold
+clap
+cli

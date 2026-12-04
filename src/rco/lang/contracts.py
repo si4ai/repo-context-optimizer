@@ -98,8 +98,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "rust": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class function method field constant command flag sig doc edges owns.commands entry_points",
+        "planned": "route owns.routes lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "swift": {
