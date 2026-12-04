@@ -445,3 +445,32 @@ def test_config_file_overrides_defaults(tmp_path: Path) -> None:
     elsewhere.write_text('map = "qa/select.toml"\ncontrol_plane = ["ops/**"]\n', encoding="utf-8")
     explicit = _scan(repo, base, extra=["--config", str(elsewhere)])
     assert any(f.section == 4 and f.path == "ops/policy.yml" for f in explicit["findings"])
+
+
+# --- rco suspects --diff reads the same doctored diff (card 1466): the line-level plants are found there too.
+
+
+def _suspects_diff(repo: Path, base: str, head: str):
+    from rco.ci import suspects
+
+    return suspects.suspects(repo, [base, head], True, None, [], [], "medium", False)
+
+
+def test_suspects_diff_finds_the_plants_the_hidden_code_gate_finds(tmp_path: Path) -> None:
+    repo, base = _base_repo(tmp_path)
+    _write(repo, "vendor/autoload.pth", "import hidden_payload\n")
+    _write(repo, "tools/safe.py", "import base64\n" f"exec(base64.b64decode('{'A' * 120}'))\n")
+    _write(repo, ".github/workflows/ci.yml", _BASE_WORKFLOW + "\npermissions:\n  contents: write\n")
+    head = _commit(repo, "doctored")
+    got = {(f.path, f.sign) for f in _suspects_diff(repo, base, head).findings}
+    assert ("vendor/autoload.pth", 3) in got  # a .pth that imports
+    assert ("tools/safe.py", 1) in got  # exec of decoded data
+    assert (".github/workflows/ci.yml", 10) in got  # a write permission added to a workflow
+
+
+def test_suspects_diff_is_silent_on_the_clean_docs_only_diff(tmp_path: Path) -> None:
+    repo, base = _base_repo(tmp_path)
+    _write(repo, "docs/guide.md", "# guide\n\nhello world\n")
+    _write(repo, "docs/new.md", "notes only\n")
+    head = _commit(repo, "docs")
+    assert _suspects_diff(repo, base, head).findings == ()
