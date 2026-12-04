@@ -80,11 +80,13 @@ def _sym_names(rest: str) -> list[str]:
     return [m.group("n") or m.group("s") for m in _SYMS.finditer(rest)]
 
 
-def _def_node(s: Scan, k: int, m: re.Match, body_end: int, singleton: bool, kind: Kind) -> Node:
+def _def_node(s: Scan, k: int, m: re.Match, body_end: int, singleton: bool, kind: Kind,
+              vis: str = "public") -> Node:
     name = m.group("name")
     if m.group("self") or singleton:
         name = "self." + name
-    return Node(kind, name, sig=_def_sig(s, m.end(), body_end), doc=doc_before(s, k))
+    attrs = (("vis", "protected"),) if vis == "protected" else ()
+    return Node(kind, name, sig=_def_sig(s, m.end(), body_end), doc=doc_before(s, k), attrs=attrs)
 
 
 def _blocks_in(blocks, lo: int, hi: int):
@@ -107,7 +109,7 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             word, rest = vm.group("vis"), vm.group("rest").strip()
             if not rest or rest.startswith("#"):
                 if word in ("private", "protected", "public", "module_function"):
-                    vis = "private" if word == "private" else "public"
+                    vis = "private" if word == "private" else ("protected" if word == "protected" else "public")
                 continue
             if word in ("private_constant", "private_class_method", "private") and not rest.startswith("def"):
                 for nm in _sym_names(rest):
@@ -122,7 +124,7 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             if m and m.group("self") and line_vis == "private" and p == k:
                 line_vis = "public"  # a bare `private` does not reach `def self.x`
             if m and line_vis != "private":
-                out.kids.append(_def_node(s, k, m, b[3], singleton, Kind.METHOD))
+                out.kids.append(_def_node(s, k, m, b[3], singleton, Kind.METHOD, line_vis))
             continue
         if b is not None and b[0] in ("class", "module"):
             if _SINGLETON.match(code, p):
@@ -134,15 +136,16 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             continue
         m = _DEF.match(code, k)
         if m and (line_vis != "private" or m.group("self")):  # an endless def: no block
-            out.kids.append(_def_node(s, k, m, le, singleton, Kind.METHOD))
+            out.kids.append(_def_node(s, k, m, le, singleton, Kind.METHOD, line_vis))
             continue
         if vis == "private":
             continue
         am = _ATTR.match(code, k, le)
         if am:
+            extra = (("vis", "protected"),) if vis == "protected" else ()
             for nm in _sym_names(s.nc[am.start("rest"):le]):
                 out.kids.append(Node(Kind.FIELD, nm, doc=doc_before(s, k),
-                                     attrs=(("access", am.group("kind")),)))
+                                     attrs=(("access", am.group("kind")),) + extra))
             continue
         al = _ALIAS.match(s.nc, k, le)
         if al:
@@ -203,7 +206,7 @@ def _type(s: Scan, blocks, at: int, open_end: int, close: int, outer: str, depth
 
 class RubyExtractor:
     name: ClassVar[str] = "ruby"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(RUBY_EXT)

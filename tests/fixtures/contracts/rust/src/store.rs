@@ -4,6 +4,7 @@ pub const LIMIT: u32 = 3;
 /// A store of items.
 pub struct Store {
     pub name: String,
+    pub(crate) tag: String,
 }
 
 impl Store {
