@@ -1,0 +1,5 @@
+# Shapes.
+interface Shape { sides: Int }
+enum Color { RED GREEN }
+union Any = Shape
+input Filter { name: String }
