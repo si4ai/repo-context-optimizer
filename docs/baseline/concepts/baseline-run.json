@@ -4,18 +4,18 @@
    "heldout_flat": {
     "items": 109,
     "macro": {
-     "f1": 0.387,
-     "precision": 0.491,
-     "recall": 0.394
+     "f1": 0.412,
+     "precision": 0.506,
+     "recall": 0.428
     },
-    "macro_over": 34,
+    "macro_over": 36,
     "micro": {
-     "f1": 0.489,
+     "f1": 0.498,
      "fn": 142,
-     "fp": 86,
-     "precision": 0.559,
-     "recall": 0.434,
-     "tp": 109
+     "fp": 82,
+     "precision": 0.575,
+     "recall": 0.439,
+     "tp": 111
     },
     "per_concept": {
      "arch.mvc": {
@@ -258,6 +258,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.182,
       "fn": 8,
@@ -265,14 +281,6 @@
       "precision": 0.5,
       "recall": 0.111,
       "tp": 1
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 5,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.667,
@@ -319,18 +327,18 @@
    "heldout_flat_judged_items": {
     "items": 95,
     "macro": {
-     "f1": 0.308,
-     "precision": 0.414,
-     "recall": 0.322
+     "f1": 0.338,
+     "precision": 0.433,
+     "recall": 0.361
     },
-    "macro_over": 33,
+    "macro_over": 35,
     "micro": {
-     "f1": 0.466,
+     "f1": 0.476,
      "fn": 142,
-     "fp": 69,
-     "precision": 0.571,
-     "recall": 0.393,
-     "tp": 92
+     "fp": 65,
+     "precision": 0.591,
+     "recall": 0.398,
+     "tp": 94
     },
     "per_concept": {
      "arch.plugin": {
@@ -549,6 +557,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.182,
       "fn": 8,
@@ -556,14 +580,6 @@
       "precision": 0.5,
       "recall": 0.111,
       "tp": 1
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 5,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.0,
@@ -610,17 +626,17 @@
    "heldout_structured": {
     "items": 116,
     "macro": {
-     "f1": 0.433,
-     "precision": 0.514,
-     "recall": 0.415
+     "f1": 0.455,
+     "precision": 0.532,
+     "recall": 0.44
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
-     "f1": 0.602,
-     "fn": 127,
-     "fp": 62,
-     "precision": 0.698,
-     "recall": 0.53,
+     "f1": 0.601,
+     "fn": 129,
+     "fp": 61,
+     "precision": 0.701,
+     "recall": 0.526,
      "tp": 143
     },
     "per_concept": {
@@ -936,20 +952,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.571,
-      "fn": 2,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -1013,17 +1037,17 @@
    "heldout_structured_judged_items": {
     "items": 104,
     "macro": {
-     "f1": 0.404,
-     "precision": 0.484,
-     "recall": 0.389
+     "f1": 0.427,
+     "precision": 0.503,
+     "recall": 0.414
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
-     "f1": 0.583,
-     "fn": 127,
-     "fp": 56,
-     "precision": 0.696,
-     "recall": 0.502,
+     "f1": 0.582,
+     "fn": 129,
+     "fp": 55,
+     "precision": 0.699,
+     "recall": 0.498,
      "tp": 128
     },
     "per_concept": {
@@ -1339,20 +1363,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.571,
-      "fn": 2,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -1417,20 +1449,28 @@
    "train": {
     "items": 307,
     "macro": {
-     "f1": 0.46,
-     "precision": 0.673,
-     "recall": 0.404
+     "f1": 0.497,
+     "precision": 0.694,
+     "recall": 0.451
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.571,
-     "fn": 353,
-     "fp": 160,
-     "precision": 0.681,
+     "f1": 0.573,
+     "fn": 355,
+     "fp": 158,
+     "precision": 0.685,
      "recall": 0.492,
-     "tp": 342
+     "tp": 344
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -1767,6 +1807,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.667,
       "fn": 11,
@@ -1774,14 +1838,6 @@
       "precision": 0.824,
       "recall": 0.56,
       "tp": 14
-     },
-     "xcut.auth": {
-      "f1": 0.4,
-      "fn": 3,
-      "fp": 3,
-      "precision": 0.4,
-      "recall": 0.4,
-      "tp": 2
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -1852,20 +1908,28 @@
    "train_judged_items": {
     "items": 274,
     "macro": {
-     "f1": 0.423,
-     "precision": 0.607,
-     "recall": 0.373
+     "f1": 0.471,
+     "precision": 0.645,
+     "recall": 0.424
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.548,
-     "fn": 353,
-     "fp": 148,
-     "precision": 0.673,
-     "recall": 0.463,
-     "tp": 304
+     "f1": 0.552,
+     "fn": 354,
+     "fp": 145,
+     "precision": 0.679,
+     "recall": 0.464,
+     "tp": 307
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -2202,6 +2266,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.632,
       "fn": 11,
@@ -2209,14 +2297,6 @@
       "precision": 0.8,
       "recall": 0.522,
       "tp": 12
-     },
-     "xcut.auth": {
-      "f1": 0.25,
-      "fn": 3,
-      "fp": 3,
-      "precision": 0.25,
-      "recall": 0.25,
-      "tp": 1
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -2289,18 +2369,18 @@
    "heldout_flat": {
     "items": 109,
     "macro": {
-     "f1": 0.411,
-     "precision": 0.487,
-     "recall": 0.412
+     "f1": 0.435,
+     "precision": 0.502,
+     "recall": 0.445
     },
-    "macro_over": 34,
+    "macro_over": 36,
     "micro": {
-     "f1": 0.474,
+     "f1": 0.479,
      "fn": 150,
      "fp": 74,
-     "precision": 0.577,
-     "recall": 0.402,
-     "tp": 101
+     "precision": 0.582,
+     "recall": 0.407,
+     "tp": 103
     },
     "per_concept": {
      "arch.mvc": {
@@ -2543,6 +2623,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.25,
       "fn": 7,
@@ -2550,14 +2646,6 @@
       "precision": 0.286,
       "recall": 0.222,
       "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 1,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.667,
@@ -2612,18 +2700,18 @@
    "heldout_flat_judged_items": {
     "items": 95,
     "macro": {
-     "f1": 0.318,
-     "precision": 0.387,
-     "recall": 0.334
+     "f1": 0.348,
+     "precision": 0.408,
+     "recall": 0.372
     },
-    "macro_over": 33,
+    "macro_over": 35,
     "micro": {
-     "f1": 0.435,
+     "f1": 0.441,
      "fn": 150,
      "fp": 68,
-     "precision": 0.553,
-     "recall": 0.359,
-     "tp": 84
+     "precision": 0.558,
+     "recall": 0.364,
+     "tp": 86
     },
     "per_concept": {
      "arch.plugin": {
@@ -2842,6 +2930,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.25,
       "fn": 7,
@@ -2849,14 +2953,6 @@
       "precision": 0.286,
       "recall": 0.222,
       "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 1,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.0,
@@ -2911,17 +3007,17 @@
    "heldout_structured": {
     "items": 116,
     "macro": {
-     "f1": 0.412,
-     "precision": 0.542,
-     "recall": 0.371
+     "f1": 0.435,
+     "precision": 0.559,
+     "recall": 0.396
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
-     "f1": 0.571,
-     "fn": 146,
-     "fp": 40,
-     "precision": 0.756,
-     "recall": 0.459,
+     "f1": 0.57,
+     "fn": 148,
+     "fp": 39,
+     "precision": 0.761,
+     "recall": 0.456,
      "tp": 124
     },
     "per_concept": {
@@ -3237,20 +3333,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.571,
-      "fn": 2,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -3322,17 +3426,17 @@
    "heldout_structured_judged_items": {
     "items": 104,
     "macro": {
-     "f1": 0.384,
-     "precision": 0.523,
-     "recall": 0.342
+     "f1": 0.408,
+     "precision": 0.541,
+     "recall": 0.368
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
-     "f1": 0.542,
-     "fn": 146,
-     "fp": 38,
-     "precision": 0.741,
-     "recall": 0.427,
+     "f1": 0.541,
+     "fn": 148,
+     "fp": 37,
+     "precision": 0.747,
+     "recall": 0.424,
      "tp": 109
     },
     "per_concept": {
@@ -3648,20 +3752,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.571,
-      "fn": 2,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -3734,20 +3846,28 @@
    "train": {
     "items": 307,
     "macro": {
-     "f1": 0.429,
-     "precision": 0.679,
-     "recall": 0.356
+     "f1": 0.473,
+     "precision": 0.704,
+     "recall": 0.405
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.515,
-     "fn": 407,
-     "fp": 135,
-     "precision": 0.681,
-     "recall": 0.414,
-     "tp": 288
+     "f1": 0.516,
+     "fn": 409,
+     "fp": 134,
+     "precision": 0.684,
+     "recall": 0.415,
+     "tp": 290
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -4084,6 +4204,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.526,
       "fn": 15,
@@ -4091,14 +4235,6 @@
       "precision": 0.769,
       "recall": 0.4,
       "tp": 10
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 3,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.4,
-      "tp": 2
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -4169,20 +4305,28 @@
    "train_judged_items": {
     "items": 274,
     "macro": {
-     "f1": 0.384,
-     "precision": 0.605,
-     "recall": 0.319
+     "f1": 0.433,
+     "precision": 0.638,
+     "recall": 0.373
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.484,
-     "fn": 407,
-     "fp": 125,
-     "precision": 0.667,
-     "recall": 0.381,
-     "tp": 250
+     "f1": 0.487,
+     "fn": 408,
+     "fp": 124,
+     "precision": 0.671,
+     "recall": 0.383,
+     "tp": 253
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -4519,6 +4663,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.471,
       "fn": 15,
@@ -4526,14 +4694,6 @@
       "precision": 0.727,
       "recall": 0.348,
       "tp": 8
-     },
-     "xcut.auth": {
-      "f1": 0.333,
-      "fn": 3,
-      "fp": 1,
-      "precision": 0.5,
-      "recall": 0.25,
-      "tp": 1
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -4606,18 +4766,18 @@
    "heldout_flat": {
     "items": 109,
     "macro": {
-     "f1": 0.395,
-     "precision": 0.443,
-     "recall": 0.418
+     "f1": 0.419,
+     "precision": 0.46,
+     "recall": 0.45
     },
-    "macro_over": 34,
+    "macro_over": 36,
     "micro": {
-     "f1": 0.47,
+     "f1": 0.477,
      "fn": 145,
-     "fp": 94,
-     "precision": 0.53,
-     "recall": 0.422,
-     "tp": 106
+     "fp": 92,
+     "precision": 0.54,
+     "recall": 0.427,
+     "tp": 108
     },
     "per_concept": {
      "arch.mvc": {
@@ -4860,6 +5020,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.25,
       "fn": 7,
@@ -4867,14 +5043,6 @@
       "precision": 0.286,
       "recall": 0.222,
       "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 3,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.667,
@@ -4929,18 +5097,18 @@
    "heldout_flat_judged_items": {
     "items": 95,
     "macro": {
-     "f1": 0.318,
-     "precision": 0.357,
-     "recall": 0.34
+     "f1": 0.347,
+     "precision": 0.379,
+     "recall": 0.378
     },
-    "macro_over": 33,
+    "macro_over": 35,
     "micro": {
-     "f1": 0.442,
+     "f1": 0.449,
      "fn": 145,
-     "fp": 80,
-     "precision": 0.527,
-     "recall": 0.38,
-     "tp": 89
+     "fp": 78,
+     "precision": 0.538,
+     "recall": 0.386,
+     "tp": 91
     },
     "per_concept": {
      "arch.plugin": {
@@ -5159,6 +5327,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.25,
       "fn": 7,
@@ -5166,14 +5350,6 @@
       "precision": 0.286,
       "recall": 0.222,
       "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 3,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.0,
@@ -5228,17 +5404,17 @@
    "heldout_structured": {
     "items": 116,
     "macro": {
-     "f1": 0.414,
-     "precision": 0.515,
-     "recall": 0.395
+     "f1": 0.438,
+     "precision": 0.537,
+     "recall": 0.419
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
      "f1": 0.576,
-     "fn": 137,
-     "fp": 59,
-     "precision": 0.693,
-     "recall": 0.493,
+     "fn": 139,
+     "fp": 57,
+     "precision": 0.7,
+     "recall": 0.489,
      "tp": 133
     },
     "per_concept": {
@@ -5554,20 +5730,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 2,
-      "fp": 2,
-      "precision": 0.5,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -5639,17 +5823,17 @@
    "heldout_structured_judged_items": {
     "items": 104,
     "macro": {
-     "f1": 0.39,
-     "precision": 0.5,
-     "recall": 0.369
+     "f1": 0.414,
+     "precision": 0.522,
+     "recall": 0.394
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
      "f1": 0.55,
-     "fn": 137,
-     "fp": 56,
-     "precision": 0.678,
-     "recall": 0.463,
+     "fn": 139,
+     "fp": 54,
+     "precision": 0.686,
+     "recall": 0.459,
      "tp": 118
     },
     "per_concept": {
@@ -5965,20 +6149,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 2,
-      "fp": 2,
-      "precision": 0.5,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -6051,20 +6243,28 @@
    "train": {
     "items": 307,
     "macro": {
-     "f1": 0.435,
-     "precision": 0.653,
-     "recall": 0.375
+     "f1": 0.478,
+     "precision": 0.68,
+     "recall": 0.423
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.527,
-     "fn": 388,
-     "fp": 162,
-     "precision": 0.655,
+     "f1": 0.529,
+     "fn": 390,
+     "fp": 161,
+     "precision": 0.657,
      "recall": 0.442,
-     "tp": 307
+     "tp": 309
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -6401,6 +6601,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.537,
       "fn": 14,
@@ -6408,14 +6632,6 @@
       "precision": 0.688,
       "recall": 0.44,
       "tp": 11
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 3,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.4,
-      "tp": 2
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -6486,20 +6702,28 @@
    "train_judged_items": {
     "items": 274,
     "macro": {
-     "f1": 0.392,
-     "precision": 0.59,
-     "recall": 0.338
+     "f1": 0.441,
+     "precision": 0.624,
+     "recall": 0.392
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.5,
-     "fn": 388,
-     "fp": 150,
-     "precision": 0.642,
-     "recall": 0.409,
-     "tp": 269
+     "f1": 0.503,
+     "fn": 389,
+     "fp": 149,
+     "precision": 0.646,
+     "recall": 0.411,
+     "tp": 272
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -6836,6 +7060,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.486,
       "fn": 14,
@@ -6843,14 +7091,6 @@
       "precision": 0.643,
       "recall": 0.391,
       "tp": 9
-     },
-     "xcut.auth": {
-      "f1": 0.333,
-      "fn": 3,
-      "fp": 1,
-      "precision": 0.5,
-      "recall": 0.25,
-      "tp": 1
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -6923,18 +7163,18 @@
    "heldout_flat": {
     "items": 109,
     "macro": {
-     "f1": 0.402,
-     "precision": 0.442,
-     "recall": 0.433
+     "f1": 0.426,
+     "precision": 0.459,
+     "recall": 0.464
     },
-    "macro_over": 34,
+    "macro_over": 36,
     "micro": {
-     "f1": 0.481,
+     "f1": 0.485,
      "fn": 138,
      "fp": 106,
-     "precision": 0.516,
-     "recall": 0.45,
-     "tp": 113
+     "precision": 0.52,
+     "recall": 0.455,
+     "tp": 115
     },
     "per_concept": {
      "arch.mvc": {
@@ -7177,6 +7417,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.25,
       "fn": 7,
@@ -7184,14 +7440,6 @@
       "precision": 0.286,
       "recall": 0.222,
       "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 1,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.667,
@@ -7246,18 +7494,18 @@
    "heldout_flat_judged_items": {
     "items": 95,
     "macro": {
-     "f1": 0.325,
-     "precision": 0.353,
-     "recall": 0.357
+     "f1": 0.354,
+     "precision": 0.375,
+     "recall": 0.394
     },
-    "macro_over": 33,
+    "macro_over": 35,
     "micro": {
-     "f1": 0.462,
+     "f1": 0.467,
      "fn": 138,
      "fp": 86,
-     "precision": 0.527,
-     "recall": 0.41,
-     "tp": 96
+     "precision": 0.533,
+     "recall": 0.415,
+     "tp": 98
     },
     "per_concept": {
      "arch.plugin": {
@@ -7476,6 +7724,22 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 0.667,
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.25,
       "fn": 7,
@@ -7483,14 +7747,6 @@
       "precision": 0.286,
       "recall": 0.222,
       "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.0,
-      "fn": 0,
-      "fp": 1,
-      "precision": 0.0,
-      "recall": 0.0,
-      "tp": 0
      },
      "xcut.caching": {
       "f1": 0.0,
@@ -7545,17 +7801,17 @@
    "heldout_structured": {
     "items": 116,
     "macro": {
-     "f1": 0.417,
-     "precision": 0.522,
-     "recall": 0.392
+     "f1": 0.441,
+     "precision": 0.544,
+     "recall": 0.416
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
      "f1": 0.575,
-     "fn": 137,
-     "fp": 60,
-     "precision": 0.689,
-     "recall": 0.493,
+     "fn": 139,
+     "fp": 58,
+     "precision": 0.696,
+     "recall": 0.489,
      "tp": 133
     },
     "per_concept": {
@@ -7871,20 +8127,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 2,
-      "fp": 2,
-      "precision": 0.5,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -7956,17 +8220,17 @@
    "heldout_structured_judged_items": {
     "items": 104,
     "macro": {
-     "f1": 0.395,
-     "precision": 0.509,
-     "recall": 0.367
+     "f1": 0.419,
+     "precision": 0.531,
+     "recall": 0.392
     },
-    "macro_over": 44,
+    "macro_over": 45,
     "micro": {
      "f1": 0.55,
-     "fn": 137,
-     "fp": 56,
-     "precision": 0.678,
-     "recall": 0.463,
+     "fn": 139,
+     "fp": 54,
+     "precision": 0.686,
+     "recall": 0.459,
      "tp": 118
     },
     "per_concept": {
@@ -8282,20 +8546,28 @@
       "recall": 0.0,
       "tp": 0
      },
+     "se.microbenchmark": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.235,
       "fn": 13,
       "fp": 0,
       "precision": 1.0,
       "recall": 0.133,
-      "tp": 2
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 2,
-      "fp": 2,
-      "precision": 0.5,
-      "recall": 0.5,
       "tp": 2
      },
      "xcut.caching": {
@@ -8368,20 +8640,28 @@
    "train": {
     "items": 307,
     "macro": {
-     "f1": 0.441,
-     "precision": 0.661,
-     "recall": 0.384
+     "f1": 0.484,
+     "precision": 0.687,
+     "recall": 0.432
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.53,
-     "fn": 384,
-     "fp": 167,
-     "precision": 0.651,
-     "recall": 0.447,
-     "tp": 311
+     "f1": 0.531,
+     "fn": 386,
+     "fp": 166,
+     "precision": 0.653,
+     "recall": 0.448,
+     "tp": 313
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -8718,6 +8998,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.634,
       "fn": 12,
@@ -8725,14 +9029,6 @@
       "precision": 0.812,
       "recall": 0.52,
       "tp": 13
-     },
-     "xcut.auth": {
-      "f1": 0.5,
-      "fn": 3,
-      "fp": 1,
-      "precision": 0.667,
-      "recall": 0.4,
-      "tp": 2
      },
      "xcut.caching": {
       "f1": 0.444,
@@ -8803,20 +9099,28 @@
    "train_judged_items": {
     "items": 274,
     "macro": {
-     "f1": 0.398,
-     "precision": 0.588,
-     "recall": 0.348
+     "f1": 0.447,
+     "precision": 0.622,
+     "recall": 0.401
     },
-    "macro_over": 48,
+    "macro_over": 51,
     "micro": {
-     "f1": 0.504,
-     "fn": 384,
-     "fp": 154,
-     "precision": 0.639,
-     "recall": 0.416,
-     "tp": 273
+     "f1": 0.506,
+     "fn": 385,
+     "fp": 153,
+     "precision": 0.643,
+     "recall": 0.418,
+     "tp": 276
     },
     "per_concept": {
+     "api.conditional_request": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "arch.client_server": {
       "f1": 0.0,
       "fn": 0,
@@ -9153,6 +9457,30 @@
       "recall": 0.333,
       "tp": 1
      },
+     "se.metrics": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.release": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
+     "se.test_fixture": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 1
+     },
      "ser.serialization": {
       "f1": 0.595,
       "fn": 12,
@@ -9160,14 +9488,6 @@
       "precision": 0.786,
       "recall": 0.478,
       "tp": 11
-     },
-     "xcut.auth": {
-      "f1": 0.333,
-      "fn": 3,
-      "fp": 1,
-      "precision": 0.5,
-      "recall": 0.25,
-      "tp": 1
      },
      "xcut.caching": {
       "f1": 0.444,

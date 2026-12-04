@@ -80,9 +80,13 @@
     {
      "id": "cs.ml",
      "prov": "judged"
+    },
+    {
+     "id": "se.microbenchmark",
+     "prov": "auto"
     }
    ],
-   "evidence": "benchmark harness for model edit performance"
+   "evidence": "benchmark harness for model edit performance; auto-seed: name stem matches se.microbenchmark"
   },
   {
    "kind": "module",
