@@ -25,7 +25,7 @@ A language that ships in the released package is **shipped**, unless on the repo
 | SQL | shipped | Schema tables and columns; no import edges | not measured | none |
 | JavaScript, TypeScript | shipped | Signatures, import edges (on vite, 300 of 614 `.ts` files had an edge on the 0.1.8 run) | vite `7d0c054` last 10: 77.4% total, 82.5% median, 7/3/0. At `8730f35` | C |
 | Go | shipped | Signatures, import edges (on cli/cli, 495 of 674 non-test `.go` files had an edge on the 0.1.8 run) | cli/cli `aec3808` last 10: 83.4% total, 33.1% median, 10/0/0. At `8730f35`. Median and total diverge | C |
-| Rust | shipped | Signatures, import edges (on ripgrep `3e85c6c`, 78 of 105 `.rs` files had an edge at rco `b1a9eb1d`) | ripgrep `3e85c6c` last 10: 35.3% total, 49.3% median, 6/3/1 at rco `b1a9eb1d` (2026-12-04, America/Los_Angeles). Was 10.8% total, 2.1% median, 6/4/0 at `8730f35` | C |
+| Rust | shipped | Signatures, import edges (on ripgrep `3e85c6c`, 78 of 105 `.rs` files had an edge at rco `b1a9eb1d`) | ripgrep `3e85c6c` last 10: 35.3% total, 49.3% median, 6/3/1 at rco `b1a9eb1d` (2026-12-04, America/Los_Angeles) | C |
 | shell | shipped | Signatures, import edges | nvm `eb0c8b9` last 10: 0%, 0/10/0, every commit a skip. At `8730f35` | C |
 | PowerShell | shipped | Same package as shell (`.ps1`) | not measured | none |
 | Java | shipped | Signatures, import edges | guava last 10 (n=9): 82.6% total, 87.8% median, 9/0/0. At `7cbc034`, not rerun at `8730f35` | C, [Java replay](baseline/lang-java.md) |
@@ -92,7 +92,7 @@ Savings are total tokens saved over the commits replayed. W/T/L is commits where
 | transformers `e5bbd1d` | 10 | 86.3% | 87.6% | 10/0/0 | 51.57 / 11.11 (`04925af0`) | C |
 | vite `7d0c054` | 10 | 77.4% | 82.5% | 7/3/0 | | C |
 | cli/cli `aec3808` | 10 | 83.4% | 33.1% | 10/0/0 | | C |
-| ripgrep `3e85c6c` (rco `b1a9eb1d`) | 10 | 35.3% | 49.3% | 6/3/1 | | C |
+| ripgrep `3e85c6c` | 10 | 10.8% | 2.1% | 6/4/0 | | C |
 | nvm `eb0c8b9` | 10 | 0% | 0% | 0/10/0 | | C |
 
 The 0.1.8 package figures, including that comparison's pack seconds against aider, remain in [the 0.1.8 comparison](baseline/v0.1.8-compare.md).
@@ -113,7 +113,7 @@ The 0.1.8 package figures, including that comparison's pack seconds against aide
 ## Where the numbers come from
 
 - **C**: [the `8730f35` comparison](baseline/main-8730f35-compare.md). Pack, compare, call-site, timing, diff, tree, affected and live figures at rco `8730f35`. Ruby at `11afa3c`, CSS at `39d574ca` vs `9dd03c7`, Swift at `14467c9`, Java / C# / Kotlin / PHP at `7cbc034`.
-- **A** and **B**: [the 0.1.8 comparison](baseline/v0.1.8-compare.md), kept as the previous package. Edge-coverage counts in the language rows for vite (300 of 614) and cli/cli (495 of 674) are from that run, not remeasured at `8730f35`. Ripgrep was remasured at rco `b1a9eb1d`: 78 of 105 `.rs` files had an edge (was 37 of 105 on the 0.1.8 run).
+- **A** and **B**: [the 0.1.8 comparison](baseline/v0.1.8-compare.md), kept as the previous package. Edge-coverage counts in the language rows for vite (300 of 614) and cli/cli (495 of 674) are from that run, not remeasured at `8730f35`. Ripgrep was remeasured at rco `b1a9eb1d`: 78 of 105 `.rs` files had an edge (was 37 of 105 on the 0.1.8 run).
 - Comparison with aider's map, a ctags outline and grep: the same commits, the same 12000-token budget, tokens counted the same way for every tool. The ctags and grep baselines borrow rco's import graph and changed-name list, so they show what a cheap format can match once that work exists, not what those tools do alone.
 - `none`: no measurement exists for that row.
 
