@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import IDENT, block_end, find_term, skip_angles, skip_ws
+from rco.lang.brace import IDENT, block_end, find_term, skip_angles, skip_ws, split_top
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile
@@ -91,6 +91,8 @@ def _attrs(kind: str | None, mods: list[str], extra: tuple = ()) -> tuple[tuple[
     a = [("kind", kind)] if kind else []
     a += [(m, "1") for m in _KEEP if m in mods]
     a += list(extra)
+    if "protected" in mods:
+        a.append(("vis", "protected"))
     return tuple(sorted(a))
 
 
@@ -299,6 +301,38 @@ def _property(s: Scan, q: int, hi: int, mods: list[str], start: int, nodes: list
     return after
 
 
+_CTOR_PARAM = re.compile(
+    rf"(?s)\s*(?:@\w+(?:\([^)]*\))?\s+)*(?P<mods>(?:\w+\s+)*?)(?P<kw>val|var)\s+(?P<name>{_ID})\s*:\s*"
+    r"(?P<typ>[^=]*?)\s*(?:=.*)?$")
+
+
+def _ctor_fields(s: Scan, lo: int, hi: int) -> list[Node]:
+    """Fields from the primary constructor's `val` and `var` parameters in code[lo:hi] (after the name)."""
+    code = s.code
+    p = skip_ws(code, lo, hi)
+    if p < hi and code[p] == "<":
+        p = skip_angles(code, p, hi)
+    p = skip_ws(code, p, hi)
+    while p < hi and code[p] != "(":
+        if not (code[p].isalnum() or code[p] in "_@ \t\r\n"):
+            return []
+        p += 1
+    if p >= hi:
+        return []
+    close = match_paren(code, p)
+    if close < 0 or close > hi:
+        return []
+    out: list[Node] = []
+    for part in split_top(s.nc[p + 1:close]):
+        m = _CTOR_PARAM.fullmatch(part)
+        if not m or not _visible(m.group("mods").split()):
+            continue
+        extra = (("var", "1"),) if m.group("kw") == "var" else ()
+        out.append(Node(Kind.FIELD, m.group("name"), sig=norm(m.group("typ")),
+                        attrs=_attrs(None, m.group("mods").split(), extra)))
+    return out
+
+
 def _lit(val: str) -> str:
     v = re.sub(r"\s+", " ", val).strip()
     if not v or len(v) > 80:
@@ -359,7 +393,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
             body = o < hi and code[o] == "{"
             close = block_end(code, o) if body else o
             if _visible(mods):
-                kids: list[Node] = []
+                kids: list[Node] = _ctor_fields(s, m.end(), o) if kw == "class" else []
                 if body:
                     inner = skip_ws(code, o + 1, close - 1)
                     if kind == "enum":
@@ -400,7 +434,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
 
 class KotlinExtractor:
     name: ClassVar[str] = "kotlin"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(KT_EXT)

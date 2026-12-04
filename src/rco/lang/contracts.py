@@ -53,6 +53,7 @@ ITEMS: dict[str, tuple[str, str]] = {
     "owns.tables": ("macro", "Forest: the tables and views a module owns"),
     "deps": ("macro", "external dependencies read from the manifest (not modeled yet)"),
     "test_functions": ("macro", "rco tests selects test functions, not whole test files"),
+    "vis": ("micro", "visibility other than the language default public, as attrs.vis"),
 }
 
 _DB = "table view column index procedure owns.tables"
@@ -65,10 +66,10 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "required": f"class function method field constant {_CLI_HTTP} sig doc lines edges entry_points "
                     "test_functions",
         "planned": "deps",
-        "n/a": f"export {_DB}",
+        "n/a": f"vis export {_DB}",
     },
     "js": {
-        "required": "class function method field constant sig doc edges",
+        "required": "vis class function method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"export {_DB}",
     },
@@ -76,40 +77,40 @@ CONTRACTS: dict[str, dict[str, str]] = {
         # cobra gives command, flag, owns.commands and, through the root command, entry_points
         "required": "class function method field constant command flag owns.commands entry_points sig doc edges",
         "planned": "route owns.routes lines deps test_functions",
-        "n/a": f"export {_DB}",
+        "n/a": f"vis export {_DB}",
     },
     "java": {
-        "required": "class method field constant sig doc edges",
+        "required": "vis class method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"function export {_DB}",
     },
     "csharp": {
-        "required": "class method field constant sig doc edges",
+        "required": "vis class method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"function export {_DB}",
     },
     "kotlin": {
-        "required": "class function method field constant sig doc edges",
+        "required": "vis class function method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"export {_DB}",
     },
     "php": {
-        "required": "class function method field constant sig doc edges",
+        "required": "vis class function method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"export {_DB}",
     },
     "ruby": {
-        "required": "class function method field constant sig doc edges",
+        "required": "vis class function method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"export {_DB}",
     },
     "rust": {
-        "required": "class function method field constant command flag sig doc edges owns.commands entry_points",
+        "required": "vis class function method field constant command flag sig doc edges owns.commands entry_points",
         "planned": "route owns.routes lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "swift": {
-        "required": "class function method field constant sig doc edges",
+        "required": "vis class function method field constant sig doc edges",
         "planned": f"{_CLI_HTTP} {_TODO}",
         "n/a": f"export {_DB}",
     },
@@ -117,62 +118,62 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "required": "class function field constant sig doc edges",
         "planned": f"command flag owns.commands {_TODO}",
         "optional": "method",
-        "n/a": f"export route owns.routes {_DB}",
+        "n/a": f"vis export route owns.routes {_DB}",
     },
     "sh": {
         "required": "function sig doc edges",
         "planned": "command flag owns.commands lines entry_points",
-        "n/a": f"class method field constant export route owns.routes deps test_functions {_DB}",
+        "n/a": f"vis class method field constant export route owns.routes deps test_functions {_DB}",
     },
     "pyi": {
         "required": "class function method field constant sig doc lines",
         "optional": "edges",
-        "n/a": f"export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "sfc": {
         "required": "class field constant sig doc edges",
         "planned": "lines",
         "optional": "function",
-        "n/a": f"method export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis method export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "css": {
         "required": "field constant doc edges",
         "planned": "lines",
-        "n/a": f"class function method export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis class function method export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "sql": {
         "required": "table view column index procedure owns.tables sig doc",
         "planned": "lines",
-        "n/a": f"class function method field constant export {_CLI_HTTP} edges entry_points deps "
+        "n/a": f"vis class function method field constant export {_CLI_HTTP} edges entry_points deps "
                "test_functions",
     },
     "docker": {
         "required": "class function field constant sig",
         "planned": "lines entry_points",
         "optional": "doc edges",
-        "n/a": f"method export {_CLI_HTTP} deps test_functions {_DB}",
+        "n/a": f"vis method export {_CLI_HTTP} deps test_functions {_DB}",
     },
     "proto": {
         "required": "class field method sig edges",
         "planned": "doc lines",
         "optional": "constant",
-        "n/a": f"function export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis function export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "graphql": {
-        "required": "class doc edges",
-        "planned": "field lines",
-        "n/a": f"function method constant export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "required": "class field sig doc edges",
+        "planned": "lines",
+        "n/a": f"vis function method constant export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "terraform": {
         "required": "class field constant export sig doc edges",
         "planned": "lines deps",
         "optional": "function",  # a `run` block of a .tftest.hcl file
-        "n/a": f"method {_CLI_HTTP} entry_points test_functions {_DB}",
+        "n/a": f"vis method {_CLI_HTTP} entry_points test_functions {_DB}",
     },
     "cobol": {
         "required": "class field procedure sig doc edges",
         "planned": "lines",
-        "n/a": "function method constant export command flag route owns.commands owns.routes table view "
+        "n/a": "vis function method constant export command flag route owns.commands owns.routes table view "
                "column index owns.tables entry_points deps test_functions",
     },
 }
@@ -202,7 +203,7 @@ SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
                "alias": ("required", ("typealias",))},
     "php": {"interface": ("required", ("interface", "trait")), "enum": ("required", ("enum",)),
             "enum_members": ("required", ("enum",))},
-    "ruby": {"struct": ("planned", ("struct",))},
+    "ruby": {"struct": ("required", ("struct",))},
     "rust": {"struct": ("required", ("struct", "union")), "interface": ("required", ("trait",)),
              "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
              "alias": ("required", ("type",))},
@@ -214,7 +215,7 @@ SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     "proto": {"struct": ("required", ("message",)), "enum": ("required", ("enum",)),
               "enum_members": ("required", ("enum",))},
     "graphql": {"struct": ("required", ("type", "input")), "interface": ("required", ("interface",)),
-                "enum": ("required", ("enum",)), "enum_members": ("planned", ("enum",))},
+                "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",))},
     "sfc": {"interface": ("optional", ("interface",))},
 }
 SHAPE_ITEMS = tuple(i for i in ITEMS if i.startswith("shape."))
