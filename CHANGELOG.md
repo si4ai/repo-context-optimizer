@@ -72,6 +72,14 @@
 
 ### fixed
 
+- Shell files get their functions in the map again when a string holds a command
+  substitution with its own quotes (`"$(a "$b" 'c')"`), when a case pattern escapes a
+  quote (`*\'*`), or when one `{ ... }` group wraps the whole file (`nvm.sh`). Before,
+  the scanner read the rest of such a file at the wrong brace depth, so nvm's
+  `nvm.sh` (7,637 lines, 162 functions) had a module node and no function nodes. On
+  nvm at `a549731`, `rco baseline --last 10` counted 451 tokens for rco (an empty
+  outline) against 203,410 for grep; with functions it counts 19,099. The shell
+  extractor version moves to 3 and the goldens are regenerated (card 1423).
 - `os_version` in the environment digest no longer includes the kernel
   (`platform.release()`) (card 1420). It still keys on the Linux
   distribution and release from `/etc/os-release`, and the macOS and
@@ -80,7 +88,6 @@
   skipped in the queue (nine merge-queue runs on release/0.2.0, digests
   differed only in `os_version`). A distro release change still reruns
   the tests.
-
 - `rco tests` on Go: a change selects the tests of its own package, which
   compile with it and import nothing. Before, the Go selection fixture
   (card 1425) selected no test for any of its 4 mutations; now it selects
