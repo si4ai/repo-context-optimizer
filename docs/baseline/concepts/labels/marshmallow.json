@@ -79,9 +79,13 @@
     {
      "id": "layer.cli",
      "prov": "judged"
+    },
+    {
+     "id": "se.microbenchmark",
+     "prov": "auto"
     }
    ],
-   "evidence": "benchmark script for serialization with argparse main"
+   "evidence": "benchmark script for serialization with argparse main; auto-seed: name stem matches se.microbenchmark"
   },
   {
    "kind": "file",
