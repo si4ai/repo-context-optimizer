@@ -345,13 +345,14 @@ def collect(repo: str, sha: str, token: str, cache: dict | None = None, lazy: bo
     return runs, jobs
 
 
-def make_collector():
+def make_collector(lazy: bool = True):
     """A collect that polls with one request while runs are in flight and
-    fetches the jobs of each finished run once."""
+    fetches the jobs of each finished run once. lazy=False also reads the
+    jobs of runs in flight (the one-pass gate needs them)."""
     cache: dict = {}
 
     def collector(repo: str, sha: str, token: str):
-        return collect(repo, sha, token, cache=cache, lazy=True)
+        return collect(repo, sha, token, cache=cache, lazy=lazy)
 
     return collector
 
@@ -480,6 +481,24 @@ def publish_check_run(repo: str, sha: str, token: str, status: str, conclusion: 
     _post(f"https://api.github.com/repos/{repo}/check-runs", token, payload)
 
 
+def finished_runs(runs: list[dict], jobs: list[dict]) -> list[dict]:
+    """Runs whose own jobs are all done, with the run marked completed.
+
+    The signal job runs inside the workflow it reports on, so that run
+    stays in_progress until the signal job ends. Judge it by its other
+    jobs instead."""
+    out = []
+    for run in runs:
+        mine = [j for j in jobs if (j.get("workflow") or "") == (run.get("name") or "")
+                and (j.get("name") or "") not in SIGNAL_JOBS]
+        if (run.get("status") or "").lower() != "completed" and mine and all(
+            (j.get("status") or "").lower() == "completed" for j in mine
+        ):
+            run = dict(run, status="completed")
+        out.append(run)
+    return out
+
+
 def evaluate_once(
     repo: str,
     sha: str,
@@ -498,7 +517,7 @@ def evaluate_once(
     """
     del sleep, now, rand
     if collector is None:
-        collector = make_collector()
+        collector = make_collector(lazy=False)
 
     def publish(status: str, conclusion: str = "", summary: str = "") -> None:
         if publisher is not None:
@@ -523,11 +542,11 @@ def evaluate_once(
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    reasons = pending(event, runs, jobs)
+    reasons = pending(event, finished_runs(runs, jobs), jobs)
     if reasons:
-        msg = "waiting: " + "; ".join(reasons)
-        print(msg, flush=True)
-        publish("in_progress", "", msg)
+        # Publish nothing: a check left in_progress by an early signal job
+        # would never close. The last workflow to finish publishes.
+        print("waiting: " + "; ".join(reasons), flush=True)
         return 0
     print("ci_gate jobs:", json.dumps(results, sort_keys=True))
     print("ci_gate ok")

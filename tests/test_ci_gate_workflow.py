@@ -47,6 +47,7 @@ def test_each_watched_workflow_has_a_final_signal_job():
         "pr_text.yml": ["pr_text"],
         "validator.yml": ["select", "readme_ledger", "pytest_full", "config_tamper"],
     }
+    needed["ci.yml"].remove("pytest_windows")  # advisory: never delays the gate
     for name, expect in needed.items():
         data = yaml.safe_load(_workflow(name))
         job = data["jobs"]["ci_gate_signal"]
@@ -595,7 +596,9 @@ def test_once_exits_zero_without_sleeping_when_jobs_are_pending():
 
     rc = _once(collector, publisher=lambda *a, **k: published.append(a))
     assert rc == 0
-    assert published[0][0] == "in_progress"
+    # No in_progress check run: an early signal job would leave it open for
+    # good. The last workflow to finish publishes the result.
+    assert published == []
 
 
 def test_once_fails_at_once_on_a_red_job_even_if_others_are_pending():
@@ -660,4 +663,49 @@ def test_pending_and_evaluate_ignore_the_signal_job():
     assert ok and bad == []
     ok, bad, _ = evaluate([{"name": "ci_gate_signal", "conclusion": "failure", "status": "completed"}])
     assert ok and bad == []
+
+
+def test_once_succeeds_while_its_own_workflow_run_is_still_in_progress():
+    """The signal job runs inside the workflow it reports on, so that run
+    is in_progress. A gate that waits for run status would never finish."""
+    runs = [{"name": "CI", "status": "in_progress", "id": 1},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2},
+            {"name": "Validator checks", "status": "completed", "id": 3},
+            {"name": "pr_text", "status": "completed", "id": 4}]
+    jobs = [
+        {"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "CI"},
+        {"name": "hygiene", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "hygiene_gate"},
+    ]
+    published = []
+    rc = _once(lambda r, s, t: (runs, jobs), publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][:2] == ("completed", "success")
+
+
+def test_once_stays_quiet_while_a_sibling_workflow_still_has_a_running_job():
+    runs = [{"name": "CI", "status": "in_progress", "id": 1},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2},
+            {"name": "Validator checks", "status": "completed", "id": 3},
+            {"name": "pr_text", "status": "completed", "id": 4}]
+    jobs = [
+        {"name": "pytest", "conclusion": "", "status": "queued", "workflow": "CI"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "CI"},
+        {"name": "hygiene", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+        {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "hygiene_gate"},
+    ]
+    published = []
+    rc = _once(lambda r, s, t: (runs, jobs), publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published == []
+
+
+def test_the_once_collector_reads_the_jobs_of_runs_still_in_flight(monkeypatch):
+    seen = []
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: [
+        {"id": 1, "name": "CI", "status": "in_progress", "event": "pull_request", "created_at": "t"}])
+    monkeypatch.setattr(gate, "list_jobs", lambda repo, rid, token: seen.append(rid) or [])
+    gate.make_collector(lazy=False)("r", "s", "t")
+    assert seen == [1]
 

@@ -468,7 +468,6 @@ jobs:
     needs:
       - select
       - pytest
-      - pytest_windows
       - package
       - hidden_code_report
       - hygiene_report
