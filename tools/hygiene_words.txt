@@ -1719,3 +1719,8 @@ edit
 classes
 boolean
 picocli
+spring
+post
+put
+patch
+exchange

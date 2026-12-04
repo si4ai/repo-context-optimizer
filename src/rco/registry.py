@@ -56,6 +56,7 @@ from rco.lang.go import env as go_env
 from rco.lang.java.edges import _java as java_edges
 from rco.lang.java.edges import index as java_index
 from rco.lang.java.cli import JavaCliExtractor, KotlinCliExtractor
+from rco.lang.java.http import JavaHttpExtractor, KotlinHttpExtractor
 from rco.lang.java.extract import JavaExtractor
 from rco.lang.js.edges import _js as js_edges
 from rco.lang.js.edges import index as js_index
@@ -241,7 +242,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
-        extractors=(JavaCliExtractor(),),
+        extractors=(JavaCliExtractor(), JavaHttpExtractor()),
         test_env=JVM_ENV,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemprefix:Test", "dir:test", "dir:tests")),
@@ -266,7 +267,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="kotlin", exts=(".kt",), extractor=KotlinExtractor(), index=kotlin_index,
-        extractors=(KotlinCliExtractor(),),
+        extractors=(KotlinCliExtractor(), KotlinHttpExtractor()),
         test_env=JVM_ENV,
         edges=kotlin_edges,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
