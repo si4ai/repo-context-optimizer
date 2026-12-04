@@ -137,3 +137,24 @@ def test_metrics_and_every_subcommand_are_usage_errors(repo, capsys):
         assert cli.main(argv) == Exit.USAGE, argv
         err = capsys.readouterr().err
         assert "invalid choice" in err and "metrics" in err, (argv, err)
+
+
+# --- suspects: rco suspects routes its arguments to ci.suspects.
+
+def test_suspects_is_ci_suspects(repo, via_cli, direct):
+    from rco.ci import suspects
+    root, _, _ = repo
+    want = suspects.suspects(root, [], False, None, [], [], "medium", False)
+    assert via_cli("suspects", "--repo", str(root)) == direct(want)
+
+
+def test_suspects_diff_routes_both_revs(repo, via_cli, direct):
+    from rco.ci import suspects
+    root, base, head = repo
+    want = suspects.suspects(root, [base, head], True, None, [], [], "medium", False)
+    assert via_cli("suspects", "--repo", str(root), "--diff", base, head) == direct(want)
+
+
+def test_suspects_refuses_scope_without_diff(repo):
+    root, _, _ = repo
+    assert cli.main(["suspects", "--repo", str(root), "--scope", "pkg/**"]) == Exit.USAGE
