@@ -29,3 +29,14 @@ def test_has_and_store_are_noops_outside_a_scope_and_stick_inside():
         memo.store("t", "k", 9)
         assert memo.has("t", "k") and memo.cached("t", "k", lambda: 0) == 9
     assert not memo.has("t", "k")
+
+
+def test_count_is_the_size_of_a_table_and_zero_outside_a_scope():
+    assert memo.count("t") == 0
+    with memo.scope():
+        assert memo.count("t") == 0
+        memo.cached("t", 1, lambda: "a")
+        memo.cached("t", 2, lambda: "b")
+        memo.cached("t", 1, lambda: "c")
+        assert memo.count("t") == 2 and memo.count("other") == 0
+    assert memo.count("t") == 0
