@@ -152,3 +152,18 @@ def test_a_store_restored_from_a_ci_cache_is_reused(tmp_path, capsys):
     res = json.loads(capsys.readouterr().out)
     assert res["swapped"] and res["old"] == s1 and res["new"] == s2
     assert res["extracted"] == ["b"]  # module a came from the cache
+
+
+def test_tests_cautious_from_rco_toml(tmp_path, capsys):
+    # the direct set by default; [tests] cautious = true widens every rco tests run
+    assert config.parse("").tests_cautious is False
+    assert config.parse("[tests]\ncautious = true\n").tests_cautious is True
+    repo, s1 = _repo(tmp_path)
+    s2 = fixture.commit(repo, {"README.md": "y\n"})
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
+    assert '"cautious":false' in capsys.readouterr().out
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json", "--cautious"]) == Exit.OK
+    assert '"cautious":true' in capsys.readouterr().out
+    (repo / "rco.toml").write_text("[tests]\ncautious = true\n")
+    assert cli.main(["tests", "--repo", str(repo), s1, s2, "--format", "json"]) == Exit.OK
+    assert '"cautious":true' in capsys.readouterr().out

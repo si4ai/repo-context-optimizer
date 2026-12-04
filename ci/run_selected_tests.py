@@ -2,10 +2,8 @@
 
 Fall back to the full suite when rco errors, returns an unknown select
 value, or returns an empty test list for a source change. A docs-only
-change (select "none") runs no tests. ci/lang_select.py then drops the
-selected tests of languages the change cannot reach (a language's own
-files, or scanner output that differs per language). Writes the decision and the
-selected list to the job summary when GITHUB_STEP_SUMMARY is set.
+change (select "none") runs no tests. Writes the decision and the selected
+list to the job summary when GITHUB_STEP_SUMMARY is set.
 
 RCO_PASSED holds records of trees already tested green (space
 separated, from earlier green runs; see the pytest job in ci.yml). They
@@ -30,7 +28,6 @@ from typing import Callable
 # Reuse the event-to-range helper already used by the path-select job.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ci.test_select import ZERO_SHA, range_from_env  # noqa: E402
-from ci import lang_select  # noqa: E402
 
 SOURCE_SUFFIXES = (".py", ".pyi", ".c", ".h", ".go", ".rs", ".js", ".ts", ".tsx")
 
@@ -115,11 +112,24 @@ def describe_env(repo: Path, label: str) -> str:
     return "%s\n%s" % (label, body)
 
 
+def kind_file(repo: Path) -> Path:
+    """Where run() leaves what ran, for record(): inside .git, so no checkout sees it."""
+    return repo / ".git" / "rco-run-kind"
+
+
 def record(repo: Path) -> int:
-    """Print HEAD's pass record (`rco tests --record`), in rco_env."""
+    """Print HEAD's pass record (`rco tests --record`), in rco_env. Only a run of
+    every test is a full pass: after anything else (the direct set, no tests, no
+    note of the run) the record is narrowed, which skips the same tree and is never
+    the base of a later selection."""
     print(describe_env(repo, "environment after the tests"), file=sys.stderr)
-    proc = subprocess.run([sys.executable, "-m", "rco", "tests", "--record", "--format", "markdown",
-                           "--repo", str(repo)], cwd=repo, env=rco_env(repo), check=False)
+    try:
+        full = kind_file(repo).read_text(encoding="utf-8").strip() == "all"
+    except OSError:
+        full = False
+    proc = subprocess.run([sys.executable, "-m", "rco", "tests", "--record", *(["--full"] if full else []),
+                           "--format", "markdown", "--repo", str(repo)],
+                          cwd=repo, env=rco_env(repo), check=False)
     return proc.returncode
 
 
@@ -182,7 +192,6 @@ def run(
     pytest_args: list[str],
     *,
     loader: Callable[[str, str, Path], tuple[dict | None, str]] = load_report,
-    narrower: Callable[[list[str], list[str], Path, str, str], tuple[str, list[str], str]] = lang_select.narrow,
 ) -> int:
     if base == ZERO_SHA:
         mode, tests, reason = "all", [], "first push of a branch; running every test"
@@ -194,14 +203,14 @@ def run(
             mode, tests, reason = "all", [], error
         else:
             mode, tests, reason = decide(report)
-            if mode == "tests" and report.get("base") and report.get("head"):
-                mode, tests, why = narrower(tests, [str(p) for p in report.get("changed") or []],
-                                            repo, str(report["base"]), str(report["head"]))
-                reason += "; " + why
             passed = report.get("passed")
             if isinstance(passed, dict) and passed.get("records"):
                 reason += "; pass record: %s (%s)" % (passed.get("mode"), passed.get("reason"))
     write_summary(mode, tests, reason, os.environ.get("GITHUB_STEP_SUMMARY", ""))
+    try:
+        kind_file(repo).write_text(mode + "\n", encoding="utf-8")
+    except OSError:
+        pass  # no .git here: record() then says narrowed
     return run_pytest(mode, tests, pytest_args, repo)
 
 

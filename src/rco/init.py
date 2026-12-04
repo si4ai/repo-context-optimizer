@@ -373,7 +373,9 @@ jobs:
             push) if git cat-file -e "$PUSH_BEFORE^{{commit}}" 2>/dev/null; then base="$PUSH_BEFORE"; fi ;;
           esac
           if [ -z "$base" ]; then python -m pytest; exit; fi  # a root commit: every test
-          set -- tests "$base" HEAD
+          # --cautious: this job is the only test run and records the tree green,
+          # so it widens wherever rco is unsure (docs/guide/test-selection.md)
+          set -- tests "$base" HEAD --cautious
           for r in $RECORDS; do set -- "$@" --passed "$r"; done
           # one rco tests call (one environment detection): the json gives the
           # summary and the selection
@@ -416,7 +418,8 @@ jobs:
         id: record
         run: |
           # detected once, after the tests: the environment they finished in
-          rco tests --record --format markdown > "$RUNNER_TEMP/rco-passed.txt"
+          # --cautious: the selection above ran with it, a full-strength pass
+          rco tests --record --cautious --format markdown > "$RUNNER_TEMP/rco-passed.txt"
           echo "name=$(cat "$RUNNER_TEMP/rco-passed.txt")" >> "$GITHUB_OUTPUT"
       - uses: {_UPLOAD}
         with:
