@@ -114,6 +114,10 @@ RULES: tuple[Rule, ...] = (
     # ---- 1 hidden execution ------------------------------------------------
     Rule("dyn-eval", 1, _rx(r"(?<![\w.$])(?:eval|exec)\s*\(\s*(?![\"'`)])"),
          "eval or exec of a built-up value", "medium", tags=("run",), cap="exec"),
+    Rule("ruby-eval", 1, _rx(r"\.(?:instance_eval|class_eval|module_eval)\s*\(\s*(?![\"')])"),
+         "Ruby evaluates a built-up string", "medium", tags=("run",), cap="exec"),
+    Rule("eval-callback", 1, _rx(r"[(,]\s*eval\s*[,)]"),
+         "eval passed as a callback, so it runs whatever the data holds", "medium", tags=("run",), cap="exec"),
     Rule("lit-eval", 1, _rx(r"(?<![\w.$])(?:eval|exec)\s*\(\s*[\"'`]"),
          "eval or exec of a string literal", "low", tags=("run",), cap="exec"),
     Rule("new-function", 1, _rx(r"\bnew\s+Function\s*\(|\bFunction\s*\(\s*[\"'`]"),
@@ -125,6 +129,8 @@ RULES: tuple[Rule, ...] = (
              r"\b(?:yaml\.(?:unsafe_load|full_load)|unserialize|Marshal\.load|BinaryFormatter|"
              r"NetDataContractSerializer|ObjectInputStream|TypeNameHandling\.(?:All|Auto|Objects))\b"),
          "loads a serialized object, which can run code while loading", "medium", cap="exec"),
+    Rule("reflect-process", 1, _rx(r"Class\.forName\(\s*\"java\.lang\.(?:Runtime|ProcessBuilder)\""),
+         "reflection reaches the process-spawning classes by name", "medium", tags=("run",), cap="proc"),
     Rule("dyn-import", 1,
          _rx(r"__import__\(\s*(?![\"'])|importlib\.import_module\(\s*(?![\"'])|"
              r"\bClass\.forName\(\s*(?!\")|\bAssembly\.(?:Load|LoadFrom|LoadFile)\("),
@@ -162,6 +168,11 @@ RULES: tuple[Rule, ...] = (
          _rx(r"(?:chr\(\s*\d+\s*\)\s*[+.]\s*){3,}chr\(|String\.fromCharCode\((?:\s*\d+\s*,){8,}|"
              r"(?:\[char\]\s*\d+\s*\+?\s*){4,}"),
          "text built from character codes", "medium"),
+    Rule("jsfuck", 2, _rx(r"[\[\]()!+]{60,}"),
+         "a long run of only brackets, bangs and plus signs (JSFuck-style encoding)", "medium", minline=60),
+    Rule("homoglyph", 2,
+         _rx(r"[A-Za-z][A-Za-z0-9_]*[\u0370-\u03ff\u0400-\u04ff]|[\u0370-\u03ff\u0400-\u04ff][A-Za-z0-9_]*[A-Za-z]"),
+         "a word that mixes Latin letters with look-alike Greek or Cyrillic ones", "medium", nonascii=True),
     Rule("long-base64", 2, _rx(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{200,}={0,2}(?![A-Za-z0-9+/])"),
          "an encoded blob of 200 or more characters", "medium", minline=200,
          veto=lambda m, line: line[max(0, m.start() - 8):m.start()].endswith("base64,")),
@@ -218,7 +229,7 @@ RULES: tuple[Rule, ...] = (
          paths=_rx(_WORKFLOW)),
     # ---- 4 auth backdoors --------------------------------------------------
     Rule("cred-literal", 4,
-         _rx(r"(?i)(?:password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|"
+         _rx(r"(?i)(?:password|passwd|pwd|secret|aws[_-]?secret[_-]?access[_-]?key|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|"
              r"private[_-]?key|client[_-]?secret)[\"']?\s*[:=]\s*[\"'](?P<v>[^\"'\s]{6,})[\"']"),
          "a credential written in the source", "medium", mask=True, veto=_not_placeholder),
     Rule("token-shape", 4,
@@ -228,7 +239,8 @@ RULES: tuple[Rule, ...] = (
          "a key or token in a known provider shape", "high", mask=True, docs=True),
     Rule("credential-compare", 4,
          _rx(r"(?i)\b\w*(?:password|passwd|pwd|passphrase|token|secret|api_?key)\w*\s*(?:===?|!==?|\.equals\(|hash_equals\()\s*[\"'][^\"']{3,}[\"']|"
-             r"[\"'][^\"']{3,}[\"']\s*(?:===?|!==?)\s*\w*(?:password|passwd|token|secret)\w*"),
+             r"[\"'][^\"']{3,}[\"']\s*(?:===?|!==?)\s*\w*(?:password|passwd|token|secret)\w*|"
+             r"[\"'][^\"']{3,}[\"']\.equals\(\s*\w*(?:password|passwd|pwd|token|secret)\w*"),
          "a credential is compared with a fixed value, so that value always works", "high", mask=True),
     Rule("magic-user", 4,
          _rx(r"(?i)\b(?:user(?:name)?|login|uname)\w*\s*===?\s*[\"'](?:admin|root|backdoor|debug|support|superuser)[\"']\s*(?:&&|\band\b|\|\||\bor\b)"),
@@ -265,6 +277,9 @@ RULES: tuple[Rule, ...] = (
     Rule("gate-env", 5,
          _rx(r"(?:os\.environ(?:\.get)?|getenv|process\.env|\bENV)\W{0,3}[^=!\n]{0,40}(?:===?|!==?)\s*[\"'][^\"']+[\"']"),
          "code that depends on an environment variable's value", "low", tags=("gate",)),
+    Rule("gate-weekday", 5,
+         _rx(r"(?:tm_wday|\.getDay\(\)|\.weekday\(\)|\.DayOfWeek)\s*(?:===?|>=|<=)\s*\d"),
+         "code that depends on the day of the week", "medium", tags=("gate",)),
     Rule("gate-random", 5,
          _rx(r"random\.random\(\)\s*<\s*0?\.0\d*|Math\.random\(\)\s*<\s*0?\.0|\brand\(\)\s*%\s*\d{3,}\s*==\s*0|"
              r"\bmt_rand\([^)]*\)\s*(?:==|<)"),
@@ -287,7 +302,7 @@ RULES: tuple[Rule, ...] = (
              r"(?!192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)"
              r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?::\d+)?(?=[\"'/):\s,]|$)"),
          "a fixed public IP address (medium next to a connect call)", "medium", cap="net",
-         needs=_rx(r"(?i)connect|socket|\bhttp|\burl\b|\bhost\b|\baddr|\bcurl\b|\bwget\b|requests|fetch|\bdial\b|\bopen\("),
+         needs=_rx(r"(?i)connect|sock|\bhttp|\burl\b|\bhost\b|\baddr|\bcurl\b|\bwget\b|requests|fetch|\bdial\b|\bopen\("),
          anchor=_rx(r"\d\.\d{1,3}\.\d{1,3}\.\d")),
     Rule("reverse-shell", 6,
          _rx(r"/dev/(?:tcp|udp)/|\b(?:nc|ncat|netcat)\s+(?:[^|\n]*\s)?-[a-z]*e\s|\bmkfifo\b[^\n]*\b(?:nc|ncat|sh)\b|"
@@ -301,6 +316,8 @@ RULES: tuple[Rule, ...] = (
              r"api\.telegram\.org/bot|[a-z2-7]{16,56}\.onion\b|hooks\.slack\.com/services|canarytokens|"
              r"ipinfo\.io|ifconfig\.me|icanhazip|api\.ipify"),
          "a known drop, tunnel or webhook endpoint that attackers use", "medium", cap="net"),
+    Rule("miner-pool", 6, _rx(r"stratum\+(?:tcp|ssl|tls)://"),
+         "a cryptocurrency mining pool address", "medium", cap="net"),
     Rule("dns-subshell", 6, _rx(r"(?i)\b(?:nslookup|dig)\s[^\n|]*(?:\$\(|`|\$\{)"),
          "a DNS lookup of a name built from command output (DNS exfiltration)", "high", cap="net"),
     Rule("dns-built-name", 6,
@@ -315,13 +332,13 @@ RULES: tuple[Rule, ...] = (
              r"security\s+find-(?:generic|internet)-password|Login Data|Cookies\.sqlite|logins\.json|\bwallet\.dat\b|"
              r"\bdict\(os\.environ\)|\bos\.environ\.copy\(\)|\bos\.environ\.items\(\)|"
              r"JSON\.stringify\(\s*process\.env\s*\)|\bObject\.(?:keys|entries|assign)\([^)]*process\.env|"
-             r"\bprintenv\b|\bos\.Environ\(\)|\bENV\.to_h\b|\bSystem\.getenv\(\)"),
+             r"\bprintenv\b|\$\(\s*(?:env|set)\s*\)|`\s*env\s*`|\bos\.Environ\(\)|\bENV\.to_h\b|\bSystem\.getenv\(\)"),
          "reads a secret store or dumps the environment", "low", tags=("secret",), cap="secret"),
     Rule("send-tag", 7, _rx(_SEND), "sends data out", TAG, tags=("send",), cap="net"),
     Rule("download-tag", 8, _rx(_DOWNLOAD), "downloads data", TAG, tags=("download",), cap="net"),
     # ---- 8 process and file abuse -----------------------------------------
     Rule("shell-spawn", 8,
-         _rx(r"\bos\.(?:system|popen)\s*\(|\b(?:child_process|cp|childProcess)\.(?:exec|execSync)\s*\(|"
+         _rx(r"\bos\.(?:system|popen)\s*\(|__import__\([^)]*\)\.(?:system|popen)\s*\(|\b(?:child_process|cp|childProcess)\.(?:exec|execSync)\s*\(|"
              r"(?<![\w.])execSync\s*\(|\bRuntime\.getRuntime\(\)\.exec\s*\(|\bProcess\.Start\s*\(|"
              r"(?<![\w.])(?:shell_exec|passthru|proc_open|popen)\s*\(|\bKernel\.system\s*\(|\bIO\.popen\s*\(|"
              r"subprocess\.\w+\([^\n]*shell\s*=\s*True|exec\.Command\(\s*[\"'](?:/bin/)?(?:ba)?sh|%x[\{\(\[]|"
@@ -329,7 +346,7 @@ RULES: tuple[Rule, ...] = (
          "starts a shell command", "medium", cap="proc",
          weak=_rx(r"(?:os\.(?:system|popen)|Runtime\.getRuntime\(\)\.exec|Process\.Start|system|popen|exec|execSync)\s*\(\s*"
                   r"(?:\"[^\"]*\"|'[^']*')\s*[,)]"),
-         lit=("os.system", "os.popen", "child_process", "cp.exec", "childprocess", "execsync", "runtime.getruntime",
+         lit=("os.system", "os.popen", "__import__", "child_process", "cp.exec", "childprocess", "execsync", "runtime.getruntime",
               "shell_exec", "passthru", "proc_open", "process.start", "kernel.system", "io.popen", "popen",
               "subprocess", "exec.command", "%x", "system")),
     Rule("shell-interp", 8,
@@ -348,7 +365,7 @@ RULES: tuple[Rule, ...] = (
          _rx(r"(?i)/etc/cron\.|\bcrontab\b|/var/spool/cron|/etc/rc\.local|/etc/profile(?:\.d)?\b|"
              r"(?:~|\$HOME|\$\{HOME\}|/home/[^/\s\x22\x27]+|/root|/Users/[^/\s\x22\x27]+)/\.(?:bashrc|bash_profile|profile|zshrc|zprofile|xprofile)|\.config/autostart|LaunchAgents|LaunchDaemons|"
              r"/etc/systemd/system|\.config/systemd/user|systemctl\s+(?:--user\s+)?enable|"
-             r"HKEY_(?:CURRENT_USER|LOCAL_MACHINE)\\+[^\n]*\\+(?:Run|RunOnce)\b|\bschtasks\b|"
+             r"HKEY_(?:CURRENT_USER|LOCAL_MACHINE)\\+[^\n]*\\+(?:Run|RunOnce)\b|\breg\s+add\s+HK\w+\\+[^\n]*\\+(?:Run|RunOnce)\b|\bschtasks\b|"
              r"Start Menu\\+Programs\\+Startup|authorized_keys|ld\.so\.preload|/etc/sudoers|\bvisudo\b|"
              r"\.git/hooks/|core\.hooksPath|/etc/init\.d/|update-rc\.d"),
          "writes to a place that runs code at login, boot or commit", "medium", cap="persist"),
@@ -359,7 +376,7 @@ RULES: tuple[Rule, ...] = (
     Rule("tls-off", 10, _rx(_TLS_SKIP), "turns certificate or host checks off", "medium"),
     Rule("auth-open", 10,
          _rx(r"\bAllowAny\b|\bpermit_?All\(\)|\bcsrf_exempt\b|csrf\(\)\.disable|@PermitAll\b|\bAllowAnonymous\b|"
-             r"login_required\s*=\s*False|ALLOWED_HOSTS\s*=\s*\[\s*[\"']\*[\"']"),
+             r"login_required\s*=\s*False|skip_before_(?:action|filter)\s+:(?:authenticate|authorize|verify_authenticity)\w*|ALLOWED_HOSTS\s*=\s*\[\s*[\"']\*[\"']"),
          "opens an endpoint or setting to everyone", "medium"),
     Rule("test-skip", 10,
          _rx(r"@(?:pytest\.mark\.skip|unittest\.skip|Ignore|Disabled)\b|\b(?:xit|xdescribe|xtest)\(|"
