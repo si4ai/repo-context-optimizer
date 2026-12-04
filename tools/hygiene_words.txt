@@ -1712,3 +1712,6 @@ zendesk
 zero
 zipkin
 zstandard
+limit
+pays
+edit

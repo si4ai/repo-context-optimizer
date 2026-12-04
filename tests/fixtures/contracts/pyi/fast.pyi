@@ -1,0 +1,6 @@
+"""A compiled module."""
+LIMIT: int
+class Store:
+    name: str
+    def get(self, key: str) -> str: ...
+def open() -> Store: ...
