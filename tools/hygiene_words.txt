@@ -117,6 +117,7 @@ copilot
 copy
 core
 correct
+corrected
 count
 counters
 counts
