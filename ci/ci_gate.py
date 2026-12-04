@@ -3,8 +3,9 @@
 
 A needed job that is failure or cancelled fails the gate. Jobs that
 never run (path or event selection) show as skipped and are ok.
-Advisory jobs (ADVISORY_JOBS) may be red or still running; they never
-fail the gate. The signal jobs (SIGNAL_JOBS) publish this result and
+Advisory jobs (ADVISORY_JOBS) may be red; they never fail the gate.
+The gate still waits for every job that runs, advisory ones included,
+so it never goes green while a workflow on the sha is still running. The signal jobs (SIGNAL_JOBS) publish this result and
 are ignored so the gate does not wait on itself.
 
 The production entry is --once: one API pass, then exit. A red job or
@@ -41,6 +42,10 @@ ADVISORY_JOBS = ("pytest_windows",)
 # The check this gate publishes is listed as a job on the same sha; it
 # must not be judged by the next pass.
 SKIP_JOBS = frozenset(ADVISORY_JOBS + SIGNAL_JOBS + (SELF_WORKFLOW,))
+# Jobs the gate does not wait for: only itself. An advisory job that is
+# still running keeps the gate pending (RCO #263 merged at 19:42Z while
+# pytest_windows ran until 19:51Z); it may end red, never unfinished.
+NO_WAIT_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
 # A tag on a main commit starts the release workflow on that same sha. A
 # newer release run for the tag supersedes one in flight and its jobs end
 # cancelled; that says nothing about the tests, so on a push a cancelled
@@ -381,7 +386,7 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
         if run.get("status") not in ("completed",):
             reasons.append(f"run {name}={run.get('status')}")
     for job in jobs:
-        if (job.get("name") or "") in SKIP_JOBS:
+        if (job.get("name") or "") in NO_WAIT_JOBS:
             continue
         status = (job.get("status") or "").lower()
         if status and status != "completed":
@@ -487,12 +492,12 @@ def finished_runs(runs: list[dict], jobs: list[dict]) -> list[dict]:
     """Runs whose own jobs are all done, with the run marked completed.
 
     The signal job runs inside the workflow it reports on, so that run
-    stays in_progress until the signal job ends, and an advisory job may run
-    on after the rest. Read it by its other jobs instead."""
+    stays in_progress until the signal job ends. Read it by its other
+    jobs instead; an advisory job still running keeps the run open."""
     out = []
     for run in runs:
         mine = [j for j in jobs if (j.get("workflow") or "") == (run.get("name") or "")
-                and (j.get("name") or "") not in SKIP_JOBS]
+                and (j.get("name") or "") not in NO_WAIT_JOBS]
         if (run.get("status") or "").lower() != "completed" and mine and all(
             (j.get("status") or "").lower() == "completed" for j in mine
         ):
