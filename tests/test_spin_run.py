@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from ci.test_select import load_map, select_jobs  # noqa: E402
+from tests.ci.test_passed import _bash_exe  # noqa: E402  (the bash that runs on Windows too)
 
 _SPIN_STUB = r"""#!/bin/sh
 if [ "$1" = "-V" ]; then
@@ -75,19 +76,20 @@ def _harness(tmp_path: Path, *, spin_rc: int = 0, gcc_rc: int = 0,
     dest = tmp_path / "spin"
     dest.mkdir()
     src = ROOT / "verify" / "spin" / "run.sh"
-    dest.joinpath("run.sh").write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    # LF on every OS: a CR before a newline breaks a shell script
+    dest.joinpath("run.sh").write_text(src.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     dest.joinpath("run.sh").chmod(dest.joinpath("run.sh").stat().st_mode | stat.S_IEXEC)
-    dest.joinpath("rco_update.pml").write_text("/* stub */\n", encoding="utf-8")
+    dest.joinpath("rco_update.pml").write_text("/* stub */\n", encoding="utf-8", newline="\n")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     spin = bindir / "spin"
-    spin.write_text(_SPIN_STUB, encoding="utf-8")
+    spin.write_text(_SPIN_STUB, encoding="utf-8", newline="\n")
     spin.chmod(0o755)
     gcc = bindir / "gcc"
-    gcc.write_text(_GCC_STUB, encoding="utf-8")
+    gcc.write_text(_GCC_STUB, encoding="utf-8", newline="\n")
     gcc.chmod(0o755)
     env = os.environ.copy()
-    env["PATH"] = f"{bindir}:{env.get('PATH', '')}"
+    env["PATH"] = f"{bindir}{os.pathsep}{env.get('PATH', '')}"
     env["SPIN_RC"] = str(spin_rc)
     env["GCC_RC"] = str(gcc_rc)
     env["PAN_ERRORS"] = str(pan_errors)
@@ -100,10 +102,11 @@ def _harness(tmp_path: Path, *, spin_rc: int = 0, gcc_rc: int = 0,
 
 
 def _run(dest: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    if shutil.which("bash") is None:
+    bash = _bash_exe()
+    if shutil.which(bash) is None:
         pytest.skip("bash is not on PATH")
     return subprocess.run(
-        ["bash", str(dest / "run.sh"), *args],
+        [bash, (dest / "run.sh").as_posix(), *args],
         cwd=dest,
         env=env,
         check=False,
