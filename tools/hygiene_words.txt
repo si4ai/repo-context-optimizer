@@ -1728,3 +1728,4 @@ point
 rgb
 shapes
 sized
+customer

@@ -202,7 +202,7 @@ SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
                "alias": ("required", ("typealias",))},
     "php": {"interface": ("required", ("interface", "trait")), "enum": ("required", ("enum",)),
             "enum_members": ("required", ("enum",))},
-    "ruby": {"struct": ("planned", ("struct",))},
+    "ruby": {"struct": ("required", ("struct",))},
     "rust": {"struct": ("required", ("struct", "union")), "interface": ("required", ("trait",)),
              "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
              "alias": ("required", ("type",))},
