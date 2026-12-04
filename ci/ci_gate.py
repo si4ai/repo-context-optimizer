@@ -132,15 +132,36 @@ def rate_limit_message(exc: BaseException, now=time.time) -> str:
         return "GitHub API rate limit exceeded (no reset time sent)"
     utc = time.strftime("%H:%M:%S", time.gmtime(at))
     text = "GitHub API rate limit exceeded; resets at %s UTC (in %ds)" % (utc, max(0, int(at - now())))
-    try:
-        from datetime import datetime, timezone
-        from zoneinfo import ZoneInfo
-
-        local = datetime.fromtimestamp(at, timezone.utc).astimezone(ZoneInfo("America/Los_Angeles"))
-        text += ", %s PT" % local.strftime("%H:%M:%S")
-    except Exception:  # noqa: BLE001 - the zone is a convenience only
-        pass
+    text += ", %s PT" % pacific_hms(at)
     return text
+
+
+def _nth_weekday(year: int, month: int, weekday: int, n: int):
+    """The n-th weekday (0 is monday) of month in year, at midnight."""
+    from datetime import date
+
+    first = date(year, month, 1)
+    day = 1 + (weekday - first.weekday()) % 7 + 7 * (n - 1)
+    return date(year, month, day)
+
+
+def pacific_hms(at: float) -> str:
+    """HH:MM:SS in PT for a unix timestamp.
+
+    Computed from the US DST rule (2nd sunday of March 10:00 UTC to 1st
+    sunday of November 09:00 UTC) so a runner with no zone database still
+    prints the reset time in PT. Windows CI has no tzdata.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    utc = datetime.fromtimestamp(at, timezone.utc)
+    year = utc.year
+    start = datetime.combine(_nth_weekday(year, 3, 6, 2), datetime.min.time(), tzinfo=timezone.utc)
+    start = start + timedelta(hours=10)
+    end = datetime.combine(_nth_weekday(year, 11, 6, 1), datetime.min.time(), tzinfo=timezone.utc)
+    end = end + timedelta(hours=9)
+    offset = timedelta(hours=-7) if start <= utc < end else timedelta(hours=-8)
+    return (utc + offset).strftime("%H:%M:%S")
 
 
 def error_detail(exc: BaseException) -> str:

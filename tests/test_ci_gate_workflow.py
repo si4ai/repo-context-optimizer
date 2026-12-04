@@ -527,3 +527,16 @@ def test_a_429_with_retry_after_names_the_reset_and_a_message_only_403_is_a_rate
     secondary = _http(403, {}, "You have exceeded a secondary rate limit.")
     assert gate.rate_limited(secondary)
     assert "no reset time" in gate.rate_limit_message(secondary, now=now)
+
+
+def test_pacific_hms_uses_the_us_dst_rule():
+    # 2026-12-04 15:18:20 UTC is 07:18:20 PT (standard, UTC-8)
+    assert gate.pacific_hms(1796397500) == "07:18:20"
+    # 2nd sunday of March 2026 is the 8th; DST starts at 10:00 UTC
+    start = 1772964000  # 2026-03-08 10:00:00 UTC
+    assert gate.pacific_hms(start - 1) == "01:59:59"
+    assert gate.pacific_hms(start) == "03:00:00"
+    # 1st sunday of November 2026 is the 1st; DST ends at 09:00 UTC
+    end = 1793523600  # 2026-11-01 09:00:00 UTC
+    assert gate.pacific_hms(end - 1) == "01:59:59"
+    assert gate.pacific_hms(end) == "01:00:00"
