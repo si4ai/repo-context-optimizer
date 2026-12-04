@@ -20,22 +20,24 @@ def file_graph(paths: Sequence[str], sources: Mapping[str, bytes],
     only limits the keys to those files (their imports still resolve repo-wide).
     """
     from contextlib import nullcontext
-    from rco.core.edges import file_edges, repo_facts
+    from rco.core.edges import file_edges_many, repo_facts
     from rco.registry import lang_of
     from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:
         with facts_scope():
             return file_graph(paths, sources, local, only)
-    facts = repo_facts(frozenset(paths), sources)
     from rco.core.edges import facts_digest
-    digest = facts_digest(facts)
     store = facts_active()
     writer = store.batch() if store is not None else nullcontext()
     out: dict[str, tuple[str, ...]] = {}
-    with writer:
-        for p in sorted(sources if only is None else set(only) & set(sources)):
-            if lang_of(p):
-                out[p] = file_edges(p, sources[p], facts, local, digest=digest)
+    with writer:  # the per-file index facts are put in the same one commit
+        facts = repo_facts(frozenset(paths), sources)
+        digest = facts_digest(facts)
+        names = [p for p in sorted(sources if only is None else set(only) & set(sources))
+                 if lang_of(p)]
+        found = file_edges_many([(p, sources[p]) for p in names], facts, local, digest=digest)
+        for p in names:
+            out[p] = found[p]
     return out
 
 
@@ -47,25 +49,26 @@ def module_edges(modules: Sequence[Module], sources: Mapping[str, bytes]
     in modules gets a key, with () when it imports nothing in the repo.
     """
     from contextlib import nullcontext
-    from rco.core.edges import file_edges, repo_facts
+    from rco.core.edges import file_edges_many, repo_facts
     from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:
         with facts_scope():
             return module_edges(modules, sources)
     owner = {p: m.id for m in modules for p in m.files}
-    facts = repo_facts(frozenset(owner), sources)
     from rco.core.edges import facts_digest
-    digest = facts_digest(facts)
     store = facts_active()
     writer = store.batch() if store is not None else nullcontext()
     out: dict[str, set[str]] = {m.id: set() for m in modules}
-    with writer:
+    with writer:  # the per-file index facts are put in the same one commit
+        facts = repo_facts(frozenset(owner), sources)
+        digest = facts_digest(facts)
+        wanted = sorted({p for m in modules for p in m.files if p in sources})
+        edges = file_edges_many([(p, sources[p]) for p in wanted], facts, digest=digest)
         for m in modules:
             for p in m.files:
                 if p not in sources:
                     continue
-                found = file_edges(p, sources[p], facts, digest=digest)
-                for t in found:
+                for t in edges[p]:
                     tid = owner.get(t, module_of(t))
                     if tid != m.id and tid in out:
                         out[m.id].add(tid)

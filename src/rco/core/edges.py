@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from pathlib import PurePosixPath
-from typing import Mapping
+from typing import Mapping, Sequence
 
 from rco.lang.facts import RepoFacts
 from rco.registry import LANGUAGES, lang_of, pick
@@ -57,6 +57,64 @@ def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False,
     key = layer_key("file_edges", path, hashlib.sha256(data).hexdigest(), int(local),
                     digest, list(edges_versions()))
     return tuple(cached_layer("file_edges", key, compute))
+
+
+def _edges_chunk(job: tuple[RepoFacts, bool, list[tuple[str, bytes]]]) -> list[tuple[str, ...]]:
+    """Worker body: the edges of each (path, bytes) in one chunk, in order. Pure, no store."""
+    f, local, items = job
+    return [tuple(pick(lang_of(p)).file_edges(p, data, f, local)) if lang_of(p) else ()
+            for p, data in items]
+
+
+def file_edges_many(items: Sequence[tuple[str, bytes]], f: RepoFacts, local: bool = False,
+                    digest: str | None = None) -> dict[str, tuple[str, ...]]:
+    """file_edges for every (path, bytes), computing the uncached ones on a worker pool.
+
+    The result is the same as calling file_edges on each path: stored layers
+    are read first, the leftovers are computed (in this process for a few,
+    on RCO_WORKERS workers for many), and each is stored under the same key.
+    """
+    import hashlib
+    from rco.core import coord
+    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    store = facts_active()
+    out: dict[str, tuple[str, ...]] = {}
+    todo: list[tuple[str, bytes]] = []
+    keys: dict[str, str] = {}
+    if store is not None and digest is None:
+        digest = facts_digest(f)
+    for p, data in items:
+        if not lang_of(p):
+            out[p] = ()
+            continue
+        if store is None:
+            todo.append((p, data))
+            continue
+        key = layer_key("file_edges", p, hashlib.sha256(data).hexdigest(), int(local),
+                        digest, list(edges_versions()))
+        hit = store.get_layer("file_edges", key)
+        if hit is not None:
+            import json
+            out[p] = tuple(json.loads(bytes(hit)))
+        else:
+            keys[p] = key
+            todo.append((p, data))
+    workers = coord.worker_count(len(todo))
+    if workers > 0:
+        n = min(len(todo), workers * 4)
+        jobs = [(f, local, todo[i::n]) for i in range(n)]
+        parts = coord.run_jobs(_edges_chunk, jobs, workers, chunksize=1)
+        for i, part in enumerate(parts):
+            for (p, _), e in zip(todo[i::n], part):
+                out[p] = e
+    elif todo:
+        for p, e in zip((p for p, _ in todo), _edges_chunk((f, local, todo))):
+            out[p] = e
+    if store is not None:
+        for p, _ in todo:
+            value = list(out[p])
+            out[p] = tuple(cached_layer("file_edges", keys[p], lambda v=value: v))
+    return {p: out[p] for p, _ in items}
 
 
 def edges_versions() -> tuple[tuple[str, str], ...]:
