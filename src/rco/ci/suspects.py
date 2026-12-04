@@ -1,0 +1,637 @@
+"""rco suspects: code worth a second look (card 1466).
+
+It lists lines a reviewer should read twice: hidden execution, obfuscation,
+install hooks, auth backdoors, trigger conditions, network surprises,
+exfiltration, process and file abuse, supply-chain weak spots, weakened
+checks and out-of-place power (the 11 signs in rco.ci.suspect_rules.SIGNS).
+Each finding is path:line, a sign, a confidence and the reason, from git
+objects only (never the working tree) and with no network.
+
+It gives candidates, not a verdict. A clean report does not mean the code
+is safe: it cannot see a well-hidden backdoor, a malicious dependency
+whose code is not in the repository, or an intent that no line shows.
+
+  rco suspects [REV]                   every file at REV (default HEAD)
+  rco suspects --diff [BASE [HEAD]]    only what a change adds, plus the
+                                       checks only a change can show (a check
+                                       removed, a file that gained a power,
+                                       a file outside --scope)
+  --staged / --worktree                the index or the working tree is HEAD
+
+Rules and confidence: rco.ci.suspect_rules. The checks that need two
+versions of a file: rco.ci.suspect_diff.
+"""
+from __future__ import annotations
+
+import re
+import sys
+import time
+from bisect import bisect_right
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+from rco.ci import suspect_rules as R
+from rco.core import diff as core_diff, gitread
+from rco.core.output import Exit, UsageError, counted
+
+SCHEMA = "rco.suspects/1"
+NOTE = ("candidates to read, not a verdict: no finding does not mean safe, and rco cannot see a "
+        "well-hidden backdoor or a malicious dependency")
+MAX_BYTES = 1_500_000
+MAX_SNIPPET = 110
+MAX_SCAN_CHARS = 4000
+MINIFIED_LINE = 1500
+_COMMENT = re.compile(r"^\s*(?:#|//|/\*|\*(?:\s|/|$)|--\s|;|REM\s|<!--)")
+_DEPEND_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+@dataclass(frozen=True, slots=True)
+class Hit:
+    """One rule or check firing on one line (a tag hit has no finding of its own)."""
+
+    line: int
+    rule: str
+    sign: int
+    conf: str
+    why: str
+    text: str
+    tags: frozenset[str] = frozenset()
+    cap: str = ""
+    keep: bool = False  # a test path does not lower it
+    near: tuple[int, ...] = ()  # other lines a combo read, so a diff keeps it when one was added
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    path: str
+    line: int
+    sign: int
+    rule: str
+    confidence: str
+    why: str
+    text: str
+
+    def to_obj(self) -> dict:
+        return {"path": self.path, "line": self.line, "sign": self.sign, "sign_name": R.SIGNS[self.sign],
+                "rule": self.rule, "confidence": self.confidence, "why": self.why, "text": self.text}
+
+
+@dataclass(frozen=True, slots=True)
+class SuspectsReport:
+    mode: str                      # "tree" or "diff"
+    base: str                      # "" in tree mode
+    head: str
+    min_confidence: str
+    scanned: int
+    skipped: int
+    findings: tuple[Finding, ...]
+    hidden: int                    # findings below min_confidence, not listed
+    strict: bool = False
+    seconds: float = field(default=0.0, compare=False)
+
+    def to_obj(self) -> dict:
+        by_sign = {R.SIGNS[s]: sum(1 for f in self.findings if f.sign == s) for s in R.SIGNS}
+        by_conf = {c: sum(1 for f in self.findings if f.confidence == c) for c in ("high", "medium", "low")}
+        return {"schema": SCHEMA, "mode": self.mode, "base": self.base, "head": self.head,
+                "min_confidence": self.min_confidence, "scanned": self.scanned, "skipped": self.skipped,
+                "counts": {"findings": len(self.findings), "hidden_below_min": self.hidden,
+                           "by_sign": by_sign, "by_confidence": by_conf},
+                "note": NOTE, "findings": [f.to_obj() for f in self.findings]}
+
+    def to_markdown(self) -> str:
+        what = f"changes {self.base[:12]}..{self.head[:12]}" if self.mode == "diff" else f"tree {self.head[:12]}"
+        out = [f"# rco suspects: {what}", "",
+               f"{counted(len(self.findings), 'finding')} at {self.min_confidence} or higher in "
+               f"{counted(self.scanned, 'file')} ({self.hidden} lower not shown). {NOTE}.", ""]
+        for s, name in R.SIGNS.items():
+            rows = [f for f in self.findings if f.sign == s]
+            if rows:
+                out += [f"## {s} {name}", ""]
+                out += [f"- `{f.path}:{f.line}` [{f.confidence}] {f.why}: `{f.text}`" for f in rows]
+                out.append("")
+        return "\n".join(out).rstrip() + "\n"
+
+    def exit_code(self) -> Exit:
+        return Exit.FINDINGS if self.strict and self.findings else Exit.OK
+
+
+# ------------------------------------------------------------------ the line scan
+
+
+def _snippet(text: str, mask: bool) -> str:
+    t = " ".join(text.split())
+    if mask:
+        t = re.sub(r"([\"'])([^\"']{3})[^\"']*([\"'])", r"\1\2...\3", t)
+        t = re.sub(r"(AKIA|ghp_|github_pat_|glpat-|xox[abprs]-|sk-|AIza|npm_)\S*", r"\1...", t)
+    if len(t) > MAX_SNIPPET:
+        t = t[:MAX_SNIPPET - 3] + "..."
+    return t
+
+
+def _is_code(path: str) -> bool:
+    from rco.registry import lang_of
+    return bool(lang_of(path))
+
+
+_FILE_RX: dict[str, re.Pattern[str]] = {}
+_LITERALS: dict[str, tuple[str, ...] | None] = {}
+
+
+def _file_rx(r: R.Rule) -> re.Pattern[str]:
+    """The rule's regex over a whole file (^ per line): a file it cannot match skips the line loop."""
+    if r.id not in _FILE_RX:
+        _FILE_RX[r.id] = re.compile(r.rx.pattern, r.rx.flags | re.MULTILINE)
+    return _FILE_RX[r.id]
+
+
+def _units(seq) -> list[list[str]] | None:
+    """Spans of a parsed pattern that every match must contain, each a list of lowercase literals
+    of which one must appear. A literal run, a group or an alternation that cannot be skipped."""
+    import re._parser as sp
+    units: list[list[str]] = []
+    run = ""
+    for op, arg in seq:
+        if op is sp.LITERAL:
+            run += chr(arg).lower()
+            continue
+        if len(run) >= 3:
+            units.append([run])
+        run = ""
+        if op is sp.SUBPATTERN:
+            units += _units(arg[-1]) or []
+        elif op is sp.BRANCH:
+            alts = [_units(b) for b in arg[1]]
+            if all(alts):
+                units.append(sorted({lit for alt in alts for lit in max(alt, key=lambda u: min(map(len, u)))}))
+        elif op in (sp.MAX_REPEAT, sp.MIN_REPEAT) and arg[0] >= 1:
+            units += _units(arg[2]) or []
+    if len(run) >= 3:
+        units.append([run])
+    return units
+
+
+def literals(r: R.Rule) -> tuple[str, ...] | None:
+    """Lowercase strings of which one is in every text the rule matches, or None when none is certain."""
+    if r.id not in _LITERALS:
+        import re._parser as sp
+        units = _units(sp.parse(r.rx.pattern, r.rx.flags))
+        best = max(units, key=lambda u: min(map(len, u)), default=None)
+        _LITERALS[r.id] = tuple(best) if best and min(map(len, best)) >= 3 else None
+    return _LITERALS[r.id]
+
+
+def _applicable(path: str, diff: bool) -> list[R.Rule]:
+    docs = bool(R.DOC_PATH.search(path) or R.DATA_PATH.search(path))
+    out = []
+    for r in R.RULES:
+        if r.diff_only and not diff:
+            continue
+        if r.paths is not None:
+            if r.paths.search(path):
+                out.append(r)
+        elif not docs or r.docs:
+            out.append(r)
+    return out
+
+
+def _candidates(r: R.Rule, text: str, low: str | None, starts: list[int], lines: list[str],
+                longer: dict[int, list[int]]) -> Iterable[int]:
+    """Indexes of the lines the rule's regex is worth running on; every line it can match is among them."""
+    if r.nonascii:
+        return () if text.isascii() else sorted({bisect_right(starts, m.start()) - 1
+                                                 for m in _file_rx(r).finditer(text)})
+    if r.minline:
+        return _long_lines(lines, r.minline, longer)
+    if r.anchor is not None:
+        return sorted({bisect_right(starts, m.start()) - 1 for m in r.anchor.finditer(text)})
+    lits = r.lit or literals(r)
+    if not lits or low is None:
+        return range(len(lines))
+    found: set[int] = set()
+    for lit in lits:
+        pos = low.find(lit)
+        while pos != -1:
+            found.add(bisect_right(starts, pos) - 1)
+            pos = low.find(lit, pos + 1)
+    return sorted(found)
+
+
+def _long_lines(lines: list[str], n: int, cache: dict[int, list[int]]) -> list[int]:
+    if n not in cache:
+        cache[n] = [i for i, ln in enumerate(lines) if len(ln) >= n]
+    return cache[n]
+
+
+def scan_text(path: str, text: str, diff: bool = False) -> list[Hit]:
+    """Every hit in one file's text: rule hits, minified lines, dependency checks, then combos."""
+    if R.LOCK_PATH.search(path):
+        return []
+    lines = text.split("\n")
+    starts = [0]
+    for ln in lines:
+        starts.append(starts[-1] + len(ln) + 1)
+    low = text.lower()
+    low = low if len(low) == len(text) else None
+    longer: dict[int, list[int]] = {}
+    hits: list[Hit] = []
+    for r in _applicable(path, diff):
+        for i in _candidates(r, text, low, starts, lines, longer):
+            line = lines[i].rstrip("\r")
+            sample = line[:MAX_SCAN_CHARS]
+            m = r.rx.search(sample)
+            if not m or (r.also and not r.also.search(sample)) or (r.veto and r.veto(m, sample)):
+                continue
+            if _COMMENT.match(line) and not r.comments:
+                continue
+            weak = (r.needs is not None and not r.needs.search(sample)) or (r.weak is not None and r.weak.search(sample))
+            conf = "low" if weak else r.conf
+            hits.append(Hit(i + 1, r.id, r.sign, conf, r.why, _snippet(sample, r.mask), frozenset(r.tags), r.cap, r.keep))
+    if _is_code(path):
+        for i in _long_lines(lines, MINIFIED_LINE + 1, longer):
+            line = lines[i]
+            if _spaced(line) < 0.06 and not _COMMENT.match(line):
+                conf = "low" if ".min." in path.rsplit("/", 1)[-1] else "medium"
+                hits.append(Hit(i + 1, "minified", 2, conf, f"a {len(line)}-character line with almost no spaces "
+                                "(packed or minified source)", _snippet(line[:80], False)))
+    hits.sort(key=lambda h: h.line)
+    hits += dep_hits(path, lines)
+    return hits + combos(hits)
+
+
+def _spaced(line: str) -> float:
+    return sum(1 for c in line if c in " \t") / len(line)
+
+
+_COMBOS = (
+    # (tag a, tag b, window, order matters, rule id, sign, line to report, why)
+    ("decode", "run", 4, True, "decode-then-run", 1, "b",
+     "decoded data reaches an execute call within a few lines"),
+    ("secret", "send", 15, False, "secret-then-send", 7, "a",
+     "reads a secret store or the environment and sends data out in the same file"),
+    ("gate", "danger", 8, False, "gated-risky-call", 5, "a",
+     "a date, host, user or environment condition sits next to a risky call"),
+    ("chmodx", "download", 6, False, "download-then-chmod", 8, "a",
+     "downloads data and makes a file executable"),
+)
+
+
+def combos(hits: list[Hit]) -> list[Hit]:
+    by_tag: dict[str, list[Hit]] = {}
+    for h in hits:
+        for t in h.tags:
+            by_tag.setdefault(t, []).append(h)
+        if h.sign in (1, 6, 7, 8) and h.conf in ("medium", "high") and "gate" not in h.tags:
+            by_tag.setdefault("danger", []).append(h)
+    out: list[Hit] = []
+    seen: set[tuple[str, int]] = set()
+    for ta, tb, win, ordered, rid, sign, at, why in _COMBOS:
+        for a in by_tag.get(ta, ()):
+            for b in by_tag.get(tb, ()):
+                gap = b.line - a.line
+                if (ordered and not 0 <= gap <= win) or (not ordered and abs(gap) > win) or a is b:
+                    continue
+                pick = a if at == "a" else b
+                if (rid, pick.line) in seen:
+                    continue
+                seen.add((rid, pick.line))
+                out.append(Hit(pick.line, rid, sign, "high", why, pick.text, near=(a.line, b.line)))
+    return out
+
+
+# ------------------------------------------------------------------ dependency files
+
+
+def _one_edit(a: str, b: str) -> bool:
+    """True when a and b differ by one insert, delete, replace or swap of neighbours."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        d = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(d) == 1 or (len(d) == 2 and d[1] == d[0] + 1 and a[d[0]] == b[d[1]] and a[d[1]] == b[d[0]])
+    s, t = (a, b) if len(a) < len(b) else (b, a)
+    return any(t[:i] + t[i + 1:] == s for i in range(len(t)))
+
+
+def _squat(name: str) -> str | None:
+    n = name.lower().replace("_", "-")
+    if n in R.POPULAR or len(n) < 5:
+        return None
+    return next((p for p in sorted(R.POPULAR) if _one_edit(n, p)), None)
+
+
+def _dep(i: int, name: str, line: str, why: str | None, conf: str = "low") -> list[Hit]:
+    out = []
+    near = _squat(name)
+    if near:
+        out.append(Hit(i, "typosquat-name", 9, "medium",
+                       f"the name {name} is one edit from the popular package {near}", _snippet(line, False)))
+    if why:
+        out.append(Hit(i, "dep-source" if conf == "medium" else "dep-unpinned", 9, conf, why,
+                       _snippet(line, False)))
+    return out
+
+
+_URL_DEP = re.compile(r"(?:git\+|https?://|git://|ssh://|github:|gitlab:|file:|\bgit\s*=)")
+_REQ = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*(.*)$")
+_NPM_DEP = re.compile(r"^\s*\"([^\"]+)\"\s*:\s*\"([^\"]*)\"")
+_TOML_ENTRY = re.compile(
+    r"^\s*[\"']([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*((?:[<>=!~][^\"';]*|@[^\"']*)?(?:;[^\"']*)?)[\"']\s*,?\s*$")
+_ACTION = re.compile(r"^\s*-?\s*uses:\s*(?P<ref>[^\s#]+)")
+_SHA40 = re.compile(r"^[0-9a-f]{40}$")
+_FROM = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(?P<img>\S+)(?:\s+AS\s+(?P<as>\S+))?", re.I)
+
+
+def dep_hits(path: str, lines: list[str]) -> list[Hit]:
+    base = path.rsplit("/", 1)[-1]
+    out: list[Hit] = []
+    if R.DEP_FILES.search(path):
+        if re.match(r"(?:requirements|constraints)", base):
+            out += _req_hits(lines)
+        elif base == "package.json":
+            out += _npm_hits(lines)
+        elif base == "pyproject.toml":
+            out += _toml_hits(lines)
+        elif base == "Gemfile":
+            out += _gem_hits(lines)
+        elif base == "Cargo.toml":
+            out += _cargo_hits(lines)
+        elif base == "go.mod":
+            out += [Hit(i, "dep-source", 9, "medium", "a replace directive swaps a module for another source",
+                        _snippet(ln, False)) for i, ln in enumerate(lines, 1)
+                    if re.match(r"\s*replace\s", ln) and "=>" in ln]
+    if R.WORKFLOW.search(path) or base in ("action.yml", "action.yaml"):
+        out += _action_hits(lines)
+    if base == "Dockerfile" or base.startswith("Dockerfile."):
+        out += _from_hits(lines)
+    return out
+
+
+def _req_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    for i, raw in enumerate(lines, 1):
+        ln = re.sub(r"\s+#.*$", "", raw).strip()
+        if not ln or ln.startswith("#") or ln.startswith("-e ") or ln.startswith("-r ") or ln.startswith("-c "):
+            continue
+        if re.match(r"--(?:extra-)?index-url|--trusted-host|--find-links", ln):
+            out.append(Hit(i, "dep-source", 9, "medium", "an extra package index or host is set (dependency confusion)",
+                           _snippet(ln, False)))
+            continue
+        if ln.startswith("-"):
+            continue
+        m = _REQ.match(ln)
+        if not m:
+            continue
+        name, spec = m.group(1), m.group(3)
+        if _URL_DEP.search(ln):
+            out += _dep(i, name, ln, "a dependency from a URL or a repository, not the package index", "medium")
+        elif "==" not in spec and "--hash" not in ln:
+            out += _dep(i, name, ln, "a dependency that is not pinned to one version", "low")
+        else:
+            out += _dep(i, name, ln, None)
+    return out
+
+
+def _npm_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    inside = False
+    for i, ln in enumerate(lines, 1):
+        if re.search(r"\"(?:dependencies|devDependencies|optionalDependencies|peerDependencies)\"\s*:\s*\{", ln):
+            inside = True
+            continue
+        if inside and "}" in ln:
+            inside = False
+            continue
+        m = _NPM_DEP.match(ln) if inside else None
+        if not m:
+            continue
+        name, ver = m.groups()
+        if ver in ("", "*", "latest", "x") or _URL_DEP.search(ver) or re.match(r"[\w.-]+/[\w.-]+(?:#.*)?$", ver):
+            out += _dep(i, name, ln.strip(), "a dependency of any version, or from a URL or repository", "medium")
+        elif ver[:1] in "^~<>":
+            out += _dep(i, name, ln.strip(), "a dependency given as a range, not one version", "low")
+        else:
+            out += _dep(i, name.lstrip("@"), ln.strip(), None)
+    return out
+
+
+def _toml_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    inside = table = False
+    for i, ln in enumerate(lines, 1):
+        s = ln.strip()
+        if s.startswith("["):
+            table = bool(re.search(r"dependencies\]\s*$|dependency-groups\]\s*$", s))
+            inside = False
+            continue
+        if re.match(r"(?:[\w.-]+\s*=\s*\[|(?:dependencies|requires)\s*=\s*\[)", s) and not s.endswith("]"):
+            inside = True
+            continue
+        if inside and s.startswith("]"):
+            inside = False
+            continue
+        m = _TOML_ENTRY.match(ln) if inside else None
+        if m:
+            name, spec = m.groups()
+            if _URL_DEP.search(spec) or "@" in spec:
+                out += _dep(i, name, s, "a dependency from a URL or a repository, not the package index", "medium")
+            elif "==" not in spec:
+                out += _dep(i, name, s, "a dependency that is not pinned to one version", "low")
+            else:
+                out += _dep(i, name, s, None)
+        elif table and (t := re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*=\s*(.*)$", ln)) and t.group(1) != "python":
+            name, val = t.groups()
+            if _URL_DEP.search(val):
+                out += _dep(i, name, s, "a dependency from a URL or a repository, not the package index", "medium")
+            elif re.match(r"\"[\^~*>]", val):
+                out += _dep(i, name, s, "a dependency given as a range, not one version", "low")
+            else:
+                out += _dep(i, name, s, None)
+    return out
+
+
+def _gem_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    for i, ln in enumerate(lines, 1):
+        m = re.match(r"\s*gem\s+['\"]([^'\"]+)['\"](.*)$", ln)
+        if not m:
+            continue
+        name, rest = m.groups()
+        if re.search(r"\b(?:git|github|path|source):|:git\s*=>|:github\s*=>", rest):
+            out += _dep(i, name, ln.strip(), "a gem from a repository or path, not the package index", "medium")
+        elif not re.search(r"['\"][~<>=!\d]", rest):
+            out += _dep(i, name, ln.strip(), "a gem with no version", "low")
+        else:
+            out += _dep(i, name, ln.strip(), None)
+    return out
+
+
+def _cargo_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    inside = False
+    for i, ln in enumerate(lines, 1):
+        if ln.strip().startswith("["):
+            inside = bool(re.search(r"dependencies\]\s*$", ln.strip()))
+            continue
+        m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9_-]*)\s*=\s*(.*)$", ln) if inside else None
+        if not m:
+            continue
+        name, val = m.groups()
+        if _URL_DEP.search(val) or re.search(r"\bpath\s*=", val):
+            out += _dep(i, name, ln.strip(), "a crate from a repository or path, not the registry", "medium")
+        elif re.match(r"\"\*\"", val):
+            out += _dep(i, name, ln.strip(), "a crate of any version", "medium")
+        else:
+            out += _dep(i, name, ln.strip(), None)
+    return out
+
+
+def _action_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    for i, ln in enumerate(lines, 1):
+        m = _ACTION.match(ln)
+        if not m:
+            continue
+        ref = m.group("ref").strip("\"'")
+        if ref.startswith("./"):
+            continue
+        name, _, pin = ref.partition("@")
+        if ref.startswith("docker://"):
+            if "@sha256:" not in ref:
+                out.append(Hit(i, "action-unpinned", 9, "low", "a container action not pinned by digest", _snippet(ln, False)))
+        elif _SHA40.match(pin):
+            continue
+        elif pin in ("main", "master", "HEAD", "develop", "dev", "latest", "trunk", ""):
+            out.append(Hit(i, "action-branch", 9, "medium", "an action pinned to a branch, which can change under you",
+                           _snippet(ln, False)))
+        else:
+            out.append(Hit(i, "action-tag", 9, "low", "an action pinned by tag, not by commit sha", _snippet(ln, False)))
+    return out
+
+
+def _from_hits(lines: list[str]) -> list[Hit]:
+    out: list[Hit] = []
+    stages: set[str] = set()
+    for i, ln in enumerate(lines, 1):
+        m = _FROM.match(ln)
+        if not m:
+            continue
+        img = m.group("img")
+        if m.group("as"):
+            stages.add(m.group("as"))
+        if img == "scratch" or img in stages or "$" in img or "@sha256:" in img:
+            continue
+        out.append(Hit(i, "image-unpinned", 9, "low", "a base image not pinned by digest", _snippet(ln, False)))
+    return out
+
+
+# ------------------------------------------------------------------ findings
+
+
+def _demote(conf: str) -> str:
+    return {"high": "medium", "medium": "low"}.get(conf, conf)
+
+
+def findings_of(path: str, hits: Iterable[Hit]) -> list[Finding]:
+    """Findings for one file: tag hits dropped, a test file one step lower, one per (line, sign)."""
+    tested = bool(R.TESTY_PATH.search(path))
+    best: dict[tuple[int, int], Finding] = {}
+    for h in hits:
+        if h.conf == R.TAG:
+            continue
+        conf = _demote(h.conf) if tested and not h.keep else h.conf
+        f = Finding(path, h.line, h.sign, h.rule, conf, h.why, h.text)
+        key = (h.line, h.sign)
+        old = best.get(key)
+        if old is None or R.CONF_ORDER[conf] > R.CONF_ORDER[old.confidence]:
+            best[key] = f
+    return sorted(best.values(), key=lambda f: (f.line, f.sign, f.rule))
+
+
+def _glob_re(glob: str) -> re.Pattern[str]:
+    out, i = "", 0
+    while i < len(glob):
+        if glob.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif glob.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif glob[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif glob[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(glob[i]), i + 1
+    return re.compile(out + r"\Z")
+
+
+def matches(path: str, globs: Iterable[re.Pattern[str]]) -> bool:
+    return any(g.match(path) for g in globs)
+
+
+def readable(entries: Iterable[gitread.Entry]) -> list[gitread.Entry]:
+    return [e for e in entries if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
+
+
+def text_of(data: bytes | None) -> str | None:
+    """The file as text, or None for a binary, a missing or an oversized file."""
+    if data is None or len(data) > MAX_BYTES or b"\0" in data[:8192] or data.startswith(gitread.LFS_MAGIC):
+        return None
+    return data.decode("utf-8", "replace")
+
+
+# ------------------------------------------------------------------ entry points
+
+
+def suspects(repo: Path, revs: list[str], diff: bool, snapshot: str | None, ignore: list[str],
+             scope: list[str], min_confidence: str, strict: bool) -> SuspectsReport:
+    """The report for one tree (`rco suspects [REV]`) or one change (`--diff [BASE [HEAD]]`)."""
+    t0 = time.perf_counter()
+    if min_confidence not in R.CONF_ORDER:
+        raise UsageError(f"--min-confidence is low, medium or high, not {min_confidence!r}")
+    if scope and not diff:
+        raise UsageError("--scope needs --diff")
+    skip = [_glob_re(g) for g in ignore]
+    if diff:
+        from rco.ci import suspect_diff
+        if len(revs) > 2:
+            raise UsageError("suspects --diff takes at most BASE and HEAD")
+        base, head = core_diff.resolve_range(repo, revs[0] if revs else None,
+                                             revs[1] if len(revs) > 1 else None, snapshot)
+        found, scanned, skipped = suspect_diff.scan_change(repo, base, head, skip, [_glob_re(g) for g in scope])
+        mode = "diff"
+    else:
+        if len(revs) > 1:
+            raise UsageError("suspects takes one REV; use --diff for two")
+        base = ""
+        head = gitread.snapshot(repo, snapshot) if snapshot else (
+            gitread.resolve(repo, revs[0]) if revs else _head(repo))
+        found, scanned, skipped = scan_tree(repo, head, skip)
+        mode = "tree"
+    shown = tuple(sorted((f for f in found if R.CONF_ORDER[f.confidence] >= R.CONF_ORDER[min_confidence]),
+                         key=lambda f: (f.path, f.line, f.sign, f.rule)))
+    rep = SuspectsReport(mode, base, head, min_confidence, scanned, skipped, shown,
+                         len(found) - len(shown), strict, time.perf_counter() - t0)
+    print(f"rco suspects: {counted(scanned, 'file')} read, {counted(len(shown), 'finding')} "
+          f"({rep.hidden} lower) in {rep.seconds:.3f}s", file=sys.stderr)
+    return rep
+
+
+def _head(repo: Path) -> str:
+    if not gitread.has_commit(repo, "HEAD"):
+        raise UsageError("no commits yet: nothing to scan")
+    return gitread.resolve(repo, "HEAD")
+
+
+def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[Finding], int, int]:
+    ents = [e for e in readable(gitread.ls_tree(repo, sha)) if not matches(e.path, skip)]
+    blobs = gitread.read_blobs(repo, [e.blob for e in ents])
+    out: list[Finding] = []
+    scanned = skipped = 0
+    for e in ents:
+        text = text_of(blobs[e.blob])
+        if text is None:
+            skipped += 1
+            continue
+        scanned += 1
+        out += findings_of(e.path, scan_text(e.path, text))
+    return out, scanned, skipped
