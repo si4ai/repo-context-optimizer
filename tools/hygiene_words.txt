@@ -1777,3 +1777,5 @@ retry
 seconds
 express
 fastify
+koa
+hono
