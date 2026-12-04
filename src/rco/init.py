@@ -5,7 +5,10 @@ Writes, only where nothing is there yet:
 - `rco.toml`: every setting, commented out, so it changes nothing until edited.
 - `.github/workflows/rco.yml`: on a pull request, a job summary with
   `rco diff`, `rco tests` and `rco merge-check` against the other open PRs
-  into the same base (listed with `gh api`, fetched as pr/N); on a push to
+  into the same base (listed with `gh api`, fetched as pr/N), and the same
+  report as the summary of a neutral check run named `rco-report` (a bot
+  cannot read a job summary through the API; a fork's pull request has no
+  write token and skips it); on a push to
   the default branch, `rco map --preload` with the store cached across
   runs. It fails only on exit 2 or 3, never on findings.
   With `--metrics`, the pull-request job also writes rco-metrics.json
@@ -114,9 +117,9 @@ branch=$(git symbolic-ref --short -q HEAD) || exit 0
 exit 0
 """
 
-_CHECKOUT = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0"
-_PYTHON = "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0"
-_CACHE = "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0"
+_CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
+_PYTHON = "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0"
+_CACHE = "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0"
 _UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
 
 
@@ -159,6 +162,7 @@ name: rco
 permissions:
   contents: read
   pull-requests: read
+  checks: write
 
 jobs:
   rco:
@@ -192,11 +196,16 @@ jobs:
           PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
         run: |
           set -u
+          # the report goes to the job summary and, in the next step, to a
+          # check run a bot can read through the API (a job summary it cannot)
+          report="$RUNNER_TEMP/rco-report.md"
+          : > "$report"
+          trap 'cat "$report" >> "$GITHUB_STEP_SUMMARY"' EXIT
           base=$(git merge-base "$PR_BASE" "$PR_HEAD")
           worst=0
           run() {{
             code=0
-            "$@" >> "$GITHUB_STEP_SUMMARY" || code=$?
+            "$@" >> "$report" || code=$?
             if [ "$code" -ge 2 ]; then worst=$code; fi
           }}
           run rco diff "$base" "$PR_HEAD" --format markdown
@@ -218,9 +227,32 @@ jobs:
             # shellcheck disable=SC2086 # one ref per word
             run rco merge-check $refs --onto "$PR_BASE" --base "$base" --head "$PR_HEAD" --format markdown
           else
-            echo "no other open PRs into $PR_BASE_REF: no merge-check." >> "$GITHUB_STEP_SUMMARY"
+            echo "no other open PRs into $PR_BASE_REF: no merge-check." >> "$report"
           fi
           exit "$worst"
+      - name: Report check run
+        if: ${{{{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}}}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+          PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
+        run: |
+          set -u
+          # advisory: a check run named "rco-report" with the report as its
+          # summary (neutral, so it blocks nothing). A fork's read-only token
+          # cannot create it; that run is skipped above.
+          [ -s "$RUNNER_TEMP/rco-report.md" ] || exit 0
+          python - "$RUNNER_TEMP/rco-report.md" <<'PY' | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - > /dev/null
+          import json, os, sys
+          text = open(sys.argv[1], encoding="utf-8").read()
+          if len(text) > 60000:
+              text = text[:60000] + " ... (report cut at 60000 characters)"
+          print(json.dumps({{
+              "name": "rco-report", "head_sha": os.environ["PR_HEAD"],
+              "status": "completed", "conclusion": "neutral",
+              "output": {{"title": "rco diff, tests and merge-check", "summary": text}},
+          }}))
+          PY
 {metrics_steps}      - name: Update the store
         if: github.event_name == 'push'
         run: rco map --preload --name "${{{{ github.ref_name }}}}"

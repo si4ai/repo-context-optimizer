@@ -9,6 +9,7 @@ import pytest
 from rco.lang import jvm_testenv as jvm
 
 HEADER = b"[INFO] --- dependency:3.7.0:list (default-cli) @ %s ---\n"
+MVN = "mvn.cmd" if os.name == "nt" else "mvn"  # what jvm.maven() runs when no wrapper is committed
 
 
 def runner(outs: dict[str, bytes | None]):
@@ -35,11 +36,11 @@ def test_maven_list_is_the_module_headers_and_resolved_lines():
               b"[INFO] The following files have been resolved:\n"
               b"[INFO]    org.example:lib:jar:1.1:compile -- module lib\n"
               b"[INFO] Total time:  9.877 s\n[INFO] Finished at: 2026-12-03T08:41:04-08:00\n")
-    run, calls = runner({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list": listed})
+    run, calls = runner({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list": listed})
     out = jvm.resolved(Path("."), run, ["pom.xml"])
     assert out == b"Apache Maven 3.9.9\0@ app\norg.example:lib:jar:1.1:compile -- module lib"
     later = listed.replace(b"9.877", b"3.1").replace(b"08:41:04", b"09:00:00")
-    run2, _ = runner({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list": later})
+    run2, _ = runner({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list": later})
     assert jvm.resolved(Path("."), run2, ["pom.xml"]) == out  # timing lines are not hashed
 
 
@@ -50,7 +51,7 @@ def test_maven_list_is_the_module_headers_and_resolved_lines():
 ])
 def test_maven_snapshots(dep, detected):
     listed = HEADER % b"app" + b"[INFO]    " + dep + b"\n"
-    run, _ = runner({"mvn -B --version": b"v", "mvn -B -ntp dependency:list": listed})
+    run, _ = runner({f"{MVN} -B --version": b"v", f"{MVN} -B -ntp dependency:list": listed})
     assert (jvm.resolved(Path("."), run, ["pom.xml"]) is not None) == detected
 
 
@@ -58,6 +59,12 @@ def test_maven_snapshots(dep, detected):
 def test_the_maven_wrapper_runs_when_committed():
     assert jvm.maven(["pom.xml", "mvnw"]) == ["./mvnw"]
     assert jvm.maven(["pom.xml"]) == ["mvn"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows wrapper name")
+def test_the_maven_wrapper_runs_when_committed_on_windows():
+    assert jvm.maven(["pom.xml", "mvnw.cmd"]) == ["mvnw.cmd"]
+    assert jvm.maven(["pom.xml"]) == ["mvn.cmd"]
 
 
 def test_gradle_and_other_builds_have_no_resolved_set():

@@ -7,7 +7,7 @@ This guide answers three questions for any repository: what to set up, where it 
 ## bottom line
 
 - rco is a report tool. Every place it goes in a pipeline is advisory: a job that shows facts and never blocks a merge. Exit 1 means "findings", not "failure". Exit 2 (usage error) and 3 (internal error) fail the job.
-- Setup is one command: `pip install repo-context-optimizer`, then `rco init` at the top of your checkout. It writes `rco.toml` and `.github/workflows/rco.yml`. On a pull request that workflow puts `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the job summary. On a push to the default branch it runs `rco map --preload`. Add `--metrics` to also run `rco baseline --pr` and upload the `rco-report` artifact (re-init does not overwrite an existing workflow; remove it first if you want the opt-in). rco itself needs nothing copied from the rco repository; the Files to copy list in github-setup.md is optional CI hardening.
+- Setup is one command: `pip install repo-context-optimizer`, then `rco init` at the top of your checkout. It writes `rco.toml` and `.github/workflows/rco.yml`. On a pull request that workflow puts `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the job summary and a check run named `rco-report`. On a push to the default branch it runs `rco map --preload`. Add `--metrics` to also run `rco baseline --pr` and upload the `rco-report` artifact (re-init does not overwrite an existing workflow; remove it first if you want the opt-in). rco itself needs nothing copied from the rco repository; the Files to copy list in github-setup.md is optional CI hardening.
 - Not in the `rco init` workflow: `rco merge-check --order` and `rco verify`. Add them by hand if you want them (see the stage table).
 - What does not work today: LLM prose (off by design), the mill and MCP backends, and notices sent by mail.
 - Always pass an explicit base and head in CI, and check out full history. The default base looks for `origin/HEAD`, `main` or `master`, and a CI checkout often has none of them. The `rco init` workflow already does both.
@@ -78,7 +78,7 @@ Copy the steps into an existing workflow instead if you prefer; keep the record 
 
 Before or after setup, `pip install "repo-context-optimizer[tokens]"` and `rco baseline` print a per-commit estimate of what rco would send for your last 10 code commits; `rco baseline --grep` estimates grep plus ctags on the same commits. It needs no store and edits no file; with `.rco/` present it appends its one line to the events log.
 
-Then commit the two files (and, with `--agents`, each file the report lists as wrote, added or updated), open a PR, and read the job summary. It is on the workflow run page, not in the check-run API. Keep the `rco` job out of your required checks.
+Then commit the two files (and, with `--agents`, each file the report lists as wrote, added or updated), open a PR, and read the job summary on the workflow run page. A bot cannot read that page through the API, so the same report is also the summary of a check run named `rco-report`, which it can. Keep the `rco` job out of your required checks.
 
 Limits of the generated workflow:
 

@@ -13,6 +13,13 @@ FILE nodes are the outline fallback, not a contract, so they are not
 diffed; a file that stops parsing shows up as its removed members. Two
 nodes that share a key are compared as a sorted list of shapes.
 
+Test symbols (changes in a test file) stay in `changes`, so the JSON and
+the exit code are the same, but the markdown lists them in their own
+section after the others (card 1278). A changed code file with no contract
+change at all (a function body, a settings value) is `body_only`: the
+markdown says so in one line, because the contract diff cannot see inside
+a body.
+
 Callers are `file:line` at HEAD from a Python ast index of Name (load)
 and Attribute references to the changed name (the last qualname part).
 Phase 1 indexes Python names only, so CLI, SQL and route changes have no
@@ -61,6 +68,7 @@ class DiffReport:
     base: str
     head: str
     changes: tuple[Change, ...] = field(default_factory=tuple)
+    body_only: tuple[str, ...] = ()   # changed non-test code files with no change above
 
     def to_obj(self) -> dict:
         counts = {op: 0 for op in OPS}
@@ -68,6 +76,7 @@ class DiffReport:
             counts[c.op] += 1
         return {
             "schema": SCHEMA_DIFF, "base": self.base, "head": self.head, "counts": counts,
+            "body_only": list(self.body_only),
             "changes": [
                 {"op": c.op, "key": c.key, "kind": c.kind, "path": c.path,
                  "before": c.before, "after": c.after, "callers": list(c.callers)}
@@ -81,24 +90,53 @@ class DiffReport:
         lines = [f"# rco diff  (base={self.base[:12]}, head={self.head[:12]})", ""]
         if not self.changes:
             lines.append("no contract changes")
-            return "\n".join(lines) + "\n"
-        lines.append(f"{n} contract change(s), {docs} doc-only")
-        path = None
-        for c in self.changes:
-            if c.path != path:
-                path = c.path
-                lines += ["", f"## {path}"]
-            lines.append(f"- {c.op.upper()} {c.kind} `{_qn(c)}`")
-            if c.before:
-                lines.append(f"  - before: `{_human(c.before)}`")
-            if c.after:
-                lines.append(f"  - after: `{_human(c.after)}`")
-            if c.callers:
-                lines.append(f"  - callers: {', '.join(c.callers)}")
+            return "\n".join(lines + self._body_note()) + "\n"
+        in_tests = sum(1 for c in self.changes if c.op != "doc" and _is_test_path(c.path))
+        lines.append(f"{n} contract change(s), {docs} doc-only"
+                     + (f"; {in_tests} of the contract changes are test symbols" if in_tests else ""))
+        lines += self._body_note()
+        for heading, part in (("##", [c for c in self.changes if not _is_test_path(c.path)]),
+                              ("###", [c for c in self.changes if _is_test_path(c.path)])):
+            if heading == "###":
+                if not part:
+                    continue
+                lines += ["", "## Test symbols"]
+            path = None
+            for c in part:
+                if c.path != path:
+                    path = c.path
+                    lines += ["", f"{heading} {path}"]
+                lines.append(f"- {c.op.upper()} {c.kind} `{_qn(c)}`")
+                if c.before:
+                    lines.append(f"  - before: `{_human(c.before)}`")
+                if c.after:
+                    lines.append(f"  - after: `{_human(c.after)}`")
+                if c.callers:
+                    lines.append(f"  - callers: {', '.join(c.callers)}")
         return "\n".join(lines) + "\n"
+
+    def _body_note(self) -> list[str]:
+        """One line: changed code files whose contracts did not change."""
+        if not self.body_only:
+            return []
+        shown = ", ".join(f"`{p}`" for p in self.body_only[:_BODY_SHOWN])
+        more = len(self.body_only) - _BODY_SHOWN
+        tail = f" and {more} more" if more > 0 else ""
+        return ["", f"{counted(len(self.body_only), 'changed code file')} with no contract change "
+                    f"(a body or a value changed; rco diff does not read inside bodies): {shown}{tail}"]
 
     def exit_code(self) -> Exit:
         return Exit.FINDINGS if any(c.op != "doc" for c in self.changes) else Exit.OK
+
+
+_BODY_SHOWN = 10
+
+
+def _is_test_path(path: str) -> bool:
+    """A test file under its language's naming rule (the rule `rco tests` uses)."""
+    from rco.registry import lang_of, pick
+    lang = lang_of(path)
+    return bool(lang) and pick(lang).is_test(path.split("/"))
 
 
 def _qn(c: Change) -> str:
@@ -269,6 +307,10 @@ def diff(repo: Path, base: str | None, head: str | None,
     bm = build.build_map(repo, base_sha, paths)
     hm = build.build_map(repo, head_sha, paths)
     report = diff_maps(bm, hm, code_sources(repo, he))
+    seen = {c.path for c in report.changes}
+    from rco.registry import lang_of
+    report = replace(report, body_only=tuple(p for p in paths if p not in seen and lang_of(p)
+                                              and not _is_test_path(p)))
     print(f"{progress}: {counted(len(paths), 'changed file')}, "
           f"{counted(len(report.changes), 'change')} "
           f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)

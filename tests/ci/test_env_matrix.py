@@ -31,6 +31,7 @@ from rco.registry import LANGUAGES, pick
 from tests.ci.test_passed import git, write
 
 ROOT = Path(__file__).resolve().parents[2]
+MVN = "mvn.cmd" if os.name == "nt" else "mvn"  # what rco.lang.jvm_testenv.maven runs with no wrapper
 
 CASES = ("same_env_skips", "runtime", "implementation", "runtime_var", "os", "arch", "libc",
          "os_version", "container", "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
@@ -48,14 +49,16 @@ PROBE_RUNS = {"ruby": ["gem list"]}
 RUNTIME_RUNS = {"js": ["node --version"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
-SOURCE_FILE = {"css": "web/site.css", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "graphql": "api/schema.graphql", "proto": "api/shop.proto",
+              "pyi": "pkg/foo.pyi", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
                   "go": b"go version go1.22 gccgo (GCC) 14.1.0",
                   "c": b"Ubuntu clang version 18.1.3 (1ubuntu1)"}
-SHIPPED = sorted({lang.name for lang in LANGUAGES}
-                 | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+SHIPPED = sorted(({lang.name for lang in LANGUAGES}
+                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+                 - {"stubs"})  # rco.lang.stubs is the stub-edge helper, not a language
 # a manifest whose resolved set a `resolved` function reads with no lock in the
 # tree, and the faked output of the commands it runs (rco.lang.jvm_testenv,
 # rco.lang.csharp.testenv, rco.lang.swift.testenv)
@@ -64,8 +67,8 @@ DOTNET_LIST = (b'{"version": 1, "projects": [{"path": "<top>/Foo.csproj", "frame
                b'"topLevelPackages": [{"id": "Lib", "requestedVersion": "1.*", "resolvedVersion": "1.0.0"}]}]}]}')
 SWIFT_PINS = '{"pins": [{"identity": "dep", "state": {"revision": "%s", "version": "1.0.0"}}], "version": 2}\n'
 RESOLVED = {
-    "java": ({"pom.xml": "<project/>\n"}, {"mvn -B --version": b"Apache Maven 3.9.9",
-                                           "mvn -B -ntp dependency:list": MAVEN_LIST}),
+    "java": ({"pom.xml": "<project/>\n"}, {f"{MVN} -B --version": b"Apache Maven 3.9.9",
+                                           f"{MVN} -B -ntp dependency:list": MAVEN_LIST}),
     "csharp": ({"Foo.csproj": "<Project/>\n"},
                {"dotnet restore Foo.csproj": b"", "dotnet list Foo.csproj package --include-transitive --format json":
                 DOTNET_LIST}),
@@ -242,7 +245,7 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
         monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
     elif case == "installed_set" and lang in RESOLVED:
-        w.out["mvn -B -ntp dependency:list"] = MAVEN_LIST.replace(b"1.0:test", b"1.1:test")  # a range moved
+        w.out[f"{MVN} -B -ntp dependency:list"] = MAVEN_LIST.replace(b"1.0:test", b"1.1:test")  # a range moved
         w.out["dotnet list Foo.csproj package --include-transitive --format json"] = DOTNET_LIST.replace(
             b'"1.0.0"', b'"1.1.0"')  # a floating version moved
         if lang == "swift":
@@ -330,7 +333,7 @@ def test_envcheck_v6_a_maven_snapshot_from_outside_runs(tmp_path, monkeypatch):
     """Card 1441: a SNAPSHOT from outside the build can change bytes under one version."""
     w = World(monkeypatch, "java")
     repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
-    w.out.update({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list":
+    w.out.update({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list":
                   b"[INFO] --- dependency:3.7.0:list (default-cli) @ app ---\n"
                   b"[INFO]    org.example:lib:jar:1.0-SNAPSHOT:test\n"})
     rec = passed.record(repo, c)
@@ -410,7 +413,7 @@ def test_java_home_jdk_and_gradle_project_properties_change_the_digest(tmp_path,
 def test_maven_snapshots_from_outside_the_build_are_not_detected(tmp_path, monkeypatch, listed, detected):
     w = World(monkeypatch, "java")
     repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
-    w.out.update({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list": listed})
+    w.out.update({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list": listed})
     assert (env.detect(repo, c).digest is not None) == detected
 
 
@@ -685,7 +688,7 @@ INVENTORY_LOCKS = {
     "php": ("composer.lock",), "ruby": ("Gemfile.lock",), "rust": ("Cargo.lock",), "swift": ("Package.resolved",),
 }
 INVENTORY_INSTALLED = {
-    "csharp": "fn", "go": "cmd:go list -m all", "java": "fn", "kotlin": "fn", "js": "fn",
+    "csharp": "fn", "go": "fn", "java": "fn", "kotlin": "fn", "js": "fn",
     "php": "cmd:composer show --no-interaction", "ruby": "fn",
     "rust": "cmd:cargo metadata --format-version 1 --quiet", "swift": "fn",
 }

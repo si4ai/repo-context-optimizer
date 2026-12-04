@@ -4,6 +4,18 @@
 
 ### added
 
+- Protocol Buffers: `.proto` Trees (package, import, options, message
+  fields, enums, services and rpcs) and import edges; `probe:proto` keys
+  the `protoc` and `buf` versions and the well-known types (card 1427).
+  On feast-dev/feast at `1c6641b36`, 30 commits that touch a `.proto` or
+  `.pyi`: 66.0% total and 87.7% median saving (3.8% and 0.0% before).
+- Generated stubs and Python stub files: a `.proto` change selects the
+  tests that import the generated code or name a stub the tree does not
+  hold; a `.pyi` change selects importers and type-checker tests;
+  graphql-codegen outputs link their schema and documents (card 1428).
+  On numpy/numpy at `660310cc4d`, 30 commits that touch a `.pyi`: 4.2%
+  total and 1.1% median saving (0.0% before). A test that runs mypy
+  links every `.pyi`, which keeps the numpy figure low.
 - Terraform and OpenTofu are a language (card 1429): `.tf`, `.tofu` and
   `.tfvars` files, and `*.tftest.hcl` test files. Trees hold variables
   (type, default or required), outputs, module calls (source, version,
@@ -60,6 +72,21 @@
 
 ### fixed
 
+- `rco merge-check` reads the same CI text as `rco tests` (card 1436): its
+  plan path now passes the HEAD CI config and Makefile text, and the head
+  test sources, to the selection, so a Dockerfile or compose change counts
+  as a file whose readers are unknown when the CI or a test names docker,
+  podman, buildah, kaniko or testcontainers. Before, the plan never saw
+  that text and missed the rule `rco tests` applied (card 1434). Fixture
+  dockerfiles stay excluded.
+- Shell files get their functions in the map again when a string holds a command
+  substitution with its own quotes (`"$(a "$b" 'c')"`), when a case pattern escapes a
+  quote (`*\'*`), or when one `{ ... }` group wraps the whole file (`nvm.sh`). Before,
+  the scanner read the rest of such a file at the wrong brace depth, so nvm's
+  `nvm.sh` (7,637 lines, 162 functions) had a module node and no function nodes. On
+  nvm at `a549731`, `rco baseline --last 10` counted 451 tokens for rco (an empty
+  outline) against 203,410 for grep; with functions it counts 19,099. The shell
+  extractor version moves to 3 and the goldens are regenerated (card 1423).
 - `os_version` in the environment digest no longer includes the kernel
   (`platform.release()`) (card 1420). It still keys on the Linux
   distribution and release from `/etc/os-release`, and the macOS and
@@ -68,7 +95,6 @@
   skipped in the queue (nine merge-queue runs on release/0.2.0, digests
   differed only in `os_version`). A distro release change still reruns
   the tests.
-
 - `rco tests` on Go: a change selects the tests of its own package, which
   compile with it and import nothing. Before, the Go selection fixture
   (card 1425) selected no test for any of its 4 mutations; now it selects
@@ -148,6 +174,25 @@
 
 ### changed
 
+- 0.1.6 dogfood findings (card 1278). `rco diff --format markdown` lists
+  changes in test files in their own `Test symbols` section after the
+  others, with their count in the headline; the JSON and the exit code are
+  unchanged. A changed code file with no contract change is named in one
+  line of the markdown and as `body_only` in the JSON, because the diff does
+  not read inside bodies or settings values; it never sets exit 1. The
+  workflow `rco init` writes also posts the report as the summary of a
+  neutral check run named `rco-report` (`checks: write`, skipped for a
+  fork's pull request), so a bot can read it; a job summary is not
+  readable through the API.
+- `rco init` writes the workflow with Node 24 action pins: checkout v7.0.1,
+  setup-python v7.1.0 and cache v6.1.0, the same shas this repo's CI uses.
+  The old pins (v4.4.0, v5.6.0, v4.3.0) run on Node 20 and made a cold
+  adopter's first run print a deprecation warning (card 1230, measured from
+  each action's `action.yml`).
+- The wheel metadata has an `Adopting rco` project URL, and the README links the
+  adopting guide by absolute URL, so the PyPI page reaches the one guide a cold
+  adopter needs (card 1230, fix-forward A; the other four fix-forwards were
+  already in the guides).
 - `rco map` JSON is shorter, with the same facts (schema `rco.agentmap/2`;
   the same change ships in 0.2.0): `lines: [begin, end]` replaces
   `line_begin` and `line_end`; a node leaves out `module` when it equals its parent's; `hash` replaces
@@ -185,6 +230,14 @@
 - `rco tests --format json` adds `why`: each selected test file and node
   ID with the reason it was picked, such as the import chain to the
   changed file or the changed names a test uses (card 1414).
+- Go with no go.sum (go.mod requires a module, nothing downloaded): when
+  `go list -m all` fails, the env digest reads the modules the packages
+  and their tests use (`go list -deps -test ./...`), so a tree whose
+  required modules no package imports is detected instead of always
+  running (G3: envnone before, skip after when nothing moved); when that
+  fails too, `go test` cannot build either and the tests still run. A
+  module replaced by a local directory outside the tree is read by path,
+  size and modification time (card 1439).
 - With no dependency manifest in the tree (no pyproject, setup.cfg,
   requirements or Pipfile), `probe:python` keys the distributions the
   tree's files import, with their closure, instead of every installed
@@ -196,6 +249,18 @@
   selects, with the same path map as the ubuntu `pytest` job. It is not a
   required check: `continue-on-error` is set, and `ci_gate` ignores it
   until the job is green and stable (card 1225).
+
+### docs
+
+- The README's fallback row says how a dropped language is recorded, with the
+  four fields of the concept taxonomy (card 1370). A test pins the four field
+  names. The planned row is gone: every language card for 0.2.1 has shipped.
+- `docs/baseline/map-era-baseline.md`: `rco baseline` and `--grep` since
+  2026-11-01 on this repo, the-mill and md2xarticle, with the gaps the command
+  cannot measure (cards 1405 and 1341).
+- `docs/baseline/lang-measurement.md`: the pinned repository set, fallback
+  bytes per extension, test-selection misses per language, and the measured
+  cause of the shell result (card 1423).
 
 ### tests
 
@@ -217,6 +282,9 @@
   `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
   that CI installs, and skips the parse check with a reason when yaml is
   not importable.
+- Go: tests pin that `go test -race` or `-tags` typed on a command line is
+  not seen, with the workarounds the guide now names: `GOFLAGS`, a matrix
+  key, or the test command kept in a workflow or Makefile (card 1439).
 - Symlink tests skip with a reason when `os.symlink` is refused (Windows
   needs Developer Mode or admin). `tests/test_spin_run.py` skips when
   `bash` is not on PATH (card 1225).
