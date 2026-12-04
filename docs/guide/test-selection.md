@@ -58,7 +58,7 @@ changes no output. A fingerprint lets the repo say what changed instead:
 ```toml
 [[tests.fingerprint]]
 paths = ["src/rco/lang/engine.py", "src/rco/lang/lexkit.py", "src/rco/lang/*/lex.py"]
-command = ["python", "ci/scan_fingerprint.py"]   # prints {"kotlin": "<sha256>", ...}
+command = ["rco", "fingerprint", "--call", "rco.lang.engine:_scan", "..."]   # prints {"kotlin": "<sha256>", ...}
 own = ["tests/lang/test_engine.py", "tests/lang/test_lexkit.py"]
 entry = ["scan", "_scan"]                       # optional: what the command runs
 ```
@@ -72,6 +72,36 @@ tree and of the HEAD tree and compares the hashes:
 - the command fails or prints something else, a changed file is outside
   `paths`, or (with `entry`) a changed name is reached by code other than the
   entries: the usual selection.
+
+### Scope, not language
+
+An entry is about a scope, not a language: `paths` is any module, subtree or set of
+globs of shared code, `command` is any program that prints a JSON object of keys to
+hashes, and `own` is that scope's own tests. A key is whatever the repo partitions its
+output by (a format, a plugin, a route, a locale); rco only compares the hashes and
+matches a key against a test's path and text as a whole word. rco does not know which
+keys are languages. Each entry is opt-in, and a repo without `[[tests.fingerprint]]`
+gets the usual selection.
+
+`rco fingerprint` is a command for the common shape, a Python function measured over
+a fixed corpus; any other repo or language can give its own command instead. It runs
+the function as `func(text, arg)` for every key and every corpus text and prints each
+key's sha256:
+
+```toml
+command = ["rco", "fingerprint", "--call", "pkg.mod:render", "--key", "html", "--key", "text",
+           "--dir", "tests", "--py-strings", "--generate", "2000", "--seed", "1",
+           "--pieces-json", "[\"<\", \">\", \"&\", \"a\", \" \"]"]
+```
+
+A command that starts with `rco` runs the same rco that is selecting (not another on
+`PATH`), in a copy of the BASE or HEAD tree, and measures the code in that tree.
+
+What the hashes cover is the miss mode of this section: output for an input the corpus
+does not hold, output the command does not read (time, order, side effects), and keys
+the command does not list. A key one side lacks counts as changed. The corpus a repo
+chooses (its test data, the string constants of its tests, seeded random text) should
+hold what its tests feed the code.
 
 A selected test that names no key is kept, because it may feed any mode. In this repo
 a Kotlin change that does alter Kotlin output (a lexer rule) keeps 18 test files: the

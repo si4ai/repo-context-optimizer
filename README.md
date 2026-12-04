@@ -102,7 +102,7 @@ Ten commands, no setup: the map is built from git and cached in `.rco/` as it is
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
     rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
-    rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
+    rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"] & fp["fingerprint<br/>--call --key --keys-from<br/>--dir --generate"]
 ```
 
 | Command and flag | what it does | what it is for |
@@ -128,6 +128,7 @@ flowchart LR
 | `rco suspects` | lines worth a second look in a commit: file, line, which of 11 signs (hidden execution, obfuscation, install hooks, auth backdoors, trigger conditions, network, exfiltration, process and file abuse, supply chain, weakened checks, out-of-place code) and why; candidates, never a verdict | reading code you did not write; see [rco suspects](#rco-suspects-lines-worth-a-second-look) for what it cannot find |
 | `--diff [BASE [HEAD]]` / `--scope GLOB` | only the lines a change adds, plus a check removed, a power gained, a lock file alone, vendored edits; `--scope` flags changed files outside the paths the change states | reviewing a pull request |
 | `--min-confidence low\|medium\|high` / `--ignore GLOB` / `--strict` | the lowest confidence listed (default medium); paths not read (repeatable); exit 1 when anything is listed (default exit 0) | tuning noise, and gating CI |
+| `rco fingerprint` | one hash per key of a function's output over a fixed corpus (`--call MODULE:FUNCTION`, `--key`, `--dir`, `--generate`), printed as JSON | letting `rco tests` skip a shared module's dependents when its output did not change (`[[tests.fingerprint]]`) |
 | `rco baseline` | per-commit token estimate of the outlined changed parts over the last 10 code commits | finding out whether rco helps on your repo |
 | `--last N` / `--since DATE` | which commits to estimate | A longer window, or a roll-up since a date |
 | `--grep` | the same commits estimated for one fixed ctags plus grep run | comparing rco with grep on your own history |
@@ -312,7 +313,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 
 ```mermaid
 flowchart TB
-    A["10 commands<br/>commands/: one Spec each"] --> B["Map layer<br/>core/: build, forest, diff, refs"]
+    A["11 commands<br/>commands/: one Spec each"] --> B["Map layer<br/>core/: build, forest, diff, refs"]
     B --> S["Cache<br/>store/: SQLite, filled on read"]
     B --> C["File graph<br/>imports, edges"]
     C --> D["Language registry"]

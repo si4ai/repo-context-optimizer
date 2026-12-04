@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -37,6 +38,7 @@ from typing import Mapping, Sequence
 
 from rco.core.config import Fingerprint
 from rco.core.modules import glob_regex
+from rco.core.output import Exit, UsageError
 
 TIMEOUT = 600  # seconds for one run of a fingerprint command
 
@@ -57,6 +59,22 @@ def applies(fp: Fingerprint, changed: Sequence[str], tests: set[str]) -> bool:
         not any(p in tests for p in code)
 
 
+def _argv(command: Sequence[str]) -> list[str]:
+    """A command that starts with `rco` runs this same rco (not whichever is on PATH, and
+    not the tree's own), without the working directory on its import path."""
+    if command and command[0] == "rco":
+        return [sys.executable, "-P", "-m", "rco", *command[1:]]
+    return list(command)
+
+
+def _env(command: Sequence[str]) -> dict[str, str] | None:
+    """For an `rco` command, PYTHONPATH is where this rco is: a relative PYTHONPATH of the
+    caller would otherwise point into the tree being measured."""
+    if not command or command[0] != "rco":
+        return None
+    return {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
+
+
 def hashes(repo: Path, sha: str, command: Sequence[str]) -> dict[str, str] | None:
     """Run command in a copy of sha's tree; its JSON object of str to str, or None."""
     try:
@@ -65,7 +83,8 @@ def hashes(repo: Path, sha: str, command: Sequence[str]) -> dict[str, str] | Non
         with tempfile.TemporaryDirectory(prefix="rco-fp-") as tmp:
             with tarfile.open(fileobj=io.BytesIO(tar)) as t:
                 t.extractall(tmp, filter="data")
-            p = subprocess.run(list(command), cwd=tmp, capture_output=True, timeout=TIMEOUT)
+            p = subprocess.run(_argv(command), cwd=tmp, capture_output=True, timeout=TIMEOUT,
+                               env=_env(command))
     except (OSError, subprocess.SubprocessError, tarfile.TarError) as e:
         print(f"rco tests: fingerprint {shlex.join(command)} at {sha[:12]} failed "
               f"({type(e).__name__}); not narrowing", file=sys.stderr)
@@ -163,3 +182,25 @@ def narrow(res: Result, nodes: Sequence[str], texts: Mapping[str, bytes]) -> tup
             text = f + "\n" + texts.get(f, b"").decode("utf-8", "replace")
             keep[f] = key_hits(res.changed, text) or not key_hits(res.keys, text)
     return tuple(n for n in nodes if keep[n.split("::", 1)[0]])
+
+
+def settings(args) -> dict:
+    """The JSON the helper (rco.ci.fingerprint_run) reads, from `rco fingerprint`'s arguments."""
+    return {"path": args.path, "call": args.call, "fields": [f for f in args.fields.split(",") if f],
+            "keys_from": args.keys_from, "keys": args.keys, "dir": args.dir,
+            "py_strings": args.py_strings, "generate": args.generate, "seed": args.seed,
+            "pieces": json.loads(args.pieces_json), "max_pieces": args.max_pieces}
+
+
+def compute(args) -> Exit:
+    """`rco fingerprint`: the hashes of args.call's output, one per key, over the corpus,
+    measured on the code under args.path of the current directory. Stdout is the JSON
+    object `[[tests.fingerprint]]` reads. The helper runs isolated (`-I`) from its file,
+    so the measured code is imported fresh, never this process's own rco."""
+    if ":" not in args.call:
+        raise UsageError("rco fingerprint: --call is MODULE:FUNCTION")
+    if not args.keys and not args.keys_from:
+        raise UsageError("rco fingerprint: give at least one --key or --keys-from")
+    helper = Path(__file__).with_name("fingerprint_run.py")
+    p = subprocess.run([sys.executable, "-I", str(helper), json.dumps(settings(args))])
+    return Exit.OK if p.returncode == 0 else Exit.INTERNAL

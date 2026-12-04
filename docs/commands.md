@@ -1,6 +1,6 @@
 # Commands
 
-rco has ten commands: `rco map`, `rco tree`, `rco forest`, `rco diff`, `rco tests`, `rco merge-check`, `rco suspects`, `rco baseline`, `rco verify` and `rco init`. Every command prints JSON by default (card 1394); `--format markdown` renders the same object. Every command also takes `--repo PATH` (default `.`), `--format json|markdown` and `--out FILE`. The [output contract](design/output-contract.md#output-contract) applies to every command. Defaults match the [quick start](design/zero-config.md#just-works).
+rco has eleven commands: `rco map`, `rco tree`, `rco forest`, `rco diff`, `rco tests`, `rco merge-check`, `rco suspects`, `rco baseline`, `rco verify`, `rco fingerprint` and `rco init`. Every command prints JSON by default (card 1394); `--format markdown` renders the same object. Every command but `rco fingerprint` also takes `--repo PATH` (default `.`), `--format json|markdown` and `--out FILE`. The [output contract](design/output-contract.md#output-contract) applies to every command. Defaults match the [quick start](design/zero-config.md#just-works).
 
 Removed in 0.1.9, each now a usage error: `pack` (now `map`), `update` (now `map --preload`), `replay` (now `baseline`), `affected` (now `tests`), `live` (now `verify`), `triage`, `notice` and `plan` (now `merge-check`), and `pin`, `drift`, `check`, `contract` and `metrics` (deleted; `diff` compares the contract of two commits).
 
@@ -109,6 +109,15 @@ Lists lines worth a second look as candidates, never a verdict (card 1466). Each
 - `--diff` reads the lines a change adds (`BASE` and `HEAD` default as for `rco diff`), drops a line the base already had (a move or a reformat), and adds checks that only a change shows: an auth check or a CI gate step removed (sign 10), a file that gained network, process, dynamic-execution or secret-reading power (sign 11), a lock file changed without its manifest and vendored code edited (sign 9). `--scope GLOB` (repeatable, `--diff` only) lists changed files outside the stated paths.
 - Exit 0 even with findings; `--strict` exits 1 when anything is listed; a usage error exits 2. The report is the same on every run.
 - It cannot prove code safe, will not catch a well-hidden backdoor, and does not read the code of a dependency. `tools/suspects_measure.py` measures it on the seeded sets in `tools/suspects_corpus.py`.
+
+## `rco fingerprint --call MODULE:FUNCTION [--path DIR] [--key NAME[=ARG]] [--keys-from MODULE:ATTR] [--fields A,B] [--dir DIR] [--py-strings] [--generate N] [--seed N] [--pieces-json JSON] [--max-pieces N]`
+
+Prints one JSON object of key to sha256: for each key, the hash of what `FUNCTION(text, arg)` returns for every text of a fixed corpus. It is the command a `[[tests.fingerprint]]` entry runs (see [test selection](guide/test-selection.md#scope-not-language)); it holds no language logic, and the keys are whatever the repo names.
+
+- The function and the keys are the repo's. `--key NAME` is a key whose argument is `NAME`; `--key NAME=ARG` gives the function `ARG` (`--key plain=` passes the empty string). `--keys-from MODULE:ATTR` adds every key of a mapping or iterable the code defines, and adds none when the code does not have it. At least one key is needed.
+- The corpus, in a fixed order: every text file under `--dir` (readable as UTF-8, 200000 bytes at most, sorted by path); with `--py-strings`, the string constants longer than one character of each Python file among them, right after the file; then `--generate N` random texts of one to `--max-pieces` pieces from `--pieces-json`, seeded by `--seed`. The same tree gives the same bytes.
+- `--fields A,B` hashes those attributes of each result, not its `repr`. `--path DIR` (repeatable) is put first on the import path, relative to the current directory: the code measured is the tree it runs in, not the rco that started it. The function runs in a separate process for that reason.
+- Exit 0 and the object on stdout; a usage error exits 2; an error in the function exits 3, which `rco tests` reads as "do not narrow".
 
 ## `rco baseline [--last N] [--since DATE] [--pr N] [--grep] [--max-files N] [--tasks]`
 

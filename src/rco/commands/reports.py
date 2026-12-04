@@ -257,6 +257,41 @@ class SuspectsCmd(ReportCommand):
                                  args.scope, args.min_confidence, args.strict)
 
 
+class FingerprintCmd(Command):
+    name = "fingerprint"
+    help = "one hash per key of a function's output over a fixed corpus (for [[tests.fingerprint]])"
+    shared = False
+
+    def add_arguments(self, f: argparse.ArgumentParser) -> None:
+        f.add_argument("--call", required=True, metavar="MODULE:FUNCTION",
+                       help="the function to measure, called as func(text, arg) for every corpus "
+                            "text and key")
+        f.add_argument("--path", action="append", default=[], metavar="DIR",
+                       help="a directory of the current tree put first on the import path "
+                            "(repeatable)")
+        f.add_argument("--key", dest="keys", action="append", default=[], metavar="NAME[=ARG]",
+                       help="a key to hash under; ARG is what func gets (default NAME) (repeatable)")
+        f.add_argument("--keys-from", action="append", default=[], metavar="MODULE:ATTR",
+                       help="also every key of this mapping or iterable, when the code has it")
+        f.add_argument("--fields", default="", metavar="A,B",
+                       help="hash these attributes of each result, not its repr")
+        f.add_argument("--dir", default="", metavar="DIR",
+                       help="corpus: every readable text file under DIR (200000 bytes at most)")
+        f.add_argument("--py-strings", action="store_true",
+                       help="corpus: also the string constants of the Python files under --dir")
+        f.add_argument("--generate", type=int, default=0, metavar="N",
+                       help="corpus: N random texts joined from the pieces")
+        f.add_argument("--seed", type=int, default=0, help="seed of the random texts (default 0)")
+        f.add_argument("--pieces-json", default='["a"]', metavar="JSON",
+                       help="the pieces to join, a JSON list of strings")
+        f.add_argument("--max-pieces", type=int, default=40, metavar="N",
+                       help="most pieces in one random text (default 40)")
+
+    def run(self, args: argparse.Namespace) -> Exit:
+        from rco.ci import fingerprint
+        return fingerprint.compute(args)
+
+
 DIFF = Diff().spec()
 TESTS = Tests().spec()
 INIT = InitCmd().spec()
@@ -265,3 +300,4 @@ BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
 SUSPECTS = SuspectsCmd().spec()
+FINGERPRINT = FingerprintCmd().spec()
