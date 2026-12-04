@@ -123,6 +123,16 @@
 
 ### changed
 
+- 0.1.6 dogfood findings (card 1278). `rco diff --format markdown` lists
+  changes in test files in their own `Test symbols` section after the
+  others, with their count in the headline; the JSON and the exit code are
+  unchanged. A changed code file with no contract change is named in one
+  line of the markdown and as `body_only` in the JSON, because the diff does
+  not read inside bodies or settings values; it never sets exit 1. The
+  workflow `rco init` writes also posts the report as the summary of a
+  neutral check run named `rco-report` (`checks: write`, skipped for a
+  fork's pull request), so a bot can read it; a job summary is not
+  readable through the API.
 - `rco map` JSON is shorter, with the same facts (schema `rco.agentmap/2`;
   the same change ships in 0.2.0): `lines: [begin, end]` replaces
   `line_begin` and `line_end`; a node leaves out `module` when it equals its parent's; `hash` replaces

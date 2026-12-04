@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -506,3 +507,45 @@ def test_init_source_names_no_old_command():
     for word in ("rco pack", "rco affected", "rco drift", "pins/", "notice", "metrics measure",
                  "rco update", "rco live"):
         assert word not in text, word
+
+
+def _check_run_step(text):
+    yaml = _yaml_module()
+    steps = yaml.safe_load(text)["jobs"]["rco"]["steps"]
+    return next(s for s in steps if s.get("name") == "Report check run")
+
+
+def test_report_reaches_a_check_run_a_bot_can_read():
+    """Card 1278: the job summary is not readable through the API, so the report also goes to
+    a check run named "rco-report" (checks: write, neutral, not for a fork's read-only token)."""
+    yaml = _yaml_module()
+    text = workflow_text("main")
+    data = yaml.safe_load(text)
+    assert data["permissions"] == {"contents": "read", "pull-requests": "read", "checks": "write"}
+    report = next(s for s in data["jobs"]["rco"]["steps"] if s.get("name") == "Contract report")
+    # one file feeds both surfaces, and the summary is written even when the step exits early
+    assert 'report="$RUNNER_TEMP/rco-report.md"' in report["run"]
+    assert "trap 'cat \"$report\" >> \"$GITHUB_STEP_SUMMARY\"' EXIT" in report["run"]
+    assert 'GITHUB_STEP_SUMMARY" ||' not in report["run"] and '>> "$report" || code=$?' in report["run"]
+    step = _check_run_step(text)
+    assert step["continue-on-error"] is True
+    assert "head.repo.full_name == github.repository" in step["if"] and "pull_request" in step["if"]
+    assert 'gh api "repos/$GITHUB_REPOSITORY/check-runs" --input -' in step["run"]
+    assert step["env"]["PR_HEAD"] == "${{ github.event.pull_request.head.sha }}"
+
+
+def test_check_run_payload_is_the_report_cut_to_the_summary_limit(tmp_path):
+    """The step's own python builds the API body: name, sha, neutral, the report as the summary."""
+    run = _check_run_step(workflow_text("main"))["run"]
+    code = run.split("<<'PY'", 1)[1].split("\nPY", 1)[0].split("\n", 1)[1]
+    report = tmp_path / "report.md"
+    for body, cut in (("# rco diff\n\nbody\n", False), ("x" * 70000, True)):
+        report.write_text(body, encoding="utf-8")
+        out = subprocess.run([sys.executable, "-c", code, str(report)], capture_output=True, text=True,
+                             env={**os.environ, "PR_HEAD": "abc123"}, check=True).stdout
+        obj = json.loads(out)
+        assert (obj["name"], obj["head_sha"], obj["status"], obj["conclusion"]) == (
+            "rco-report", "abc123", "completed", "neutral")
+        summary = obj["output"]["summary"]
+        assert (summary == body) is not cut and len(summary) < 65535
+        assert summary.endswith("(report cut at 60000 characters)") is cut
