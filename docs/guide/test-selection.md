@@ -1,0 +1,69 @@
+# How `rco tests` selects tests, and how it can miss
+
+`rco tests BASE HEAD` lists the tests a change can reach. It has two modes.
+
+| Mode | What runs | Use it when |
+|---|---|---|
+| default: the direct set | only the tests that directly reach the change: test functions that name a changed function, class or constant, or something that calls it, followed through imports, fixtures and plugin tables | something later runs the full suite (a merge queue full run, a fold, a nightly job) |
+| `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) | the direct set, plus everything rco is unsure about (listed below) | the selected run is the only test run, or it writes a pass record that later runs trust |
+
+`rco init --ci-tests` writes a workflow that passes `--cautious`, because that job is
+the only test run and it records the tree green. This repo's own CI uses the direct set,
+because the fold runs the full suite.
+
+Neither mode proves a change safe. Each can miss a failure for the reasons below. The
+table says which ones `--cautious` covers and which only a full run covers.
+
+## How the direct set is built
+
+1. The import graph gives the files that import the changed file, directly or
+   through other files.
+2. Inside those files, rco follows names from the changed functions, classes and
+   constants to everything that uses them, to a fixed point.
+   - A method name that two or more classes define, or that a builtin type also has
+     (`.get`, `.extract`), is followed through its class, not through every
+     `x.extract()` call.
+   - A private name (`_strings`) is the defining module's own; a namesake in another
+     module is a different function.
+   - A plugin table (a tuple, list, dict or comprehension whose entries each name a
+     different plugin, such as the language registry) does not make one plugin reach
+     the others. A change to one entry reaches the table's users only in tests that
+     name that entry's key: its strings (`"kotlin"`, `".kt"`) or the part of the
+     module path only it imports (`rco.lang.kotlin`). The test's own path counts, so
+     `tests/lang/kotlin/` names `kotlin`.
+   - `from rco.lang.go.lex import LEXER` in a test is Go's `LEXER`: a changed
+     `LEXER` of another module does not select that test.
+3. A test function runs when it uses a reached name, or asks for a fixture that
+   does. An autouse fixture, hook or `pytestmark` in a `conftest.py` above a test
+   runs every test under it when its code reaches the change.
+
+## Ways a selection can miss a failure
+
+| # | what fails | example | `--cautious` | what catches it |
+|---|---|---|---|---|
+| 1 | overlapping PRs that merge together or near each other | PR A renames a helper, PR B adds a new caller of the old name. Each passes alone against its base; the merged tree fails. | no | the merge queue run on the combined tree (`rco tests` on the queue's base..head selects the union), or a full run after merge. `rco merge-check` shows the overlap before it happens |
+| 2 | dynamic imports | a test does `importlib.import_module(f"rco.lang.{name}.extract")` | yes: a test file with `importlib` or `__import__` runs whole | full run, for a dynamic import in non-test code |
+| 3 | plugin tables and registries | a test calls `lang_of("x.kt")` with the path built at runtime (`"x." + ext`), so it never names `kotlin` or `.kt`; or a table entry has no key of its own | partly: an entry with no key reaches every user of its table, and data files a test names count as naming their keys | full run, for a key built at runtime |
+| 4 | plugins rco cannot see | entry points in `pyproject.toml`, `getattr(module, name)`, a plugin found by scanning a directory at runtime | partly: a file that walks a changed file's directory runs (both modes), dynamic imports in tests run whole | full run |
+| 5 | autouse and shared fixtures, `conftest.py` | an autouse fixture passes `"facts"` to `monkeypatch.setattr(store, "facts", ...)`: the string names the function it replaces | yes: string arguments of an autouse fixture count as uses. A changed `conftest.py` with module-level code runs everything under it in both modes | `--cautious`, or a full run |
+| 6 | test files no test function reaches | a test module calls `cli.setup()` at import time, or a class attribute reaches the change, and no test function names it | yes: every file the import graph picked runs, a file with no reached function runs whole | `--cautious`, or a full run |
+| 7 | `parametrize(..., indirect=...)` | a parameter feeds a fixture by name in a way rco does not map | yes: the file runs whole | `--cautious`, or a full run |
+| 8 | data, fixture and config files read at runtime | a test reads `tests/fixtures/select/kotlin/a.kt`; a change to that `.kt` file, or to `rco.toml`, `pyproject.toml`, `setup.cfg` | partly: files read by path (`open("...")`, `subprocess.run(["sh", "ci/x.sh"])`) are mapped in both modes; build and config files run every test in both modes | full run, for a path built at runtime |
+| 9 | environment and toolchain drift since the pass record | the same tree passed on Python 3.12; the runner moved to 3.13, or a dependency resolved to a new version | no (`--passed` keys records on an environment digest: runtime, OS, libc, container image, resolved dependencies, `[tests.env]`; drift outside that digest is not seen) | a full run on a schedule, or a new digest component in `[tests.env]` |
+| 10 | generated code | `_pb2.py` stubs regenerated from a `.proto` change, or code written at import time | no | the generator's own test, a full run |
+| 11 | order and global state | a selected test passes alone but failed in the full suite because an earlier test leaves a cache, an env var or a module global behind; or the reverse | no | full run (ideally in random order) |
+| 12 | non-Python callers | a shell script, a Makefile, a GitHub workflow or JS code calls a Python entry point; a Python test runs a script by path | partly: a script a Python test runs by a path in a string is mapped (both modes); infra and workflow files run every test | full run |
+| 13 | name collisions the other way | the direct set treats two modules' private `_x` as different and a test's own `_x` as its own; code that reaches a private name through `module._x` from elsewhere is followed only when that module is in the import graph | no | full run |
+| 14 | strings that name code | `getattr(obj, "run")`, `mock.patch("rco.core.facts.load")` in a test body | partly: identifier-shaped strings count as names in test functions in both modes; `--cautious` also counts them in autouse fixtures | full run, for a name built at runtime |
+| 15 | selection bugs in rco itself | a construct rco's parser misreads | no | full run; report it |
+
+When rco cannot tell at all, it runs every test in both modes and says why in
+`reasons`: a changed build, lock, CI or config file (`pyproject.toml`, `setup.cfg`,
+a top-level `conftest.py`, requirements files), a file of a kind it does not know, or a
+first push with no base.
+
+## Reading the report
+
+`rco tests --format json` has `"cautious": true` or `false`, `tests` (the test files
+that run), `nodes` (the test IDs), `whole` (each file that runs whole, with why) and
+`why` (each test's reason: the changed names it uses, or the import path to the change).

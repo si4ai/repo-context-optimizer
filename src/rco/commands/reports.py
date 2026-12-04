@@ -61,6 +61,10 @@ class Tests(ReportCommand):
         a.add_argument("--record", action="store_true",
                        help="print HEAD's record for --passed (its tree, parents and environment "
                             "digest), and stop")
+        a.add_argument("--cautious", action="store_true",
+                       help="widen the selection wherever rco is unsure (also [tests] cautious = "
+                            "true in rco.toml); without it, only the tests that directly reach "
+                            "the change (docs/guide/test-selection.md)")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
@@ -76,8 +80,10 @@ class Tests(ReportCommand):
             return passed.RecordReport(passed.record(repo, rev, env), env)
         if args.passed is not None and args.snapshot:
             raise UsageError("--passed compares commits, not --staged or --worktree")
-        ignore = (*config.load(repo).tests_ignore, *args.ignore)
-        res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed)
+        cfg = config.load(repo)
+        ignore = (*cfg.tests_ignore, *args.ignore)
+        res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed,
+                                cautious=args.cautious or cfg.tests_cautious)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:

@@ -293,6 +293,7 @@ class Affected:
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
     passed: "Passed | None" = None  # --passed: the green tree used as base (rco.ci.passed)
     why: tuple[tuple[str, str], ...] = ()  # selected test file or node ID -> why (card 1414)
+    cautious: bool = False  # selected with --cautious (widened where unsure)
 
     @property
     def select(self) -> str:
@@ -424,7 +425,7 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
              ignore: Sequence[str] = (), passed: Sequence[str] | None = None,
-             env: "Env | None" = None) -> Affected:
+             env: "Env | None" = None, cautious: bool = False) -> Affected:
     """Tests for BASE..HEAD. With passed (records of trees already tested green,
     rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
     none when HEAD's tree passed, BASE when no record is usable. Only records
@@ -432,15 +433,15 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     from rco.core import memo
     if not memo.active():  # base and head are mostly the same blobs: parse each once
         with memo.scope():
-            return affected(repo, base, head, snapshot, ignore, passed, env)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious)
     from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:  # one facts store for the run: the cut modules and edges kept by blob
         with facts_scope():
-            return affected(repo, base, head, snapshot, ignore, passed, env)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious)
     facts = facts_active()
     if not facts.in_batch():  # one commit for the run's puts, not one per file
         with facts.batch():
-            return affected(repo, base, head, snapshot, ignore, passed, env)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious)
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)
@@ -466,8 +467,13 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         pats = [glob_regex(g) for g in ignore]
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
-                           dict(s.by_path), dict(s.scans))
-        sel = _cover_tests(sel, s.tests)
+                           dict(s.by_path), dict(s.scans), head_paths, cautious)
+        if cautious:
+            sel = _cover_tests(sel, s.tests)
+    # the direct set: a test file runs only for the tests in it that reach the change;
+    # cautious (and run_all) keeps every file the import graph picked
+    tests = s.tests if s.run_all or cautious else tuple(
+        t for t in s.tests if t in {n.split("::", 1)[0] for n in sel.nodes})
     why = () if s.run_all else tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
     if s.run_all:
         print(f"rco tests: {counted(len(changed), 'changed file')}, "
@@ -475,13 +481,13 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
               file=sys.stderr)
     else:
         print(f"rco tests: {counted(len(changed), 'changed file')}, "
-              f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
+              f"{counted(len(tests), 'test')}, {counted(len(sel.nodes), 'node')}"
               f" in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     from rco.core.record import note_tests
-    note_tests(len(s.tests) if not s.run_all else len(all_tests), len(all_tests),
+    note_tests(len(tests) if not s.run_all else len(all_tests), len(all_tests),
                s.run_all, s.reasons[0] if s.run_all and s.reasons else None)
-    return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why)
+    return Affected(base_sha, head_sha, tuple(changed), s.files, tests, s.run_all, s.reasons,
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why, cautious)
 
 
 def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
@@ -509,7 +515,8 @@ class AffectedReport:
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
                 "nodes": list(r.nodes), "whole": dict(r.whole),
-                "scans": {p: list(rs) for p, rs in r.scans}, "why": dict(r.why)}
+                "scans": {p: list(rs) for p, rs in r.scans}, "why": dict(r.why),
+                "cautious": r.cautious}
         if r.passed is not None:
             obj["passed"] = r.passed.to_obj()
         return obj

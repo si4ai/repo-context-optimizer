@@ -99,12 +99,12 @@ def test_script():
 """
 
 
-def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",)):
+def _pick(base_lib, head_lib, tests=TESTS, extra=None, changed=("lib.py",), cautious=False):
     head = {"lib.py": head_lib, "tests/test_lib.py": tests, **(extra or {})}
     base = {"lib.py": base_lib, "tests/test_lib.py": tests, **(extra or {})}
     rev = {"lib.py": {"tests/test_lib.py"}}
     return select_nodes(list(changed), ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py", *(extra or {})],
-                        base, head, rev)
+                        base, head, rev, cautious=cautious)
 
 
 def test_change_cuts_units_and_ignores_moves_and_comments():
@@ -172,10 +172,14 @@ def test_whole_file_fallbacks():
     opaque = _pick(LIB, LIB + b"\nprint('x')\n")
     assert opaque.nodes == ("tests/test_lib.py",)
     assert opaque.whole == (("tests/test_lib.py", "reaches a change the name match cannot see"),)
-    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n")
+    # unsure what a file imports or feeds a fixture: --cautious runs it whole, the
+    # direct set picks the tests that name the change
+    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n", cautious=True)
     assert dyn.whole == (("tests/test_lib.py", "imports by a computed name"),)
+    dyn = _pick(LIB, LIB.replace(b"a * b", b"b * a"), TESTS + b"\nimport importlib\n")
+    assert dyn.whole == () and dyn.nodes == ("tests/test_lib.py::test_mul",)
     ind = _pick(LIB, LIB.replace(b"a * b", b"b * a"),
-                TESTS + INDIRECT)
+                TESTS + INDIRECT, cautious=True)
     assert ind.whole == (("tests/test_lib.py", "parametrize indirect="),)
     conf = CONFTEST
     # a plain fixture is matched by the argument that asks for it
@@ -452,3 +456,69 @@ def test_a_method_a_framework_base_calls_reaches_its_class_users():
     n = select_nodes(["lib.py"], ["tests/test_lib.py"], ["lib.py", "tests/test_lib.py"], base, head,
                      {"lib.py": {"tests/test_lib.py"}})
     assert n.nodes == ("tests/test_lib.py::test_p",)
+
+
+# the direct set across plugins (0.2.3): one plugin's change selects its own tests only
+PLUG = {
+    "app/__init__.py": b"",
+    "app/go.py": b"class Go:\n    def extract(self, s):\n        return _strings(s)\n\n\n"
+                 b"def _strings(s):\n    return s.upper()\n",
+    "app/kt.py": b"class Kt:\n    def extract(self, s):\n        return _strings(s)\n\n\n"
+                 b"def _strings(s):\n    return s.lower()\n",
+    "app/registry.py": b"from app.go import Go\nfrom app.kt import Kt\n\n"
+                       b"TABLE = (dict(name='go', ext='.go', x=Go()), dict(name='kotlin', ext='.kt', x=Kt()))\n\n\n"
+                       b"def pick(path):\n    return [e for e in TABLE if path.endswith(e['ext'])][0]['x'].extract(path)\n",
+    "tests/test_go.py": b"from app.registry import pick\n\n\ndef test_go():\n    assert pick('a.go') == 'A.GO'\n",
+    "tests/test_kt.py": b"from app.registry import pick\n\n\ndef test_kt():\n    assert pick('A.kt') == 'a.kt'\n",
+    "tests/test_any.py": b"from app.registry import pick\n\n\ndef test_any(ext):\n    assert pick('a' + ext)\n",
+}
+
+
+def _plug(path, old, new, cautious=False):
+    head = {**PLUG, path: PLUG[path].replace(old, new)}
+    rev = {"app/kt.py": {"app/registry.py"}, "app/go.py": {"app/registry.py"},
+           "app/registry.py": {"tests/test_go.py", "tests/test_kt.py", "tests/test_any.py"}}
+    tests = ["tests/test_go.py", "tests/test_kt.py", "tests/test_any.py"]
+    return select_nodes([path], tests, [path, "app/registry.py", *tests], PLUG, head,
+                        {k: set(v) for k, v in _closure_rev(rev).items()}, cautious=cautious)
+
+
+def _closure_rev(rev):
+    out = {k: set(v) for k, v in rev.items()}
+    for k in out:
+        todo = list(out[k])
+        while todo:
+            x = todo.pop()
+            for y in rev.get(x, ()):
+                if y not in out[k]:
+                    out[k].add(y)
+                    todo.append(y)
+    return out
+
+
+def test_one_plugins_change_selects_only_tests_that_name_its_key():
+    n = _plug("app/kt.py", b"s.lower()", b"s.casefold()")
+    assert n.nodes == ("tests/test_kt.py::test_kt",)
+
+
+def test_a_method_many_classes_define_reaches_through_its_class_only():
+    n = _plug("app/kt.py", b"return _strings(s)", b"return _strings(s) or s")
+    assert n.nodes == ("tests/test_kt.py::test_kt",)
+
+
+def test_a_private_namesake_in_another_module_is_not_reached():
+    n = _plug("app/go.py", b"s.upper()", b"s.swapcase()")
+    assert n.nodes == ("tests/test_go.py::test_go",)
+
+
+def test_the_table_itself_changing_reaches_every_user():
+    n = _plug("app/registry.py", b"[0]['x']", b"[-1]['x']")
+    assert set(n.nodes) == {"tests/test_go.py::test_go", "tests/test_kt.py::test_kt",
+                            "tests/test_any.py::test_any"}
+
+
+def test_polymorphic_names_include_builtin_methods():
+    from rco.ci.nodes import parse, polymorphic
+    m = parse(b"class Store:\n    def get(self, k):\n        return k\n\n    def only(self):\n        return 1\n")
+    poly = polymorphic([m])
+    assert ".get" in poly and ".only" not in poly
