@@ -97,3 +97,18 @@ def test_js_module_header_overrides_the_path_name():
     [top] = _nodes(JsExtractor(), "web/a.js", src)
     assert top.module == "custom.js"
     assert top.children[0].module == "custom.js"
+
+
+def test_untyped_class_fields_are_fields_in_js_and_ts():
+    """An initialised or bare class field with no type is a public field, as a typed one is."""
+    src = ("export class Store {\n  limit = 1;\n  static LIMIT = 3;\n  name;\n  label = 'a';\n"
+           "  items = [];\n  typed: number = 2;\n  #hidden = 1;\n  _internal = 2;\n  private p = 1;\n"
+           "  handler = () => 1;\n  get(k) { return k; }\n}\n")
+    for path in ("web/store.ts", "web/store.js"):
+        flat = _flat(_nodes(JsExtractor(), path, src))
+        fields = {k for k, n in flat.items() if n.kind is Kind.FIELD}
+        assert fields == {"Store.limit", "Store.LIMIT", "Store.name", "Store.label", "Store.items",
+                          "Store.handler"} | ({"Store.typed"} if path.endswith(".ts") else set()), path
+        assert dict(flat["Store.LIMIT"].attrs) == {"static": "1"}
+        assert flat["Store.limit"].sig == ""
+        assert flat["Store.get"].kind is Kind.METHOD
