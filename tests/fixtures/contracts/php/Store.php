@@ -7,6 +7,7 @@ const LIMIT = 3;
 class Store
 {
     public string $name = '';
+    protected string $tag = '';
     /** Get one item. */
     public function get(string $key): string { return $key; }
 }
