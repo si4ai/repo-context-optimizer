@@ -16,7 +16,7 @@ from rco.core import build, fixture, imports
 from rco.core.forest import build_forest
 from rco.core.forest_model import forest_to_obj
 from rco.core.model import Kind, walk
-from rco.lang.contracts import CONTRACTS, ITEMS, STATUSES, cells
+from rco.lang.contracts import CONTRACTS, ITEMS, SHAPE_ITEMS, SHAPES, STATUSES, cells
 from rco.registry import LANGUAGES
 
 ROOT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "contracts"
@@ -40,6 +40,21 @@ def _plain_source(path: str) -> bool:
     return is_code(path) and not is_test(path) and not any(fnmatch(name, g) for g in build_names)
 
 
+def _shapes(lang: str, n) -> set[str]:
+    """The shape items one class node shows, by the spellings SHAPES lists for its language."""
+    attrs = dict(n.attrs)
+    out = set()
+    for shape, (_status, words) in SHAPES.get(lang, {}).items():
+        if shape == "enum_members":
+            continue
+        hit = any(attrs.get(w[5:]) == "1" if w.startswith("attr:") else attrs.get("kind") == w for w in words)
+        if hit:
+            out.add(f"shape.{shape}")
+            if shape == "enum" and n.children:
+                out.add("shape.enum_members")
+    return out
+
+
 def _lang(path: str) -> str:
     return path.split("/", 1)[0]
 
@@ -58,6 +73,8 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
                 lang = _lang(key.split(":", 2)[1])
                 if n.kind.value not in CONTAINERS:
                     out[lang].add(n.kind.value)
+                if n.kind is Kind.CLASS:
+                    out[lang] |= _shapes(lang, n)
                 out[lang] |= {f for f, v in (("sig", n.sig), ("doc", n.doc), ("lines", n.line_begin)) if v}
         for path, targets in imports.file_graph(sorted(files), files).items():
             if targets:
@@ -102,7 +119,16 @@ def test_every_language_gives_every_item_one_status():
     for lang, by_status in CONTRACTS.items():
         assert set(by_status) <= set(STATUSES), lang
         listed = [i for items in by_status.values() for i in items.split()]
-        assert sorted(listed) == sorted(ITEMS), lang
+        assert sorted(listed) == sorted(i for i in ITEMS if i not in SHAPE_ITEMS), lang
+        assert set(cells(lang)) == set(ITEMS), lang
+
+
+def test_every_shape_cell_names_its_spelling():
+    for lang, shapes in SHAPES.items():
+        assert lang in CONTRACTS, lang
+        for shape, (status, words) in shapes.items():
+            assert f"shape.{shape}" in ITEMS and status in STATUSES and words, (lang, shape)
+        assert ("enum" in shapes) == ("enum_members" in shapes), lang
 
 
 def test_every_language_with_an_extractor_has_a_row_and_a_fixture():
