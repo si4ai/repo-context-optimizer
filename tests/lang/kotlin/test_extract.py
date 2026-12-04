@@ -159,3 +159,14 @@ def test_top_level_functions_are_functions_and_members_are_methods():
     assert flat["String.shout"].kind.value == "function"
     assert flat["K.m"].kind.value == "method"
     assert flat["K.constructor"].kind.value == "method"
+
+
+def test_primary_constructor_properties_are_fields():
+    src = ('data class User(val id: Long, var name: String = "x", private val secret: String,\n'
+           "    val tags: Map<String, List<Int>>, plain: Int) {\n    val extra: Int = 1\n}\n"
+           "class Box<T> private constructor(val item: T)\nclass Empty\n")
+    kids = {n.name: [(c.name, c.sig, dict(c.attrs)) for c in n.children]
+            for n in KotlinExtractor().extract(SourceFile("a.kt", "0", src.encode()))[0].children}
+    assert kids["User"] == [("id", "Long", {}), ("name", "String", {"var": "1"}),
+                            ("tags", "Map<String, List<Int>>", {}), ("extra", "Int", {})]
+    assert kids["Box"] == [("item", "T", {})] and kids["Empty"] == []
