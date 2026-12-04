@@ -86,6 +86,9 @@ class Unit:
     weak: set[str] = field(default_factory=set)
     # attributes the unit defines: a class's fields (`source: str`), `self.x = ...`
     attrs: set[str] = field(default_factory=set)
+    # `from a.b import n as k` inside the unit's own code: k -> (a.b, n), what a use of k
+    # there takes (the module-level imports are units of their own)
+    local: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -357,6 +360,10 @@ def _add(units: dict[str, Unit], key: str, binds: Iterable[str], node: ast.AST,
                     u.attrs.add("." + t.id)
     u.dump += ast.dump(node)
     u.strs += _strings(node)
+    for n in ast.walk(node):
+        if isinstance(n, ast.ImportFrom) and n.module and not n.level and not key.startswith("import:"):
+            for a in n.names:
+                u.local.setdefault(a.asname or a.name, []).append((n.module, a.name))
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         u.requests |= _requests(node)
         u.provides = u.provides or any("fixture" in _uses(d) for d in node.decorator_list)
@@ -488,7 +495,7 @@ def _hosted(cls: ast.ClassDef, tree: ast.Module, roots: frozenset[str] | None) -
 
 
 # Bump when `_parse` or the Unit shape changes what a cached module holds.
-_PARSE_VERSION = "15"
+_PARSE_VERSION = "16"
 
 
 def _unit_obj(u: Unit) -> dict:
@@ -496,14 +503,16 @@ def _unit_obj(u: Unit) -> dict:
             "fixture": u.fixture, "module": u.module, "requests": sorted(u.requests),
             "provides": u.provides, "strs": u.strs,
             "entries": [[sorted(e), list(k)] for e, k in u.entries], "shell": sorted(u.shell),
-            "weak": sorted(u.weak), "attrs": sorted(u.attrs)}
+            "weak": sorted(u.weak), "attrs": sorted(u.attrs),
+            "local": {k: [list(t) for t in v] for k, v in sorted(u.local.items())}}
 
 
 def _unit_from(o: dict) -> Unit:
     return Unit(o["key"], frozenset(o["binds"]), set(o["uses"]), o["dump"], o["fixture"], o["module"],
                 set(o["requests"]), o["provides"], list(o["strs"]),
                 [(frozenset(e), tuple(k)) for e, k in o.get("entries", [])], set(o.get("shell", [])),
-                set(o.get("weak", [])), set(o.get("attrs", [])))
+                set(o.get("weak", [])), set(o.get("attrs", [])),
+                {k: [tuple(t) for t in v] for k, v in o.get("local", {}).items()})
 
 
 def _parse_obj(text: bytes, roots: frozenset[str] | None) -> dict:
@@ -846,6 +855,9 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
                     # `from a.b import n` takes a.b's n: not a namesake's elsewhere
                     used = {n for n in used if n not in imported[i]
                             or any(f"{p}:{o}" in tainted for p, o in imported[i][n])}
+                if u.local and not cautious:  # `from a.b import n` in this code takes a.b's n
+                    used = {n for n in used if n not in u.local
+                            or any(f"{p}:{o}" in tainted for p, o in u.local[n])}
                 if not cautious and u.module and u.key.startswith("import:"):
                     used = {n for n in used if f"{u.module}:{n}" in tainted}
                 if used & owns[i]:  # namesakes tainted elsewhere are not this module's
@@ -1210,6 +1222,15 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 if x in got and (u.module not in known  # imports nothing changed
                                  or (f"{u.module}:{x}" not in tainted and x in known[u.module])):
                     got.discard(x)
+        locs: dict[str, list[tuple[str, str]]] = {}  # `from a.b import n` inside a test's own code
+        for k, u in (m.units.items() if m is not None else ()):
+            if not k.startswith("import:"):
+                for x, ps in u.local.items():
+                    locs.setdefault(x, []).extend(ps)
+        for x, ps in locs.items():
+            if x in got and all(p in repo_mods and (p not in known or (
+                    f"{p}:{o}" not in tainted and o in known[p])) for p, o in ps):
+                got.discard(x)
         for n, ks in keyed.items():
             key = (t, ks)
             if key not in hits:
