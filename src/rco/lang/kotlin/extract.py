@@ -4,7 +4,7 @@ A deterministic scanner (rco.lang.engine, lang "kotlin": nested block
 comments, strings with `${...}` templates, raw strings, backtick names)
 masks comments and strings; declarations are read in order. Bodies are
 dropped. Each file is one SRCMODULE node (lang kotlin, package attr).
-Top-level functions and properties are its children, like Go; CLASS (kind:
+Top-level functions (FUNCTION) and properties are its children, like Go; CLASS (kind:
 class, interface, object, enum, annotation, typealias), METHOD (a
 secondary constructor is `constructor`; an extension function is named
 `Receiver.name`), FIELD (properties) and CONSTANT (`const val`) nest inside.
@@ -195,7 +195,8 @@ def _name_at(s: Scan, text_nc: str) -> str:
     return text_nc.strip().strip("`")
 
 
-def _function(s: Scan, q: int, hi: int, mods: list[str], start: int, nodes: list[Node]) -> int:
+def _function(s: Scan, q: int, hi: int, mods: list[str], start: int, nodes: list[Node],
+              owner: str) -> int:
     code = s.code
     q = skip_ws(code, q + 3, hi)  # after `fun`
     tparams = ""
@@ -217,7 +218,8 @@ def _function(s: Scan, q: int, hi: int, mods: list[str], start: int, nodes: list
     recv = norm(m.group("recv") or "")
     full = f"{recv}.{name}" if recv else name
     sig = tparams + _tidy(s.nc[t:min(e, hi)])
-    nodes.append(Node(Kind.METHOD, full, sig=sig, doc=doc_before(s, start), attrs=_attrs(None, mods)))
+    kind = Kind.FUNCTION if owner == "top" else Kind.METHOD
+    nodes.append(Node(kind, full, sig=sig, doc=doc_before(s, start), attrs=_attrs(None, mods)))
     return after
 
 
@@ -373,7 +375,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
         if word:
             w = word.group(1)
             if w == "fun":
-                p = _function(s, q, hi, mods, start, nodes)
+                p = _function(s, q, hi, mods, start, nodes, owner)
             elif w in ("val", "var"):
                 p = _property(s, q, hi, mods, start, nodes, owner)
             elif w == "init":
@@ -398,7 +400,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
 
 class KotlinExtractor:
     name: ClassVar[str] = "kotlin"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(KT_EXT)
