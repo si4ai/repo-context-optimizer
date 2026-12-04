@@ -300,6 +300,19 @@
   `--grep` are unchanged. The README proof section now cites its output
   (`docs/baseline/rel021-tasks-c082ebd.md`).
 
+### concept classifier (tools only)
+
+- a one-change-at-a-time A/B of the concept model (card 1377): a
+  train-only validation split, L2 grid, inverse-frequency weights, and
+  a per-concept model-or-names hybrid. the hybrid (A3) is the kept
+  pick. held-out flat micro F1 is 0.499 against `names` 0.489; structured
+  is 0.580 against 0.602. Nothing is dropped; the trainer stays out of
+  the rco package
+- arm A4 of the concept A/B (card 1443): function and class node labels
+  rolled up to the file and module, with and without a one-hop call
+  graph spread. Neither is kept on validation micro F1 (0.553 and
+  0.568 against A3's 0.604); A3 stays the pick
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:
