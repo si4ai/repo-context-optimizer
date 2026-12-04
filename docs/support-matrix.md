@@ -53,13 +53,13 @@ None. A dropped language is a deliberate decision: it stays listed here, never d
 
 The language x command grid, including node kinds, `sig`, `doc` and `lines`, lives in the [README](../README.md#commands-by-language). This page keeps the sources and the limits, with no second copy of the tables.
 
-Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` in the README means not verified. Command cells for languages that shipped in 0.2.1 are `unknown` in the README where they were not verified.
+Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` in the README means not verified. Command cells were remeasured on rco 0.2.1 at fold `fffa2a4e` (2026-12-03, America/Los_Angeles). The gaps that remain are listed below.
 
 `rco baseline` works for every language that has an extractor: it estimates the tokens of the outlined `parts` of the files each commit changed, so its numbers follow the node fields in the README. `rco init --ci-tests` writes a pytest workflow; another test runner means editing that line.
 
 Limits found by running the sample, each real today:
 
-- **Go.** An import links the first non-test `.go` file of the package by name. A change to another file of that package selects nothing, and a `_test.go` file in the same package imports nothing, so it is not selected either. A test in an external package (`package x_test`) that imports it is selected.
+- **Go.** An import edge still links the first non-test `.go` file of the package by name. As of 0.2.1 (card 1425), `rco tests` also treats the other files of that package, including `_test.go`, as mates, so a change to any of them selects the package's tests.
 - **PHP.** `rco diff` finds no callers for a method called with `->`.
 - **Kotlin and PHP.** Top-level functions have kind `method`, not `function`.
 - **SQL.** Nothing names a `.sql` file in code, so any change to one makes `rco tests` select every test.
