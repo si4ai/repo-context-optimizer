@@ -59,6 +59,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Sequence
 
+from rco.ci.go_nodes import is_go_test, pick_go_tests, tainted_from as go_tainted
+
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 _DYNAMIC = re.compile(rb"\bimport_module\b|\b__import__\b|\bimportlib\b|\brunpy\b")
 _INDIRECT = re.compile(rb"\bindirect\s*=")
@@ -1245,6 +1247,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         if m is not None:
             got = taint(got, [m], fx | fixture_names([m]), poly, cautious, attrs=attrs)
         return got
+    go_names, go_own = go_tainted(list(changed), base_src, head_src)
+    local_go: dict[str, set[str]] = {}
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, Module | None] = {}
@@ -1253,7 +1257,15 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         reason = None
         eff = _effective(t) if t.endswith(".py") and t in head_src else tainted
         if not t.endswith(".py") or t not in head_src:
-            reason = "not a Python test file"
+            if is_go_test(t) and t in head_src:
+                picked, greason = pick_go_tests(t, head_src[t], go_names | local_go.get(t, set()),
+                                                why, go_own.get(t, set()))
+                if greason is None and picked:
+                    out += picked
+                    continue
+                reason = greason or "not a Python test file"
+            else:
+                reason = "not a Python test file"
         elif t in scan_whole:
             reason = scan_whole[t]
         elif t in blind:

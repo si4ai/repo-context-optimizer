@@ -1,0 +1,17 @@
+# rco settings for this checkout (rco.core.config). The scanner fingerprint lets
+# `rco tests` keep only the tests of the scanner modes whose output changed when
+# a change touches only the shared scanner (docs/guide/test-selection.md).
+[[tests.fingerprint]]
+paths = ["src/rco/lang/engine.py", "src/rco/lang/lexkit.py", "src/rco/lang/*/lex.py"]
+command = [
+  "rco", "fingerprint", "--path", "src", "--call", "rco.lang.engine:_scan",
+  "--fields", "code,nc,comments,depth", "--keys-from", "rco.lang.engine:_LEXERS",
+  # the scanner modes, and the plain scan with no mode (key plain, argument "")
+  "--key", "c", "--key", "csharp", "--key", "css", "--key", "go", "--key", "java", "--key", "js", "--key", "kotlin", "--key", "php", "--key", "ruby", "--key", "rust", "--key", "sh", "--key", "swift", "--key", "plain=",
+  # the corpus: every text file and Python string constant under tests/, and 8000 random
+  # texts joined from the pieces scanners treat specially (quotes, comments, heredocs, escapes)
+  "--dir", "tests", "--py-strings", "--generate", "8000", "--seed", "1478", "--max-pieces", "40",
+  "--pieces-json", "[\"\\\"\", \"\\\"\\\"\", \"\\\"\\\"\\\"\", \"\\\"\\\"\\\"\\\"\", \"'\", \"'''\", \"`\", \"${\", \"#{\", \"{\", \"}\", \"(\", \")\", \"[\", \"]\", \"/*\", \"*/\", \"//\", \"#\", \"--\", \"<<\", \"<<EOF\", \"EOF\", \"\\\\\", \"\\n\", \"\\t\", \" \", \"a\", \"x1\", \"r\", \"b\", \"f\", \"@\", \"$\", \"?\", \":\", \";\", \"=\", \"/\", \"*\", \"<\", \">\", \"%\", \"|\", \"&\"]",
+]
+own = ["tests/lang/test_engine.py", "tests/lang/test_lexkit.py"]
+entry = ["scan", "_scan"]

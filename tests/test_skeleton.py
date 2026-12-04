@@ -9,8 +9,9 @@ from rco.core.output import Exit
 
 def test_registry_sorted_and_complete():
     names = [e.name for e in extract.EXTRACTORS]
-    assert names == sorted(names) == ["c", "cli", "cobol", "csharp", "css", "docker", "go", "gocli", "graphql", "java", "js", "jshttp", "kotlin", "php", "proto", "pyi", "python",
-                                      "routes", "ruby", "rust", "rustcli", "sfc", "shell", "sql", "swift", "terraform"]
+    from rco.registry import LANGUAGES
+    want = sorted({"sql", *(e.name for lang in LANGUAGES for e in (lang.extractor, *lang.extractors))})
+    assert names == sorted(names) == want
     vers = extract.versions()
     assert vers == tuple(sorted(vers))
     assert "redact" in dict(vers)
