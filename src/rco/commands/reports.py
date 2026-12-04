@@ -257,10 +257,9 @@ class SuspectsCmd(ReportCommand):
                                  args.scope, args.min_confidence, args.strict)
 
 
-class FingerprintCmd(Command):
+class FingerprintCmd(ReportCommand):
     name = "fingerprint"
     help = "one hash per key of a function's output over a fixed corpus (for [[tests.fingerprint]])"
-    shared = False
 
     def add_arguments(self, f: argparse.ArgumentParser) -> None:
         f.add_argument("--call", required=True, metavar="MODULE:FUNCTION",
@@ -287,9 +286,9 @@ class FingerprintCmd(Command):
         f.add_argument("--max-pieces", type=int, default=40, metavar="N",
                        help="most pieces in one random text (default 40)")
 
-    def run(self, args: argparse.Namespace) -> Exit:
+    def report(self, args: argparse.Namespace):
         from rco.ci import fingerprint
-        return fingerprint.compute(args)
+        return fingerprint.compute(args, repo_of(args))
 
 
 DIFF = Diff().spec()

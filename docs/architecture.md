@@ -1,6 +1,6 @@
 # Architecture
 
-rco has ten top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify` and `init`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/affected.py`, `ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/pack.py`, `core/update.py`); the table below names the module behind each command.
+rco has eleven top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/affected.py`, `ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/pack.py`, `core/update.py`); the table below names the module behind each command.
 
 ## Design properties
 
@@ -92,6 +92,7 @@ The shared base is four small modules in `core/` every layer may use:
 | `tests` | Lists the tests that can see a change | `affected` (which uses `diff`, `imports`, `modules`, `registry` for each language's build files) |
 | `merge-check` | Text conflicts and affected branches per branch; `--order` gives a merge order | `triage` (which uses `build`, `diff`, `refs`); with `--order`, `plan` (which uses `affected`, `build`, `diff`, `imports`, `refs`, `forest`); with `--planned`, `overlap` (which uses `affected`, `diff`, `forest`, `modules`) |
 | `suspects` | Lines worth a second look in a commit or a change (11 signs); candidates, not a verdict | `suspects` (which uses `suspect_rules`, `gitread`); with `--diff`, `suspect_diff` (which uses `suspects`, `diff`, `gitread`) |
+| `fingerprint` | One hash per key of a function's output over a fixed corpus, for `[[tests.fingerprint]]` | `fingerprint` and `fingerprint_run` (the helper it runs in a separate process; uses nothing of rco) |
 | `baseline` | Per-commit token estimate of changed parts, or of grep plus ctags with `--grep` | `baseline` (which uses `pack`, `diff`, `affected`, `metrics`, `memo`) |
 | `verify` | Checks the map against captured real outputs | `live` (which uses `check` and the `sql` extractor), `build` |
 | `init` | Sets up `rco.toml`, the CI job, hooks and agent files | `init`, `config`, `forest_model` (token estimate) |

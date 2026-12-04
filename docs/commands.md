@@ -1,6 +1,6 @@
 # Commands
 
-rco has eleven commands: `rco map`, `rco tree`, `rco forest`, `rco diff`, `rco tests`, `rco merge-check`, `rco suspects`, `rco baseline`, `rco verify`, `rco fingerprint` and `rco init`. Every command prints JSON by default (card 1394); `--format markdown` renders the same object. Every command but `rco fingerprint` also takes `--repo PATH` (default `.`), `--format json|markdown` and `--out FILE`. The [output contract](design/output-contract.md#output-contract) applies to every command. Defaults match the [quick start](design/zero-config.md#just-works).
+rco has eleven commands: `rco map`, `rco tree`, `rco forest`, `rco diff`, `rco tests`, `rco merge-check`, `rco suspects`, `rco baseline`, `rco verify`, `rco fingerprint` and `rco init`. Every command prints JSON by default (card 1394); `--format markdown` renders the same object. Every command also takes `--repo PATH` (default `.`), `--format json|markdown` and `--out FILE`. The [output contract](design/output-contract.md#output-contract) applies to every command. Defaults match the [quick start](design/zero-config.md#just-works).
 
 Removed in 0.1.9, each now a usage error: `pack` (now `map`), `update` (now `map --preload`), `replay` (now `baseline`), `affected` (now `tests`), `live` (now `verify`), `triage`, `notice` and `plan` (now `merge-check`), and `pin`, `drift`, `check`, `contract` and `metrics` (deleted; `diff` compares the contract of two commits).
 
@@ -116,7 +116,7 @@ Prints one JSON object of key to sha256: for each key, the hash of what `FUNCTIO
 
 - The function and the keys are the repo's. `--key NAME` is a key whose argument is `NAME`; `--key NAME=ARG` gives the function `ARG` (`--key plain=` passes the empty string). `--keys-from MODULE:ATTR` adds every key of a mapping or iterable the code defines, and adds none when the code does not have it. At least one key is needed.
 - The corpus, in a fixed order: every text file under `--dir` (readable as UTF-8, 200000 bytes at most, sorted by path); with `--py-strings`, the string constants longer than one character of each Python file among them, right after the file; then `--generate N` random texts of one to `--max-pieces` pieces from `--pieces-json`, seeded by `--seed`. The same tree gives the same bytes.
-- `--fields A,B` hashes those attributes of each result, not its `repr`. `--path DIR` (repeatable) is put first on the import path, relative to the current directory: the code measured is the tree it runs in, not the rco that started it. The function runs in a separate process for that reason.
+- `--fields A,B` hashes those attributes of each result, not its `repr`. `--path DIR` (repeatable) is put first on the import path, relative to `--repo` (default `.`): the code measured is the tree it runs in, not the rco that started it. The function runs in a separate process for that reason.
 - Exit 0 and the object on stdout; a usage error exits 2; an error in the function exits 3, which `rco tests` reads as "do not narrow".
 
 ## `rco baseline [--last N] [--since DATE] [--pr N] [--grep] [--max-files N] [--tasks]`

@@ -192,15 +192,34 @@ def settings(args) -> dict:
             "pieces": json.loads(args.pieces_json), "max_pieces": args.max_pieces}
 
 
-def compute(args) -> Exit:
+@dataclass(frozen=True)
+class Hashes:
+    """The report of `rco fingerprint`: key -> sha256."""
+    by_key: Mapping[str, str]
+
+    def to_obj(self) -> dict:
+        return dict(self.by_key)
+
+    def to_markdown(self) -> str:
+        return "\n".join(f"- {k}: {v}" for k, v in sorted(self.by_key.items()))
+
+    def exit_code(self) -> Exit:
+        return Exit.OK
+
+
+def compute(args, repo: Path) -> Hashes:
     """`rco fingerprint`: the hashes of args.call's output, one per key, over the corpus,
-    measured on the code under args.path of the current directory. Stdout is the JSON
-    object `[[tests.fingerprint]]` reads. The helper runs isolated (`-I`) from its file,
-    so the measured code is imported fresh, never this process's own rco."""
+    measured on the code under args.path of repo. The JSON object it prints is what
+    `[[tests.fingerprint]]` reads. The helper runs isolated (`-I`) from its file, so the
+    measured code is imported fresh, never this process's own rco. An error in the
+    function is an internal error (exit 3), which `rco tests` reads as: do not narrow."""
     if ":" not in args.call:
-        raise UsageError("rco fingerprint: --call is MODULE:FUNCTION")
+        raise UsageError("--call is MODULE:FUNCTION")
     if not args.keys and not args.keys_from:
-        raise UsageError("rco fingerprint: give at least one --key or --keys-from")
+        raise UsageError("give at least one --key or --keys-from")
     helper = Path(__file__).with_name("fingerprint_run.py")
-    p = subprocess.run([sys.executable, "-I", str(helper), json.dumps(settings(args))])
-    return Exit.OK if p.returncode == 0 else Exit.INTERNAL
+    p = subprocess.run([sys.executable, "-I", str(helper), json.dumps(settings(args))],
+                       cwd=repo, stdout=subprocess.PIPE)
+    if p.returncode != 0:
+        raise RuntimeError(f"{args.call} failed (exit {p.returncode})")
+    return Hashes(json.loads(p.stdout))
