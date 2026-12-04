@@ -1410,3 +1410,4 @@ greek
 latin
 loader
 stdin
+share

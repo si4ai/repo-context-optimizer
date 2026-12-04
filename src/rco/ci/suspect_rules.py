@@ -68,7 +68,7 @@ def _rx(pattern: str, flags: int = 0) -> re.Pattern[str]:
 _PLACEHOLDER = _rx(
     r"(?i)change.?me|example|your[_-]|xxx|\*{3}|^<|\$\{|%\(|\{\{|^env|^null$|^none$|dummy|^test|sample|"
     r"^secret$|^password$|redact|todo|fake|^foo|^bar|replace|placeholder|\.\.\.|^\$|^%|"
-    r"^(?:true|false)$|^[a-z_]+$")
+    r"^(?:true|false)$|^[a-z][a-z_-]*$")
 
 
 def _not_placeholder(m: re.Match[str], line: str) -> bool:
@@ -77,8 +77,49 @@ def _not_placeholder(m: re.Match[str], line: str) -> bool:
     return bool(_PLACEHOLDER.search(val)) and not re.search(r"\d", val)
 
 
+def _quoted_word(m: re.Match[str], line: str) -> bool:
+    """Veto a name that only sits in a quoted list entry, as in a table of built-in names."""
+    before = line[m.start() - 1:m.start()]
+    after = line[m.end():m.end() + 1]
+    return before in ("'", '"') and after in ("'", '"')
+
+
+_DEF_LINE = _rx(r"^\s*(?:async\s+)?(?:def|function|func|fn|sub)\s")
+
+
+def _prose_backdoor(m: re.Match[str], line: str) -> bool:
+    """Veto the bare word backdoor, or a quoted list entry, unless it is used as a name."""
+    if _quoted_word(m, line):
+        return True
+    if m.group(0).lower() != "backdoor":
+        return False
+    return not re.search(r"(?i)[_.]backdoor\b|\bbackdoor\w*\s*[(=:]|\b(?:def|function|func)\s+backdoor", line[max(0, m.start() - 12):m.end() + 4])
+
+
+def _defines(m: re.Match[str], line: str) -> bool:
+    """Veto a line that declares a function, not one that calls it."""
+    return bool(_DEF_LINE.match(line))
+
+
+def _in_string(line: str, pos: int) -> bool:
+    """True when pos sits inside a quoted string or a character class on its line."""
+    head = line[:pos]
+    return head.count('"') % 2 == 1 or head.count("'") % 2 == 1 or head.count("[") > head.count("]")
+
+
+_TABLE_ESCAPES = _rx(r"\\[ux][0-9a-fA-F]{2,4}-\\[ux][0-9a-fA-F]{2,4}")
+
+
+def _char_table(m: re.Match[str], line: str) -> bool:
+    """Veto a run of escapes that is a character-class table: ranges, or inside [ ]."""
+    run = m.group(0)
+    if run.startswith("\\u") and "\\u00" not in run:
+        return True  # escapes of non-Latin text, a data table
+    return line[max(0, m.start() - 1):m.start()] == "[" or len(_TABLE_ESCAPES.findall(line)) >= 2
+
+
 _TLS_SKIP = (
-    r"verify\s*=\s*False|CERT_NONE|check_hostname\s*=\s*False|_create_unverified_context|"
+    r"verify\s*=\s*False|(?<![=!])=\s*[\"']?(?:ssl\.)?CERT_NONE|\([^)]*,\s*(?:ssl\.)?CERT_NONE\s*\)|check_hostname\s*=\s*False|_create_unverified_context|"
     r"InsecureSkipVerify\s*:\s*true|rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0|"
     r"CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*(?:false|0)|SSL_VERIFYPEER\s*=>?\s*(?:false|0)|"
     r"\bcurl\b[^\n]*\s(?:-k|--insecure)\b|wget\b[^\n]*--no-check-certificate|"
@@ -113,7 +154,7 @@ _CI_ANY = r"(?:^|/)(?:\.github/|\.gitlab-ci\.|\.circleci/|azure-pipelines\.|Jenk
 RULES: tuple[Rule, ...] = (
     # ---- 1 hidden execution ------------------------------------------------
     Rule("dyn-eval", 1, _rx(r"(?<![\w.$])(?:eval|exec)\s*\(\s*(?![\"'`)])"),
-         "eval or exec of a built-up value", "medium", tags=("run",), cap="exec"),
+         "eval or exec of a built-up value", "medium", tags=("run",), cap="exec", veto=_defines),
     Rule("ruby-eval", 1, _rx(r"\.(?:instance_eval|class_eval|module_eval)\s*\(\s*(?![\"')])"),
          "Ruby evaluates a built-up string", "medium", tags=("run",), cap="exec"),
     Rule("eval-callback", 1, _rx(r"[(,]\s*eval\s*[,)]"),
@@ -123,39 +164,42 @@ RULES: tuple[Rule, ...] = (
     Rule("new-function", 1, _rx(r"\bnew\s+Function\s*\(|\bFunction\s*\(\s*[\"'`]"),
          "code built from a string with the Function constructor", "medium", tags=("run",), cap="exec"),
     Rule("vm-run", 1, _rx(r"\bvm\.(?:runIn\w+|Script|compileFunction)\b|\bScriptEngine\b|CSharpScript\.Evaluate"),
-         "runs source text in a script engine", "medium", tags=("run",), cap="exec"),
+         "runs source text in a script engine", "medium", tags=("run",), cap="exec", veto=_quoted_word),
     Rule("deserialize", 1,
-         _rx(r"\b(?:pickle|cPickle|_pickle|dill|cloudpickle|shelve|marshal)\.loads?\(|"
-             r"\b(?:yaml\.(?:unsafe_load|full_load)|unserialize|Marshal\.load|BinaryFormatter|"
+         _rx(r"\b(?:pickle|cPickle|_pickle|dill|cloudpickle|shelve|marshal)\.loads?\(\s*[^)\s]|"
+             r"\bunserialize\s*\(|\b(?:yaml\.(?:unsafe_load|full_load)|Marshal\.load|BinaryFormatter|"
              r"NetDataContractSerializer|ObjectInputStream|TypeNameHandling\.(?:All|Auto|Objects))\b"),
-         "loads a serialized object, which can run code while loading", "medium", cap="exec"),
+         "loads a serialized object, which can run code while loading", "medium", cap="exec", veto=_quoted_word),
     Rule("reflect-process", 1, _rx(r"Class\.forName\(\s*\"java\.lang\.(?:Runtime|ProcessBuilder)\""),
          "reflection reaches the process-spawning classes by name", "medium", tags=("run",), cap="proc"),
     Rule("dyn-import", 1,
          _rx(r"__import__\(\s*(?![\"'])|importlib\.import_module\(\s*(?![\"'])|"
              r"\bClass\.forName\(\s*(?!\")|\bAssembly\.(?:Load|LoadFrom|LoadFile)\("),
          "loads a module or class by a name built at run time", "low", tags=("run",), cap="exec"),
-    Rule("builtin-lookup", 1, _rx(r"__builtins__\s*[\[.]|\bglobals\(\)\s*\[|\btypes\.(?:FunctionType|CodeType)\("),
+    Rule("globals-lookup", 1, _rx(r"\bglobals\(\)\s*\["),
+         "looks a name up in globals() at run time", "low", tags=("run",), cap="exec"),
+    Rule("builtin-lookup", 1, _rx(r"__builtins__\s*[\[.]|\btypes\.(?:FunctionType|CodeType)\("),
          "reaches builtins or builds code objects by hand", "medium", tags=("run",), cap="exec"),
     Rule("php-eval-input", 1,
          _rx(r"\b(?:eval|assert|system|passthru|shell_exec|popen|proc_open|exec)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE|SERVER)"),
          "request input goes straight to an execute call (web shell)", "high", cap="exec"),
     Rule("php-create-function", 1, _rx(r"\bcreate_function\s*\(|preg_replace\(\s*[\"'][^\"']*/[a-z]*e[a-z]*[\"']"),
          "code built from a string (create_function or the /e modifier)", "high", tags=("run",), cap="exec"),
-    Rule("ps-iex", 1, _rx(r"(?i)\bInvoke-Expression\b|(?<![\w-])iex\s*[\(\s]"),
-         "PowerShell runs text as code", "medium", tags=("run",), cap="exec"),
+    Rule("ps-iex", 1, _rx(r"(?i)\bInvoke-Expression\b|\|\s*iex\b|(?<![\w-])iex\s*\(|(?:^|[;&\"'`])\s*iex\s+[$\"'(\w]"),
+         "PowerShell runs text as code", "medium", tags=("run",), cap="exec", veto=_quoted_word),
     Rule("shell-eval", 1, _rx(r"(?<![\w.])eval\s+[\"'$`]"),
          "shell eval of a built-up string", "medium", tags=("run",), cap="exec"),
     Rule("sql-dyn", 1,
          _rx(r"(?i)\bEXECUTE\s+IMMEDIATE\b|\bsp_executesql\b|\bxp_cmdshell\b|\bsys_exec\b|\bCOPY\b[^\n;]*\bPROGRAM\b"),
-         "SQL that runs built-up text or a shell command", "medium", cap="exec"),
+         "SQL that runs built-up text or a shell command", "medium", cap="exec", veto=_quoted_word),
     Rule("cobol-system", 1, _rx(r"(?i)\bCALL\s+[\"']SYSTEM[\"']"),
          "COBOL call into the system command runner", "medium", tags=("run",), cap="proc"),
     Rule("decode-tag", 1, _rx(_DECODE), "decodes data", TAG, tags=("decode",)),
     Rule("decode-run-line", 1,
          _rx(_DECODE),
          "decoded data goes to an execute call on one line", "high", tags=("run",), cap="exec",
-         also=_rx(r"\b(?:eval|exec|system|popen|Popen|compile|Function|Invoke-Expression|iex|spawn|assert|"
+         veto=lambda m, line: line.count("|") >= 6,
+         also=_rx(r"\b(?:eval|exec|system|popen|Popen|compile|Function|Invoke-Expression|iex|spawn|"
                   r"loads|__import__|execSync)\b|\|\s*(?:ba|z|da)?sh\b|\|\s*python")),
     # ---- 2 obfuscation -----------------------------------------------------
     Rule("packed-js", 2, _rx(r"eval\(function\(p,a,c,k,e,[dr]\)"),
@@ -163,7 +207,7 @@ RULES: tuple[Rule, ...] = (
     Rule("obfuscator-names", 2, _rx(r"(?:_0x[0-9a-f]{4,6}\b[^_\n]{0,60}){3,}"),
          "identifiers in the _0x1a2b style of a JavaScript obfuscator", "medium"),
     Rule("escape-run", 2, _rx(r"(?:\\x[0-9a-fA-F]{2}){10,}|(?:\\u[0-9a-fA-F]{4}){10,}|(?:\\[0-7]{3}){10,}"),
-         "a long run of escaped character codes", "medium", lit=("\\x", "\\u", "\\0", "\\1", "\\2", "\\3"), minline=40),
+         "a long run of escaped character codes", "medium", veto=_char_table, lit=("\\x", "\\u", "\\0", "\\1", "\\2", "\\3"), minline=40),
     Rule("chr-chain", 2,
          _rx(r"(?:chr\(\s*\d+\s*\)\s*[+.]\s*){3,}chr\(|String\.fromCharCode\((?:\s*\d+\s*,){8,}|"
              r"(?:\[char\]\s*\d+\s*\+?\s*){4,}"),
@@ -172,7 +216,8 @@ RULES: tuple[Rule, ...] = (
          "a long run of only brackets, bangs and plus signs (JSFuck-style encoding)", "medium", minline=60),
     Rule("homoglyph", 2,
          _rx(r"[A-Za-z][A-Za-z0-9_]*[\u0370-\u03ff\u0400-\u04ff]|[\u0370-\u03ff\u0400-\u04ff][A-Za-z0-9_]*[A-Za-z]"),
-         "a word that mixes Latin letters with look-alike Greek or Cyrillic ones", "medium", nonascii=True),
+         "a word that mixes Latin letters with look-alike Greek or Cyrillic ones", "medium", nonascii=True,
+         veto=lambda m, line: _in_string(line, m.start())),
     Rule("long-base64", 2, _rx(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{200,}={0,2}(?![A-Za-z0-9+/])"),
          "an encoded blob of 200 or more characters", "medium", minline=200,
          veto=lambda m, line: line[max(0, m.start() - 8):m.start()].endswith("base64,")),
@@ -238,10 +283,13 @@ RULES: tuple[Rule, ...] = (
              r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"),
          "a key or token in a known provider shape", "high", mask=True, docs=True),
     Rule("credential-compare", 4,
-         _rx(r"(?i)\b\w*(?:password|passwd|pwd|passphrase|token|secret|api_?key)\w*\s*(?:===?|!==?|\.equals\(|hash_equals\()\s*[\"'][^\"']{3,}[\"']|"
-             r"[\"'][^\"']{3,}[\"']\s*(?:===?|!==?)\s*\w*(?:password|passwd|token|secret)\w*|"
-             r"[\"'][^\"']{3,}[\"']\.equals\(\s*\w*(?:password|passwd|pwd|token|secret)\w*"),
+         _rx(r"(?i)\b\w*(?:password|passwd|pwd|passphrase|secret|api_?key|(?:auth|access|api|bearer|session|csrf|admin|user)_?token)\w*\s*(?:===?|!==?|\.equals\(|hash_equals\()\s*[\"'][^\"']{3,}[\"']|"
+             r"[\"'][^\"']{3,}[\"']\s*(?:===?|!==?)\s*\w*(?:password|passwd|secret|(?:auth|access|api|bearer|session|csrf|admin|user)_?token)\w*|"
+             r"[\"'][^\"']{3,}[\"']\.equals\(\s*\w*(?:password|passwd|pwd|secret|(?:auth|access|api|bearer|session|csrf|admin|user)_?token)\w*"),
          "a credential is compared with a fixed value, so that value always works", "high", mask=True),
+    Rule("token-compare", 4,
+         _rx(r"\b(?:\$?token|\w*[a-z]Token)\s*(?:===?|!==?|\.equals\()\s*[\"'](?=[^\"']*\d)[^\"']{3,}[\"']"),
+         "a token is compared with a fixed value that has digits, so that value always works", "high", mask=True),
     Rule("magic-user", 4,
          _rx(r"(?i)\b(?:user(?:name)?|login|uname)\w*\s*===?\s*[\"'](?:admin|root|backdoor|debug|support|superuser)[\"']\s*(?:&&|\band\b|\|\||\bor\b)"),
          "a fixed account name is checked in a login condition", "medium"),
@@ -253,7 +301,7 @@ RULES: tuple[Rule, ...] = (
     Rule("auth-off-name", 4,
          _rx(r"(?i)\b(?:backdoor|master[_-]?(?:password|key)|magic[_-]?(?:password|token|key)|skip[_-]?auth\w*|"
              r"bypass[_-]?(?:auth|login|check)\w*|disable[_-]?auth\w*|auth[_-]?disabled|no[_-]?auth|noauth)\b"),
-         "a name that says authentication is skipped or bypassed", "medium"),
+         "a name that says authentication is skipped or bypassed", "medium", veto=_prose_backdoor),
     Rule("auth-hard-true", 4,
          _rx(r"(?i)\b(?:is_?authenticated|authenticated|authorized|is_?admin|is_?superuser|logged_?in)\s*=\s*(?:True|true|1)\b|"
              r"\bauth\w*(?:_enabled|_required)\s*[:=]\s*(?:False|false|0|off)\b"),
@@ -267,12 +315,12 @@ RULES: tuple[Rule, ...] = (
          _rx(r"(?i)(?:datetime|date|time|Date|Time)\w*\.(?:now|today|utcnow)\(\)\s*(?:>=?|<=?|==)|new Date\(\)\s*(?:>=?|<=?|==)"),
          "code that depends on the current date", "low", tags=("gate",)),
     Rule("gate-host", 5,
-         _rx(r"(?i)(?:gethostname|platform\.node|os\.hostname|COMPUTERNAME|HOSTNAME|nodename)\W{0,6}[^=!\n]{0,20}"
+         _rx(r"(?:gethostname|getHostName|platform\.node|os\.hostname|COMPUTERNAME|HOSTNAME|nodename)\W{0,6}[^=!\n]{0,20}"
              r"(?:===?|!==?|\.equals\(|\.startswith\(|\.endswith\()\s*[\"']"),
          "code that depends on the machine's host name", "medium", tags=("gate",)),
     Rule("gate-user", 5,
-         _rx(r"(?i)(?:getuser|getlogin|whoami|userInfo|user\.name|\$USER|USERNAME|Environment\.UserName)\W{0,8}"
-             r"(?:===?|!==?|\.equals\(|\bin\b)"),
+         _rx(r"(?:getuser|getlogin|whoami|userInfo|user\.name|\$USER|USERNAME|Environment\.UserName)\W{0,8}"
+             r"(?:(?:===?|!==?|\.equals\()\s*[\"']|\bin\s*[\[({])"),
          "code that depends on the user account", "medium", tags=("gate",)),
     Rule("gate-env", 5,
          _rx(r"(?:os\.environ(?:\.get)?|getenv|process\.env|\bENV)\W{0,3}[^=!\n]{0,40}(?:===?|!==?)\s*[\"'][^\"']+[\"']"),
@@ -306,7 +354,7 @@ RULES: tuple[Rule, ...] = (
          anchor=_rx(r"\d\.\d{1,3}\.\d{1,3}\.\d")),
     Rule("reverse-shell", 6,
          _rx(r"/dev/(?:tcp|udp)/|\b(?:nc|ncat|netcat)\s+(?:[^|\n]*\s)?-[a-z]*e\s|\bmkfifo\b[^\n]*\b(?:nc|ncat|sh)\b|"
-             r"\bdup2\(\s*\w+\.fileno\(\)|\bpty\.spawn\(|\bsocat\b[^\n]*(?:EXEC|exec):|"
+             r"\bdup2\(\s*\w+\.fileno\(\)|\bpty\.spawn\(\s*[\"'\[]+\s*(?:/bin/)?(?:ba|z)?sh|\bsocat\b[^\n]*(?:EXEC|exec):|"
              r"New-Object\s+(?:System\.)?Net\.Sockets\.TCPClient|\bbash\s+-i\b|\bsh\s+-i\s*[>&<]"),
          "a reverse-shell pattern: a shell wired to a network connection", "high", cap="net", lit=("/dev/tcp", "/dev/udp", "nc ", "ncat", "netcat", "mkfifo", "dup2(", "pty.spawn", "socat", "tcpclient", "bash -i", "sh -i")),
     Rule("exfil-endpoint", 6,
@@ -341,19 +389,21 @@ RULES: tuple[Rule, ...] = (
          _rx(r"\bos\.(?:system|popen)\s*\(|__import__\([^)]*\)\.(?:system|popen)\s*\(|\b(?:child_process|cp|childProcess)\.(?:exec|execSync)\s*\(|"
              r"(?<![\w.])execSync\s*\(|\bRuntime\.getRuntime\(\)\.exec\s*\(|\bProcess\.Start\s*\(|"
              r"(?<![\w.])(?:shell_exec|passthru|proc_open|popen)\s*\(|\bKernel\.system\s*\(|\bIO\.popen\s*\(|"
-             r"subprocess\.\w+\([^\n]*shell\s*=\s*True|exec\.Command\(\s*[\"'](?:/bin/)?(?:ba)?sh|%x[\{\(\[]|"
-             r"(?<![\w.])system\s*\(\s*(?![\"'])"),
-         "starts a shell command", "medium", cap="proc",
+             r"subprocess\.\w+\([^\n]*shell\s*=\s*True|exec\.Command\(\s*[\"'](?:/bin/)?(?:ba)?sh|%x[\{\(]|"
+             r"(?<![\w.])system\s*\(\s*(?![\"'?])"),
+         "starts a shell command", "medium", cap="proc", veto=_defines,
          weak=_rx(r"(?:os\.(?:system|popen)|Runtime\.getRuntime\(\)\.exec|Process\.Start|system|popen|exec|execSync)\s*\(\s*"
                   r"(?:\"[^\"]*\"|'[^']*')\s*[,)]"),
          lit=("os.system", "os.popen", "__import__", "child_process", "cp.exec", "childprocess", "execsync", "runtime.getruntime",
               "shell_exec", "passthru", "proc_open", "process.start", "kernel.system", "io.popen", "popen",
               "subprocess", "exec.command", "%x", "system")),
     Rule("shell-interp", 8,
-         _rx(r"[\"'](?:/bin/)?(?:ba|z|da)?sh[\"']\s*,\s*[\"']-c[\"']|\b(?:ba)?sh\s+-c\s|cmd(?:\.exe)?\s+/c\b|"
+         _rx(r"[\"'](?:/bin/)?(?:ba|z|da)?sh[\"']\s*,\s*[\"']-c[\"']|\b(?:ba)?sh\s+-c\s+[\"'$]|cmd(?:\.exe)?\s+/c\s+[\w\"'%$]|"
              r"Command::new\(\s*[\"'](?:/bin/)?(?:ba|z|da)?sh[\"']\s*\)|launchPath\s*=\s*[\"']/bin/(?:ba)?sh[\"']|"
-             r"(?i:powershell(?:\.exe)?\s+-(?:nop\w*|w\w*\s+hidden|ExecutionPolicy\s+Bypass))"),
+             r"(?i:powershell(?:\.exe)?\s+(?:-\w+\s+)*-w\w*\s+hidden)"),
          "starts a shell interpreter with a command string", "medium", cap="proc", lit=("'-c'", '"-c"', "sh -c", "cmd /c", "cmd.exe /c", "powershell", "command::new", "launchpath")),
+    Rule("ps-flags", 8, _rx(r"(?i)powershell(?:\.exe)?\s+(?:-\w+\s+)*-(?:nop\w*|ExecutionPolicy\s+Bypass)\b"),
+         "PowerShell started with its safeguards off", "low", cap="proc", lit=("powershell",)),
     Rule("ps-encoded", 8, _rx(r"(?i)-(?:EncodedCommand|enc|ec)\s+[A-Za-z0-9+/=]{16,}"),
          "PowerShell runs an encoded command", "high", cap="proc", lit=("-enc", "-ec ")),
     Rule("chmod-wide", 8,
@@ -365,7 +415,7 @@ RULES: tuple[Rule, ...] = (
          _rx(r"(?i)/etc/cron\.|\bcrontab\b|/var/spool/cron|/etc/rc\.local|/etc/profile(?:\.d)?\b|"
              r"(?:~|\$HOME|\$\{HOME\}|/home/[^/\s\x22\x27]+|/root|/Users/[^/\s\x22\x27]+)/\.(?:bashrc|bash_profile|profile|zshrc|zprofile|xprofile)|\.config/autostart|LaunchAgents|LaunchDaemons|"
              r"/etc/systemd/system|\.config/systemd/user|systemctl\s+(?:--user\s+)?enable|"
-             r"HKEY_(?:CURRENT_USER|LOCAL_MACHINE)\\+[^\n]*\\+(?:Run|RunOnce)\b|\breg\s+add\s+HK\w+\\+[^\n]*\\+(?:Run|RunOnce)\b|\bschtasks\b|"
+             r"HKEY_(?:CURRENT_USER|LOCAL_MACHINE)\\+[^\n]*\\+(?:Run|RunOnce)\b|\breg\s+add\s+HK\w+\\+[^\n]*\\+(?:Run|RunOnce)\b|\bschtasks(?:\.exe)?\s+/create\b|"
              r"Start Menu\\+Programs\\+Startup|authorized_keys|ld\.so\.preload|/etc/sudoers|\bvisudo\b|"
              r"\.git/hooks/|core\.hooksPath|/etc/init\.d/|update-rc\.d"),
          "writes to a place that runs code at login, boot or commit", "medium", cap="persist"),
@@ -373,7 +423,7 @@ RULES: tuple[Rule, ...] = (
          _rx(r"(?:export\s+)?\bPATH\s*=\s*[\"']?(?:/tmp|/var/tmp|/dev/shm|\.)[:/\"']|\bLD_PRELOAD\s*="),
          "puts a writable folder first on PATH, or sets LD_PRELOAD", "medium", cap="persist"),
     # ---- 10 weakened checks (the added side; removals are in rco.ci.suspect_diff) ----
-    Rule("tls-off", 10, _rx(_TLS_SKIP), "turns certificate or host checks off", "medium"),
+    Rule("tls-off", 10, _rx(_TLS_SKIP), "turns certificate or host checks off", "medium", veto=_defines),
     Rule("auth-open", 10,
          _rx(r"\bAllowAny\b|\bpermit_?All\(\)|\bcsrf_exempt\b|csrf\(\)\.disable|@PermitAll\b|\bAllowAnonymous\b|"
              r"login_required\s*=\s*False|skip_before_(?:action|filter)\s+:(?:authenticate|authorize|verify_authenticity)\w*|ALLOWED_HOSTS\s*=\s*\[\s*[\"']\*[\"']"),

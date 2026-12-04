@@ -119,6 +119,14 @@ class SuspectsReport:
 # ------------------------------------------------------------------ the line scan
 
 
+_CODE_MARKS = frozenset(";{}=")
+
+
+def _code_marks(line: str) -> float:
+    """Share of characters that are code punctuation; a table of names has almost none."""
+    return sum(c in _CODE_MARKS for c in line) / max(1, len(line))
+
+
 def _snippet(text: str, mask: bool) -> str:
     t = " ".join(text.split())
     if mask:
@@ -250,7 +258,7 @@ def scan_text(path: str, text: str, diff: bool = False) -> list[Hit]:
     if _is_code(path):
         for i in _long_lines(lines, MINIFIED_LINE + 1, longer):
             line = lines[i]
-            if _spaced(line) < 0.06 and not _COMMENT.match(line):
+            if _spaced(line) < 0.06 and _code_marks(line) >= 0.03 and not _COMMENT.match(line):
                 conf = "low" if ".min." in path.rsplit("/", 1)[-1] else "medium"
                 hits.append(Hit(i + 1, "minified", 2, conf, f"a {len(line)}-character line with almost no spaces "
                                 "(packed or minified source)", _snippet(line[:80], False)))
@@ -421,7 +429,7 @@ def _toml_hits(lines: list[str]) -> list[Hit]:
     for i, ln in enumerate(lines, 1):
         s = ln.strip()
         if s.startswith("["):
-            table = bool(re.search(r"dependencies\]\s*$|dependency-groups\]\s*$", s))
+            table = bool(re.search(r"(?:poetry|flit)[\w.-]*dependencies\]\s*$", s))
             inside = False
             continue
         if re.match(r"(?:[\w.-]+\s*=\s*\[|(?:dependencies|requires)\s*=\s*\[)", s) and not s.endswith("]"):
