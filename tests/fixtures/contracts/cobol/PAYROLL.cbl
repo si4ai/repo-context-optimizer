@@ -1,0 +1,11 @@
+      * Pays every worker.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. PAYROLL.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY WORKER.
+       01 WS-TOTAL PIC 9(7).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           CALL 'TAXCALC' USING WS-TOTAL.
+           STOP RUN.

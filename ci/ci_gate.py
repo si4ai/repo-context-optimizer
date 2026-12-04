@@ -155,6 +155,24 @@ def latest_runs(runs: list[dict]) -> list[dict]:
     return [r for r in runs if newest.get((r.get("name") or "", r.get("event") or "")) is r]
 
 
+def settle_jobs(run: dict, jobs: list[dict]) -> list[dict]:
+    """Let a finished run's own status and conclusion win over its jobs.
+
+    GitHub sometimes leaves a job of a completed run stuck at in_progress
+    (a ghost job), with a conclusion that is empty or already set. The run
+    is final, so such a job is final too: it keeps a conclusion it has and
+    otherwise takes the run's. A bad run conclusion then still fails the
+    gate, and a job that really is running in a live run is left alone."""
+    if (run.get("status") or "").lower() != "completed":
+        return jobs
+    conclusion = (run.get("conclusion") or "").lower()
+    for job in jobs:
+        if (job.get("status") or "").lower() != "completed":
+            job["status"] = "completed"
+            job["conclusion"] = job.get("conclusion") or conclusion
+    return jobs
+
+
 def collect(repo: str, sha: str, token: str) -> tuple[list[dict], list[dict]]:
     """Return (other_runs, other_jobs) excluding this workflow; the newest
     run of each workflow and event only (see latest_runs)."""
@@ -166,7 +184,7 @@ def collect(repo: str, sha: str, token: str) -> tuple[list[dict], list[dict]]:
         runs.append(run)
     jobs = []
     for run in runs:
-        for job in list_jobs(repo, int(run["id"]), token):
+        for job in settle_jobs(run, list_jobs(repo, int(run["id"]), token)):
             job["workflow"] = run.get("name") or ""
             jobs.append(job)
     return runs, jobs
