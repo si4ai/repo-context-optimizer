@@ -68,8 +68,9 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "go": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        # cobra gives command, flag, owns.commands and, through the root command, entry_points
+        "required": "class function method field constant command flag owns.commands entry_points sig doc edges",
+        "planned": "route owns.routes lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "java": {
