@@ -154,12 +154,12 @@ def build_map(repo: Path, sha: str, only: Sequence[str] | None = None) -> Map:
     data = gitread.read_blobs(repo, [e.blob for e in entries if e.path not in links])
     srcs = {e.path: SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob])
             for e in entries}
-    _fill_file_nodes(srcs, links)
+    fill_file_nodes(srcs, links)
     trees = tuple(build_tree(m, [srcs[p] for p in m.files], links) for m in mods)
     return Map(sha=sha, trees=trees, notes=tuple(sorted(notes)))
 
 
-def _fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None:
+def fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None:
     """Load or compute every file's nodes; leftover misses run in the pool."""
     from rco import extract
     from rco.core import coord, memo
