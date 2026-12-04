@@ -1,0 +1,1 @@
+print(openStore().get("k"))
