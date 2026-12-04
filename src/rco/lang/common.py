@@ -11,6 +11,8 @@ the file's leading comment for the SRCMODULE.
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 
 from rco.lang.engine import Scan, header_doc
@@ -90,3 +92,23 @@ def _stmt_end(s: Scan, i: int) -> int:
                 continue
             return j
     return len(s.code)
+
+
+def files_signature(root: str, skip: tuple[str, ...] = (".git",), limit: int = 50000) -> str | None:
+    """A directory's files by path, size and modification time (a hash), or None past `limit`
+    files: a package or gem checked out outside the git tree, whose edits git does not see."""
+    h = hashlib.sha256()
+    count = 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in skip)
+        for fn in sorted(filenames):
+            p = os.path.join(dirpath, fn)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            count += 1
+            if count > limit:
+                return None
+            h.update(f"{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+    return h.hexdigest()

@@ -80,3 +80,49 @@ def test_probe_reads_java_home_and_the_gradle_user_home(tmp_path, monkeypatch):
     assert jvm.probe(tmp_path, run) != base
     monkeypatch.setenv("JAVA_HOME", str(tmp_path / "jdk"))
     assert jvm.probe(tmp_path, run) is None  # no java there: not detected
+
+
+@pytest.mark.parametrize(("line", "named"), [
+    ("org.gradle.java.home=/opt/jdk21", "/opt/jdk21"),
+    ("  org.gradle.java.home : /opt/jdk21  ", "/opt/jdk21"),
+    ("org.gradle.java.home=C\\:\\\\jdk21", "C:\\jdk21"),
+    ("org.gradle.java.home=/a\norg.gradle.java.home=/b", "/b"),
+    ("# org.gradle.java.home=/opt/jdk21", ""),
+    ("org.gradle.java.homes=/opt/jdk21\norg.gradle.daemon=true", ""),
+])
+def test_org_gradle_java_home_is_read_from_gradle_properties(tmp_path, line, named):
+    (tmp_path / "gradle.properties").write_text(line + "\n")
+    assert jvm.java_home_property(tmp_path / "gradle.properties") == named
+    assert jvm.java_home_property(tmp_path / "missing.properties") == ""
+
+
+def test_the_jdk_gradle_properties_names_is_probed_from_the_tree_and_the_user_home(tmp_path, monkeypatch):
+    """Card 1442: the tree keys `org.gradle.java.home=/opt/jdk21` but not the JDK it names."""
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    home = tmp_path / "gh"
+    home.mkdir()
+    monkeypatch.setenv("GRADLE_USER_HOME", str(home))
+    jdk = {"/opt/jdk21": b'openjdk version "21.0.4"', "/opt/jdk17": b'openjdk version "17.0.12"'}
+
+    def run(argv):
+        return jdk.get(Path(argv[0]).parent.parent.as_posix())
+
+    base = jvm.probe(tmp_path, run)
+    (tmp_path / "gradle.properties").write_text("org.gradle.java.home=/opt/jdk21\n")
+    tree21 = jvm.probe(tmp_path, run)
+    assert tree21 not in (None, base)
+    jdk["/opt/jdk21"] = b'openjdk version "21.0.5"'  # the JDK upgraded in place, the properties file the same
+    assert jvm.probe(tmp_path, run) not in (None, tree21)
+    (tmp_path / "gradle.properties").unlink()
+    (home / "gradle.properties").write_text("org.gradle.java.home=/opt/jdk17\n")
+    user17 = jvm.probe(tmp_path, run)
+    assert user17 not in (None, base)
+    jdk["/opt/jdk17"] = b'openjdk version "17.0.13"'
+    assert jvm.probe(tmp_path, run) not in (None, user17)
+
+
+def test_a_jdk_gradle_properties_names_that_cannot_run_is_not_detected(tmp_path, monkeypatch):
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    monkeypatch.setenv("GRADLE_USER_HOME", str(tmp_path / "gh"))
+    (tmp_path / "gradle.properties").write_text("org.gradle.java.home=/opt/missing\n")
+    assert jvm.probe(tmp_path, lambda argv: None) is None

@@ -44,3 +44,16 @@ def test_a_failed_restore_or_unreadable_list_is_not_detected():
     assert cs.resolved(Path("."), run, ["A.csproj"]) is None
     run, _ = runner({})
     assert cs.resolved(Path("."), run, ["src/A.cs"]) is None  # no project file
+
+
+def test_probe_reads_the_install_dotnet_root_names(monkeypatch, tmp_path):
+    monkeypatch.delenv("DOTNET_ROOT", raising=False)
+    assert cs.probe(Path("."), lambda argv: None) == b"DOTNET_ROOT unset"  # PATH's dotnet is the cmd: components'
+    monkeypatch.setenv("DOTNET_ROOT", str(tmp_path / "dotnet"))
+    exe = str(tmp_path / "dotnet" / "dotnet")
+    outs = {f"{exe} --version": b"8.0.100", f"{exe} --list-sdks": b"8.0.100 [x]"}
+    run = lambda argv: outs.get(" ".join(argv))  # noqa: E731
+    base = cs.probe(Path("."), run)
+    for key in outs:
+        assert cs.probe(Path("."), lambda argv, k=key: b"9.0" if " ".join(argv) == k else outs[" ".join(argv)]) != base
+    assert cs.probe(Path("."), lambda argv: None) is None  # a DOTNET_ROOT rco cannot run: not detected

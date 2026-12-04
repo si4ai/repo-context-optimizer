@@ -1310,3 +1310,8 @@ password
 program
 signon
 wrong
+platform
+properties
+secure
+sockets
+toolchains

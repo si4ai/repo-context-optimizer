@@ -24,6 +24,7 @@ from rco.lang.c.edges import MANIFESTS as C_MANIFESTS
 from rco.lang.c.edges import TEST_PATTERNS as C_TEST_PATTERNS
 from rco.lang.c.edges import _c as c_edges
 from rco.lang.c.edges import index as c_index
+from rco.lang.c import testenv as c_testenv
 from rco.lang.c.extract import C_EXT, CExtractor
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
@@ -114,14 +115,18 @@ JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:OR
                    "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
                   ("gradle.lockfile",), probe=jvm_testenv.probe, projects=jvm_testenv.projects,
                   installed_probe=jvm_testenv.resolved)
-# the SDK, the runtimes tests roll forward onto, and the variables that pick
-# the runtime, the host environment and culture data; a lock in every project,
-# else the restored set (rco.lang.csharp.testenv)
-CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
-                      "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
-                      "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
-                      "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"),
-                     ("packages.lock.json",), projects=csharp_testenv.projects,
+# the SDK, the runtimes tests roll forward onto, the install DOTNET_ROOT names
+# (probe:csharp), the variables that pick the runtime, the host environment and
+# culture data, and the environment properties MSBuild reads (Configuration,
+# Platform, TargetFramework, RuntimeIdentifier); a lock in every project, else
+# the restored set (rco.lang.csharp.testenv)
+CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "probe:csharp",
+                      "env:DOTNET_ROLL_FORWARD", "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE",
+                      "env:DOTNET_ENVIRONMENT", "env:ASPNETCORE_ENVIRONMENT",
+                      "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
+                      "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "env:Configuration",
+                      "env:Platform", "env:TargetFramework", "env:RuntimeIdentifier"),
+                     ("packages.lock.json",), probe=csharp_testenv.probe, projects=csharp_testenv.projects,
                      installed_probe=csharp_testenv.resolved)
 # go env reads the variables and the user's go env file (go env -w); a name an
 # older release does not know prints an empty line. GODEBUG is not a go env name.
@@ -153,8 +158,9 @@ JS_DECLS = (r"function\s*\*?\s*{n}\s*[(<]",
 C_ENV = TestEnv(("cmd:cc --version", "cmd:c++ --version", "env:CC", "env:CXX", "env:CFLAGS", "env:CXXFLAGS",
                  "env:CPPFLAGS", "env:LDFLAGS", "env:CPATH", "env:C_INCLUDE_PATH", "env:CPLUS_INCLUDE_PATH",
                  "env:LIBRARY_PATH", "env:LD_LIBRARY_PATH", "env:PKG_CONFIG_PATH", "env:CMAKE_BUILD_TYPE",
-                 "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH"),
-                ("conan.lock", "vcpkg-lock.json"))
+                 "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH",
+                 "env:PKG_CONFIG_LIBDIR", "env:DEVELOPER_DIR", "env:SDKROOT", "probe:c"),
+                ("conan.lock", "vcpkg-lock.json"), probe=c_testenv.probe)
 
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
@@ -278,7 +284,8 @@ _SPECS: tuple[Language, ...] = (
     Language(
         name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
         test_env=TestEnv(("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
-                          "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE"),
+                          "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE",
+                          "env:BUNDLE_*"),
                          ("Gemfile.lock",), probe=ruby_env.runtime, installed_probe=ruby_env.installed),
         manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
         # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
@@ -314,7 +321,9 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
-        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",), installed_probe=swift_testenv.resolved),
+        test_env=TestEnv(("cmd:swift --version", "probe:swift", "env:DEVELOPER_DIR", "env:SDKROOT"),
+                         ("Package.resolved",), probe=swift_testenv.probe,
+                         installed_probe=swift_testenv.resolved),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",
