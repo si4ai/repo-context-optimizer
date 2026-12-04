@@ -101,6 +101,7 @@ columns
 commit
 commits
 compare
+completeness
 compresses
 config
 conflict
@@ -117,6 +118,7 @@ copilot
 copy
 core
 correct
+corrected
 count
 counters
 counts
@@ -1362,6 +1364,7 @@ password
 program
 signon
 wrong
+removed
 platform
 properties
 secure

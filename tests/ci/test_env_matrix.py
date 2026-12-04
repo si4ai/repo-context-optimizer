@@ -653,8 +653,14 @@ INVENTORY = {
                "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
                "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "probe:csharp", "env:Configuration",
                "env:Platform", "env:TargetFramework", "env:RuntimeIdentifier", "lock:csharp"),
-    "c": ("cmd:cc --version", "cmd:c++ --version", "probe:c", "env:PKG_CONFIG_LIBDIR", "env:DEVELOPER_DIR",
-          "env:SDKROOT"),
+    "c": ("cmd:cc --version", "cmd:c++ --version", "env:CC", "env:CXX", "env:CFLAGS", "env:CXXFLAGS",
+          "env:CPPFLAGS", "env:LDFLAGS", "env:CPATH", "env:C_INCLUDE_PATH", "env:CPLUS_INCLUDE_PATH",
+          "env:LIBRARY_PATH", "env:LD_LIBRARY_PATH", "env:PKG_CONFIG_PATH", "env:CMAKE_BUILD_TYPE",
+          "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH",
+          "env:PKG_CONFIG_LIBDIR", "env:DEVELOPER_DIR", "env:SDKROOT", "probe:c", "lock:c"),
+    "cobol": ("cmd:cobc --version", "env:COB_COPY_DIR", "env:COBCPY", "env:COB_LIBRARY_PATH",
+              "env:COB_CFLAGS", "env:COB_LDFLAGS", "env:COB_LIBS", "env:COB_CONFIG_DIR",
+              "env:COB_PRE_LOAD"),
     "docker": ("probe:docker",),
     "go": ("cmd:go version", "cmd:go env", "env:GODEBUG", "env:GOWORK", "lock:go"),
     "java": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
@@ -664,6 +670,7 @@ INVENTORY = {
                "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:kotlin"),
     "php": ("cmd:php -v", "cmd:php -m", "cmd:php -r", "env:PHP_INI_SCAN_DIR", "env:PHPRC",
             "env:XDEBUG_MODE", "env:XDEBUG_CONFIG", "lock:php"),
+    "proto": ("probe:proto", "env:PROTOC", "env:PROTOC_INCLUDE"),
     "python": ("probe:python", "env:PYTHONHASHSEED", "env:PYTHONOPTIMIZE", "env:PYTHONPATH",
                "env:PYTEST_ADDOPTS"),
     "ruby": ("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
@@ -676,16 +683,21 @@ INVENTORY = {
              "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
              "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust", "lock:rust"),
     "swift": ("cmd:swift --version", "probe:swift", "env:DEVELOPER_DIR", "env:SDKROOT", "lock:swift"),
+    "terraform": ("cmd:terraform version -json", "probe:terraform", "env:TF_CLI_ARGS",
+                  "env:TF_CLI_ARGS_*", "env:TF_VAR_*", "env:TF_WORKSPACE", "env:TF_CLI_CONFIG_FILE",
+                  "lock:terraform"),
 }
 INVENTORY_COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ",
                     "env:LC_ALL", "env:LANG")
 # the lock file names that key the resolved set from the tree, and the installed-set
 # probes a language reads when none is in the tree: a command line, or a function (`fn`)
 INVENTORY_LOCKS = {
+    "c": ("conan.lock", "vcpkg-lock.json"),
     "csharp": ("packages.lock.json",), "go": ("go.sum",), "java": ("gradle.lockfile",), "kotlin": ("gradle.lockfile",),
     "js": ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
            "deno.lock"),
     "php": ("composer.lock",), "ruby": ("Gemfile.lock",), "rust": ("Cargo.lock",), "swift": ("Package.resolved",),
+    "terraform": (".terraform.lock.hcl",),
 }
 INVENTORY_INSTALLED = {
     "csharp": "fn", "go": "fn", "java": "fn", "kotlin": "fn", "js": "fn",
