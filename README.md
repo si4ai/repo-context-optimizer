@@ -282,7 +282,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | C# | 12: `class`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `vis` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 9 |
 | Kotlin | 14: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `vis` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | PHP | 12: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `vis` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 9 |
-| Ruby | 9: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges`, `vis` | 10: `command`, `flag`, `route`, `lines`, `shape.struct`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 11 |
+| Ruby | 10: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `edges`, `vis` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 11 |
 | Rust | 14: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `vis` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | Swift | 14: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `vis` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | C and C++ | 11: `class`, `function`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges` | 7: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `deps`, `test_functions` | `method` | 11 |
@@ -293,7 +293,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | SQL | 8: `table`, `view`, `column`, `index`, `procedure`, `sig`, `doc`, `owns.tables` | 1: `lines` | none | 21 |
 | Docker | 5: `class`, `function`, `field`, `constant`, `sig` | 2: `lines`, `entry_points` | `doc`, `edges` | 21 |
 | Protocol Buffers | 8: `class`, `method`, `field`, `sig`, `shape.struct`, `shape.enum`, `shape.enum_members`, `edges` | 2: `doc`, `lines` | `constant` | 19 |
-| GraphQL | 6: `class`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `edges` | 3: `field`, `lines`, `shape.enum_members` | none | 21 |
+| GraphQL | 9: `class`, `field`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges` | 1: `lines` | none | 20 |
 | Terraform and OpenTofu | 7: `class`, `field`, `constant`, `export`, `sig`, `doc`, `edges` | 2: `lines`, `deps` | `function` | 20 |
 | COBOL | 6: `class`, `field`, `procedure`, `sig`, `doc`, `edges` | 1: `lines` | none | 23 |
 <!-- contracts:end -->
