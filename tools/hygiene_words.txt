@@ -1783,3 +1783,10 @@ needs
 pairs
 meters
 customer
+parser
+subcommand
+args
+arg
+scaffold
+clap
+cli
