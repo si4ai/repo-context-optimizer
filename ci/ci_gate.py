@@ -4,7 +4,13 @@
 A needed job that is failure or cancelled fails the gate. Jobs that
 never run (path or event selection) show as skipped and are ok.
 Advisory jobs (ADVISORY_JOBS) may be red or still running; they never
-fail the gate and the waiter does not block on them.
+fail the gate. The signal jobs (SIGNAL_JOBS) publish this result and
+are ignored so the gate does not wait on itself.
+
+The production entry is --once: one API pass, then exit. A red job or
+a rate limit fails at once. If other workflows are still running the
+process exits 0 after publishing the required check as in_progress so
+it does not hold a runner.
 """
 from __future__ import annotations
 
@@ -25,10 +31,14 @@ import urllib.request
 # release.yml is tag-only. This workflow is excluded.
 EXPECTED = ("CI", "hygiene_gate", "Validator checks", "pr_text")
 SELF_WORKFLOW = "ci_gate"
+# Final jobs that publish this gate. They are in_progress in the
+# workflow that just called us; waiting for them would never finish.
+SIGNAL_JOBS = ("ci_gate_signal",)
 OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
 # Card 1225: not a required check until the job is green and stable.
 ADVISORY_JOBS = ("pytest_windows",)
+SKIP_JOBS = frozenset(ADVISORY_JOBS + SIGNAL_JOBS)
 # A tag on a main commit starts the release workflow on that same sha. A
 # newer release run for the tag supersedes one in flight and its jobs end
 # cancelled; that says nothing about the tests, so on a push a cancelled
@@ -50,7 +60,7 @@ def evaluate(jobs: list[dict], event: str = "") -> tuple[bool, list[str], dict[s
         name = job["name"]
         conclusion = (job.get("conclusion") or "").lower()
         results[name] = conclusion or (job.get("status") or "")
-        if name in ADVISORY_JOBS:
+        if name in SKIP_JOBS:
             continue
         if event == "push" and job.get("workflow") == RELEASE_WORKFLOW and conclusion == "cancelled":
             continue
@@ -368,7 +378,7 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
         if run.get("status") not in ("completed",):
             reasons.append(f"run {name}={run.get('status')}")
     for job in jobs:
-        if (job.get("name") or "") in ADVISORY_JOBS:
+        if (job.get("name") or "") in SKIP_JOBS:
             continue
         status = (job.get("status") or "").lower()
         if status and status != "completed":
@@ -433,20 +443,118 @@ def wait_and_evaluate(
         nap()
 
 
+def _post(url: str, token: str, body: dict) -> dict | list:
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "rco-ci-gate",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as exc:
+        try:
+            exc.gate_body = exc.read().decode("utf-8", "replace")[:2000]  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001 - the body is only for the log
+            exc.gate_body = ""  # type: ignore[attr-defined]
+        raise
+
+
+def publish_check_run(repo: str, sha: str, token: str, status: str, conclusion: str = "", summary: str = "") -> None:
+    """Create the required check named ci_gate for this sha (release ruleset)."""
+    payload = {
+        "name": SELF_WORKFLOW,
+        "head_sha": sha,
+        "status": status,
+        "output": {"title": SELF_WORKFLOW, "summary": summary or conclusion or status},
+    }
+    if status == "completed":
+        payload["conclusion"] = conclusion or "failure"
+    _post(f"https://api.github.com/repos/{repo}/check-runs", token, payload)
+
+
+def evaluate_once(
+    repo: str,
+    sha: str,
+    token: str,
+    event: str,
+    collector=None,
+    publisher=None,
+    sleep=time.sleep,
+    now=time.time,
+    rand=random.random,
+) -> int:
+    """One pass over the jobs on this sha. Does not sleep to wait for them.
+
+    sleep and now are accepted so callers can pass the same hooks as
+    wait_and_evaluate; this path must not call sleep.
+    """
+    del sleep, now, rand
+    if collector is None:
+        collector = make_collector()
+
+    def publish(status: str, conclusion: str = "", summary: str = "") -> None:
+        if publisher is not None:
+            publisher(status, conclusion, summary)
+
+    try:
+        runs, jobs = collector(repo, sha, token)
+    except Exception as exc:  # noqa: BLE001 - rate limits and API errors go red
+        if rate_limited(exc):
+            msg = "ci_gate failed: %s. %s" % (rate_limit_message(exc), error_detail(exc))
+        else:
+            msg = "ci_gate failed: GitHub API error: %s: %s %s" % (
+                type(exc).__name__, exc, error_detail(exc),
+            )
+        print(msg)
+        publish("completed", "failure", msg)
+        return 1
+    ok, bad, results = evaluate(jobs, event)
+    if not ok:
+        msg = "ci_gate failed: " + ", ".join(bad)
+        print("ci_gate jobs:", json.dumps(results, sort_keys=True))
+        print(msg)
+        publish("completed", "failure", msg)
+        return 1
+    reasons = pending(event, runs, jobs)
+    if reasons:
+        msg = "waiting: " + "; ".join(reasons)
+        print(msg, flush=True)
+        publish("in_progress", "", msg)
+        return 0
+    print("ci_gate jobs:", json.dumps(results, sort_keys=True))
+    print("ci_gate ok")
+    publish("completed", "success", "ci_gate ok")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wait", action="store_true")
+    ap.add_argument("--once", action="store_true", help="decide in one pass; do not wait")
+    ap.add_argument("--publish-check", action="store_true", help="post the required ci_gate check run")
+    ap.add_argument("--wait", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     ap.add_argument("--sha", default=os.environ.get("HEAD_SHA") or os.environ.get("GITHUB_SHA", ""))
     ap.add_argument("--event", default=os.environ.get("EVENT_NAME", "pull_request"))
     ap.add_argument("--token", default=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", ""))
     args = ap.parse_args(argv)
-    if not args.wait:
-        ap.error("pass --wait")
+    if args.wait or not args.once:
+        ap.error("pass --once (the gate must not hold a runner while waiting)")
     if not (args.repo and args.sha and args.token):
         print("ci_gate failed: repo, sha, and token are required", file=sys.stderr)
         return 2
-    return wait_and_evaluate(args.repo, args.sha, args.token, args.event)
+    publisher = None
+    if args.publish_check:
+        def publisher(status: str, conclusion: str = "", summary: str = "") -> None:
+            publish_check_run(args.repo, args.sha, args.token, status, conclusion, summary)
+    return evaluate_once(args.repo, args.sha, args.token, args.event, publisher=publisher)
 
 
 if __name__ == "__main__":
