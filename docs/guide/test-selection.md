@@ -78,6 +78,20 @@ When rco cannot tell at all, it runs every test in both modes and says why in
 a top-level `conftest.py`, requirements files), a file of a kind it does not know, or a
 first push with no base.
 
+## Known couplings between languages
+
+An edit to one language's extractor selects that language's tests and, through shared
+code, a small set of others. These are real imports or registry uses, not name clashes,
+and they stay: shared code changes rarely, and a change there should run what uses it.
+`tests/ci/test_affected_languages.py` lists the ones it allows.
+
+- go and kotlin reach swift (swift's tests build Kotlin and Go sources).
+- java reaches kotlin and the stub index; csharp, pyi and proto reach the stub index.
+- ruby reaches python (the python CLI and route tests load Ruby files).
+- js reaches docker, graphql, the single-file components and the stub index.
+- sql and python are wired into the core of every command that maps a repo, so a change
+  to either reaches every end-to-end test.
+
 ## Reading the report
 
 `rco tests --format json` has `"cautious": true` or `false`, `tests` (the test files
