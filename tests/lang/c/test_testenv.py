@@ -9,6 +9,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from rco.ci.env import _run
 from rco.lang.c import testenv as c
 
@@ -23,6 +25,8 @@ def _out(argv: list[str]) -> bytes:
 
 
 def test_real_gcc_and_pkg_config_are_in_the_probe():
+    if shutil.which("gcc") is None or shutil.which("pkg-config") is None:
+        pytest.skip("needs a real gcc and pkg-config on PATH (the Windows runner has no pkg-config)")
     out = probe()
     assert out is not None
     assert _out(["gcc", "--version"]) in out

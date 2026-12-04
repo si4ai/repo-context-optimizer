@@ -131,11 +131,11 @@ def test_the_real_jdk_org_gradle_java_home_names_is_in_the_probe(tmp_path, monke
     from rco.ci.env import _run
     run = lambda argv: _run(list(argv), tmp_path)  # noqa: E731
     base = jvm.probe(tmp_path, run)
-    (tmp_path / "gradle.properties").write_text(f"org.gradle.java.home={home}\n")
+    (tmp_path / "gradle.properties").write_text(f"org.gradle.java.home={home.as_posix()}\n")
     named = jvm.probe(tmp_path, run)
     ver = _run([str(home / "bin" / "java"), "-version"], tmp_path)
     assert named not in (None, base) and ver and ver in named
-    (gh / "gradle.properties").write_text(f"org.gradle.java.home={home}\n")
+    (gh / "gradle.properties").write_text(f"org.gradle.java.home={home.as_posix()}\n")
     (tmp_path / "gradle.properties").unlink()
     from_user = jvm.probe(tmp_path, run)
     assert from_user not in (None, base) and ver in from_user

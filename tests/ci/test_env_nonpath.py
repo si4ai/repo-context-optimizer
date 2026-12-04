@@ -54,6 +54,7 @@ def test_a_real_jdk_org_gradle_java_home_names_changes_the_digest(tmp_path, monk
             home = line.split("=", 1)[1].strip()
     if not home:
         pytest.skip("java did not print java.home")
+    home = Path(home).as_posix()  # a properties file reads a backslash as an escape
     monkeypatch.delenv("JAVA_HOME", raising=False)
     monkeypatch.setenv("GRADLE_USER_HOME", str(tmp_path / "gh"))
     (tmp_path / "gh").mkdir()
@@ -62,7 +63,7 @@ def test_a_real_jdk_org_gradle_java_home_names_changes_the_digest(tmp_path, monk
     named = env.detect(repo, c1)
     assert named.digest not in (None, rec.env)
     check(repo, c0, c1, rec.name(), skips=False)
-    (repo / "gradle.properties").write_text(f"org.gradle.java.home={tmp_path / 'missing-jdk'}\n")
+    (repo / "gradle.properties").write_text(f"org.gradle.java.home={(tmp_path / 'missing-jdk').as_posix()}\n")
     missing = env.detect(repo, c1)
     assert missing.digest is None  # a JDK rco cannot run: not detected, the tests run
 

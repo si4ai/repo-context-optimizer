@@ -71,4 +71,3 @@ def test_a_bundle_that_cannot_list_is_not_detected(home):
     (top(home) / "Gemfile").write_text("")
     assert envprobe.installed(top(home), lambda argv: None if argv[0] == "bundle" else b"x") is None
     assert envprobe.installed(top(home), lambda argv: None) is None
-
