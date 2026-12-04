@@ -1,6 +1,6 @@
 # Just works
 
-The default in 0.1.9:
+The default in 0.2.0:
 
 ```
 pip install repo-context-optimizer   # installs the `rco` command
