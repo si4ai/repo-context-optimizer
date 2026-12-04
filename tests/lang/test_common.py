@@ -31,3 +31,17 @@ def test_secrets_in_other_languages_are_redacted(tmp_path):
     })
     out = canon.canonical_json(canon.map_to_obj(build.build_map(repo, sha)))
     assert token.encode() not in out
+
+
+def test_files_signature_moves_with_a_file_and_skips_git(tmp_path):
+    from rco.lang.common import files_signature
+    (tmp_path / "a.txt").write_text("1\n")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git/HEAD").write_text("x\n")
+    base = files_signature(str(tmp_path))
+    assert base == files_signature(str(tmp_path))
+    (tmp_path / ".git/HEAD").write_text("changed\n")
+    assert files_signature(str(tmp_path)) == base  # git's own files do not count
+    (tmp_path / "a.txt").write_text("22\n")
+    assert files_signature(str(tmp_path)) != base
+    assert files_signature(str(tmp_path), limit=0) is None

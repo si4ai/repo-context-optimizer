@@ -4,8 +4,13 @@ probe: the `probe:java` component. Gradle and Maven start the JDK at
 JAVA_HOME, not the `java` first on PATH, so its `java -version` is read
 when JAVA_HOME is set; and the Gradle user home's gradle.properties and
 init.d scripts, which set project properties and change the build for
-every project on the machine. ORG_GRADLE_PROJECT_* (a Gradle project
-property each) is the `env:ORG_GRADLE_PROJECT_*` default.
+every project on the machine. The `org.gradle.java.home` that a
+gradle.properties names (the tree's, the Gradle user home's) is a JDK Gradle
+starts instead of JAVA_HOME's; that JDK's `java -version` is read too (card
+1442), and one rco cannot run is not detected. A JDK that Gradle's toolchains
+resolve or download on its own (`java { toolchain { ... } }`) is still not
+read. ORG_GRADLE_PROJECT_* (a Gradle project property each) is the
+`env:ORG_GRADLE_PROJECT_*` default.
 
 projects: a Gradle lock is per project: each project directory keeps its
 own gradle.lockfile, so the tree keys the resolved set only when every
@@ -36,6 +41,23 @@ _MODULE = re.compile(rb"^\[INFO\] --- .*:list .*@ (\S+) ---\s*$")
 _RESOLVED = re.compile(rb"^\[INFO\] {4}(\S.*?)\s*$")
 
 
+_JAVA_HOME_KEY = re.compile(r"^[ \t]*org\.gradle\.java\.home[ \t]*[=:][ \t]*(.*?)[ \t]*$")
+
+
+def java_home_property(props: Path) -> str:
+    """The `org.gradle.java.home` of a gradle.properties file ('' when it has none)."""
+    try:
+        lines = props.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    value = ""
+    for line in lines:  # the last assignment wins, as in java.util.Properties
+        m = _JAVA_HOME_KEY.match(line)
+        if m:
+            value = re.sub(r"\\(.)", r"\1", m.group(1))  # a properties file escapes : and \
+    return value
+
+
 def probe(top: Path, run: Run) -> bytes | None:
     """JAVA_HOME's `java -version` and the Gradle user home."""
     out = []
@@ -48,6 +70,13 @@ def probe(top: Path, run: Run) -> bytes | None:
     else:
         out.append(b"JAVA_HOME unset")
     gh = Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle")
+    for where, props in (("tree", top / "gradle.properties"), ("user home", gh / "gradle.properties")):
+        named = java_home_property(props)
+        if named:
+            v = run([os.path.join(named, "bin", "java"), "-version"])
+            if v is None:
+                return None  # a JDK gradle.properties names that rco cannot run: not detected
+            out.append(f"{where} org.gradle.java.home java -version\n".encode() + v)
     for f in [gh / "gradle.properties", *sorted((gh / "init.d").glob("*"))]:
         try:
             out.append(f"{f.relative_to(gh).as_posix()}\n".encode() + f.read_bytes())

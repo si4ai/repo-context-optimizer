@@ -44,3 +44,9 @@ def test_a_failed_restore_or_unreadable_list_is_not_detected():
     assert cs.resolved(Path("."), run, ["A.csproj"]) is None
     run, _ = runner({})
     assert cs.resolved(Path("."), run, ["src/A.cs"]) is None  # no project file
+
+
+def test_probe_with_dotnet_root_unset_is_a_fixed_value(monkeypatch):
+    """PATH's `dotnet` is the cmd: components; DOTNET_ROOT's install is untested (no `dotnet` here)."""
+    monkeypatch.delenv("DOTNET_ROOT", raising=False)
+    assert cs.probe(Path("."), lambda argv: (_ for _ in ()).throw(AssertionError(argv))) == b"DOTNET_ROOT unset"

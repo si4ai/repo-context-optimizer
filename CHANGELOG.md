@@ -132,6 +132,31 @@
   skip after) and its version still moves the digest; `node --version`
   moves from its own `cmd:` component into `probe:js`, so 0.2.0 JS records
   do not match once.
+- Env digest, toolchains outside PATH (card 1442): the JDK an
+  `org.gradle.java.home` in `gradle.properties` names (the tree's or the
+  Gradle user home's) is run with `java -version`; the install
+  `DOTNET_ROOT` names is read by `probe:csharp` (`dotnet --version`,
+  `dotnet --list-sdks`); `probe:swift` and `probe:c` read the Xcode and SDK
+  versions on macOS (`xcodebuild -version`, `xcrun --show-sdk-version`);
+  `probe:c` also reads `gcc`, `clang` and `pkg-config` versions and every
+  library `pkg-config` lists, each `absent` when not installed; the MSBuild
+  properties `Configuration`, `Platform`, `TargetFramework` and
+  `RuntimeIdentifier`, every `BUNDLE_*` variable, `PKG_CONFIG_LIBDIR`,
+  `DEVELOPER_DIR` and `SDKROOT` are default components; a Ruby gem loaded
+  from a directory outside the tree (a `path:` gem) is read by its files'
+  path, size and modification time when the tree has no `Gemfile.lock`.
+  Records from 0.2.0 do not match for these languages once. Cargo
+  features, `cargo +TOOLCHAIN` and `--config`, PHP `-d`, Python extras and
+  test-only variables given on a command line, Gradle toolchain downloads,
+  other MSBuild properties and libraries with no `pkg-config` file stay
+  documented under "What is not detected", each with a test that pins it
+  (`tests/ci/test_env_nonpath.py`). The JDK `org.gradle.java.home` names,
+  `gcc`, `pkg-config` and `env:BUNDLE_*` have tests that run the real tools.
+  The Xcode SDK, a .NET SDK via `DOTNET_ROOT`, `clang` when it is installed,
+  and a Ruby path gem's files are listed under "Untested" in
+  docs/guide/test-environments.md: this box and the Ubuntu runners do not
+  have `xcodebuild`, `dotnet`, `clang` or Bundler, and a faked command is
+  not a substitute.
 - A prose write for a module's superseded TreeHash no longer becomes its
   newest prose (card 1354). Two `rco map --preload` runs at once could
   leave a module reading stale with nothing queued to repair it, which made

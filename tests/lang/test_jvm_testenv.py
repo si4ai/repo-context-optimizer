@@ -87,3 +87,64 @@ def test_probe_reads_java_home_and_the_gradle_user_home(tmp_path, monkeypatch):
     assert jvm.probe(tmp_path, run) != base
     monkeypatch.setenv("JAVA_HOME", str(tmp_path / "jdk"))
     assert jvm.probe(tmp_path, run) is None  # no java there: not detected
+
+
+@pytest.mark.parametrize(("line", "named"), [
+    ("org.gradle.java.home=/opt/jdk21", "/opt/jdk21"),
+    ("  org.gradle.java.home : /opt/jdk21  ", "/opt/jdk21"),
+    ("org.gradle.java.home=C\\:\\\\jdk21", "C:\\jdk21"),
+    ("org.gradle.java.home=/a\norg.gradle.java.home=/b", "/b"),
+    ("# org.gradle.java.home=/opt/jdk21", ""),
+    ("org.gradle.java.homes=/opt/jdk21\norg.gradle.daemon=true", ""),
+])
+def test_org_gradle_java_home_is_read_from_gradle_properties(tmp_path, line, named):
+    (tmp_path / "gradle.properties").write_text(line + "\n")
+    assert jvm.java_home_property(tmp_path / "gradle.properties") == named
+    assert jvm.java_home_property(tmp_path / "missing.properties") == ""
+
+
+
+def _java_home() -> Path | None:
+    """The JDK this box's `java` belongs to, or None when there is no java."""
+    import shutil
+    import subprocess
+    exe = shutil.which("java")
+    if not exe:
+        return None
+    shown = subprocess.run([exe, "-XshowSettings:properties", "-version"],
+                           capture_output=True, text=True, check=False)
+    for line in (shown.stdout + shown.stderr).splitlines():
+        if "java.home =" in line:
+            return Path(line.split("=", 1)[1].strip())
+    return Path(exe).resolve().parent.parent
+
+
+def test_the_real_jdk_org_gradle_java_home_names_is_in_the_probe(tmp_path, monkeypatch):
+    """Uses this box's real JDK, not a faked `java -version`."""
+    home = _java_home()
+    if home is None:
+        pytest.skip("no java on this box")
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    gh = tmp_path / "gh"
+    gh.mkdir()
+    monkeypatch.setenv("GRADLE_USER_HOME", str(gh))
+    from rco.ci.env import _run
+    run = lambda argv: _run(list(argv), tmp_path)  # noqa: E731
+    base = jvm.probe(tmp_path, run)
+    (tmp_path / "gradle.properties").write_text(f"org.gradle.java.home={home.as_posix()}\n")
+    named = jvm.probe(tmp_path, run)
+    ver = _run([str(home / "bin" / "java"), "-version"], tmp_path)
+    assert named not in (None, base) and ver and ver in named
+    (gh / "gradle.properties").write_text(f"org.gradle.java.home={home.as_posix()}\n")
+    (tmp_path / "gradle.properties").unlink()
+    from_user = jvm.probe(tmp_path, run)
+    assert from_user not in (None, base) and ver in from_user
+
+
+def test_a_missing_jdk_org_gradle_java_home_names_is_not_detected(tmp_path, monkeypatch):
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    monkeypatch.setenv("GRADLE_USER_HOME", str(tmp_path / "gh"))
+    (tmp_path / "gh").mkdir()
+    (tmp_path / "gradle.properties").write_text(f"org.gradle.java.home={tmp_path / 'missing-jdk'}\n")
+    from rco.ci.env import _run
+    assert jvm.probe(tmp_path, lambda argv: _run(list(argv), tmp_path)) is None
