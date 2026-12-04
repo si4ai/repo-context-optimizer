@@ -340,6 +340,7 @@ def _dep(i: int, name: str, line: str, why: str | None, conf: str = "low") -> li
     return out
 
 
+_INTERPRETER_KEY = re.compile(r"python")  # a Poetry table lists the interpreter next to the packages
 _URL_DEP = re.compile(r"(?:git\+|https?://|git://|ssh://|github:|gitlab:|file:|\bgit\s*=)")
 _REQ = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*(.*)$")
 _NPM_DEP = re.compile(r"^\s*\"([^\"]+)\"\s*:\s*\"([^\"]*)\"")
@@ -447,7 +448,7 @@ def _toml_hits(lines: list[str]) -> list[Hit]:
                 out += _dep(i, name, s, "a dependency that is not pinned to one version", "low")
             else:
                 out += _dep(i, name, s, None)
-        elif table and (t := re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*=\s*(.*)$", ln)) and t.group(1) != "python":
+        elif table and (t := re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*=\s*(.*)$", ln)) and not _INTERPRETER_KEY.fullmatch(t.group(1)):
             name, val = t.groups()
             if _URL_DEP.search(val):
                 out += _dep(i, name, s, "a dependency from a URL or a repository, not the package index", "medium")

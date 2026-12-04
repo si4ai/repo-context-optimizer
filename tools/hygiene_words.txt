@@ -1411,3 +1411,12 @@ latin
 loader
 stdin
 share
+cases
+current
+defaults
+elixir
+floors
+known
+recall
+shrinks
+sign

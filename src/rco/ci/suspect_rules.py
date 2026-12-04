@@ -401,9 +401,9 @@ RULES: tuple[Rule, ...] = (
          _rx(r"[\"'](?:/bin/)?(?:ba|z|da)?sh[\"']\s*,\s*[\"']-c[\"']|\b(?:ba)?sh\s+-c\s+[\"'$]|cmd(?:\.exe)?\s+/c\s+[\w\"'%$]|"
              r"Command::new\(\s*[\"'](?:/bin/)?(?:ba|z|da)?sh[\"']\s*\)|launchPath\s*=\s*[\"']/bin/(?:ba)?sh[\"']|"
              r"(?i:powershell(?:\.exe)?\s+(?:-\w+\s+)*-w\w*\s+hidden)"),
-         "starts a shell interpreter with a command string", "medium", cap="proc", lit=("'-c'", '"-c"', "sh -c", "cmd /c", "cmd.exe /c", "powershell", "command::new", "launchpath")),
+         "starts a shell interpreter with a command string", "medium", cap="proc", lit=("'-c'", '"-c"', "sh -c", "cmd /c", "cmd.exe /c", "hidden", "command::new", "launchpath")),
     Rule("ps-flags", 8, _rx(r"(?i)powershell(?:\.exe)?\s+(?:-\w+\s+)*-(?:nop\w*|ExecutionPolicy\s+Bypass)\b"),
-         "PowerShell started with its safeguards off", "low", cap="proc", lit=("powershell",)),
+         "PowerShell started with its safeguards off", "low", cap="proc", lit=("-nop", "-executionpolicy")),
     Rule("ps-encoded", 8, _rx(r"(?i)-(?:EncodedCommand|enc|ec)\s+[A-Za-z0-9+/=]{16,}"),
          "PowerShell runs an encoded command", "high", cap="proc", lit=("-enc", "-ec ")),
     Rule("chmod-wide", 8,
