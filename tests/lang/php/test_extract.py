@@ -164,3 +164,24 @@ def test_a_line_comment_ends_at_the_php_closer_so_the_next_block_is_read():
     text = "<?php\n// c ?>\nhtml function c_html() {}\n<?php\nfunction c1() {}\n"
     n = PhpExtractor().extract(SourceFile("c.php", "x", text.encode()))[0]
     assert [c.name for c in n.children] == ["c1"]
+
+
+def test_top_level_functions_are_functions_and_members_are_methods():
+    """Card 1458: a top-level `function` is kind function, a class member stays method."""
+    from rco.core.model import Tree, walk
+    nodes = PhpExtractor().extract(SourceFile("a/T.php", "0", SAMPLE.encode()))
+    kinds = {key.split(":", 2)[2]: n.kind.value for key, n in walk(Tree("m", "", (), tuple(nodes)))}
+    assert kinds["helper"] == "function" and kinds["abort"] == "function"
+    assert kinds["User.items"] == "method" and kinds["Jsonable.toJson"] == "method"
+
+
+def test_arrow_and_static_calls_are_diff_callers(tmp_path):
+    """Card 1458: `$b->calc(1)`, `$b?->calc(1)` and `A::calc(1)` are callers; `.` is string concat."""
+    from rco.core import diff
+    use = ("<?php\nnamespace Q;\nuse P\\A;\nclass B {\n    function g($a) { return $a->calc(1); }\n"
+           "    function h($a) { return $a?->calc(2); }\n    function s() { return A::calc(3); }\n"
+           "    function c($x) { return $x . calc; }\n}\n")
+    repo, a = fixture.make_repo(tmp_path / "r", {"composer.json": "{}", "s/p/A.php": LIB_V1, "s/q/B.php": use})
+    b = fixture.commit(repo, {"s/p/A.php": LIB_SIG})
+    by = {c.key: c.callers for c in diff.diff(repo, a, b).changes}
+    assert by["method:s/p/A.php:A.calc"] == ("s/q/B.php:5", "s/q/B.php:6", "s/q/B.php:7")

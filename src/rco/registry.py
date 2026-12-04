@@ -287,7 +287,7 @@ _SPECS: tuple[Language, ...] = (
         build_files=("composer.json", "composer.lock", "phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml"),
         decls=(r"^[ \t]*(?:[a-z]+[ \t]+)*function[ \t]+&?[ \t]*{n}[ \t]*\(",
                r"^[ \t]*(?:[a-z]+[ \t]+)*(?:class|interface|trait|enum)[ \t]+{n}\b"),
-        fn_words={"php": ""},
+        fn_words={"php": ""}, member_sep=r"(?:\??->|::)",  # `.` is string concat in PHP
     ),
     Language(
         # a contract: protoc stubs and the code that imports them link it (rco.lang.stubs)
