@@ -63,8 +63,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "js": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class function method field constant sig doc edges test_functions",
+        "planned": f"{_CLI_HTTP} lines entry_points deps",
         "n/a": f"export {_DB}",
     },
     "go": {
@@ -73,8 +73,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "java": {
-        "required": "class method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class method field constant sig doc edges test_functions",
+        "planned": f"{_CLI_HTTP} lines entry_points deps",
         "n/a": f"function export {_DB}",
     },
     "csharp": {
@@ -98,8 +98,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "rust": {
-        "required": "class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "class function method field constant sig doc edges test_functions",
+        "planned": f"{_CLI_HTTP} lines entry_points deps",
         "n/a": f"export {_DB}",
     },
     "swift": {

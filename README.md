@@ -182,14 +182,14 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | Language | required (emitted and tested) | planned (not emitted yet) | optional | n/a |
 |---|---|---|---|---|
 | Python | 16: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `lines`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions` | 1: `deps` | none | 7 |
-| JavaScript and TypeScript | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
+| JavaScript and TypeScript | 9: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges`, `test_functions` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 7 |
 | Go | 9: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges`, `test_functions` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 7 |
-| Java | 7: `class`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 8 |
+| Java | 8: `class`, `method`, `field`, `constant`, `sig`, `doc`, `edges`, `test_functions` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 8 |
 | C# | 7: `class`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 8 |
 | Kotlin | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | PHP | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | Ruby | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
-| Rust | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
+| Rust | 9: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges`, `test_functions` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 7 |
 | Swift | 8: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `edges` | 9: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps`, `test_functions` | none | 7 |
 | C and C++ | 7: `class`, `function`, `field`, `constant`, `sig`, `doc`, `edges` | 7: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `deps`, `test_functions` | `method` | 9 |
 | shell, PowerShell | 4: `function`, `sig`, `doc`, `edges` | 5: `command`, `flag`, `lines`, `entry_points`, `owns.commands` | none | 15 |
