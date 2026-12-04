@@ -14,7 +14,7 @@ from rco.lang.python import envprobe
 
 
 def dist(site: Path, name: str, version: str, requires=(), editable: Path | None = None,
-         plugin: bool = False) -> None:
+         plugin: bool = False, modules: tuple[str, ...] = ()) -> None:
     info = site / f"{name}-{version}.dist-info"
     info.mkdir(parents=True, exist_ok=True)
     meta = [f"Metadata-Version: 2.1", f"Name: {name}", f"Version: {version}"]
@@ -23,6 +23,8 @@ def dist(site: Path, name: str, version: str, requires=(), editable: Path | None
     if editable is not None:
         (info / "direct_url.json").write_text(json.dumps(
             {"url": editable.resolve().as_uri(), "dir_info": {"editable": True}}))
+    if modules:
+        (info / "top_level.txt").write_text("".join(m + "\n" for m in modules))
     if plugin:
         (info / "entry_points.txt").write_text(f"[pytest11]\n{name} = {name}\n")
 
@@ -84,13 +86,73 @@ def test_each_manifest_declares_roots(world, manifest):
     assert "rich==" not in run(top, site).decode()
 
 
-def test_no_manifest_lists_every_distribution(world):
+def test_no_manifest_keys_the_distributions_the_tree_imports(world):
+    """P9 (card 1438): with no manifest, an unrelated install does not rerun; a
+    distribution the tree imports, and one the tree imports that appears later, do."""
     top, site = world
-    dist(site, "rich", "13.0.0")
+    (top / "tests").mkdir()
+    (top / "tests" / "test_a.py").write_text("import attr.validators\nfrom yaml import safe_load\n")
+    (top / "README.md").write_text(">>> import rich\n")
+    dist(site, "attrs", "24.0.0", modules=("attr",))
+    dist(site, "rich", "13.0.0", modules=("rich",))
     before = run(top, site)
-    assert b"every distribution" in before and b"rich==13.0.0" in before
-    dist(site, "attrs", "24.0.0")
+    assert b"no manifest: closure of the tree's imports" in before
+    assert b"attrs==24.0.0" in before and b"rich==13.0.0" in before
+    assert b"import yaml missing" in before
+    dist(site, "six", "1.17.0", modules=("six",))  # pip install six: nothing imports it
+    assert run(top, site) == before
+    dist(site, "pyyaml", "6.0", modules=("yaml",))  # an import that was missing now resolves
     assert run(top, site) != before
+
+
+def test_no_manifest_bumping_an_imported_distribution_changes_the_probe(world):
+    top, site = world
+    (top / "test_a.py").write_text("import attr\n")
+    dist(site, "attrs", "24.0.0", modules=("attr",))
+    before = run(top, site)
+    (site / "attrs-24.0.0.dist-info").rename(site / "attrs-24.1.0.dist-info")
+    meta = site / "attrs-24.1.0.dist-info" / "METADATA"
+    meta.write_text(meta.read_text().replace("24.0.0", "24.1.0"))
+    assert run(top, site) != before
+
+
+@pytest.mark.parametrize("name,text", [
+    ("test_a.py", "import importlib\nimportlib.import_module('x')\n"),
+    ("conftest.py", "pytest_plugins = ['x']\n"),
+    ("pytest.ini", "[pytest]\naddopts = -p x\n"),
+])
+def test_no_manifest_and_a_module_loaded_by_name_lists_every_distribution(world, name, text):
+    top, site = world
+    (top / name).write_text(text)
+    dist(site, "rich", "13.0.0", modules=("rich",))
+    before = run(top, site)
+    assert b"every distribution: a module loaded by name" in before and b"rich==13.0.0" in before
+    dist(site, "six", "1.17.0", modules=("six",))
+    assert run(top, site) != before
+
+
+def test_no_manifest_keeps_plugins_and_editables(world, tmp_path):
+    top, site = world
+    (tmp_path / "sib").mkdir()
+    dist(site, "sib", "1.0.0", editable=tmp_path / "sib")
+    dist(site, "flake8-x", "1.0.0")
+    info = site / "flake8-x-1.0.0.dist-info"
+    (info / "entry_points.txt").write_text("[flake8.extension]\nX = x\n")
+    out = run(top, site)
+    assert b"sib==1.0.0" in out and b"flake8-x==1.0.0" in out
+
+
+def test_no_manifest_in_tree_venv_lists_every_distribution(tmp_path):
+    """An in-tree venv (.venv, .tox/*) is the project's own: all it holds counts."""
+    top = tmp_path / "repo"
+    venv = top / ".venv"
+    top.mkdir()
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True)
+    py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    out = subprocess.run([str(py), "-c", envprobe.SCRIPT], cwd=top, env=env,
+                         capture_output=True, check=True).stdout
+    assert b"every distribution" in out and b"closure" not in out
 
 
 def test_pytest_plugins_are_roots(world):

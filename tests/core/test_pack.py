@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from rco import cli
-from rco.core import build, canon, fixture
+from rco.core import build, canon, fixture, mapjson
 from rco.core.forest_model import Prose, ProseSource, estimate_tokens, pack_from_obj, pack_to_obj
 from rco.core.output import Exit
 from rco.core.pack import map_json, pack, pack_markdown
@@ -55,8 +55,11 @@ def test_whole_repo_map_is_forest_and_every_stored_tree(tmp_path):
     s = MemoryStore()
     _publish(s, repo, sha)
     stored = pack(repo, sha, store=s)
-    assert pack_to_obj(stored)["trees"] == [s.get_node(NodeKind.TREE, r.module_hash)
-                                           for r in s.list_by_sha(sha)]
+    obj = pack_to_obj(stored)
+    exts = tuple((a, b) for a, b in obj["extractors"])
+    # the map's shorter form reads back to the stored Trees, key for key
+    assert [canon.tree_to_obj(mapjson.tree_from_obj(t, exts)) for t in obj["trees"]] == [
+        s.get_node(NodeKind.TREE, r.module_hash) for r in s.list_by_sha(sha)]
 
 
 def test_for_gives_imported_trees(tmp_path):
@@ -83,7 +86,7 @@ def test_for_forest_is_owners_and_one_hop(tmp_path):
 def test_no_budget_keys_in_the_map(tmp_path):
     repo, sha = _repo(tmp_path)
     obj = pack_to_obj(pack(repo, sha, ["src/app/cli.py"], fit_to_imports=False))
-    assert obj["schema"] == "rco.agentmap/1"
+    assert obj["schema"] == "rco.agentmap/2"
     assert not {"budget", "hop", "trimmed"} & set(obj)
 
 
@@ -140,7 +143,7 @@ def test_cli_default_is_json_and_markdown_is_the_same_object(tmp_path, capsys):
     assert cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py"]) == Exit.OK
     raw = capsys.readouterr().out
     out = json.loads(raw)
-    assert out["schema"] == "rco.agentmap/1" and out["used"] == estimate_tokens(raw)
+    assert out["schema"] == "rco.agentmap/2" and out["used"] == estimate_tokens(raw)
     assert cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py",
                      "--format", "markdown"]) == Exit.OK
     md = capsys.readouterr().out

@@ -9,9 +9,13 @@ whose digest is this run's digest.
 The digest hashes an ordered set of components, each `NAME` or `KIND:ARG`:
 
 - `os`, `arch`, `libc`: what Python's platform module reports for this runner.
-- `os_version`: the kernel or OS release (`platform.release()`), the macOS
-  and Windows versions, and `/etc/os-release` `ID` and `VERSION_ID`: an
-  image upgrade under the same `runs-on` label changes it.
+- `os_version`: the macOS and Windows versions, and `/etc/os-release`
+  `ID` and `VERSION_ID` (the distribution and its release). The kernel
+  (`platform.release()`) is not part of it: GitHub's pull_request and
+  merge_group jobs often land on different kernel builds of the same
+  image, which would otherwise keep a pass record from skipping. An
+  image upgrade that changes `VERSION_ID` under the same `runs-on` label
+  still changes the digest.
 - `container`: the container image this run is in. `RCO_CONTAINER_IMAGE`, when
   set and not empty, names it and must carry an image digest (`sha256:`); a
   tag alone (`python:3.12`) can name a new image with the same text, so it
@@ -273,10 +277,10 @@ def container() -> str | None:
 
 
 def os_version() -> str:
-    """The OS release this run is on: kernel or OS release, macOS and Windows
-    versions, and the Linux distribution from /etc/os-release."""
+    """The OS release this run is on: macOS and Windows versions, and the
+    Linux distribution from /etc/os-release. The kernel is not included."""
     rel = dict(re.findall(r'^(ID|VERSION_ID)="?([^"\n]*)"?$', _read("/etc/os-release") or "", re.M))
-    return " ".join((platform.release(), platform.mac_ver()[0], platform.win32_ver()[1],
+    return " ".join((platform.mac_ver()[0], platform.win32_ver()[1],
                      rel.get("ID", ""), rel.get("VERSION_ID", "")))
 
 

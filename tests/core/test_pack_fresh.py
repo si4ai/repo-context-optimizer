@@ -116,7 +116,7 @@ def test_json_built_and_roundtrip(tmp_path):
     (repo / "pkg" / "core.py").write_text("")
     p = pack(repo, shas[0], FOR, fit_to_imports=False)
     obj = pack_to_obj(p)
-    assert obj["schema"] == "rco.agentmap/1"
+    assert obj["schema"] == "rco.agentmap/2"
     assert obj["built"] == {"source": "git", "head": shas[-1], "behind": 4,
                             "differs": ["pkg/core.py"]}
     assert pack_from_obj(json.loads(json.dumps(obj))) == p

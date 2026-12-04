@@ -40,7 +40,7 @@ TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
-    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c", "terraform": "tests/foo.tftest.hcl",
+    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c", "cobol": "tests/TESTFOO.cbl", "terraform": "tests/foo.tftest.hcl",
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
@@ -81,7 +81,7 @@ def _applies(lang: str) -> set[str]:
     te = pick(lang).test_env if lang in {x.name for x in LANGUAGES} else None
     if te is None or lang not in TEST_FILE:  # docker: its probe has its own cases below
         return set(COMMON_CASES)
-    out = COMMON_CASES | {"runtime", "lock_in_tree", "installed_set"}
+    out = COMMON_CASES | {"runtime"} | ({"lock_in_tree", "installed_set"} if te.locks or lang == "python" else set())  # COBOL has no lock
     if _env_vars(te):
         out |= {"runtime_var"}
     return out | ({"implementation"} if lang in IMPLEMENTATION else set())
@@ -134,7 +134,10 @@ class World:
                      "win32_ver": ("", "", "", "")}
         for k in self.plat:
             self.mp.setattr(env.platform, k, lambda k=k: self.plat[k])
-        self.files: dict[str, str] = {}  # host files the container check reads: none, not in one
+        self.files: dict[str, str] = {
+            # default distro so os_version is keyed; the os_version case bumps VERSION_ID
+            "/etc/os-release": 'ID=ubuntu\nVERSION_ID="24.04"\n',
+        }
         self.mp.setattr(env, "_read", lambda path: self.files.get(path))
         for name in ("RCO_TESTS_LEG", "RCO_MATRIX_FLAG", env.IMAGE_VAR, "container", "JAVA_HOME", *self.vars,
                      *(k for k in os.environ if k.startswith("ORG_GRADLE_PROJECT_"))):
@@ -234,7 +237,7 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         key = {"os": "system", "arch": "machine", "libc": "libc_ver"}[case]
         w.plat[key] = {"system": "Darwin", "machine": "arm64", "libc_ver": ("", "")}[key]
     elif case == "os_version":
-        w.plat["release"] = "6.11.0-1018-azure"  # a runner image upgrade under one label
+        w.files["/etc/os-release"] = 'ID=ubuntu\nVERSION_ID="22.04"\n'  # a runner image upgrade under one label
     elif case == "container":
         w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
         monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
