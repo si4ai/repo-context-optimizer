@@ -54,6 +54,7 @@ Two things set rco apart from grep, ctags and other search tools:
 - The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
+  By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
 
 ## The proof: tokens to finish a task

@@ -90,7 +90,7 @@ def test_tests_line_select_and_all_tests_in_json(tmp_path, capsys):
         "src/app/core.py": "def f():\n    return 1\n",
         "src/app/cli.py": "from app.core import f\n",
         "tests/helper.py": "from app import cli\n",
-        "tests/test_cli.py": "from helper import x\n",
+        "tests/test_cli.py": "from app.cli import f\n\n\ndef test_f():\n    assert f()\n",
         "tests/test_other.py": "import os\n",
     })
     s2 = fixture.commit(repo, {"src/app/core.py": "def f():\n    return 2\n"})
