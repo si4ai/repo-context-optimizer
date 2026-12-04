@@ -310,3 +310,34 @@ def cached_layer(kind: str, key: str, compute):
                 return json.loads(bytes(hit))
             raise
     return value
+
+
+def _tuples(obj):
+    """A stored list is the tuple the fact was: facts hold tuples, strings and numbers only."""
+    if isinstance(obj, list):
+        return tuple(_tuples(v) for v in obj)
+    return obj
+
+
+def cached_facts(kind: str, text: str, compute):
+    """compute() for one file's text, or its stored value, while a facts scope is active.
+
+    For pure per-file facts made of tuples, strings, numbers and booleans (a list
+    is stored and read back as a tuple). The key is the text and the extractor
+    versions, so an edited file or a new extractor computes again."""
+    store = active()
+    if store is None:
+        return compute()
+    from rco import extract
+    key = layer_key("file_facts", kind, hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest(),
+                    [list(p) for p in extract.versions()])
+    hit = store.get_layer(kind, key)
+    if hit is not None:
+        return _tuples(json.loads(bytes(hit)))
+    value = compute()
+    try:
+        store.put_layer(kind, key, canonical_json(value))
+    except StoreConflict:
+        pass
+    return value
+
