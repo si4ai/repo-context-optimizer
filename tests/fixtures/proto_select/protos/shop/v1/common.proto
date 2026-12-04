@@ -1,0 +1,8 @@
+// Shared value types.
+syntax = "proto3";
+package shop.v1;
+
+message Money {
+  int64 cents = 1;
+  string currency = 2;
+}
