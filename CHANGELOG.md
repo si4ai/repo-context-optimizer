@@ -2,6 +2,15 @@
 
 ## 0.2.2 - 2026-12-04
 
+### added
+
+- Merge queue: `ci/queue_batch.py` (card 1477) picks which armed pull requests
+  enter the merge queue together. It asks `rco merge-check --order` which of
+  them overlap each other or what is already queued, keeps a non-overlapping
+  group (up to 4), and holds the rest (auto-merge off, label `queue-hold`) until
+  the batch ahead lands. Without a clear rco answer it arms one at a time, only
+  when the queue is empty. Dry run by default; `--apply` changes pull requests.
+
 ### changed
 
 - Speed: the facts store keeps Trees, the cut of each Python file, and

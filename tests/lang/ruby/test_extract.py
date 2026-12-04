@@ -4,7 +4,7 @@ The fixtures are short excerpts of rubocop/rubocop at c2d511d766b9 (MIT), named 
 """
 from rco import cli
 from rco.core import fixture, imports
-from rco.core.model import SourceFile
+from rco.core.model import Kind, SourceFile
 from rco.core.output import Exit
 from rco.core.render import _lines
 from rco.lang.engine import ruby_blocks, scan
@@ -266,3 +266,17 @@ def test_measure_counts_a_signature_change_on_a_ruby_signature_change(tmp_path):
 def test_an_unparsed_file_still_shows_by_path():
     n = RubyExtractor().extract(SourceFile("bin/odd.rb", "0", b"\xff\xfe<<<%%%"))
     assert n[0].path == "bin/odd.rb" and n[0].children == ()
+
+
+def test_struct_new_is_a_struct_class_with_its_fields():
+    src = ('Point = Struct.new(:x, :y)\n'
+           'Customer = Struct.new("Customer", :name, :address, keyword_init: true)\n'
+           "Pair = Struct.new(:a, :b) do\n  def sum; end\nend\n"
+           "PI = 3\n")
+    kids = {n.name: n for n in RubyExtractor().extract(SourceFile("a.rb", "0", src.encode()))[0].children}
+    assert dict(kids["Point"].attrs) == {"kind": "struct"}
+    assert [(f.kind, f.name) for f in kids["Point"].children] == [(Kind.FIELD, "x"), (Kind.FIELD, "y")]
+    assert [f.name for f in kids["Customer"].children] == ["name", "address"]
+    assert [(c.kind, c.name) for c in kids["Pair"].children] == [
+        (Kind.FIELD, "a"), (Kind.FIELD, "b"), (Kind.METHOD, "sum")]
+    assert kids["PI"].kind is Kind.CONSTANT
