@@ -86,6 +86,29 @@ def _rs_body_items(s: Scan, o: int, close: int, all_fns: bool, kind: str) -> lis
     return kids
 
 
+def _tuple_fields(s: Scan, lo: int, hi: int) -> list[Node]:
+    """A tuple struct's `pub` fields, named by position: `struct M(pub f64, u8);` has field `0`."""
+    m = re.match(r"\s*(?:<[^>(]*>)?\s*\(", s.code[lo:hi])
+    if not m:
+        return []
+    o = lo + m.end() - 1
+    close = match_paren(s.code, o)
+    kids: list[Node] = []
+    i, idx = o + 1, 0
+    while i < close:
+        j = _field_end(s, i)
+        j = min(j, close)
+        seg = s.code[i:j]
+        f = re.match(r"\s*(?:#\[[^\]]*\]\s*)*" + _RS_VIS + r"(?P<ty>\S.*)", seg, re.S)
+        if f and _rs_public(f):
+            kids.append(Node(Kind.FIELD, str(idx), sig=norm(s.nc[i + f.start("ty"):j]),
+                             attrs=tuple(_rs_vis_attr(f))))
+        if seg.strip():
+            idx += 1
+        i = j + 1
+    return kids
+
+
 def _field_end(s: Scan, i: int) -> int:
     d = 0
     for j in range(i, len(s.code)):
@@ -103,7 +126,7 @@ def _field_end(s: Scan, i: int) -> int:
 
 class RustExtractor:
     name: ClassVar[str] = "rust"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(RUST_EXT)
@@ -144,9 +167,10 @@ class RustExtractor:
                 if kw == "type" or o < 0:
                     end = s.code.find(";", m.end())
                     end = len(s.code) if end < 0 else end
+                    kids = _tuple_fields(s, m.end(), end) if kw == "struct" else []
                     nodes.append(Node(Kind.CLASS, name, sig=norm(s.nc[m.end():end]),
                                       doc=doc_before(s, _doc_anchor(s, k)),
-                                      attrs=tuple(sorted(attrs))))
+                                      attrs=tuple(sorted(attrs)), children=tuple(kids)))
                     continue
                 close = match_brace(s.code, o)
                 kids = _rs_body_items(s, o, close, all_fns=(kw == "trait"), kind=kw)
