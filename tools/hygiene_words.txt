@@ -1716,3 +1716,7 @@ zstandard
 limit
 pays
 edit
+click
+typer
+argument
+scaffold

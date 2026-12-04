@@ -71,6 +71,7 @@ from rco.lang.proto.edges import _proto as proto_edges
 from rco.lang.proto.edges import index as proto_index
 from rco.lang.proto.env import probe as proto_probe
 from rco.lang.proto.extract import PROTO_EXT, ProtoExtractor
+from rco.lang.python.click import ClickExtractor
 from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
@@ -304,7 +305,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
         test_env=PY_ENV,
-        byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
+        byte_edges=python_byte_edges, extractors=(CliExtractor(), ClickExtractor(), RoutesExtractor()),
         is_test=TestPatterns(("name:test_*.py", "name:*_test.py")),
         build_files=("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",
                      ".coveragerc", "sitecustomize.py", "Pipfile", "Pipfile.lock", "poetry.lock",
