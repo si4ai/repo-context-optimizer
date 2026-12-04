@@ -39,8 +39,9 @@ one note on stderr. `--help` and
 | `flags` | int | `--planned` only: how many of those overlap the planned list |
 | `flagged` | list | `--planned` only: `card:NAME` or `branch:NAME` of the first 8 that overlap |
 
-Each line is one `O_APPEND` write of at most 4096 bytes, so concurrent runs on
-a local disk never tear or mix lines; no lock is taken. On a network
+Each line is one `O_APPEND` write of at most 4096 bytes (on Windows, a write to
+a handle opened for append only), so concurrent runs on a local disk never tear,
+overwrite or mix lines; no lock is taken. On a network
 filesystem `O_APPEND` is not guaranteed atomic, so lines may interleave
 there. A failure to write the log, including a short write, is one note on
 stderr and never changes the exit code. A usage error still writes a line
