@@ -49,7 +49,10 @@ def test_scopes_nested_and_workspace_modules_are_listed(tmp_path):
 
 def test_pnpm_layout_lists_the_store_and_the_links(tmp_path):
     pkg(tmp_path, "node_modules/.pnpm/is-number@7.0.0/node_modules/is-number", "is-number", "7.0.0")
-    os.symlink(".pnpm/is-number@7.0.0/node_modules/is-number", tmp_path / "node_modules/is-number")
+    # what pnpm writes: a relative target in the OS's own separator. On Windows a link made without
+    # target_is_directory is a file link, and a "/" in a relative target is not followed.
+    os.symlink(os.path.join(".pnpm", "is-number@7.0.0", "node_modules", "is-number"),
+               tmp_path / "node_modules/is-number", target_is_directory=True)
     lines = envprobe.installed(tmp_path, never).decode().splitlines()
     assert any(line.endswith("is-number 7.0.0") and "->" not in line for line in lines)  # the store entry
     assert any("->" in line and line.endswith("is-number 7.0.0") for line in lines)  # the link

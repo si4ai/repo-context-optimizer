@@ -13,6 +13,7 @@ def home(tmp_path, monkeypatch):
     for name in ("BUNDLE_USER_CONFIG", "BUNDLE_USER_HOME", "BUNDLE_APP_CONFIG"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # what Path.home() reads on Windows
     (tmp_path / "home").mkdir()
     (tmp_path / "top").mkdir()
     return tmp_path

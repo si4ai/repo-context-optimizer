@@ -4,9 +4,12 @@ CI's package job runs ci/check_dist.py on the real build and
 ci/wheel_smoke.sh on the installed wheel; these tests pin the checker.
 """
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("check_dist", ROOT / "ci" / "check_dist.py")
@@ -62,5 +65,13 @@ def test_check_dist_usage_exit_2(tmp_path):
 def test_smoke_script_is_executable_and_strict():
     sh = ROOT / "ci" / "wheel_smoke.sh"
     text = sh.read_text()
-    assert sh.stat().st_mode & 0o111
+    if os.name == "nt":
+        # a Windows file system has no execute bit: check the mode git committed
+        staged = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--stage", "ci/wheel_smoke.sh"],
+                                capture_output=True, text=True)
+        if staged.returncode != 0 or not staged.stdout:
+            pytest.skip("needs a git checkout to read the committed file mode")
+        assert staged.stdout.startswith("100755"), staged.stdout
+    else:
+        assert sh.stat().st_mode & 0o111
     assert "set -euo pipefail" in text and "expect 0" in text

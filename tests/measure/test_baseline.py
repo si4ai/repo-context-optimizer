@@ -1,6 +1,9 @@
 """Card 1396: `rco baseline` returns JSON per commit over only the committed files."""
 import json
+import subprocess
 from shutil import which
+
+import pytest
 
 from rco import __version__, cli
 from rco.core import fixture
@@ -95,9 +98,22 @@ def test_grep_is_usage_when_ctags_is_missing(tmp_path, capsys, monkeypatch):
     assert "ctags" in capsys.readouterr().err
 
 
+def _universal_ctags() -> bool:
+    """True when the ctags on PATH is universal-ctags, the tool --grep documents.
+    The Windows runner's ctags is Strawberry Perl's older build, which cannot make its temp file."""
+    path = which("ctags")
+    if not path:
+        return False
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "Universal Ctags" in out
+
+
 def test_grep_runs_ctags_when_installed(tmp_path, capsys):
-    if not which("ctags"):
-        return
+    if not _universal_ctags():
+        pytest.skip("needs universal-ctags; the ctags on PATH is missing or another build")
     repo, *_ = _repo(tmp_path)
     assert cli.main(["baseline", "--repo", str(repo), "--last", "1", "--grep"]) == Exit.OK
     doc = json.loads(capsys.readouterr().out)

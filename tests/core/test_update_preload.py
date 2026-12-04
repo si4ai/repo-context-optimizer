@@ -139,12 +139,16 @@ def test_cli_preload_clear_and_lazy_map(hist, capsys):
 def test_cli_preload_rows_equal_update_rows(hist, tmp_path, capsys):
     repo, shas = hist
     assert _cli(capsys, "map", "--preload", "--repo", str(repo), shas[2])[0] == Exit.OK
-    via_update = SqliteStore(repo / ".rco" / "rco.db").dump()
+    s = SqliteStore(repo / ".rco" / "rco.db")
+    via_update = s.dump()
+    s.close()  # Windows cannot delete a database file that is still open
     (repo / ".rco" / "rco.db").unlink()
     for p in (repo / ".rco").glob("rco.db-*"):
         p.unlink()
     assert _cli(capsys, "map", "--repo", str(repo), "--preload", shas[2])[0] == Exit.OK
-    assert SqliteStore(repo / ".rco" / "rco.db").dump() == via_update
+    s = SqliteStore(repo / ".rco" / "rco.db")
+    assert s.dump() == via_update
+    s.close()
 
 
 @pytest.mark.parametrize("argv", [["--preload", "--get", "x"], ["--clear", "--for", "a.py"],

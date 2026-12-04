@@ -31,6 +31,7 @@ from rco.registry import LANGUAGES, pick
 from tests.ci.test_passed import git, write
 
 ROOT = Path(__file__).resolve().parents[2]
+MVN = "mvn.cmd" if os.name == "nt" else "mvn"  # what rco.lang.jvm_testenv.maven runs with no wrapper
 
 CASES = ("same_env_skips", "runtime", "implementation", "runtime_var", "os", "arch", "libc",
          "os_version", "container", "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
@@ -66,8 +67,8 @@ DOTNET_LIST = (b'{"version": 1, "projects": [{"path": "<top>/Foo.csproj", "frame
                b'"topLevelPackages": [{"id": "Lib", "requestedVersion": "1.*", "resolvedVersion": "1.0.0"}]}]}]}')
 SWIFT_PINS = '{"pins": [{"identity": "dep", "state": {"revision": "%s", "version": "1.0.0"}}], "version": 2}\n'
 RESOLVED = {
-    "java": ({"pom.xml": "<project/>\n"}, {"mvn -B --version": b"Apache Maven 3.9.9",
-                                           "mvn -B -ntp dependency:list": MAVEN_LIST}),
+    "java": ({"pom.xml": "<project/>\n"}, {f"{MVN} -B --version": b"Apache Maven 3.9.9",
+                                           f"{MVN} -B -ntp dependency:list": MAVEN_LIST}),
     "csharp": ({"Foo.csproj": "<Project/>\n"},
                {"dotnet restore Foo.csproj": b"", "dotnet list Foo.csproj package --include-transitive --format json":
                 DOTNET_LIST}),
@@ -244,7 +245,7 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
         monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
     elif case == "installed_set" and lang in RESOLVED:
-        w.out["mvn -B -ntp dependency:list"] = MAVEN_LIST.replace(b"1.0:test", b"1.1:test")  # a range moved
+        w.out[f"{MVN} -B -ntp dependency:list"] = MAVEN_LIST.replace(b"1.0:test", b"1.1:test")  # a range moved
         w.out["dotnet list Foo.csproj package --include-transitive --format json"] = DOTNET_LIST.replace(
             b'"1.0.0"', b'"1.1.0"')  # a floating version moved
         if lang == "swift":
@@ -332,7 +333,7 @@ def test_envcheck_v6_a_maven_snapshot_from_outside_runs(tmp_path, monkeypatch):
     """Card 1441: a SNAPSHOT from outside the build can change bytes under one version."""
     w = World(monkeypatch, "java")
     repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
-    w.out.update({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list":
+    w.out.update({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list":
                   b"[INFO] --- dependency:3.7.0:list (default-cli) @ app ---\n"
                   b"[INFO]    org.example:lib:jar:1.0-SNAPSHOT:test\n"})
     rec = passed.record(repo, c)
@@ -412,7 +413,7 @@ def test_java_home_jdk_and_gradle_project_properties_change_the_digest(tmp_path,
 def test_maven_snapshots_from_outside_the_build_are_not_detected(tmp_path, monkeypatch, listed, detected):
     w = World(monkeypatch, "java")
     repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
-    w.out.update({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list": listed})
+    w.out.update({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list": listed})
     assert (env.detect(repo, c).digest is not None) == detected
 
 
@@ -650,7 +651,10 @@ INVENTORY = {
     "csharp": ("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
                "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
                "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
-               "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "lock:csharp"),
+               "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "probe:csharp", "env:Configuration",
+               "env:Platform", "env:TargetFramework", "env:RuntimeIdentifier", "lock:csharp"),
+    "c": ("cmd:cc --version", "cmd:c++ --version", "probe:c", "env:PKG_CONFIG_LIBDIR", "env:DEVELOPER_DIR",
+          "env:SDKROOT"),
     "docker": ("probe:docker",),
     "go": ("cmd:go version", "cmd:go env", "env:GODEBUG", "env:GOWORK", "lock:go"),
     "java": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
@@ -663,14 +667,15 @@ INVENTORY = {
     "python": ("probe:python", "env:PYTHONHASHSEED", "env:PYTHONOPTIMIZE", "env:PYTHONPATH",
                "env:PYTEST_ADDOPTS"),
     "ruby": ("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
-             "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE", "lock:ruby"),
+             "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE", "env:BUNDLE_*",
+             "lock:ruby"),
     "rust": ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS", "env:CARGO_BUILD_RUSTFLAGS",
              "env:RUSTDOCFLAGS", "env:CARGO_ENCODED_RUSTDOCFLAGS", "env:CARGO_BUILD_RUSTDOCFLAGS",
              "env:CARGO_BUILD_TARGET", "env:CARGO_BUILD_RUSTC", "env:CARGO_BUILD_RUSTC_WRAPPER",
              "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
              "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
              "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust", "lock:rust"),
-    "swift": ("cmd:swift --version", "lock:swift"),
+    "swift": ("cmd:swift --version", "probe:swift", "env:DEVELOPER_DIR", "env:SDKROOT", "lock:swift"),
 }
 INVENTORY_COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ",
                     "env:LC_ALL", "env:LANG")

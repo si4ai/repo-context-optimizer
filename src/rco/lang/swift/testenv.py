@@ -9,6 +9,9 @@ after the resolve, the package has no pinned dependency only when
 `swift package show-dependencies --format json` lists none; otherwise it
 is not detected, as it is without Package.swift at the root (an Xcode
 project, CocoaPods) or without swift.
+
+probe: the `probe:swift` component, the Xcode and SDK versions on macOS
+(rco.lang.xcode); the SDK is installed outside the tree (card 1442).
 """
 from __future__ import annotations
 
@@ -16,7 +19,14 @@ import json
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.lang import xcode
+
 Run = Callable[[Sequence[str]], "bytes | None"]
+
+
+def probe(top: Path, run: Run) -> bytes:
+    """The Xcode toolchain this run builds against."""
+    return xcode.sdk(run)
 
 
 def _pins(data: dict) -> list | None:

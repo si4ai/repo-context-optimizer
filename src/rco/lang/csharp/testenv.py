@@ -11,10 +11,18 @@ later) reads it back from the restore output: each project, framework,
 package and resolved version. One solution file at the root is restored and
 listed as a whole; otherwise each project is. A restore or list that fails
 or reports a problem is not detected.
+
+probe: the `probe:csharp` component (card 1442). DOTNET_ROOT names the .NET
+install the host uses, which need not be the `dotnet` first on PATH: that
+install's `dotnet --version` (the SDK it resolves, after global.json) and
+`dotnet --list-sdks` are read. A DOTNET_ROOT that holds no runnable `dotnet`
+is not detected. With DOTNET_ROOT unset the value is fixed: PATH's `dotnet` is
+read by the `cmd:dotnet` components.
 """
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 from pathlib import Path, PurePosixPath
 from typing import Callable, Sequence
@@ -23,6 +31,21 @@ Run = Callable[[Sequence[str]], "bytes | None"]
 
 PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj")
 SOLUTION_SUFFIXES = (".sln", ".slnx")
+
+
+def probe(top: Path, run: Run) -> bytes | None:
+    """The SDKs of the install DOTNET_ROOT names, or None when it cannot be run."""
+    root = os.environ.get("DOTNET_ROOT", "")
+    if not root:
+        return b"DOTNET_ROOT unset"
+    exe = os.path.join(root, "dotnet")
+    out = []
+    for args in (["--version"], ["--list-sdks"]):
+        got = run([exe, *args])
+        if got is None:
+            return None  # a DOTNET_ROOT rco cannot run: not detected
+        out.append(" ".join(args).encode() + b"\n" + got)
+    return b"\1".join(out)
 
 
 def _project_files(paths: Sequence[str]) -> list[str]:

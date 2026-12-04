@@ -37,6 +37,7 @@ VENVS = (".venv", "venv", ".tox/*", ".nox/*")
 
 SCRIPT = r'''
 import hashlib, json, os, re, site, sys
+import urllib.parse
 import importlib.metadata as md
 import importlib.util
 top = os.path.realpath(os.getcwd())
@@ -62,7 +63,13 @@ def editable_dir(d):
     if not info or not info.get("dir_info", {}).get("editable"):
         return None
     url = info.get("url", "")
-    return url[7:] if url.startswith("file://") else None
+    if not url.startswith("file://"):
+        return None
+    # a file URL names a path; on Windows `file:///C:/x/y` is the drive path C:/x/y, not /C:/x/y
+    path = urllib.parse.unquote(urllib.parse.urlparse(url).path)
+    if os.name == "nt" and re.match(r"/[A-Za-z]:", path):
+        path = path[1:]
+    return path
 roots, declared = set(), False
 def toml(path):
     try:
