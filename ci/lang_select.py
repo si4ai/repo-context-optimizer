@@ -17,7 +17,8 @@ path is one of:
   keeps its own package's tests and those of every package whose files
   reach it through imports inside `src/rco/lang` (KNOWN_REACH lists the
   ones that do today; tests/test_lang_select.py fails on a new one).
-- lexer: the scanner. A `src/rco/lang/<pkg>/lex.py`, or an edit to
+- lexer: the scanner. A `src/rco/lang/<pkg>/lex.py` (a language's rules),
+  `src/rco/lang/lexkit.py` (what they are made of), or an edit to
   `src/rco/lang/engine.py` that only touches what `scan` runs. The
   scanner's output (both masks, comment spans and brace depth) is
   fingerprinted per package over that package's fixtures and test
@@ -98,25 +99,25 @@ def _module_of(path: str) -> str:
     return mod[:-len(".__init__")] if mod.endswith(".__init__") else mod
 
 
-def _imports(path: str, text: str) -> set[str]:
-    """Dotted rco modules a file imports (relative ones resolved)."""
+def _imports(path: str, text: str) -> list[list[str]]:
+    """The rco.lang modules a file imports, each as dotted names to try in order:
+    `from rco.lang.c import lex` is rco.lang.c.lex when that is a module, else rco.lang.c."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
-        return set()
+        return []
     pkg = _module_of(path).split(".")
     if not path.endswith("__init__.py"):
         pkg = pkg[:-1]
-    out: set[str] = set()
+    out: list[list[str]] = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
-            out |= {a.name for a in n.names}
+            out += [[a.name] for a in n.names]
         elif isinstance(n, ast.ImportFrom):
             base = pkg[:len(pkg) - (n.level - 1)] if n.level else []
             mod = ".".join([*base, *([n.module] if n.module else [])])
-            out.add(mod)
-            out |= {f"{mod}.{a.name}" for a in n.names}
-    return {m for m in out if m.startswith("rco.lang")}
+            out += [[f"{mod}.{a.name}", mod] for a in n.names]
+    return [alts for alts in out if alts[-1].startswith("rco.lang")]
 
 
 def lang_graph(root: Path) -> dict[str, set[str]]:
@@ -125,15 +126,15 @@ def lang_graph(root: Path) -> dict[str, set[str]]:
     by_mod = {_module_of(f): f for f in files}
     graph: dict[str, set[str]] = {}
     for f in sorted(files):
-        mods = _imports(f, (root / f).read_text(encoding="utf-8"))
         deps: set[str] = set()
-        for m in mods:
-            parts = m.split(".")
-            for k in range(len(parts), 2, -1):  # the module itself, else its package
-                hit = by_mod.get(".".join(parts[:k]))
-                if hit:
-                    deps.add(hit)
-                    break
+        for alts in _imports(f, (root / f).read_text(encoding="utf-8")):
+            hit = next((by_mod[a] for a in alts if a in by_mod), None)
+            if hit is None:  # a name inside a module: the longest module prefix
+                parts = alts[-1].split(".")
+                hit = next((by_mod[".".join(parts[:k])] for k in range(len(parts), 2, -1)
+                            if ".".join(parts[:k]) in by_mod), None)
+            if hit:
+                deps.add(hit)
         graph[f] = deps - {f}
     return graph
 
@@ -149,7 +150,9 @@ def reach(graph: dict[str, set[str]], pkgs: set[str]) -> dict[str, set[str]]:
             if f in seen:
                 continue
             seen.add(f)
-            todo += graph.get(f, ())
+            # the engine imports every language's lex.py; a scanner edit is judged by the
+            # fingerprints, so another package's rules are not reached through it
+            todo += [g for g in graph.get(f, ()) if not (is_lex_file(g) and change_owner(g, pkgs) != p)]
         out[p] = seen
     return out
 
@@ -225,8 +228,12 @@ def engine_lexer_only(base: str | None, head: str | None) -> bool:
     return changed <= scanner
 
 
+LEXKIT = "src/rco/lang/lexkit.py"
+
+
 def is_lex_file(path: str) -> bool:
-    return re.fullmatch(r"src/rco/lang/[^/]+/lex\.py", path) is not None
+    """A language's scanner rules, or the kit they are made of: scanner code only."""
+    return path == LEXKIT or re.fullmatch(r"src/rco/lang/[^/]+/lex\.py", path) is not None
 
 
 # --- fingerprints ---------------------------------------------------------------

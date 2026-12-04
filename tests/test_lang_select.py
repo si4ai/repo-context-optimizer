@@ -53,7 +53,7 @@ def test_one_language_edit_selects_no_other_language(pkg):
 
 
 def test_a_lex_file_keeps_its_owner_and_the_changed_fingerprints():
-    pl, kept = _kept([L.LANG + "kotlin/lex.py"], fps=lambda: {"swift"})  # no lex.py exists yet
+    pl, kept = _kept(["src/rco/lang/kotlin/lex.py"], fps=lambda: {"swift"})
     assert pl.keep == {"kotlin", "swift"} and pl.engine and pl.neutral
     owners = {L.test_owner(t, PKGS) for t in kept} - {""}
     assert owners <= {"kotlin", "swift"}
@@ -93,11 +93,11 @@ def test_fingerprint_failure_fails_closed(monkeypatch, tmp_path):
     assert mode == "all" and tests == [] and "failed" in reason
 
 
-def _src_copy(tmp_path: Path, old: str = "", new: str = "") -> Path:
+def _src_copy(tmp_path: Path, old: str = "", new: str = "", file: str = "engine.py") -> Path:
     dst = tmp_path / "src"
     shutil.copytree(ROOT / "src" / "rco", dst / "rco", ignore=shutil.ignore_patterns("__pycache__"))
     if old:
-        f = dst / "rco" / "lang" / "engine.py"
+        f = dst / "rco" / "lang" / file
         text = f.read_text(encoding="utf-8")
         assert old in text
         f.write_text(text.replace(old, new), encoding="utf-8")
@@ -108,9 +108,9 @@ def test_fingerprint_names_only_the_language_whose_output_changed(tmp_path):
     """Rule B: blanking one more char of every Kotlin string body changes the Kotlin
     fingerprint (and the neutral fixtures, scanned in every mode), no other package's."""
     base = _src_copy(tmp_path / "b")
-    old = "            _blank(code, i + body, max(i + body, end - body))"
+    old = "        blank(cx.code, i + body, max(i + body, end - body))"
     head = tmp_path / "head"
-    _src_copy(head, old, old.replace("i + body", "i + body + 1"))
+    _src_copy(head, old, old.replace("i + body", "i + body + 1"), file="kotlin/lex.py")
     shutil.copytree(ROOT / "tests", head / "tests", ignore=shutil.ignore_patterns("__pycache__"))
     assert L.diff_fingerprints(head, base, tmp_path) == {"kotlin", L.NEUTRAL}
 
@@ -121,3 +121,29 @@ def test_fingerprint_unchanged_by_a_refactor(tmp_path):
     _src_copy(head, "d = max(0, d - 1)", "d = d - 1 if d > 0 else 0")
     shutil.copytree(ROOT / "tests", head / "tests", ignore=shutil.ignore_patterns("__pycache__"))
     assert L.diff_fingerprints(head, base, tmp_path) == set()
+
+
+def test_the_engine_names_no_language():
+    """Rule A: every language's lexing rules live in its own folder (rco/lang/<pkg>/lex.py),
+    so the shared engine compares no string to a language id."""
+    import ast
+    ids = {lx for lx in PKGS} | {"cpp", "ts", "tsx"}
+    tree = ast.parse((ROOT / L.ENGINE).read_text(encoding="utf-8"))
+    hits = [ast.unparse(n) for n in ast.walk(tree)
+            if isinstance(n, ast.Compare) and any(isinstance(c, ast.Constant) and c.value in ids
+                                                  for c in (n.left, *n.comparators))]
+    hits += [repr(n.value) for n in ast.walk(tree)
+             if isinstance(n, (ast.Tuple, ast.Set, ast.List))
+             for n in n.elts if isinstance(n, ast.Constant) and n.value in ids]
+    assert hits == []
+
+
+@pytest.mark.parametrize("lex", sorted((ROOT / L.LANG).glob("*/lex.py")), ids=lambda p: p.parent.name)
+def test_a_lex_file_imports_only_the_kit(lex):
+    """A language's rules import no other language and nothing of the engine at module
+    level, so an edit to them reaches other languages only through scanner output."""
+    import ast
+    tree = ast.parse(lex.read_text(encoding="utf-8"))
+    mods = {n.module for n in tree.body if isinstance(n, ast.ImportFrom)} | \
+           {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names}
+    assert {m for m in mods if m and m.startswith("rco")} <= {"rco.lang.lexkit"}
