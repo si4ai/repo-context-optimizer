@@ -1,0 +1,17 @@
+{
+ "lang": "proto",
+ "setup": ["python -m grpc_tools.protoc -Iprotos --python_out=src --pyi_out=src shop/v1/common.proto shop/v1/order.proto shop/v1/user.proto"],
+ "tests": {
+  "tests/test_orders.py": "python -m pytest -q -p no:cacheprovider tests/test_orders.py",
+  "tests/test_users.py": "python -m pytest -q -p no:cacheprovider tests/test_users.py",
+  "tests/test_audit.py": "python -m pytest -q -p no:cacheprovider tests/test_audit.py",
+  "tests/test_money.py": "python -m pytest -q -p no:cacheprovider tests/test_money.py",
+  "tests/test_types.py": "python -m pytest -q -p no:cacheprovider tests/test_types.py"
+ },
+ "mutations": [
+  {"file": "protos/shop/v1/common.proto", "old": "int64 cents = 1;", "new": "int64 amount = 1;", "failed": ["tests/test_orders.py"]},
+  {"file": "protos/shop/v1/order.proto", "old": "repeated shop.v1.Money lines = 2;", "new": "repeated shop.v1.Money items = 2;", "failed": ["tests/test_orders.py"]},
+  {"file": "protos/shop/v1/user.proto", "old": "string name = 1;", "new": "string login = 1;", "failed": ["tests/test_users.py"]},
+  {"file": "protos/shop/v1/audit.proto", "old": "string action = 2;", "new": "string verb = 2;", "failed": ["tests/test_audit.py"]}
+ ]
+}

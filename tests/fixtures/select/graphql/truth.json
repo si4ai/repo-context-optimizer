@@ -1,0 +1,11 @@
+{
+ "lang": "graphql",
+ "setup": ["python gen_client.py"],
+ "tests": {
+  "tests/test_client.py": "python -m pytest -q -p no:cacheprovider tests/test_client.py",
+  "tests/test_other.py": "python -m pytest -q -p no:cacheprovider tests/test_other.py"
+ },
+ "mutations": [
+  {"file": "schema.graphql", "old": "  name: String!", "new": "  login: String!", "failed": ["tests/test_client.py"]}
+ ]
+}
