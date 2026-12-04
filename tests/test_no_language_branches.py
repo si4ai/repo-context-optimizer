@@ -27,6 +27,7 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("prose/derive.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
     ("ci/nodes.py", ".py"): (9, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
+    ("ci/suspects.py", "python"): (1, "Poetry's own python key in a dependency table is the interpreter version, not a package (card 1466)"),
     ("ci/affected.py", ".py"): (2, "rco tests reads Python readers and tree walks with ast, pytest only (card 1410)"),
 }
 

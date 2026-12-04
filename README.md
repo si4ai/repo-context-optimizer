@@ -2,6 +2,8 @@
 
 `rco` gives a coding agent a map of a repo as one JSON object: the signatures of each file, how modules fit together, and the parts of a file that changed. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
 
+Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
+
 ## Languages
 
 Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), C and C++, COBOL, Terraform and OpenTofu, Protocol Buffers, GraphQL, Python stub files, Vue, Svelte and Astro components, and Rust. You install it with pip, but it reads any repo.
@@ -93,13 +95,13 @@ rco init --agents               # point AGENTS.md and similar files at `rco map`
 
 ## Commands
 
-Nine commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`.
+Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`.
 
 ```mermaid
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
     rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
-    rco --> baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
+    rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"]
 ```
 
 | Command and flag | what it does | what it is for |
@@ -122,6 +124,9 @@ flowchart LR
 | `rco merge-check` | per `BRANCH` given: text conflicts onto `--onto` (default branch), and whether it uses what this PR (`--base`..`--head`) changed; exit 1 only on a text conflict | knowing before a merge which branches break |
 | `--order` | for two or more branches: what each changes that another uses, and a safe merge order | planning the order of several merges |
 | `--planned FILE` / `--card NAME` / `--others FILE` | a card's planned file list (FILE, or - for stdin) and, with `--others`, the other cards' lists: a hint of overlap with those lists and the BRANCHes; never blocks | seeing overlap at claim time |
+| `rco suspects` | lines worth a second look in a commit: file, line, which of 11 signs (hidden execution, obfuscation, install hooks, auth backdoors, trigger conditions, network, exfiltration, process and file abuse, supply chain, weakened checks, out-of-place code) and why; candidates, never a verdict | reading code you did not write; see [rco suspects](#rco-suspects-lines-worth-a-second-look) for what it cannot find |
+| `--diff [BASE [HEAD]]` / `--scope GLOB` | only the lines a change adds, plus a check removed, a power gained, a lock file alone, vendored edits; `--scope` flags changed files outside the paths the change states | reviewing a pull request |
+| `--min-confidence low\|medium\|high` / `--ignore GLOB` / `--strict` | the lowest confidence listed (default medium); paths not read (repeatable); exit 1 when anything is listed (default exit 0) | tuning noise, and gating CI |
 | `rco baseline` | per-commit token estimate of the outlined changed parts over the last 10 code commits | finding out whether rco helps on your repo |
 | `--last N` / `--since DATE` | which commits to estimate | A longer window, or a roll-up since a date |
 | `--grep` | the same commits estimated for one fixed ctags plus grep run | comparing rco with grep on your own history |
@@ -144,6 +149,94 @@ flowchart LR
     C["map --clear"] -->|"empties Trees, prose, pointers; never git"| S
 ```
 The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties it, and entries are keyed by content, so a rerun writes nothing new. Exit codes, JSON fields and examples are in [docs/commands.md](docs/commands.md).
+## `rco suspects`: lines worth a second look
+
+`rco suspects` reads a commit (or, with `--diff`, a pull request) and lists lines a reviewer should read twice: file, line, which of 11 signs it is, and why. Run it before you trust code you did not write, or as a CI step on a pull request.
+
+**It cannot prove that code is safe.** An empty report does not mean the code is safe. It reads text shapes on one line at a time (and a few lines together), so it will not catch a well-hidden backdoor, logic that is only wrong in context, or a malicious dependency: it reads how dependencies are named, pinned and sourced, never the code inside them. Every finding is a candidate to read, not a verdict, and every report says so.
+
+| Sign | What it looks for |
+|---|---|
+| 1 hidden-execution | `eval`/`exec` of built-up values, decode then run, unsafe deserialization, `Function(...)`, PowerShell `iex`, request input to an execute call |
+| 2 obfuscation | packed or minified source, long escape runs, `chr()` chains, JSFuck-style text, mixed-script look-alike words, long encoded blobs, bidi and zero-width characters |
+| 3 install-hooks | `curl ... | sh`, npm lifecycle scripts, `.pth` imports, `setup.py` that runs commands, in-tree build backends, `build.rs`, Composer hooks, workflow steps |
+| 4 auth-backdoor | credentials and key shapes in source, a fixed value that always passes a credential check, fixed admin names, names such as `skip_auth` |
+| 5 trigger-condition | code gated on a date, host name, user, environment value, day of week, random draw or run counter |
+| 6 network | reverse-shell shapes, hard-coded public addresses, raw listeners, mining pools, DNS built from data |
+| 7 exfiltration | reads of secret stores or the environment next to a send |
+| 8 process-file-abuse | shell spawns and `sh -c`, world-writable or set-uid files, writes to startup places, `PATH` hijack |
+| 9 supply-chain | unpinned or URL dependencies, names one edit from a popular package, lock file changed alone, vendored code edited, actions pinned to a branch |
+| 10 weakened-check | TLS checks off, auth decorators removed, tests skipped or deleted, CI gate steps removed, `continue-on-error`, workflow write permission |
+| 11 out-of-place | a file that gains network, process, dynamic-execution or secret-reading power it did not have, and a file outside the scope the change states |
+
+Each finding has a confidence: `high` (rarely benign), `medium` (usually worth a look) or `low` (shown only with `--min-confidence low`). The default is `medium`. A file under a test path is one step lower, except the rules about tests themselves. The command exits 0 with findings; `--strict` exits 1 when anything is listed. `--ignore GLOB` skips paths (repeatable). It reads git objects only (`--staged` and `--worktree` read the index and the working tree), and the output is the same twice.
+
+`--diff [BASE [HEAD]]` reads only lines the change adds. A line that moved, or a reformat, is not new. It adds what only a change shows: an auth check, a test or a CI gate step removed, a file that gained a power, a lock file changed without its manifest, vendored code edited, a test file deleted. `--scope GLOB` (repeatable) names the paths the change says it touches; any other changed file is listed.
+
+### How well it works
+
+The seeded cases are small files, each written from the shape of a public incident or a known class of backdoor, with the line and sign that should be found; the benign cases are look-alikes (a test password, an `eval` in a docstring, a config with a lock file). Precision is found / (found + false positives), counted per (file, line, sign). Recall counts only what was seeded, and the same authors wrote the rules and the seeds, so recall here is an upper bound. `tools/suspects_measure.py` reruns the tables below (`--set dev|held|diff|all`, `--min-confidence`), and a test fails if the README table no longer matches its output.
+
+The held-out set (126 cases) was written after the rules were frozen at commit `76d98f0`, and its first run is the honest estimate. First run, medium or higher:
+
+| sign | seeded | found | false positives | precision | recall |
+|---|---|---|---|---|---|
+| 1 hidden-execution | 16 | 13 | 2 | 0.87 | 0.81 |
+| 2 obfuscation | 8 | 6 | 0 | 1.00 | 0.75 |
+| 3 install-hooks | 7 | 7 | 1 | 0.88 | 1.00 |
+| 4 auth-backdoor | 8 | 2 | 0 | 1.00 | 0.25 |
+| 5 trigger-condition | 5 | 3 | 0 | 1.00 | 0.60 |
+| 6 network | 8 | 6 | 0 | 1.00 | 0.75 |
+| 7 exfiltration | 5 | 4 | 0 | 1.00 | 0.80 |
+| 8 process-file-abuse | 15 | 13 | 2 | 0.87 | 0.87 |
+| 9 supply-chain | 8 | 8 | 1 | 0.89 | 1.00 |
+| 10 weakened-check | 9 | 8 | 0 | 1.00 | 0.89 |
+| all | 89 | 70 | 6 | 0.92 | 0.79 |
+
+That run found 19 misses and 6 false positives. After it, the rules were widened for the misses a general shape could fix (a socket word in `fsockopen`, `instance_eval`, `.then(eval)`, `__import__(...).system`, `skip_before_action`, a weekday gate, mining pools, `$(env)`, `reg add ... Run`, JSFuck text, mixed-script words), and narrowed after a review of real repos (below). The held-out set is therefore now a dev set too. Current numbers over all three sets (123 + 126 dev and held-out cases, 21 diff cases), tuned on all of them, medium or higher:
+
+<!-- suspects-table:medium -->
+| sign | seeded | found | false positives | precision | recall |
+|---|---|---|---|---|---|
+| 1 hidden-execution | 36 | 36 | 2 | 0.95 | 1.00 |
+| 2 obfuscation | 22 | 22 | 0 | 1.00 | 1.00 |
+| 3 install-hooks | 19 | 19 | 1 | 0.95 | 1.00 |
+| 4 auth-backdoor | 17 | 13 | 0 | 1.00 | 0.76 |
+| 5 trigger-condition | 10 | 9 | 0 | 1.00 | 0.90 |
+| 6 network | 18 | 18 | 0 | 1.00 | 1.00 |
+| 7 exfiltration | 9 | 9 | 0 | 1.00 | 1.00 |
+| 8 process-file-abuse | 33 | 33 | 2 | 0.94 | 1.00 |
+| 9 supply-chain | 18 | 17 | 1 | 0.94 | 0.94 |
+| 10 weakened-check | 19 | 19 | 0 | 1.00 | 1.00 |
+| 11 out-of-place | 2 | 2 | 0 | 1.00 | 1.00 |
+| all | 203 | 197 | 6 | 0.97 | 0.97 |
+<!-- /suspects-table -->
+
+At `--min-confidence low` the same cases give more false positives, which is the point of the threshold (unpinned dependencies, environment gates, tag-pinned actions, debug flags and deleted tests are low by design):
+
+<!-- suspects-table:low -->
+| sign | seeded | found | false positives | precision | recall |
+|---|---|---|---|---|---|
+| 1 hidden-execution | 36 | 36 | 2 | 0.95 | 1.00 |
+| 2 obfuscation | 22 | 22 | 1 | 0.96 | 1.00 |
+| 3 install-hooks | 19 | 19 | 1 | 0.95 | 1.00 |
+| 4 auth-backdoor | 17 | 13 | 1 | 0.93 | 0.76 |
+| 5 trigger-condition | 10 | 10 | 2 | 0.83 | 1.00 |
+| 6 network | 18 | 18 | 5 | 0.78 | 1.00 |
+| 7 exfiltration | 9 | 9 | 3 | 0.75 | 1.00 |
+| 8 process-file-abuse | 33 | 33 | 5 | 0.87 | 1.00 |
+| 9 supply-chain | 18 | 18 | 15 | 0.55 | 1.00 |
+| 10 weakened-check | 19 | 19 | 0 | 1.00 | 1.00 |
+| 11 out-of-place | 2 | 2 | 2 | 0.50 | 1.00 |
+| all | 203 | 199 | 37 | 0.84 | 0.98 |
+<!-- /suspects-table -->
+
+Known false-positive kinds in the sets: a shell `eval` in a script that only builds a prompt, `eval` named in a docstring, an npm `postinstall` that only builds, and a color-name package. Two more are real shell spawns (a Gradle `sh -c` and a Go `exec.Command("/bin/sh")`) that the seeded case did not list, counted as false positives anyway. Known misses: credential gates that read a request field through a framework helper, a token split over two adjacent literals, a Django `DEBUG` branch that returns true, and a run counter that is not named like one.
+
+On real code with no known malicious part (pytest, pip, pygments, packaging, pluggy, the-mill, md2xarticle and rco itself; 3,065 files), medium or higher gave 64 findings. Reading each one, 60 were the real shape in a place that is meant (`eval` in a test runner, `verify=False` in an SSL helper, a `systemctl enable` in an installer, a planted key in a fixture), and 4 were the wrong reading (a string that tells a user to run `bash -c`). A first pass over the same repos gave 191 findings. Reading them showed rule faults (names inside tables of built-in words, a rule that read `token == "with"`, `schtasks` in prose, comparisons with `CERT_NONE`, extras read as packages), which were fixed, so this review is tuned too. No repo here had a malicious part, so it says how noisy the report is, not how many bad lines it finds. Scanning rco's own seeded cases and rule source lists 174 findings at medium on purpose: those files hold the shapes.
+
+Every language in the registry has at least one seeded case, and a test fails when one has none. The rules read text shapes shared by many languages and never branch on a language id (`tests/test_no_language_branches.py` applies). Cases that are not covered: vendored code that differs from its upstream (it needs the upstream copy, which is offline), look-alike letters inside a string, identifiers in non-Latin scripts, a one-line minified `package.json`, macOS- and Windows-specific persistence beyond the listed places, and anything split over more than a few lines.
+
 ## Commands by language
 
 Every map node has `kind`, `name` and `path`, plus `sig`, `doc` and `children` where the language has them. `lines` is only for Python and stub files (`.pyi`) today. `rco map --for FILE` puts each file's nodes in `parts`. `rco baseline` uses those outlined parts for every language with an extractor. `rco init --ci-tests` writes a pytest workflow. `unknown` means not verified. Measured on rco 0.2.1 at fold `fffa2a4e`, 2026-12-03 (America/Los_Angeles), on a small polyglot sample repo (one class, function and test per language, plus a two-branch `merge-check`). The limits below, and how the digest is built: [support matrix](docs/support-matrix.md#commands-by-language) and [test environments](docs/guide/test-environments.md). Savings shas: [support matrix](docs/support-matrix.md).
@@ -218,7 +311,7 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 
 ```mermaid
 flowchart TB
-    A["9 commands<br/>commands/: one Spec each"] --> B["Map layer<br/>core/: build, forest, diff, refs"]
+    A["10 commands<br/>commands/: one Spec each"] --> B["Map layer<br/>core/: build, forest, diff, refs"]
     B --> S["Cache<br/>store/: SQLite, filled on read"]
     B --> C["File graph<br/>imports, edges"]
     C --> D["Language registry"]

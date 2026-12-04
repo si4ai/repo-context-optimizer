@@ -29,7 +29,7 @@ ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "diff": reports.DIFF, "tests": reports.TESTS,
     "init": reports.INIT, "verify": reports.VERIFY, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
-    "forest": reports.FOREST,
+    "forest": reports.FOREST, "suspects": reports.SUSPECTS,
 }
 # a folded or renamed command -> the command that does its work now; the old name is a usage
 # error that names the new one (no alias).
