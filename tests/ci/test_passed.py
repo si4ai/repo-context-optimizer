@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -210,12 +211,46 @@ def test_a_selected_test_file_no_node_reached_still_runs_whole(tmp_path, capsys)
     c1 = write(repo, {"tests/test_b.py": cls.format(0)}, "attribute")
     c2 = write(repo, {"tests/test_b.py": "import pytest\npytestmark = pytest.mark.skip\n"
                       + cls.format(0)}, "pytestmark")
-    for base, head in ((c0, c1), (c1, c2)):
+    # select_nodes maps each itself (card 1421): the class runs as one node, the
+    # pytestmark runs the file whole with its reason; the _cover_tests net is not needed
+    want = {(c0, c1): ("tests/test_b.py::TestB", None),
+            (c1, c2): ("tests/test_b.py", "its module-level pytestmark changed, which marks every test in it")}
+    for (base, head), (node, why) in want.items():
         r = affected(repo, base, head)
         assert r.select == "tests" and r.tests == ("tests/test_b.py",)
-        assert "tests/test_b.py" in r.nodes and "tests/test_b.py" in dict(r.whole)
+        assert r.nodes == (node,) and dict(r.whole).get("tests/test_b.py") == why
         assert cli.main(["tests", base, head, "--list", "--repo", str(repo)]) == 0
-        assert capsys.readouterr().out.split() == ["tests/test_b.py"]
+        assert capsys.readouterr().out.split() == [node]
+
+
+def _sh(path: Path | str) -> str:
+    """A path as bash reads it: forward slashes (bash on Windows drops backslashes)."""
+    return Path(path).as_posix()
+
+
+def _write_script(path: Path, text: str) -> None:
+    """A stub program for bash: LF line ends (Windows text mode would write CRLF and
+    break the #! line), executable."""
+    path.write_text(text, encoding="utf-8", newline="\n")
+    path.chmod(0o755)
+
+
+def _bash_exe() -> str:
+    """The bash that runs workflow steps. On Windows a bare "bash" is the WSL
+    launcher in System32 (it prints an install prompt and exits 1), so use the bash
+    that ships beside git, as the runner's bash shell does."""
+    if os.name == "nt":
+        git = shutil.which("git")
+        if git:
+            for parent in Path(git).resolve().parents:
+                if (parent / "bin" / "bash.exe").exists():
+                    return str(parent / "bin" / "bash.exe")
+    return "bash"
+
+
+def _bash(script: str, repo: Path, env: dict) -> None:
+    p = subprocess.run([_bash_exe(), "-c", script], cwd=repo, env=env, capture_output=True, text=True)
+    assert p.returncode == 0, f"bash exited {p.returncode}\nstdout: {p.stdout}\nstderr: {p.stderr}"
 
 
 def run_selection_step(tmp_path: Path, repo: Path, rco_json: dict | None, base: str, head: str) -> list[str] | None:
@@ -232,26 +267,28 @@ def run_selection_step(tmp_path: Path, repo: Path, rco_json: dict | None, base: 
     (box / "bin").mkdir(parents=True)
     src = str(Path(__file__).resolve().parents[2] / "src")
     if rco_json is None:
-        (box / "bin" / "rco").write_text(f"#!/bin/sh\nPYTHONPATH={src} exec {sys.executable} -m rco \"$@\"\n",
-                                         encoding="utf-8")
+        _write_script(box / "bin" / "rco",
+                      f'#!/bin/sh\nPYTHONPATH="{_sh(src)}" exec "{_sh(sys.executable)}" -m rco "$@"\n')
     else:
         (box / "fixture.json").write_text(json.dumps(
             {"base": base, "head": head, "reasons": [], "nodes": [], "tests": [], **rco_json}),
             encoding="utf-8")
-        (box / "bin" / "rco").write_text(f"#!/bin/sh\ncat {box / 'fixture.json'}\n", encoding="utf-8")
-    (box / "bin" / "rco").chmod(0o755)
-    (box / "bin" / "python").symlink_to(sys.executable)
+        _write_script(box / "bin" / "rco", f'#!/bin/sh\ncat "{_sh(box / "fixture.json")}"\n')
+    if os.name == "nt":  # a symlink needs a privilege there: a stub that runs this interpreter
+        _write_script(box / "bin" / "python", f'#!/bin/sh\nexec "{_sh(sys.executable)}" "$@"\n')
+    else:
+        (box / "bin" / "python").symlink_to(sys.executable)
     (box / "fake").mkdir()
     (box / "fake" / "pytest.py").write_text(
         "import json, sys\nopen(%r, 'w').write(json.dumps(sys.argv[1:]))\n" % str(box / "argv.json"),
         encoding="utf-8")
     git(repo, "checkout", "-q", "--detach", head)
     env = {**os.environ, "PATH": f"{box / 'bin'}{os.pathsep}{os.environ['PATH']}",
-           "PYTHONPATH": str(box / "fake"), "RUNNER_TEMP": str(box), "GITHUB_STEP_SUMMARY": str(box / "sum.md"),
-           "GITHUB_OUTPUT": str(box / "out.txt"), "EVENT_NAME": "pull_request", "PUSH_BEFORE": "",
+           "PYTHONPATH": str(box / "fake"), "RUNNER_TEMP": _sh(box), "GITHUB_STEP_SUMMARY": _sh(box / "sum.md"),
+           "GITHUB_OUTPUT": _sh(box / "out.txt"), "EVENT_NAME": "pull_request", "PUSH_BEFORE": "",
            "MQ_BASE": "", "RECORDS": ""}
     # the step takes HEAD^1 as the base, so run it on a commit whose parent is `base`
-    subprocess.run(["bash", "-c", script], cwd=repo, env=env, check=True, capture_output=True)
+    _bash(script, repo, env)
     argv = box / "argv.json"
     return json.loads(argv.read_text(encoding="utf-8")) if argv.exists() else None
 
@@ -281,13 +318,17 @@ def test_generated_workflow_never_skips_a_selection_with_no_test_node(tmp_path):
 
 
 def test_generated_workflow_runs_the_failing_file_for_a_class_attribute_change(tmp_path):
-    """Card 1419's repro with the real rco: K=2 to K=0 in a test class."""
+    """Card 1419's repro with the real rco: K=2 to K=0 in a test class.
+
+    Since card 1421 a class-body change selects that class's node id, so pytest is
+    given `tests/test_b.py::TestB` (it runs the class's tests, the failing ones), not
+    the whole file. What matters is that something runs: the old workflow ran nothing."""
     repo, s = setup(tmp_path)
     git(repo, "checkout", "-q", "main")
     cls = "from app.b import b\n\nclass TestB:\n    K = {}\n\n    def test_b(self):\n        assert b() == self.K\n"
     c0 = write(repo, {"tests/test_b.py": cls.format(2)}, "class")
     c1 = write(repo, {"tests/test_b.py": cls.format(0)}, "attribute")
-    assert run_selection_step(tmp_path, repo, None, c0, c1) == ["tests/test_b.py"]
+    assert run_selection_step(tmp_path, repo, None, c0, c1) == ["tests/test_b.py::TestB"]
 
 
 GH_STUB = """#!/usr/bin/env python3
@@ -299,8 +340,9 @@ data = json.load(open(os.environ["GH_FIXTURES"])).get(url)
 if data is None:
     sys.exit(1)
 expr = sys.argv[sys.argv.index("--jq") + 1]
-sys.stdout.write(subprocess.run(["jq", "-r", expr], input=json.dumps(data),
-                                capture_output=True, text=True, check=True).stdout)
+out = subprocess.run(["jq", "-r", expr], input=json.dumps(data).encode(),
+                     capture_output=True, check=True).stdout
+sys.stdout.buffer.write(out.replace(b"\\r\\n", b"\\n"))  # bytes: text mode would write CRLF on Windows
 """
 
 
@@ -317,8 +359,8 @@ def run_lookup(tmp_path: Path, repo: Path, script: str, workflow_file: str, queu
     """Run the lookup as a merge_group run with a real head_ref shape and a stub gh."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    (bin_dir / "gh").write_text(GH_STUB, encoding="utf-8")
-    (bin_dir / "gh").chmod(0o755)
+    (bin_dir / "gh.py").write_text(GH_STUB, encoding="utf-8", newline="\n")
+    _write_script(bin_dir / "gh", f'#!/bin/sh\nexec "{_sh(sys.executable)}" "{_sh(bin_dir / "gh.py")}" "$@"\n')
     r = "o/r"
     fixtures = {
         f"repos/{r}/pulls/190": {"head": {"sha": pr_head}},
@@ -336,12 +378,12 @@ def run_lookup(tmp_path: Path, repo: Path, script: str, workflow_file: str, queu
     git(repo, "checkout", "-q", "--detach", queue)
     base = git(repo, "rev-parse", queue + "^1")
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-           "GH_LOG": str(log), "GH_FIXTURES": str(tmp_path / "fx.json"), "GH_TOKEN": "x",
-           "GITHUB_OUTPUT": str(out), "GITHUB_REPOSITORY": r, "GITHUB_SHA": queue,
+           "GH_LOG": _sh(log), "GH_FIXTURES": _sh(tmp_path / "fx.json"), "GH_TOKEN": "x",
+           "GITHUB_OUTPUT": _sh(out), "GITHUB_REPOSITORY": r, "GITHUB_SHA": queue,
            "EVENT_NAME": "merge_group", "PR_HEAD": "",
            # GitHub's merge_group.head_ref: the suffix is the queue BASE, not the PR head
            "MQ_HEAD_REF": f"refs/heads/gh-readonly-queue/main/pr-190-{base}"}
-    subprocess.run(["bash", "-c", script], cwd=repo, env=env, check=True, capture_output=True)
+    _bash(script, repo, env)
     records = out.read_text(encoding="utf-8").split("records=", 1)[1].split()
     return records, log.read_text(encoding="utf-8").split()
 

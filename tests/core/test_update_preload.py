@@ -139,12 +139,16 @@ def test_cli_preload_clear_and_lazy_map(hist, capsys):
 def test_cli_preload_rows_equal_update_rows(hist, tmp_path, capsys):
     repo, shas = hist
     assert _cli(capsys, "map", "--preload", "--repo", str(repo), shas[2])[0] == Exit.OK
-    via_update = SqliteStore(repo / ".rco" / "rco.db").dump()
+    s = SqliteStore(repo / ".rco" / "rco.db")
+    via_update = s.dump()
+    s.close()  # Windows cannot delete a database file that is still open
     (repo / ".rco" / "rco.db").unlink()
     for p in (repo / ".rco").glob("rco.db-*"):
         p.unlink()
     assert _cli(capsys, "map", "--repo", str(repo), "--preload", shas[2])[0] == Exit.OK
-    assert SqliteStore(repo / ".rco" / "rco.db").dump() == via_update
+    s = SqliteStore(repo / ".rco" / "rco.db")
+    assert s.dump() == via_update
+    s.close()
 
 
 @pytest.mark.parametrize("argv", [["--preload", "--get", "x"], ["--clear", "--for", "a.py"],
@@ -171,3 +175,33 @@ def test_map_after_preload_reads_module_edges_from_the_store(hist, capsys, monke
     assert code == Exit.OK and after["built"]["source"] == "store"
     strip = lambda f: [{k: v for k, v in e.items() if k != "prose"} for e in f]  # noqa: E731
     assert strip(after["forest"]) == strip(built["forest"])
+
+
+def test_map_after_preload_reads_unchanged_files_from_the_store(hist, capsys, monkeypatch, tmp_path):
+    # Card 1413: after --preload, a map of that sha reads every file's nodes from
+    # the store and extracts none, even with an empty per-user facts cache; a map
+    # of the next commit takes the unchanged modules' Trees from the store and
+    # extracts only the file that commit changed
+    repo, shas = hist
+    r = str(repo)
+    from rco.core import build
+    built = json.loads(_cli(capsys, "map", "--repo", r, shas[1])[1])
+    assert _cli(capsys, "map", "--repo", r, "--preload", shas[1])[0] == Exit.OK
+    extracted: list[str] = []
+    real = build._compute_file_nodes
+
+    def counted(src, link):
+        extracted.append(src.path)
+        return real(src, link)
+    monkeypatch.setattr(build, "_compute_file_nodes", counted)
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "empty-facts.db"))
+    code, out = _cli(capsys, "map", "--repo", r, shas[1])
+    after = json.loads(out)
+    assert code == Exit.OK and after["built"]["source"] == "store"
+    assert extracted == []
+    strip = lambda f: [{k: v for k, v in e.items() if k != "prose"} for e in f]  # noqa: E731
+    assert strip(after["forest"]) == strip(built["forest"])
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "empty-facts-2.db"))
+    code, out = _cli(capsys, "map", "--repo", r, shas[2])  # C changes util/helpers.py only
+    assert code in (Exit.OK, Exit.FINDINGS) and json.loads(out)["built"]["behind"] == 2
+    assert extracted == ["util/helpers.py"]

@@ -209,7 +209,9 @@ def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco
     base_owner = {n.path: t.module for t in bmap.trees for n in t.nodes if n.path} if bmap else {}
     breaking = tuple(sorted({owner.get(c.path) or base_owner.get(c.path) for c in changes
                              if c.op != "added"} - {None}))
-    _, _, _, reasons = affected.select(list(changed), [e.path for e in entries], ())
+    # the same text `rco tests` reads, so a Dockerfile change is infra here when it is there
+    _, _, _, reasons = affected.select(list(changed), [e.path for e in entries], (), (),
+                                       [sources], affected.ci_text(repo, entries))
     unseen = tuple(r.split(": ", 1)[0] for r in reasons)
     side = Side(branch, sha, changed, changes, modules, tuple(sorted(touched)), breaking, unseen)
     return _Head(side, entries, sources, owner, deps, _graph(repo, entries))
@@ -311,4 +313,6 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None,
     print(f"{progress}: {len(names)} branches, "
           f"{sum(not p.clean for p in pairs)} pairs with findings "
           f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    from rco.core.record import note_merge_check, overlap_paths
+    note_merge_check(overlap_paths(*(p.overlap for p in pairs)))
     return Plan(common, target, tuple(h.side for h in heads), tuple(pairs), order, notes)

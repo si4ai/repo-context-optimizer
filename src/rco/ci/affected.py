@@ -34,7 +34,8 @@ each reason listed:
   data; one under `test/` or `tests/` is not);
 - a changed file that is not code, not docs, and named by no code file;
 - a changed file of a language with a `ci_infra` rule (rco.registry:
-  Dockerfiles and Compose files) when the repo's CI config
+  Dockerfiles and Compose files; Terraform files when Terratest,
+  kitchen-terraform or Python `tftest` drive them) when the repo's CI config
   (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `.buildkite/`,
   `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`,
   `Jenkinsfile`), its top-level `Makefile` or `justfile`, or a test file
@@ -42,6 +43,10 @@ each reason listed:
   the tests may run in the image it builds. With no match, such a file
   selects the tests that reach it by import or name it by path, and none
   when nothing does (a deploy-only Dockerfile).
+- a changed contract (rco.registry `contract`: `.proto`, `.graphql`)
+  outside test data that no file of another language reaches through
+  the import graph, stub edges included (rco.lang.stubs): its generated
+  code is built where rco cannot see, so its readers are unknown.
 
 Docs (`*.md`, `*.rst`, `*.adoc`, `LICENSE` and the like, anything under a
 `docs/` or `doc/` directory) that no code file names select nothing; a PR
@@ -59,10 +64,12 @@ Test files: Python `test_*.py` and `*_test.py` (pytest's default); Go
 `*Test.cs`, `*Tests.cs`, `*TestCase.cs`, `*Fixture.cs` or under `test/`,
 `tests/` or a `*.Tests` directory; Kotlin `*Test.kt`, `*Tests.kt`, `*IT.kt`,
 `*TestCase.kt`, `*Spec.kt` or under `test/`, `tests/` or a `*Test` source set;
-PHP `*Test.php`, `*Tests.php`,
+Vue, Svelte and Astro components are never test files (their JS/TS
+tests reach them by import). PHP `*Test.php`, `*Tests.php`,
 `*TestCase.php` or under `tests/` or `test/`; Swift `*Test.swift`,
 `*Tests.swift`, `*Spec.swift` or under `Tests/`, `tests/`, `Test/`, `test/`
-or a `*Tests` target folder.
+or a `*Tests` target folder; Terraform and OpenTofu `*.tftest.hcl` and
+`*.tofutest.hcl`.
 """
 from __future__ import annotations
 
@@ -164,6 +171,25 @@ def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
     return ""
 
 
+def unread_contract(path: str, rev: Mapping[str, set[str]]) -> bool:
+    """A contract (rco.registry `contract`: .proto, .graphql) outside test data that no file of
+    another language reaches through the import graph: its stubs are built where rco cannot see."""
+    lang = lang_of(path)
+    if not lang or not pick(lang).contract or _TEST_DATA_DIRS & set(path.split("/")[:-1]):
+        return False
+    seen, work = {path}, [path]
+    while work:
+        for q in rev.get(work.pop(), ()):
+            if q in seen:
+                continue
+            ql = lang_of(q)
+            if ql and not pick(ql).contract:
+                return False
+            seen.add(q)
+            work.append(q)
+    return True
+
+
 def is_doc(path: str) -> bool:
     """Prose no test needs unless one names it: never a file under a test directory."""
     parts = path.split("/")
@@ -247,6 +273,7 @@ class Selection:
     by_path: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> code files naming it
     docs: tuple[str, ...] = ()  # changed docs no code file names: they select nothing
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
+    why: tuple[tuple[str, str], ...] = ()  # selected test file -> how it reaches a change (card 1414)
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,6 +292,7 @@ class Affected:
     whole: tuple[tuple[str, str], ...] = ()  # test file -> why it runs whole, not by function
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
     passed: "Passed | None" = None  # --passed: the green tree used as base (rco.ci.passed)
+    why: tuple[tuple[str, str], ...] = ()  # selected test file or node ID -> why (card 1414)
 
     @property
     def select(self) -> str:
@@ -281,6 +309,20 @@ def _reverse(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str, set[s
     return rev
 
 
+def _package_mates(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str, set[str]]:
+    """File -> the other files of its package, for a language whose files of one
+    directory compile as one package (`package_scope`: Go). A Go test file sees
+    every name its package declares with no import, so a change to any file of
+    the package reaches it (card 1425: the Go fixture selected nothing)."""
+    dirs: dict[tuple[str, str], set[str]] = {}
+    for g in graphs:
+        for p in g:
+            lang = lang_of(p)
+            if lang and pick(lang).package_scope:
+                dirs.setdefault((lang, dir_of(p)), set()).add(p)
+    return {p: files - {p} for files in dirs.values() for p in files}
+
+
 def selection(changed: Sequence[str], head_paths: Sequence[str],
               graphs: Sequence[Mapping[str, tuple[str, ...]]], ignore: Sequence[str] = (),
               sources: Sequence[Mapping[str, bytes]] = (), ci: bytes = b"") -> Selection:
@@ -295,7 +337,14 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
     tests: set[str] = set()
     reasons, docs = [], []
     work = [p for p in kept if is_code(p)]
+    # how each file was reached: (the file it was reached from, or "", and the root reason)
+    via: dict[str, tuple[str, str]] = {p: ("", "changed") for p in work}
+    conf: dict[str, str] = {}
     for p in kept:
+        for r in by_path.get(p, ()):
+            via.setdefault(r, ("", f"names {p} by path"))
+        for r in scans.get(p, ()):
+            via.setdefault(r, ("", f"walks the directory of {p}"))
         work.extend(by_path.get(p, ()))
         work.extend(scans.get(p, ()))  # only adds: a scan cannot vouch for a file's other readers
         name = p.rsplit("/", 1)[-1]
@@ -303,9 +352,14 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
             reasons.append(f"{p}: test config or infra, so every test may see it")
         elif name == "conftest.py":
             d = dir_of(p)
-            tests |= {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
+            under = {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
+            tests |= under
+            conf.update({t: f"{p} over it changed" for t in under})
         elif why := ci_infra(p, ci, sources[-1] if sources else {}):
-            reasons.append(f"{p}: {why}, so the tests may run in the image it builds")
+            reasons.append(f"{p}: {why}, so {pick(lang_of(p)).ci_infra_why}")
+        elif unread_contract(p, rev):
+            reasons.append(f"{p}: a contract no code of another language reaches, so its generated code's "
+                           "readers are unknown")
         elif is_code(p) or p in by_path:
             pass
         elif is_doc(p):
@@ -313,25 +367,41 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
                 docs.append(p)
         else:
             reasons.append(f"{p}: not code and no code file names it, so its readers are unknown")
+    package = _package_mates(graphs)
     seen: set[str] = set()
     while work:
         p = work.pop()
         if p in seen:
             continue
         seen.add(p)
-        work.extend(sorted(rev.get(p, set()) - seen))
+        for q in sorted((rev.get(p, set()) | package.get(p, set())) - seen):
+            via.setdefault(q, (p, ""))
+            work.append(q)
     tests |= {p for p in seen if is_test(p) and p in at_head}
+    why = {t: _why(t, via) if t in seen else conf[t] for t in tests}
     return Selection(tuple(sorted(seen)), tuple(sorted(tests)), bool(reasons),
                      tuple(sorted(reasons)), tuple(by_path.items()), tuple(sorted(docs)),
-                     tuple(scans.items()))
+                     tuple(scans.items()), tuple(sorted(why.items())))
+
+
+def _why(test: str, via: Mapping[str, tuple[str, str]]) -> str:
+    """How a selected test reaches a change: `changed`, or the files it reaches
+    through, by import or package, ending at the changed file and why it counts."""
+    chain, cur = [], test
+    while (step := via[cur])[0] and step[0] not in chain and step[0] != test:
+        cur = step[0]
+        chain.append(cur)
+    root = via[cur][1]
+    return root if not chain else f"reaches {' -> '.join(chain)} ({root})"
 
 
 def select(changed: Sequence[str], head_paths: Sequence[str],
            graphs: Sequence[Mapping[str, tuple[str, ...]]],
-           ignore: Sequence[str] = (), sources: Sequence[Mapping[str, bytes]] = ()
-           ) -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
-    """(files, tests, run_all, reasons) for changed paths; pure, for tests."""
-    s = selection(changed, head_paths, graphs, ignore, sources)
+           ignore: Sequence[str] = (), sources: Sequence[Mapping[str, bytes]] = (),
+           ci: bytes = b"") -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
+    """(files, tests, run_all, reasons) for changed paths; pure, for tests. ci is
+    forwarded to selection(): without it a language's ci_infra rule never sees the CI text."""
+    s = selection(changed, head_paths, graphs, ignore, sources, ci)
     return s.files, s.tests, s.run_all, s.reasons
 
 
@@ -341,6 +411,15 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[
             and (is_code(e.path) or is_manifest(e.path))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return [e.path for e in entries], {e.path: data[e.blob] for e in ents}
+
+
+def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
+    """The text of every CI config and top-level task file (is_ci) in entries, the
+    HEAD text each language's ci_infra rule reads."""
+    ents = [e for e in entries if is_ci(e.path)
+            and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
+    data = gitread.read_blobs(repo, [e.blob for e in ents]) if ents else {}
+    return b"\n".join(data[e.blob] for e in ents)
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
@@ -371,10 +450,7 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         graphs.append(imports.file_graph(paths, sources, local=True))
         texts.append(sources)
     head_paths = [e.path for e in he]
-    ci_ents = [e for e in he if is_ci(e.path) and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
-    ci_data = gitread.read_blobs(repo, [e.blob for e in ci_ents]) if ci_ents else {}
-    ci = b"\n".join(ci_data[e.blob] for e in ci_ents)
-    s = selection(changed, head_paths, graphs, ignore, texts, ci)
+    s = selection(changed, head_paths, graphs, ignore, texts, ci_text(repo, he))
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
     if s.run_all:
         sel = Nodes(all_tests, ())
@@ -384,11 +460,20 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
                            dict(s.by_path), dict(s.scans))
         sel = _cover_tests(sel, s.tests)
-    print(f"rco tests: {counted(len(changed), 'changed file')}, "
-          f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
-          f"{' (run all)' if s.run_all else ''} in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    why = () if s.run_all else tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
+    if s.run_all:
+        print(f"rco tests: {counted(len(changed), 'changed file')}, "
+              f"{counted(len(all_tests), 'test')} (run all) in {time.perf_counter() - t0:.3f}s",
+              file=sys.stderr)
+    else:
+        print(f"rco tests: {counted(len(changed), 'changed file')}, "
+              f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
+              f" in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    from rco.core.record import note_tests
+    note_tests(len(s.tests) if not s.run_all else len(all_tests), len(all_tests),
+               s.run_all, s.reasons[0] if s.run_all and s.reasons else None)
     return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green)
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why)
 
 
 def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
@@ -400,7 +485,7 @@ def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
     if not missing:
         return sel
     why = "selected, but no test function in it reached the change"
-    return Nodes((*sel.nodes, *missing), (*sel.whole, *((t, why) for t in missing)))
+    return Nodes((*sel.nodes, *missing), (*sel.whole, *((t, why) for t in missing)), sel.why)
 
 
 @dataclass(frozen=True)
@@ -412,10 +497,11 @@ class AffectedReport:
         r = self.result
         obj = {"schema": SCHEMA_TESTS, "base": r.base, "head": r.head,
                 "changed": list(r.changed), "files": list(r.files), "tests": list(r.tests),
+                "all_tests": list(r.all_tests),
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
                 "nodes": list(r.nodes), "whole": dict(r.whole),
-                "scans": {p: list(rs) for p, rs in r.scans}}
+                "scans": {p: list(rs) for p, rs in r.scans}, "why": dict(r.why)}
         if r.passed is not None:
             obj["passed"] = r.passed.to_obj()
         return obj

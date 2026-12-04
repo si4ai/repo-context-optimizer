@@ -1,16 +1,23 @@
 """One JSON line per rco run in .rco/events.jsonl (card 1314).
 
-Each run appends one line with a single O_APPEND write of at most 4096 bytes,
-so concurrent runs on a local filesystem never tear or interleave lines. No
-lock and no daemon. On a network filesystem O_APPEND is not guaranteed to be
-atomic, so lines from runs at the same instant may interleave there.
+Each run appends one line with a single append-only write of at most 4096
+bytes: O_APPEND on POSIX, and on Windows a handle opened with FILE_APPEND_DATA
+only (the C runtime's O_APPEND seeks and then writes, so two runs could write
+at the same offset and one line overwrite the other). The system then appends
+in one step, so concurrent runs on a local disk never tear, overwrite or
+interleave lines. No lock and no daemon. A network filesystem is not
+guaranteed: lines from runs at the same instant may interleave there.
+
+Fallback, if the append-only write ever fails (a torn, lost or overwritten
+line, for example test_parallel_runs_no_torn_lines going red): take a
+byte-range lock around each write, LockFileEx on Windows and fcntl or flock on
+POSIX. That costs one extra call per run and ends the "no lock" claim.
 
 The file is written only when .rco/ already exists at the top of the working
 tree (the first `rco map --preload` creates it), so read-only commands in a fresh
-clone still write nothing in the tree. A map run still prints its token
-and skipped fields as one stderr note when `.rco/` is missing (cards 1351,
-1388). A log failure never changes the exit code: any failure is one
-note on stderr.
+clone still write nothing in the tree. The map, tests and merge-check record
+line is printed by those commands themselves (even when `.rco/` exists). A
+log failure never changes the exit code: any failure is one note on stderr.
 """
 from __future__ import annotations
 
@@ -47,6 +54,30 @@ def _store_pointer(repo: Path) -> str | None:
     if cfg.backend != "sqlite":
         return None
     return read_pointer(config.db_path(cfg), "main")
+
+
+def _open_append(path: Path) -> int:
+    """A file descriptor whose every write lands at the end of the file, atomically.
+
+    O_APPEND does that on POSIX. On Windows the C runtime's O_APPEND seeks to the end and
+    then writes, so two runs at the same instant can write at the same offset and one line
+    overwrites the other. A handle opened with FILE_APPEND_DATA and no FILE_WRITE_DATA is
+    appended to by the system, in one step, whatever the file position."""
+    if os.name != "nt":
+        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    file_append_data, share_all, open_always, attribute_normal = 0x4, 0x7, 4, 0x80
+    handle = kernel32.CreateFileW(str(path), file_append_data, share_all, None, open_always,
+                                  attribute_normal, None)
+    if handle is None or handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return msvcrt.open_osfhandle(handle, os.O_APPEND | os.O_BINARY)
 
 
 def _enc(obj: dict) -> bytes:
@@ -136,21 +167,13 @@ def line_for(cmd: str | None, exit_code: int, t0: float, start_wall: float,
     return _fit(obj)
 
 
-def _map_note(fields: Mapping[str, object]) -> str:
-    """One stderr summary of map fields when no events file is written."""
-    skipped = fields.get("map_skipped")
-    return (f"map tokens={fields.get('map_tokens')} "
-            f"skipped={'true' if skipped else 'false'}")
-
-
 def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: float | None = None,
            for_paths: Sequence[str] | None = None,
            fields: Mapping[str, object] | None = None) -> None:
     """One line for this run when .rco/ exists; never raises, never changes the exit.
 
     Map fields (card 1351) are included when provided. If `.rco/` is missing,
-    a map run still prints those fields as one stderr note and does not
-    create `.rco/` or write inside the work tree.
+    nothing is written in the tree; the command itself prints the record line.
     """
     try:
         from rco.core.config import worktree_top
@@ -158,18 +181,14 @@ def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: f
         try:
             top = worktree_top(Path(repo))
         except UsageError:
-            if fields:
-                note(_map_note(fields))
             return  # not a git repository: nothing to log against
         if not (top / ".rco").is_dir():
-            if fields:
-                note(_map_note(fields))
             return  # read-only promise: never create .rco/
         if start_wall is None:
             start_wall = time.time() - (time.monotonic() - t0)
         data = line_for(cmd, exit_code, t0, start_wall, _store_pointer(top), _head(top),
                         for_paths, top, fields)
-        fd = os.open(top / EVENTS_RELPATH, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        fd = _open_append(top / EVENTS_RELPATH)
         try:
             n = os.write(fd, data)
         finally:

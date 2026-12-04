@@ -38,6 +38,7 @@ release changes it, rerun `rco init --agents` and the block is replaced
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
 - After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
+- Paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`.
 <!-- rco:end -->
 ```
 
@@ -60,7 +61,7 @@ Devin injects the first 16 KiB. `rco init --agents` warns when a file is over
 The install line is the same everywhere:
 
 ```sh
-pip install repo-context-optimizer==0.2.0 && rco map --preload
+pip install repo-context-optimizer==0.2.1 && rco map --preload
 ```
 
 `rco map --preload` builds the store at `.rco/rco.db`, which is local to the
@@ -74,7 +75,7 @@ idempotent; `pip install` and `rco map --preload` both are. Commit
 [`examples/cursor-environment.json`](examples/cursor-environment.json):
 
 ```json
-{"install":"pip install repo-context-optimizer==0.2.0 && rco map --preload"}
+{"install":"pip install repo-context-optimizer==0.2.1 && rco map --preload"}
 ```
 
 Cursor reads `.cursor/environment.json` only when no saved environment

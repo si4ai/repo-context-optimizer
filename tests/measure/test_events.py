@@ -118,13 +118,17 @@ def test_parallel_runs_no_torn_lines(tmp_path):
     n = 12
     pack = [sys.executable, "-m", "rco", "map", "--repo", str(repo), "--for", "src/app/cli.py"]
     update = [sys.executable, "-m", "rco", "map", "--preload", "--repo", str(repo)]
-    procs = [subprocess.Popen(update if i % 2 else pack, env=env,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    errs = [tmp_path / f"stderr{i}.txt" for i in range(n)]
+    sinks = [e.open("wb") for e in errs]
+    procs = [subprocess.Popen(update if i % 2 else pack, env=env, stdout=subprocess.DEVNULL,
+                              stderr=sinks[i])
              for i in range(n)]
     for p in procs:
         p.wait(timeout=120)
+    for f in sinks:
+        f.close()
     got = _lines(repo)
-    assert len(got) == n
+    assert len(got) == n, [e.read_text(errors="replace") for e in errs if e.stat().st_size]
     assert len({e["run"] for e in got}) == n
     assert sorted(e["cmd"] for e in got) == ["map"] * n
     for e in got:
@@ -242,7 +246,7 @@ def test_pack_fields_on_events_line(tmp_path):
 
 
 def test_pack_without_rco_dir_notes_on_stderr(tmp_path, capsys):
-    """No .rco/: map fields go to stderr and nothing is written in the tree."""
+    """No .rco/: events.record writes nothing in the tree (the command prints the record line)."""
     from rco.measure import events
     repo, _ = fixture.make_repo(tmp_path / "r", {"a.py": "print(1)\n"})
     assert not (repo / ".rco").exists()
@@ -251,9 +255,8 @@ def test_pack_without_rco_dir_notes_on_stderr(tmp_path, capsys):
         "map_tokens": 12, "map_skipped": True,
     })
     err = capsys.readouterr().err
-    assert "map tokens=12" in err
+    assert "map tokens=" not in err
     assert "budget" not in err
-    assert "skipped=true" in err
     assert "overrun" not in err
     assert not (repo / ".rco").exists()
     # no events file under the repo

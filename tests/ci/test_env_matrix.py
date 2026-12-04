@@ -31,28 +31,34 @@ from rco.registry import LANGUAGES, pick
 from tests.ci.test_passed import git, write
 
 ROOT = Path(__file__).resolve().parents[2]
+MVN = "mvn.cmd" if os.name == "nt" else "mvn"  # what rco.lang.jvm_testenv.maven runs with no wrapper
 
 CASES = ("same_env_skips", "runtime", "implementation", "runtime_var", "os", "arch", "libc",
          "os_version", "container", "lock_in_tree", "installed_set", "matrix_leg", "env_var", "undetectable")
 
-# a test file rco recognizes for each language; css, sh and sql have none
+# a test file rco recognizes for each language; css, sfc, sh and sql have none
 TEST_FILE = {
     "csharp": "tests/FooTests.cs", "go": "foo_test.go", "java": "src/test/FooTest.java",
     "js": "src/foo.test.js", "kotlin": "src/test/FooTest.kt", "php": "tests/FooTest.php",
     "python": "tests/test_foo.py", "ruby": "spec/foo_spec.rb", "rust": "tests/foo.rs",
-    "swift": "Tests/FooTests.swift",
+    "swift": "Tests/FooTests.swift", "c": "tests/test_foo.c", "cobol": "tests/TESTFOO.cbl", "terraform": "tests/foo.tftest.hcl",
 }
 # a probe function runs these commands (and no others) for the installed set
 PROBE_RUNS = {"ruby": ["gem list"]}
+# the runtime command a probe function runs first: what the runtime cases move
+RUNTIME_RUNS = {"js": ["node --version"]}
 # a probe function reads the installed set from disk: a file the installed_set case rewrites
 ON_DISK = {"js": "node_modules/dep/package.json"}
-SOURCE_FILE = {"css": "web/site.css", "sh": "bin/run.sh", "sql": "db/schema.sql"}
+SOURCE_FILE = {"css": "web/site.css", "graphql": "api/schema.graphql", "proto": "api/shop.proto",
+              "pyi": "pkg/foo.pyi", "sfc": "src/App.vue", "sh": "bin/run.sh", "sql": "db/schema.sql"}
 # the implementation shows in the runtime probe's output for these
 IMPLEMENTATION = {"python": b"pypy 3.12.1 [PyPy 7.3.17]", "java": b"openjdk GraalVM 21",
                   "kotlin": b"openjdk GraalVM 21", "ruby": b"jruby 9.4.8",
-                  "go": b"go version go1.22 gccgo (GCC) 14.1.0"}
-SHIPPED = sorted({lang.name for lang in LANGUAGES}
-                 | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+                  "go": b"go version go1.22 gccgo (GCC) 14.1.0",
+                  "c": b"Ubuntu clang version 18.1.3 (1ubuntu1)"}
+SHIPPED = sorted(({lang.name for lang in LANGUAGES}
+                  | {p.name for p in (ROOT / "src/rco/lang").iterdir() if (p / "__init__.py").is_file()})
+                 - {"stubs"})  # rco.lang.stubs is the stub-edge helper, not a language
 # a manifest whose resolved set a `resolved` function reads with no lock in the
 # tree, and the faked output of the commands it runs (rco.lang.jvm_testenv,
 # rco.lang.csharp.testenv, rco.lang.swift.testenv)
@@ -61,8 +67,8 @@ DOTNET_LIST = (b'{"version": 1, "projects": [{"path": "<top>/Foo.csproj", "frame
                b'"topLevelPackages": [{"id": "Lib", "requestedVersion": "1.*", "resolvedVersion": "1.0.0"}]}]}]}')
 SWIFT_PINS = '{"pins": [{"identity": "dep", "state": {"revision": "%s", "version": "1.0.0"}}], "version": 2}\n'
 RESOLVED = {
-    "java": ({"pom.xml": "<project/>\n"}, {"mvn -B --version": b"Apache Maven 3.9.9",
-                                           "mvn -B -ntp dependency:list": MAVEN_LIST}),
+    "java": ({"pom.xml": "<project/>\n"}, {f"{MVN} -B --version": b"Apache Maven 3.9.9",
+                                           f"{MVN} -B -ntp dependency:list": MAVEN_LIST}),
     "csharp": ({"Foo.csproj": "<Project/>\n"},
                {"dotnet restore Foo.csproj": b"", "dotnet list Foo.csproj package --include-transitive --format json":
                 DOTNET_LIST}),
@@ -78,7 +84,7 @@ def _applies(lang: str) -> set[str]:
     te = pick(lang).test_env if lang in {x.name for x in LANGUAGES} else None
     if te is None or lang not in TEST_FILE:  # docker: its probe has its own cases below
         return set(COMMON_CASES)
-    out = COMMON_CASES | {"runtime", "lock_in_tree", "installed_set"}
+    out = COMMON_CASES | {"runtime"} | ({"lock_in_tree", "installed_set"} if te.locks or lang == "python" else set())  # COBOL has no lock
     if _env_vars(te):
         out |= {"runtime_var"}
     return out | ({"implementation"} if lang in IMPLEMENTATION else set())
@@ -120,7 +126,8 @@ class World:
     def __init__(self, monkeypatch, lang: str):
         self.mp, self.lang = monkeypatch, lang
         te = pick(lang).test_env if lang in TEST_FILE else None
-        self.runtime = [_argv(c) for c in te.runtime if not c.startswith("env:")] if te else []
+        self.runtime = (RUNTIME_RUNS.get(lang, []) + [_argv(c) for c in te.runtime if not c.startswith("env:")]
+                        if te else [])
         self.vars = _env_vars(te)
         self.installed = ([_argv(c) for c in te.installed] + PROBE_RUNS.get(lang, [])) if te else []
         self.out = {a: b"v1 " + a.encode() for a in (*self.runtime, *self.installed)}
@@ -238,7 +245,7 @@ def test_matrix(tmp_path, monkeypatch, lang, case):
         w.files["/.dockerenv"] = ""  # the same tree, now run inside an image
         monkeypatch.setenv(env.IMAGE_VAR, IMAGE)
     elif case == "installed_set" and lang in RESOLVED:
-        w.out["mvn -B -ntp dependency:list"] = MAVEN_LIST.replace(b"1.0:test", b"1.1:test")  # a range moved
+        w.out[f"{MVN} -B -ntp dependency:list"] = MAVEN_LIST.replace(b"1.0:test", b"1.1:test")  # a range moved
         w.out["dotnet list Foo.csproj package --include-transitive --format json"] = DOTNET_LIST.replace(
             b'"1.0.0"', b'"1.1.0"')  # a floating version moved
         if lang == "swift":
@@ -302,6 +309,50 @@ def test_gradle_keys_the_set_only_with_a_lock_in_every_project(tmp_path, monkeyp
     assert (lock is not None) == keyed  # unlocked Gradle has no resolved-set probe: runs
 
 
+GRADLE_V5 = {"settings.gradle": "include 'app', 'lib'\n", "build.gradle": "\n", "app/build.gradle": "\n",
+             "app/src/test/java/ATest.java": "class ATest {}\n", "lib/build.gradle": "\n",
+             "lib/src/main/java/L.java": "class L {}\n"}
+
+
+@pytest.mark.parametrize(("case", "locked", "mode"), [
+    ("V5a", ("gradle.lockfile",), "full"),  # root locked, app/ and lib/ not: envnone, runs
+    ("V5c", ("lib/gradle.lockfile",), "full"),  # only lib/ locked: envnone, runs
+    ("V5b", ("gradle.lockfile", "app/gradle.lockfile", "lib/gradle.lockfile"), "skip"),  # every project
+])
+def test_envcheck_v5_unlocked_gradle_runs_and_fully_locked_skips(tmp_path, monkeypatch, case, locked, mode):
+    """Card 1441 pins the 0.2.0 after table (/workspace/bui70/notes/after.md): Gradle
+    without a lock in every project is not detected and runs; every project locked skips."""
+    World(monkeypatch, "java")
+    repo, c = _tree(tmp_path, {**GRADLE_V5, **{p: "empty=\n" for p in locked}})
+    rec = passed.record(repo, c)
+    assert (rec.env == env.NONE) == (mode == "full"), case
+    assert affected(repo, c, c, passed=[rec.name()]).passed.mode == mode, case
+
+
+def test_envcheck_v6_a_maven_snapshot_from_outside_runs(tmp_path, monkeypatch):
+    """Card 1441: a SNAPSHOT from outside the build can change bytes under one version."""
+    w = World(monkeypatch, "java")
+    repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
+    w.out.update({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list":
+                  b"[INFO] --- dependency:3.7.0:list (default-cli) @ app ---\n"
+                  b"[INFO]    org.example:lib:jar:1.0-SNAPSHOT:test\n"})
+    rec = passed.record(repo, c)
+    assert rec.env == env.NONE
+    assert affected(repo, c, c, passed=[rec.name()]).passed.mode == "full"
+
+
+def test_envcheck_c4_a_second_dotnet_runtime_with_the_same_sdk_runs(tmp_path, monkeypatch):
+    """Card 1441 keeps C4: a runtime a test host can roll forward onto moves the digest."""
+    w = World(monkeypatch, "csharp")
+    repo, c = _tree(tmp_path, {"Foo.csproj": "<Project/>\n", "packages.lock.json": "{}\n",
+                               "tests/FooTests.cs": "class FooTests {}\n"})
+    w.out["dotnet --list-runtimes"] = b"Microsoft.NETCore.App 8.0.12 [/usr/share/dotnet/shared/Microsoft.NETCore.App]\n"
+    rec = passed.record(repo, c)
+    assert rec.env != env.NONE and affected(repo, c, c, passed=[rec.name()]).passed.mode == "skip"
+    w.out["dotnet --list-runtimes"] += b"Microsoft.NETCore.App 9.0.0 [/usr/share/dotnet/shared/Microsoft.NETCore.App]\n"
+    assert affected(repo, c, c, passed=[rec.name()]).passed.mode == "full"
+
+
 @pytest.mark.parametrize(("locked", "keyed"), [
     (("packages.lock.json",), False),  # a root lock with the projects below it
     (("src/App/packages.lock.json",), False),  # one project's lock
@@ -362,7 +413,7 @@ def test_java_home_jdk_and_gradle_project_properties_change_the_digest(tmp_path,
 def test_maven_snapshots_from_outside_the_build_are_not_detected(tmp_path, monkeypatch, listed, detected):
     w = World(monkeypatch, "java")
     repo, c = _tree(tmp_path, {"pom.xml": "<project/>\n", "src/test/java/ATest.java": "class ATest {}\n"})
-    w.out.update({"mvn -B --version": b"Apache Maven 3.9.9", "mvn -B -ntp dependency:list": listed})
+    w.out.update({f"{MVN} -B --version": b"Apache Maven 3.9.9", f"{MVN} -B -ntp dependency:list": listed})
     assert (env.detect(repo, c).digest is not None) == detected
 
 
@@ -495,6 +546,38 @@ def test_docker_unfilled_variable_is_not_detected(tmp_path, monkeypatch):
     assert env.detect(repo, c1).digest is None
 
 
+CI_COMPOSE = {".github/workflows/ci.yml": "jobs:\n  t:\n    steps:\n      - run: docker compose run tests\n"}
+ENGINE, COMPOSE_V = "docker version --format {{.Server.Version}}", "docker compose version --short"
+
+
+def test_docker_ci_that_runs_the_tests_in_compose_keys_images_outside_a_container(tmp_path, monkeypatch):
+    """A plain runner whose CI runs the tests with `docker compose run`: a base image bump under
+    the same tag, or a new engine or Compose version, does not skip (card 1430)."""
+    w = World(monkeypatch, "docker")
+    repo, c0, c1 = _docker_repo(tmp_path, {"Dockerfile": "FROM python:3.12-slim\n",
+                                            "compose.yaml": "services:\n  tests:\n    build: .\n", **CI_COMPOSE})
+    w.out.update({"crane digest python:3.12-slim": DIGEST_1.encode(), ENGINE: b"27.3.1\n", COMPOSE_V: b"2.29.7\n"})
+    before = env.detect(repo, c1)
+    assert before.digest is not None
+    rec = passed.record(repo, c1, before)
+    check(repo, c0, c1, rec.name(), skips=True)
+    for key, new in (("crane digest python:3.12-slim", DIGEST_2.encode()), (ENGINE, b"28.0.0\n"),
+                     (COMPOSE_V, b"2.30.0\n")):
+        old = w.out[key]
+        w.out[key] = new
+        assert env.detect(repo, c1).digest not in (None, before.digest), key
+        assert check(repo, c0, c1, rec.name(), skips=False).mode == "full"
+        w.out[key] = old
+
+
+def test_docker_tests_in_containers_without_an_engine_are_not_detected(tmp_path, monkeypatch):
+    w = World(monkeypatch, "docker")
+    repo, _c0, c1 = _docker_repo(tmp_path, {"Dockerfile": f"FROM python:3.12@{DIGEST_1}\n", **CI_COMPOSE})
+    assert env.detect(repo, c1).digest is None  # no docker on PATH: runs
+    w.out[ENGINE] = b"27.3.1\n"
+    assert env.detect(repo, c1).digest is not None  # no Compose file: the Compose version is not read
+
+
 def test_docs_matrix_matches():
     """The matrix table in docs/guide/test-environments.md: one row per shipped
     language, one column per case, `yes` where APPLIES says so, `n/a` elsewhere."""
@@ -568,40 +651,56 @@ INVENTORY = {
     "csharp": ("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
                "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
                "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
-               "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "lock:csharp"),
+               "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "probe:csharp", "env:Configuration",
+               "env:Platform", "env:TargetFramework", "env:RuntimeIdentifier", "lock:csharp"),
+    "c": ("cmd:cc --version", "cmd:c++ --version", "env:CC", "env:CXX", "env:CFLAGS", "env:CXXFLAGS",
+          "env:CPPFLAGS", "env:LDFLAGS", "env:CPATH", "env:C_INCLUDE_PATH", "env:CPLUS_INCLUDE_PATH",
+          "env:LIBRARY_PATH", "env:LD_LIBRARY_PATH", "env:PKG_CONFIG_PATH", "env:CMAKE_BUILD_TYPE",
+          "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH",
+          "env:PKG_CONFIG_LIBDIR", "env:DEVELOPER_DIR", "env:SDKROOT", "probe:c", "lock:c"),
+    "cobol": ("cmd:cobc --version", "env:COB_COPY_DIR", "env:COBCPY", "env:COB_LIBRARY_PATH",
+              "env:COB_CFLAGS", "env:COB_LDFLAGS", "env:COB_LIBS", "env:COB_CONFIG_DIR",
+              "env:COB_PRE_LOAD"),
     "docker": ("probe:docker",),
     "go": ("cmd:go version", "cmd:go env", "env:GODEBUG", "env:GOWORK", "lock:go"),
     "java": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
              "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:java"),
-    "js": ("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
+    "js": ("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH", "lock:js"),
     "kotlin": ("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:ORG_GRADLE_PROJECT_*",
                "env:MAVEN_OPTS", "env:MAVEN_ARGS", "lock:kotlin"),
     "php": ("cmd:php -v", "cmd:php -m", "cmd:php -r", "env:PHP_INI_SCAN_DIR", "env:PHPRC",
             "env:XDEBUG_MODE", "env:XDEBUG_CONFIG", "lock:php"),
+    "proto": ("probe:proto", "env:PROTOC", "env:PROTOC_INCLUDE"),
     "python": ("probe:python", "env:PYTHONHASHSEED", "env:PYTHONOPTIMIZE", "env:PYTHONPATH",
                "env:PYTEST_ADDOPTS"),
     "ruby": ("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
-             "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE", "lock:ruby"),
+             "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE", "env:BUNDLE_*",
+             "lock:ruby"),
     "rust": ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS", "env:CARGO_BUILD_RUSTFLAGS",
              "env:RUSTDOCFLAGS", "env:CARGO_ENCODED_RUSTDOCFLAGS", "env:CARGO_BUILD_RUSTDOCFLAGS",
              "env:CARGO_BUILD_TARGET", "env:CARGO_BUILD_RUSTC", "env:CARGO_BUILD_RUSTC_WRAPPER",
              "env:CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "env:RUSTC", "env:RUSTC_WRAPPER",
              "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
              "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust", "lock:rust"),
-    "swift": ("cmd:swift --version", "lock:swift"),
+    "swift": ("cmd:swift --version", "probe:swift", "env:DEVELOPER_DIR", "env:SDKROOT", "lock:swift"),
+    "terraform": ("cmd:terraform version -json", "probe:terraform", "env:TF_CLI_ARGS",
+                  "env:TF_CLI_ARGS_*", "env:TF_VAR_*", "env:TF_WORKSPACE", "env:TF_CLI_CONFIG_FILE",
+                  "lock:terraform"),
 }
 INVENTORY_COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ",
                     "env:LC_ALL", "env:LANG")
 # the lock file names that key the resolved set from the tree, and the installed-set
 # probes a language reads when none is in the tree: a command line, or a function (`fn`)
 INVENTORY_LOCKS = {
+    "c": ("conan.lock", "vcpkg-lock.json"),
     "csharp": ("packages.lock.json",), "go": ("go.sum",), "java": ("gradle.lockfile",), "kotlin": ("gradle.lockfile",),
     "js": ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
            "deno.lock"),
     "php": ("composer.lock",), "ruby": ("Gemfile.lock",), "rust": ("Cargo.lock",), "swift": ("Package.resolved",),
+    "terraform": (".terraform.lock.hcl",),
 }
 INVENTORY_INSTALLED = {
-    "csharp": "fn", "go": "cmd:go list -m all", "java": "fn", "kotlin": "fn", "js": "fn",
+    "csharp": "fn", "go": "fn", "java": "fn", "kotlin": "fn", "js": "fn",
     "php": "cmd:composer show --no-interaction", "ruby": "fn",
     "rust": "cmd:cargo metadata --format-version 1 --quiet", "swift": "fn",
 }

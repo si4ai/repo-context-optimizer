@@ -1,5 +1,305 @@
 # Changelog
 
+## 0.2.1 - 2026-12-03
+
+### added
+
+- Protocol Buffers: `.proto` Trees (package, import, options, message
+  fields, enums, services and rpcs) and import edges; `probe:proto` keys
+  the `protoc` and `buf` versions and the well-known types (card 1427).
+  On feast-dev/feast at `1c6641b36`, 30 commits that touch a `.proto` or
+  `.pyi`: 66.0% total and 87.7% median saving (3.8% and 0.0% before).
+- Generated stubs and Python stub files: a `.proto` change selects the
+  tests that import the generated code or name a stub the tree does not
+  hold; a `.pyi` change selects importers and type-checker tests;
+  graphql-codegen outputs link their schema and documents (card 1428).
+  On numpy/numpy at `660310cc4d`, 30 commits that touch a `.pyi`: 4.2%
+  total and 1.1% median saving (0.0% before). A test that runs mypy
+  links every `.pyi`, which keeps the numpy figure low.
+- Terraform and OpenTofu are a language (card 1429): `.tf`, `.tofu` and
+  `.tfvars` files, and `*.tftest.hcl` test files. Trees hold variables
+  (type, default or required), outputs, module calls (source, version,
+  the inputs passed), resources, data, locals, required providers and
+  `terraform test` runs. Forest edges follow references to the declaring
+  file of the same module, local module sources, `${path.module}` files,
+  and a test file to the module it runs against; `rco diff` reads them.
+  `rco tests` selects the test files that reach a change, and every test
+  when Terratest, kitchen-terraform or Python `tftest` drive the modules.
+  The environment digest reads `terraform version -json`, the `TF_*`
+  variables, `.terraform.lock.hcl` in each tested module, and
+  `probe:terraform` for remote modules that are not pinned. On
+  terraform-aws-eks at `25c846a`, Terraform only: 60.8% (median of arms);
+  on aws-ia/terraform-aws-vpc at `afe3b07`: 57.1%, and 26 of its 36
+  commits with `terraform test` files select tests instead of running
+  every one ([Terraform replay](docs/baseline/lang-terraform.md)).
+- C and C++ (card 1368): header declarations in the Tree, `#include`
+  edges in the Forest (include directories from CMake, Makefile `-I` and
+  meson), a header's same-stem source and the files one CMake command
+  builds, and `rco tests` selection for `*-test.cc`, `test_*.c` and the
+  like. On fmt's newest 120 commits it has 0 misses against a link-level
+  truth, where release/0.2.1 before it skipped every test on 28 of them. A
+  repo whose CI runs a script test suite (`runtest`, `tclsh`, `bats`,
+  `pytest`, `prove`) runs every test on a C change.
+- `rco merge-check --planned FILE` (card 1229): a claim-time hint that
+  compares a card's planned file list with other claimed cards' lists
+  (`--others`) and with open branches' changed files, naming the same
+  files, the same source modules, and modules that depend on each other in
+  the Forest. Deterministic, no LLM, exit 0 whatever it finds, never a merge
+  order. The events line records `planned`, `compared`, `flags` and
+  `flagged`, and `docs/design/merge-planning.md` says how the weekly count
+  of claim-time flags is read.
+- Vue, Svelte and Astro components (`.vue`, `.svelte`, `.astro`; card
+  1426). The JS/TS scanner and import rule read each `<script>` block and
+  an Astro file's frontmatter; `src=` blocks and `<style>` `@import` add
+  edges, and a `component` node lists props and events. `rco tests`
+  follows imports through components: on element-plus `8eb137f`, 30
+  touched `.vue` files missed 121 test files that `vitest related` lists
+  before (12 of 30 probes; 4 more ran every test) and none after; on
+  skeleton `d1739ef`, 25 `.svelte` files missed 700 before and none
+  after. The selection fixture tests/fixtures/select/sfc (vitest with
+  Vue, Svelte and Astro) misses none of its 9 mutations' failing tests;
+  release/0.2.1 missed 3 and ran every test for 3. Replay, component
+  files only: element-plus 30.3%, starlight 12.8%, skeleton 4.5% (median
+  of arms).
+
+- COBOL (card 1371): programs, paragraphs, `ENTRY` points and level 01 and
+  77 data items in the Tree (fixed and free format), `COPY`, `CALL "name"`
+  and `EXEC CICS LINK`/`XCTL` edges in the Forest (through `PROGRAM-ID`),
+  and `rco tests` selection. A changed COBOL file read whole against rco's
+  outlined parts on carddemo: 76.5% (median of arms, 7 commits, 0 worse);
+  on cobol-programming-course 44.4% (66 commits, 10 worse). Its selection
+  fixture, run with GnuCOBOL, has 0 misses.
+
+### fixed
+
+- `rco merge-check` reads the same CI text as `rco tests` (card 1436): its
+  plan path now passes the HEAD CI config and Makefile text, and the head
+  test sources, to the selection, so a Dockerfile or compose change counts
+  as a file whose readers are unknown when the CI or a test names docker,
+  podman, buildah, kaniko or testcontainers. Before, the plan never saw
+  that text and missed the rule `rco tests` applied (card 1434). Fixture
+  dockerfiles stay excluded.
+- Shell files get their functions in the map again when a string holds a command
+  substitution with its own quotes (`"$(a "$b" 'c')"`), when a case pattern escapes a
+  quote (`*\'*`), or when one `{ ... }` group wraps the whole file (`nvm.sh`). Before,
+  the scanner read the rest of such a file at the wrong brace depth, so nvm's
+  `nvm.sh` (7,637 lines, 162 functions) had a module node and no function nodes. On
+  nvm at `a549731`, `rco baseline --last 10` counted 451 tokens for rco (an empty
+  outline) against 203,410 for grep; with functions it counts 19,099. The shell
+  extractor version moves to 3 and the goldens are regenerated (card 1423).
+- `os_version` in the environment digest no longer includes the kernel
+  (`platform.release()`) (card 1420). It still keys on the Linux
+  distribution and release from `/etc/os-release`, and the macOS and
+  Windows versions. GitHub's pull_request and merge_group jobs for the
+  same tree often ran on different kernel builds, so a pass record never
+  skipped in the queue (nine merge-queue runs on release/0.2.0, digests
+  differed only in `os_version`). A distro release change still reruns
+  the tests.
+- `rco tests` on Go: a change selects the tests of its own package, which
+  compile with it and import nothing. Before, the Go selection fixture
+  (card 1425) selected no test for any of its 4 mutations; now it selects
+  every test that failed.
+- Swift import edges see names used inside a string interpolation
+  (`"\(Tax.of(x))"`); the Swift fixture missed 2 failing test files
+  before. The Swift extractor version moves to 3, so cached edges are
+  rebuilt.
+- Compose files that share an `x-` block through YAML anchors (card
+  1430): `build: *build`, `image: *img` and merge keys (`<<: *common`,
+  `<<: [*a, *b]`, an anchor alone on the line below its key) read as if
+  written in each service, so the service's Dockerfile, `env_file` and
+  base image are seen. Before, the alias read as nothing: on
+  getsentry/self-hosted, netbox-docker, apache/airflow and
+  awesome-compose, 59 of 168 services read differently from PyYAML in
+  the fields rco uses (image, build, depends_on, env_file, extends);
+  now 0.
+- `probe:docker` keys the base images on a plain runner too when the tests
+  run in containers (the CI config, top-level Makefile or a test file
+  names docker, podman, buildah, kaniko or testcontainers), and then also
+  the engine version and, with a Compose file, the Compose version. Before,
+  a job that ran `docker compose run tests` on a plain runner kept one
+  fixed value, so a base image moved under the same tag skipped the tests.
+- `ci_gate` retries a dropped GitHub connection (RemoteDisconnected, a
+  reset, a timeout, a 429 or a 5xx) with backoff, and keeps polling after a
+  failed poll instead of failing the gate (card 1435). It failed twice on
+  #202 on a dropped connection; a real API error such as a 401 or 404 still
+  fails at once.
+- JavaScript env digest (card 1440): with no committed lock, Yarn
+  Plug'n'Play's `.pnp.cjs` and the files of a package linked from outside
+  the tree (`npm link`, `pnpm link`) are read, so a PnP resolution change
+  or a linked package's code edit at the same version reruns the tests
+  (J18, J19, J20: false skip before, full after). A Bun-only or Deno-only
+  runner with no `node` on PATH stays detected (J16, J17: envnone before,
+  skip after) and its version still moves the digest; `node --version`
+  moves from its own `cmd:` component into `probe:js`, so 0.2.0 JS records
+  do not match once.
+- Env digest, toolchains outside PATH (card 1442): the JDK an
+  `org.gradle.java.home` in `gradle.properties` names (the tree's or the
+  Gradle user home's) is run with `java -version`; the install
+  `DOTNET_ROOT` names is read by `probe:csharp` (`dotnet --version`,
+  `dotnet --list-sdks`); `probe:swift` and `probe:c` read the Xcode and SDK
+  versions on macOS (`xcodebuild -version`, `xcrun --show-sdk-version`);
+  `probe:c` also reads `gcc`, `clang` and `pkg-config` versions and every
+  library `pkg-config` lists, each `absent` when not installed; the MSBuild
+  properties `Configuration`, `Platform`, `TargetFramework` and
+  `RuntimeIdentifier`, every `BUNDLE_*` variable, `PKG_CONFIG_LIBDIR`,
+  `DEVELOPER_DIR` and `SDKROOT` are default components; a Ruby gem loaded
+  from a directory outside the tree (a `path:` gem) is read by its files'
+  path, size and modification time when the tree has no `Gemfile.lock`.
+  Records from 0.2.0 do not match for these languages once. Cargo
+  features, `cargo +TOOLCHAIN` and `--config`, PHP `-d`, Python extras and
+  test-only variables given on a command line, Gradle toolchain downloads,
+  other MSBuild properties and libraries with no `pkg-config` file stay
+  documented under "What is not detected", each with a test that pins it
+  (`tests/ci/test_env_nonpath.py`). The JDK `org.gradle.java.home` names,
+  `gcc`, `pkg-config` and `env:BUNDLE_*` have tests that run the real tools.
+  The Xcode SDK, a .NET SDK via `DOTNET_ROOT`, `clang` when it is installed,
+  and a Ruby path gem's files are listed under "Untested" in
+  docs/guide/test-environments.md: this box and the Ubuntu runners do not
+  have `xcodebuild`, `dotnet`, `clang` or Bundler, and a faked command is
+  not a substitute.
+- A prose write for a module's superseded TreeHash no longer becomes its
+  newest prose (card 1354). Two `rco map --preload` runs at once could
+  leave a module reading stale with nothing queued to repair it, which made
+  `test_concurrent_updates` fail about 3 times in 100 under load (4 of 128
+  runs); the store now writes drained prose only while the pointer still
+  shows that TreeHash, in the write's own transaction (0 of 192 runs after).
+- The workflow `rco init --ci-tests` writes runs nothing only when `rco tests`
+  says select none (card 1419). A selection with no test node runs its test
+  files, and one with neither runs every test; before, an empty node list ran
+  zero tests and recorded the tree green. The CI job summary now says why a
+  pass record did not skip a run, and the job log lists the environment
+  digest and its components before and after the tests (card 1420): in the
+  nine merge-queue runs #201 to #210 on release/0.2.0 the lookup found the
+  PR's own record every time, and none of them skipped.
+
+### changed
+
+- 0.1.6 dogfood findings (card 1278). `rco diff --format markdown` lists
+  changes in test files in their own `Test symbols` section after the
+  others, with their count in the headline; the JSON and the exit code are
+  unchanged. A changed code file with no contract change is named in one
+  line of the markdown and as `body_only` in the JSON, because the diff does
+  not read inside bodies or settings values; it never sets exit 1. The
+  workflow `rco init` writes also posts the report as the summary of a
+  neutral check run named `rco-report` (`checks: write`, skipped for a
+  fork's pull request), so a bot can read it; a job summary is not
+  readable through the API.
+- `rco init` writes the workflow with Node 24 action pins: checkout v7.0.1,
+  setup-python v7.1.0 and cache v6.1.0, the same shas this repo's CI uses.
+  The old pins (v4.4.0, v5.6.0, v4.3.0) run on Node 20 and made a cold
+  adopter's first run print a deprecation warning (card 1230, measured from
+  each action's `action.yml`).
+- The wheel metadata has an `Adopting rco` project URL, and the README links the
+  adopting guide by absolute URL, so the PyPI page reaches the one guide a cold
+  adopter needs (card 1230, fix-forward A; the other four fix-forwards were
+  already in the guides).
+- `rco map` JSON is shorter, with the same facts (schema `rco.agentmap/2`;
+  the same change ships in 0.2.0): `lines: [begin, end]` replaces
+  `line_begin` and `line_end`; a node leaves out `module` when it equals its parent's; `hash` replaces
+  `module_hash` (on a tree) and `tree_hash` (on a forest entry and its
+  prose); `extractors` is written once on the map, not on every tree. On
+  `rco map --for src/rco/registry.py` the JSON went from 101,711 to
+  78,086 bytes (31,381 to 23,974 o200k tokens). The stored Tree
+  (`rco.tree/1`), its TreeHash and `rco tree` are unchanged, and the
+  Markdown map is unchanged. `--list`, `--search`, `--get` and the three
+  map-lookup scripts read the new form and fill in an omitted `module`;
+  a `rco.agentmap/1` map is refused.
+- The README line-count test is dropped. The README stays a product
+  page by review, not a line count. Tests still check that every
+  command the README names exists, and that the command table matches
+  `rco --help`.
+
+- `rco map`, `rco tests` and `rco merge-check` print a measured record
+  line on stderr (`rco: map 4.1k tok vs 38k (12 files)`,
+  `rco: tests 14/212` or `rco: tests run_all N/N (reason)`,
+  `rco: merge-check 0 overlaps`), always, including when `.rco/` exists.
+  `rco map` compares tokens of `parts` against the `--for` files, not
+  whole-JSON `used`. `rco tests` JSON keeps `all_tests`. The agent block
+  from `rco init --agents` asks a desk to paste the line into the PR
+  body.
+- `rco map` with worker processes no longer scans each file a second time
+  for its import edges: the workers hand their scans back (card 1437), and
+  Go edges find a package's file from one index instead of walking every
+  path per import. Output is unchanged. Cold maps (median of 5 to 9 runs):
+  GitHub cli 5.4 s to 2.1 s, vite 2.9 s to 2.1 s, ripgrep 1.7 s to 1.3 s,
+  the-mill 3.7 s to 3.2 s; warm maps are unchanged.
+- `rco tests` selection for a changed test class body (a class attribute,
+  a class-level mark) is that class's node, `path::Class`, and a changed
+  module-level `pytestmark` runs its file whole with that reason (card
+  1421).
+- `rco tests --format json` adds `why`: each selected test file and node
+  ID with the reason it was picked, such as the import chain to the
+  changed file or the changed names a test uses (card 1414).
+- Go with no go.sum (go.mod requires a module, nothing downloaded): when
+  `go list -m all` fails, the env digest reads the modules the packages
+  and their tests use (`go list -deps -test ./...`), so a tree whose
+  required modules no package imports is detected instead of always
+  running (G3: envnone before, skip after when nothing moved); when that
+  fails too, `go test` cannot build either and the tests still run. A
+  module replaced by a local directory outside the tree is read by path,
+  size and modification time (card 1439).
+- With no dependency manifest in the tree (no pyproject, setup.cfg,
+  requirements or Pipfile), `probe:python` keys the distributions the
+  tree's files import, with their closure, instead of every installed
+  distribution (card 1438). Installing an unrelated package no longer
+  reruns the tests (P9: full before, skip after); a bump of an imported
+  package, an import that appears later, and an in-tree venv change still
+  run them. A file that loads a module by name keeps the old behavior.
+- CI: a `windows-latest` job (`pytest_windows`) runs the tests `rco tests`
+  selects, with the same path map as the ubuntu `pytest` job. It is not a
+  required check: `continue-on-error` is set, and `ci_gate` ignores it
+  until the job is green and stable (card 1225).
+
+### docs
+
+- The README's fallback row says how a dropped language is recorded, with the
+  four fields of the concept taxonomy (card 1370). A test pins the four field
+  names. The planned row is gone: every language card for 0.2.1 has shipped.
+- `docs/baseline/map-era-baseline.md`: `rco baseline` and `--grep` since
+  2026-11-01 on this repo, the-mill and md2xarticle, with the gaps the command
+  cannot measure (cards 1405 and 1341).
+- `docs/baseline/lang-measurement.md`: the pinned repository set, fallback
+  bytes per extension, test-selection misses per language, and the measured
+  cause of the shell result (card 1423).
+
+### tests
+
+- Tests pin the 0.2.0 JVM leftovers: Gradle without a lock in every
+  project (V5a, V5c) and a Maven SNAPSHOT from outside the build (V6)
+  stay not detected and run; every project locked (V5b) skips; a second
+  .NET runtime with the same SDK (C4) still goes full (card 1441). The
+  after harness was re-run on Linux, windows-latest (run 47185476642),
+  macos-latest (arm64) and macos-15-intel (run 47189252674): V5a, V5c
+  and V6 were envnone/full, V5b skipped, V3 JAVA_HOME and Swift S0-S2
+  matched on both macOS runners, and C4 was not re-installed on the
+  runners (the unit test pins it).
+- tests/test_selection_fixtures.py: every language the README lists with
+  test selection has a fixture in tests/fixtures/select/ whose failing
+  tests were measured by running its own suite, and `rco tests` must miss
+  none of them (card 1425). Across the 11 languages and 48 mutations:
+  0 misses (8 before the two fixes above).
+- tests no longer install PyYAML from the network at test time (card 1306).
+  `tests/test_init.py` imports yaml from the `test` extra (`pyyaml==6.0.3`)
+  that CI installs, and skips the parse check with a reason when yaml is
+  not importable.
+- Go: tests pin that `go test -race` or `-tags` typed on a command line is
+  not seen, with the workarounds the guide now names: `GOFLAGS`, a matrix
+  key, or the test command kept in a workflow or Makefile (card 1439).
+- Symlink tests skip with a reason when `os.symlink` is refused (Windows
+  needs Developer Mode or admin). `tests/test_spin_run.py` skips when
+  `bash` is not on PATH (card 1225).
+
+### added
+
+- `rco baseline --tasks` prints `rco.baseline.tasks/1`: tokens, steps,
+  re-scans, density and correctness for five fixed tasks (find a definition,
+  which tests to run, can a branch merge, contract changes, merge order),
+  rco against grep or git, each checked against a truth answer from git or
+  ctags (card 1418). It is a modeled agent, not a live agent run: rco is
+  charged only for the JSON fields a task reads. `rco baseline` and
+  `--grep` are unchanged. The README proof section now cites its output
+  (`docs/baseline/rel021-tasks-c082ebd.md`).
+
 ## 0.2.0 - 2026-12-03
 
 Four changes ship in 0.2.0:

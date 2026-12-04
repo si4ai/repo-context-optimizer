@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repo-context-optimizer"
 dynamic = ["version"]
-description = "Deterministic repo context for coding agents: contract Trees, contract diffs, and a map checker. Installed with pip; works on Python, JavaScript, TypeScript, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, and Rust (partial)."
+description = "Deterministic repo context for coding agents: contract Trees, contract diffs, and a map checker. Installed with pip; works on Python, JavaScript, TypeScript, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker, Protocol Buffers, GraphQL, Python stub files, and Rust (partial)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -14,6 +14,7 @@ dependencies = []
 keywords = [
   "python", "javascript", "typescript", "go", "java", "csharp", "kotlin",
   "php", "ruby", "swift", "css", "sql", "shell", "powershell", "rust",
+  "docker", "protobuf", "graphql",
 ]
 classifiers = [
   "Programming Language :: Python :: 3",
@@ -24,9 +25,11 @@ classifiers = [
 
 [project.optional-dependencies]
 tokens = ["tiktoken"]
+test = ["pyyaml==6.0.3"]
 
 [project.urls]
 Homepage = "https://github.com/si4ai/repo-context-optimizer"
+"Adopting rco" = "https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md"
 
 [project.scripts]
 rco = "rco.cli:main"

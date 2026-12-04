@@ -90,7 +90,7 @@ The shared base is four small modules in `core/` every layer may use:
 | `forest` | Prints the computed Forest | `forest` (which uses `build`, `imports`, `edges`, `forest_model`, `registry`) |
 | `diff` | Shows contract changes between two commits | `diff` (which uses `build`, `refs`, `edges`, `registry`) |
 | `tests` | Lists the tests that can see a change | `affected` (which uses `diff`, `imports`, `modules`, `registry` for each language's build files) |
-| `merge-check` | Text conflicts and affected branches per branch; `--order` gives a merge order | `triage` (which uses `build`, `diff`, `refs`); with `--order`, `plan` (which uses `affected`, `build`, `diff`, `imports`, `refs`, `forest`) |
+| `merge-check` | Text conflicts and affected branches per branch; `--order` gives a merge order | `triage` (which uses `build`, `diff`, `refs`); with `--order`, `plan` (which uses `affected`, `build`, `diff`, `imports`, `refs`, `forest`); with `--planned`, `overlap` (which uses `affected`, `diff`, `forest`, `modules`) |
 | `baseline` | Per-commit token estimate of changed parts, or of grep plus ctags with `--grep` | `baseline` (which uses `pack`, `diff`, `affected`, `metrics`, `memo`) |
 | `verify` | Checks the map against captured real outputs | `live` (which uses `check` and the `sql` extractor), `build` |
 | `init` | Sets up `rco.toml`, the CI job, hooks and agent files | `init`, `config`, `forest_model` (token estimate) |

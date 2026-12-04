@@ -1,6 +1,6 @@
 # Just works
 
-The default in 0.2.0:
+The default in 0.2.1:
 
 ```
 pip install repo-context-optimizer   # installs the `rco` command
@@ -20,7 +20,7 @@ rco baseline               # per-commit estimate for your last 10 code commits
 rco baseline --grep        # the same commits, estimated for grep plus ctags
 ```
 
-It prints JSON per commit (`commits[]` by sha) and a summary, with its method and limits. It is an estimate, not a measurement of an agent; compare it with the `--grep` output to see where rco does not win. With `.rco/` present it appends its one line to the [events log](output-contract.md#events-log), like every rco run; without `.rco/` nothing is written. See [`rco baseline`](../commands.md#rco-baseline---last-n---since-date---pr-n---grep---max-files-n).
+It prints JSON per commit (`commits[]` by sha) and a summary, with its method and limits. It is an estimate, not a measurement of an agent; compare it with the `--grep` output to see where rco does not win. With `.rco/` present it appends its one line to the [events log](output-contract.md#events-log), like every rco run; without `.rco/` nothing is written. See [`rco baseline`](../commands.md#rco-baseline---last-n---since-date---pr-n---grep---max-files-n---tasks).
 
 `rco map` has no size cap. `--for` is optional. These defaults match the [Commands](../commands.md) section.
 

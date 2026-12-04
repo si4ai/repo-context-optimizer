@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.ci.test_passed import _bash_exe
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
@@ -33,6 +35,7 @@ def test_notice_module_change_selects_pytest():
     # A src/ change also selects the pack and the src-scoped reports.
     expected = {
         "pytest",
+        "pytest_windows",
         "package",
         "hidden_code_report",
         "notice_report",
@@ -45,6 +48,20 @@ def test_notice_module_change_selects_pytest():
 def _write_exec(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
+
+
+def _write_gh(bin_dir: Path, text: str) -> None:
+    """The stand-in `gh`, a shell script. On Windows CreateProcess cannot run one, so a gh.cmd
+    hands the same script to Git's bash. Its `exit` (not `exit /b`) ends the cmd.exe that runs
+    it, before cmd.exe reads the `&` in the query string as a second command."""
+    if os.name != "nt":
+        _write_exec(bin_dir / "gh", text)
+        return
+    bash = _bash_exe()
+    script = bin_dir / "gh.sh"
+    script.write_text(text, encoding="utf-8", newline="\n")
+    (bin_dir / "gh.cmd").write_text(f'@"{bash}" "{script.as_posix()}" %*\r\n@exit %ERRORLEVEL%\r\n',
+                                    encoding="utf-8", newline="")
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -90,7 +107,7 @@ def _run(tmp_path: Path, gh_script: str, extra_env=None, repo=None):
     summary.write_text("", encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    _write_exec(bin_dir / "gh", gh_script)
+    _write_gh(bin_dir, gh_script)
     env = os.environ.copy()
     env.update(
         {

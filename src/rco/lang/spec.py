@@ -215,11 +215,19 @@ class Language:
     # a regex: when the repo's CI config, top-level Makefile or a test file matches it, a change
     # to one of this language's files selects every test (the tests may run in what it builds)
     ci_infra: str = ""
+    # a contract other languages' generated code reads (.proto, .graphql): a change that reaches no
+    # file of another language selects every test, since its stubs are built where rco cannot see
+    contract: bool = False
+    ci_infra_why: str = "the tests may run in the image it builds"  # the run_all reason ci_infra gives
 
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""
         if self.byte_edges is not None:
-            return self.byte_edges(path, data, f, local)
-        got = self.edges(path, data.decode("utf-8-sig", errors="replace"), f)
-        got.discard(path)
-        return tuple(sorted(got))
+            got = self.byte_edges(path, data, f, local)
+        else:
+            got = self.edges(path, data.decode("utf-8-sig", errors="replace"), f)
+            got.discard(path)
+            got = tuple(sorted(got))
+        from rco.lang.stubs.edges import stub_edges
+        extra = stub_edges(path, data, f, got, local)
+        return tuple(sorted(extra.union(got))) if extra else tuple(got)

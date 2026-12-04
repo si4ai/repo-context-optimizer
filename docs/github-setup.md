@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.2.0` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.2.1` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
 
 The lines below are defaults to adapt, not fixed rules. This project uses an independent Validator that passes and merges pull requests, and by default authors do not merge their own PRs; another repository can pick a different passer.
 
@@ -51,7 +51,7 @@ Keep a second ruleset or tag protection for release tags (`v*`) if you publish t
 
 These jobs are report-only: keep them off the required checks and out of the merge-queue gate.
 
-- `rco init` writes `.github/workflows/rco.yml` with one job, `rco`. On a pull request it writes `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the same base to the job summary. On a push to the default branch it runs `rco map --preload --name <branch>`. It has no `merge_group` trigger, so a queue does not wait for it.
+- `rco init` writes `.github/workflows/rco.yml` with one job, `rco`. On a pull request it writes `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the same base to the job summary and to a check run named `rco-report` that a bot can read through the API (the job has `checks: write`; neutral, so it blocks nothing; skipped for a fork's pull request). On a push to the default branch it runs `rco map --preload --name <branch>`. It has no `merge_group` trigger, so a queue does not wait for it.
 - The cross-PR check ships in the wheel; there is nothing to copy. Its private-repository limit (the checkout drops its token) is in [adopting rco](guide/adopting-rco.md#setup-t0-rco-init).
 - Do not copy this repository's `drift_report`, `notice_report`, `diff_affected_report` and `update_store` jobs; the `rco` job covers them.
 

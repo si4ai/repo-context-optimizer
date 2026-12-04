@@ -1,13 +1,13 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.2.0 and its nine commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `baseline`, `verify` and `init`. All nine are in the 0.2.0 CLI; if you install a different version, check its CHANGELOG first.
+Written against rco 0.2.1 and its nine commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `baseline`, `verify` and `init`. All nine are in the 0.2.1 CLI; if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
 ## bottom line
 
 - rco is a report tool. Every place it goes in a pipeline is advisory: a job that shows facts and never blocks a merge. Exit 1 means "findings", not "failure". Exit 2 (usage error) and 3 (internal error) fail the job.
-- Setup is one command: `pip install repo-context-optimizer`, then `rco init` at the top of your checkout. It writes `rco.toml` and `.github/workflows/rco.yml`. On a pull request that workflow puts `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the job summary. On a push to the default branch it runs `rco map --preload`. Add `--metrics` to also run `rco baseline --pr` and upload the `rco-report` artifact (re-init does not overwrite an existing workflow; remove it first if you want the opt-in). rco itself needs nothing copied from the rco repository; the Files to copy list in github-setup.md is optional CI hardening.
+- Setup is one command: `pip install repo-context-optimizer`, then `rco init` at the top of your checkout. It writes `rco.toml` and `.github/workflows/rco.yml`. On a pull request that workflow puts `rco diff`, `rco tests` and `rco merge-check` against the other open PRs into the job summary and a check run named `rco-report`. On a push to the default branch it runs `rco map --preload`. Add `--metrics` to also run `rco baseline --pr` and upload the `rco-report` artifact (re-init does not overwrite an existing workflow; remove it first if you want the opt-in). rco itself needs nothing copied from the rco repository; the Files to copy list in github-setup.md is optional CI hardening.
 - Not in the `rco init` workflow: `rco merge-check --order` and `rco verify`. Add them by hand if you want them (see the stage table).
 - What does not work today: LLM prose (off by design), the mill and MCP backends, and notices sent by mail.
 - Always pass an explicit base and head in CI, and check out full history. The default base looks for `origin/HEAD`, `main` or `master`, and a CI checkout often has none of them. The `rco init` workflow already does both.
@@ -78,7 +78,7 @@ Copy the steps into an existing workflow instead if you prefer; keep the record 
 
 Before or after setup, `pip install "repo-context-optimizer[tokens]"` and `rco baseline` print a per-commit estimate of what rco would send for your last 10 code commits; `rco baseline --grep` estimates grep plus ctags on the same commits. It needs no store and edits no file; with `.rco/` present it appends its one line to the events log.
 
-Then commit the two files (and, with `--agents`, each file the report lists as wrote, added or updated), open a PR, and read the job summary. It is on the workflow run page, not in the check-run API. Keep the `rco` job out of your required checks.
+Then commit the two files (and, with `--agents`, each file the report lists as wrote, added or updated), open a PR, and read the job summary on the workflow run page. A bot cannot read that page through the API, so the same report is also the summary of a check run named `rco-report`, which it can. Keep the `rco` job out of your required checks.
 
 Limits of the generated workflow:
 
@@ -93,9 +93,9 @@ Limits of the generated workflow:
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.2.0 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.2.1 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
-### shipped in 0.2.0
+### shipped in 0.2.1
 
 | Code | Command | what it answers | Exit codes |
 |---|---|---|---|
@@ -132,7 +132,7 @@ Exit 2 = usage error, exit 3 = internal error, for every command. A CI job shoul
 | MA | MCP backend / adapter | [roadmap](../design/roadmap.md) |
 | NM | notices sent by mail through a backend | [storage backends](../design/storage-backends.md) |
 
-A merge webhook still needs your own server. Merge planning beyond `rco merge-check --order` (planned file lists, lanes) is still [a proposal](../design/merge-planning.md).
+A merge webhook still needs your own server. `rco merge-check --planned` compares a card's planned file list with other cards and open branches at claim time. Merge planning beyond that (lanes, line-level collisions) is still [a proposal](../design/merge-planning.md).
 
 ## stages T0 to TN
 

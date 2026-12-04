@@ -1,0 +1,12 @@
+{
+ "lang": "pyi",
+ "setup": [],
+ "tests": {
+  "tests/test_money.py": "python -m pytest -q -p no:cacheprovider tests/test_money.py",
+  "tests/test_types.py": "python -m pytest -q -p no:cacheprovider tests/test_types.py",
+  "tests/test_other.py": "python -m pytest -q -p no:cacheprovider tests/test_other.py"
+ },
+ "mutations": [
+  {"file": "src/shop/money.pyi", "old": "a: int, b: int) -> int", "new": "a: str, b: str) -> str", "failed": ["tests/test_types.py"]}
+ ]
+}

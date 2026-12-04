@@ -19,10 +19,22 @@ import re
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
+from rco.lang.c.edges import MANIFEST_SUFFIXES as C_MANIFEST_SUFFIXES
+from rco.lang.c.edges import MANIFESTS as C_MANIFESTS
+from rco.lang.c.edges import TEST_PATTERNS as C_TEST_PATTERNS
+from rco.lang.c.edges import _c as c_edges
+from rco.lang.c.edges import index as c_index
+from rco.lang.c import testenv as c_testenv
+from rco.lang.c.extract import C_EXT, CExtractor
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
 from rco.lang.csharp import testenv as csharp_testenv
+from rco.lang.cobol.edges import TEST_PATTERNS as COBOL_TEST_PATTERNS
+from rco.lang.cobol.edges import _cobol as cobol_edges
+from rco.lang.cobol.edges import calls as cobol_calls
+from rco.lang.cobol.edges import index as cobol_index
+from rco.lang.cobol.extract import COBOL_EXT, CobolExtractor
 from rco.lang.docker.edges import calls as docker_calls
 from rco.lang.docker.edges import edges as docker_edges
 from rco.lang.docker.edges import index as docker_index
@@ -34,8 +46,13 @@ from rco.lang.css.edges import calls as css_calls
 from rco.lang.css.edges import index as css_index
 from rco.lang.css.extract import CSS_EXT, CssExtractor
 from rco.lang.go.edges import _go as go_edges
+from rco.lang.graphql.edges import CODEGEN_NAMES
+from rco.lang.graphql.edges import _graphql as graphql_edges
+from rco.lang.graphql.edges import index as graphql_index
+from rco.lang.graphql.extract import GRAPHQL_EXT, GraphqlExtractor
 from rco.lang.go.edges import index as go_index
 from rco.lang.go.extract import GO_EXT, GoExtractor
+from rco.lang.go import env as go_env
 from rco.lang.java.edges import _java as java_edges
 from rco.lang.java.edges import index as java_index
 from rco.lang.java.extract import JavaExtractor
@@ -50,6 +67,10 @@ from rco.lang import jvm_testenv
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import index as php_index
 from rco.lang.php.extract import PhpExtractor
+from rco.lang.proto.edges import _proto as proto_edges
+from rco.lang.proto.edges import index as proto_index
+from rco.lang.proto.env import probe as proto_probe
+from rco.lang.proto.extract import PROTO_EXT, ProtoExtractor
 from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
@@ -69,17 +90,32 @@ from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
 from rco.lang.rust.env import cargo_config
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
+from rco.lang.sfc.blocks import SFC_EXT
+from rco.lang.sfc.edges import _sfc as sfc_edges
+from rco.lang.sfc.edges import index as sfc_index
+from rco.lang.sfc.extract import SfcExtractor
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
 from rco.lang.spec import Language, TestEnv, TestPatterns
+from rco.lang.stubs.edges import index as stubs_index
+from rco.lang.pyi.extract import PYI_EXT, PyiExtractor
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
 from rco.lang.swift import testenv as swift_testenv
+from rco.lang.terraform import env as terraform_env
+from rco.lang.terraform.edges import calls as terraform_calls
+from rco.lang.terraform.edges import edges as terraform_edges
+from rco.lang.terraform.edges import index as terraform_index
+from rco.lang.terraform.extract import TerraformExtractor
 
 ANY = "any"  # the repo type every repo has today
+
+def _no_calls(text: str) -> set[str]:
+    return set()
+
 
 # The interpreters the tests may run in (PATH, in-tree venvs), their
 # implementation, version and flags, and the installed set the project can
@@ -94,14 +130,18 @@ JVM_ENV = TestEnv(("cmd:java -version", "probe:java", "env:GRADLE_OPTS", "env:OR
                    "env:MAVEN_OPTS", "env:MAVEN_ARGS"),
                   ("gradle.lockfile",), probe=jvm_testenv.probe, projects=jvm_testenv.projects,
                   installed_probe=jvm_testenv.resolved)
-# the SDK, the runtimes tests roll forward onto, and the variables that pick
-# the runtime, the host environment and culture data; a lock in every project,
-# else the restored set (rco.lang.csharp.testenv)
-CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "env:DOTNET_ROLL_FORWARD",
-                      "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE", "env:DOTNET_ENVIRONMENT",
-                      "env:ASPNETCORE_ENVIRONMENT", "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
-                      "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY"),
-                     ("packages.lock.json",), projects=csharp_testenv.projects,
+# the SDK, the runtimes tests roll forward onto, the install DOTNET_ROOT names
+# (probe:csharp), the variables that pick the runtime, the host environment and
+# culture data, and the environment properties MSBuild reads (Configuration,
+# Platform, TargetFramework, RuntimeIdentifier); a lock in every project, else
+# the restored set (rco.lang.csharp.testenv)
+CSHARP_ENV = TestEnv(("cmd:dotnet --version", "cmd:dotnet --list-runtimes", "probe:csharp",
+                      "env:DOTNET_ROLL_FORWARD", "env:DOTNET_ROLL_FORWARD_TO_PRERELEASE",
+                      "env:DOTNET_ENVIRONMENT", "env:ASPNETCORE_ENVIRONMENT",
+                      "env:DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
+                      "env:DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "env:Configuration",
+                      "env:Platform", "env:TargetFramework", "env:RuntimeIdentifier"),
+                     ("packages.lock.json",), probe=csharp_testenv.probe, projects=csharp_testenv.projects,
                      installed_probe=csharp_testenv.resolved)
 # go env reads the variables and the user's go env file (go env -w); a name an
 # older release does not know prints an empty line. GODEBUG is not a go env name.
@@ -119,9 +159,48 @@ RUST_RUNTIME = ("cmd:rustc -vV", "env:RUSTFLAGS", "env:CARGO_ENCODED_RUSTFLAGS",
                 "env:RUSTC_WORKSPACE_WRAPPER", "env:RUSTC_BOOTSTRAP", "env:RUSTUP_TOOLCHAIN",
                 "env:CARGO_TARGET_*_*", "env:CARGO_PROFILE_*", "env:CARGO_UNSTABLE_*", "probe:rust")
 
+COBOL_ENV = TestEnv(("cmd:cobc --version", "env:COB_COPY_DIR", "env:COBCPY", "env:COB_LIBRARY_PATH",
+                     "env:COB_CFLAGS", "env:COB_LDFLAGS", "env:COB_LIBS", "env:COB_CONFIG_DIR",
+                     "env:COB_PRE_LOAD"))
+# JS/TS declaration shapes for the call graph; Vue, Svelte and Astro components share them
+JS_DECLS = (r"function\s*\*?\s*{n}\s*[(<]",
+            r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
+            r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]")
+
+# the compilers on PATH and the variables a build reads for its flags, include and
+# library search paths; a conan or vcpkg lock in the tree keys the libraries, else the
+# installed libraries are not detected and a pass record never skips (card 1368)
+C_ENV = TestEnv(("cmd:cc --version", "cmd:c++ --version", "env:CC", "env:CXX", "env:CFLAGS", "env:CXXFLAGS",
+                 "env:CPPFLAGS", "env:LDFLAGS", "env:CPATH", "env:C_INCLUDE_PATH", "env:CPLUS_INCLUDE_PATH",
+                 "env:LIBRARY_PATH", "env:LD_LIBRARY_PATH", "env:PKG_CONFIG_PATH", "env:CMAKE_BUILD_TYPE",
+                 "env:CMAKE_GENERATOR", "env:CMAKE_TOOLCHAIN_FILE", "env:CMAKE_PREFIX_PATH",
+                 "env:PKG_CONFIG_LIBDIR", "env:DEVELOPER_DIR", "env:SDKROOT", "probe:c"),
+                ("conan.lock", "vcpkg-lock.json"), probe=c_testenv.probe)
+
 # Per-language overrides on the Language defaults (rco.lang.spec). Extractors
 # and edge rules stay in the language folder; this table holds the rest.
 _SPECS: tuple[Language, ...] = (
+    Language(
+        # headers give the Tree; includes and same-stem files give the edges (rco.lang.c)
+        name="c", exts=C_EXT, extractor=CExtractor(), index=c_index, edges=c_edges,
+        test_env=C_ENV, manifests=C_MANIFESTS, manifest_suffixes=C_MANIFEST_SUFFIXES,
+        is_test=TestPatterns(C_TEST_PATTERNS),
+        build_files=("CMakeLists.txt", "*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt",
+                     "meson.options", "configure.ac", "Makefile.am", "Makefile.in", "GNUmakefile", "makefile", "*.mk",
+                     "conanfile.txt", "conan.lock", "vcpkg.json", "vcpkg-lock.json"),
+        decls=(r"^[ \t]*(?:(?!return\b|else\b|case\b|goto\b|new\b|delete\b|throw\b)[^\s(){};=]+[ \t*&]+)+"
+               r"[*&]*{n}\s*\(",),
+        fn_words={"c": "", "cpp": ""},
+        # tests that run the built program from a script: no include reaches them
+        ci_infra=r"\b(?:runtest|tclsh|bats|pytest|prove)\b",
+    ),
+    Language(
+        # programs, paragraphs and data items give the Tree; COPY, CALL and CICS LINK/XCTL the edges
+        name="cobol", exts=COBOL_EXT, extractor=CobolExtractor(), index=cobol_index, edges=cobol_edges,
+        test_env=COBOL_ENV, is_test=TestPatterns(COBOL_TEST_PATTERNS), calls=cobol_calls,
+        # tests driven by a script or a COBOL test framework read no COPY or CALL of the code they run
+        ci_infra=r"\b(?:cobolcheck|cobol-check|zunit|runtest|bats|pytest|prove)\b",
+    ),
     Language(
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
         test_env=CSHARP_ENV,
@@ -148,11 +227,16 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
-        test_env=TestEnv(GO_RUNTIME, ("go.sum",), ("cmd:go list -m all",)),
+        test_env=TestEnv(GO_RUNTIME, ("go.sum",), installed_probe=go_env.installed),
         manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
         build_files=("go.mod", "go.sum"),
         decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
         fn_words={"go": "func "}, package_scope=True,
+    ),
+    Language(
+        # a contract: graphql-codegen clients and their callers link it (rco.lang.stubs)
+        name="graphql", exts=GRAPHQL_EXT, extractor=GraphqlExtractor(), index=graphql_index, edges=graphql_edges,
+        manifests=CODEGEN_NAMES, build_files=CODEGEN_NAMES, calls=_no_calls, contract=True,
     ),
     Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
@@ -168,16 +252,14 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
-        test_env=TestEnv(("cmd:node --version", "probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
+        test_env=TestEnv(("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
                           "bun.lock", "bun.lockb", "deno.lock"),
                          probe=js_env.runtime, installed_probe=js_env.installed),
         manifests=("package.json",), root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
         build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
-        decls=(r"function\s*\*?\s*{n}\s*[(<]",
-               r"\b{n}\s*=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)",
-               r"^[ \t]*(?:(?:static|async|get|set|public|readonly|override)\s+)*{n}\s*[(<]"),
+        decls=JS_DECLS,
         fn_words={"js": "function ", "ts": "function "},
     ),
     Language(
@@ -208,6 +290,18 @@ _SPECS: tuple[Language, ...] = (
         fn_words={"php": ""},
     ),
     Language(
+        # a contract: protoc stubs and the code that imports them link it (rco.lang.stubs)
+        name="proto", exts=PROTO_EXT, extractor=ProtoExtractor(), index=proto_index, edges=proto_edges,
+        test_env=TestEnv(("probe:proto", "env:PROTOC", "env:PROTOC_INCLUDE"), probe=proto_probe),
+        build_files=("buf.yaml", "buf.gen.yaml", "buf.work.yaml", "buf.lock"),
+        calls=_no_calls, contract=True,
+    ),
+    Language(
+        # Python stub files: read by type checkers in place of x.py (rco.lang.stubs)
+        name="pyi", exts=PYI_EXT, extractor=PyiExtractor(), index=stubs_index, byte_edges=python_byte_edges,
+        calls=_no_calls,
+    ),
+    Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
         test_env=PY_ENV,
         byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
@@ -222,7 +316,8 @@ _SPECS: tuple[Language, ...] = (
     Language(
         name="ruby", exts=RUBY_EXT, extractor=RubyExtractor(), index=ruby_index, edges=ruby_edges,
         test_env=TestEnv(("cmd:ruby -v", "probe:ruby", "env:RUBYOPT", "env:RUBYLIB", "env:GEM_HOME", "env:GEM_PATH",
-                          "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE"),
+                          "env:BUNDLE_WITHOUT", "env:BUNDLE_WITH", "env:BUNDLE_PATH", "env:BUNDLE_GEMFILE",
+                          "env:BUNDLE_*"),
                          ("Gemfile.lock",), probe=ruby_env.runtime, installed_probe=ruby_env.installed),
         manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
         # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
@@ -249,8 +344,18 @@ _SPECS: tuple[Language, ...] = (
         nocase_exts=(".ps1", ".psm1"),
     ),
     Language(
+        # Vue, Svelte and Astro components: the JS/TS rules on their script part (rco.lang.sfc).
+        # Never a test file; their tests run under the JS/TS row's environment.
+        name="sfc", exts=SFC_EXT, extractor=SfcExtractor(), index=sfc_index, edges=sfc_edges,
+        build_files=("svelte.config.*", "astro.config.*", "vue.config.*"),
+        decls=JS_DECLS,
+        fn_words={"vue": "function ", "svelte": "function ", "astro": "function "},
+    ),
+    Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges,
-        test_env=TestEnv(("cmd:swift --version",), ("Package.resolved",), installed_probe=swift_testenv.resolved),
+        test_env=TestEnv(("cmd:swift --version", "probe:swift", "env:DEVELOPER_DIR", "env:SDKROOT"),
+                         ("Package.resolved",), probe=swift_testenv.probe,
+                         installed_probe=swift_testenv.resolved),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",
@@ -260,6 +365,18 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*(?:[\w@()]+[ \t]+)*func[ \t]+{n}\s*[(<]",
                r"^[ \t]*(?:[\w@()]+[ \t]+)*(?:class|struct|enum|protocol|actor|typealias|var|let)[ \t]+{n}\b"),
         fn_words={"swift": ""},
+    ),
+    Language(
+        # a module is a directory; a test outside HCL (Terratest, tftest) names one (rco.lang.terraform)
+        name="terraform", exts=(".tf", ".tofu", ".tfvars"), names=("*.tftest.hcl", "*.tofutest.hcl"),
+        extractor=TerraformExtractor(), index=terraform_index, edges=terraform_edges, calls=terraform_calls,
+        test_env=TestEnv(("cmd:terraform version -json", "probe:terraform", "env:TF_CLI_ARGS",
+                          "env:TF_CLI_ARGS_*", "env:TF_VAR_*", "env:TF_WORKSPACE", "env:TF_CLI_CONFIG_FILE"),
+                         (".terraform.lock.hcl",), probe=terraform_env.probe, projects=terraform_env.projects),
+        is_test=TestPatterns(("name:*.tftest.hcl", "name:*.tofutest.hcl")),
+        build_files=(".terraform.lock.hcl", ".terraform-version", ".opentofu-version"),
+        ci_infra=r"(?i)\b(?:terratest|kitchen-terraform|tftest)\b|TerraformDir",
+        ci_infra_why="a test may run its module by directory",
     ),
 )
 
