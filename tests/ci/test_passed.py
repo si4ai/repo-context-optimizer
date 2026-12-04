@@ -235,8 +235,21 @@ def _write_script(path: Path, text: str) -> None:
     path.chmod(0o755)
 
 
+def _bash_exe() -> str:
+    """The bash that runs workflow steps. On Windows a bare "bash" is the WSL
+    launcher in System32 (it prints an install prompt and exits 1), so use the bash
+    that ships beside git, as the runner's bash shell does."""
+    if os.name == "nt":
+        git = shutil.which("git")
+        if git:
+            for parent in Path(git).resolve().parents:
+                if (parent / "bin" / "bash.exe").exists():
+                    return str(parent / "bin" / "bash.exe")
+    return "bash"
+
+
 def _bash(script: str, repo: Path, env: dict) -> None:
-    p = subprocess.run(["bash", "-c", script], cwd=repo, env=env, capture_output=True, text=True)
+    p = subprocess.run([_bash_exe(), "-c", script], cwd=repo, env=env, capture_output=True, text=True)
     assert p.returncode == 0, f"bash exited {p.returncode}\nstdout: {p.stdout}\nstderr: {p.stderr}"
 
 
