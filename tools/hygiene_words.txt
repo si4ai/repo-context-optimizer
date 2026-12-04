@@ -1732,7 +1732,6 @@ lowercase
 marshal
 menu
 pods
-post
 precision
 programs
 resolve
@@ -1776,6 +1775,7 @@ forbidden
 length
 retry
 seconds
+judge
 classes
 boolean
 picocli
