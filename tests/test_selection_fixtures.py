@@ -1,7 +1,8 @@
 """Every shipped language with test selection has a selection fixture with zero misses (card 1425).
 
-The shipped list is the README language table: each row whose "What rco
-extracts" column says "test selection". Each such language needs
+The shipped list is the README language table: each row whose `rco tests`
+column describes test files or selection, not a row that starts with
+"no test file pattern". Each such language needs
 tests/fixtures/select/LANG/ (tools/select_truth.py says what is in one). Its
 `failed` lists were measured by running the fixture's own tests with each
 mutation applied (`python tools/select_truth.py measure LANG`); this test
@@ -23,12 +24,15 @@ README = ROOT / "README.md"
 
 def _shipped() -> list[str]:
     rows = [ln.split("|") for ln in README.read_text(encoding="utf-8").splitlines()
-            if ln.startswith("| ") and ln.count("|") >= 4]
+            if ln.startswith("| ") and ln.count("|") == 6]
     out = []
     for lang, name in NAME.items():
         for r in rows:
             first = r[1].strip()
-            if (first == name or first.startswith(name + " ")) and "test selection" in r[2]:
+            tests = r[4].strip()
+            if first == "Language" or tests.startswith("no test file pattern") or tests in ("none", "planned"):
+                continue
+            if first == name or first.startswith(name + " "):
                 out.append(lang)
     return sorted(set(out))
 

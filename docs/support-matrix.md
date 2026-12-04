@@ -49,6 +49,24 @@ A language that ships in the released package is **shipped**, unless on the repo
 
 None. A dropped language is a deliberate decision: it stays listed here, never deleted, with `dropped_reason` (one line), `evidence` (the replay result), `dropped_on` and `revisit_when`. A language that is listed nowhere on this page is a real gap, and gets added as planned.
 
+## Commands by language
+
+The language x command grid, including node kinds, `sig`, `doc` and `lines`, lives in the [README](../README.md#commands-by-language). This page keeps the sources and the limits, with no second copy of the tables.
+
+Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` in the README means not verified. Command cells were remeasured on rco 0.2.1 at fold `fffa2a4e` (2026-12-03, America/Los_Angeles). The gaps that remain are listed below.
+
+`rco baseline` works for every language that has an extractor: it estimates the tokens of the outlined `parts` of the files each commit changed, so its numbers follow the node fields in the README. `rco init --ci-tests` writes a pytest workflow; another test runner means editing that line.
+
+Limits found by running the sample, each real today:
+
+- **Go.** An import edge still links the first non-test `.go` file of the package by name. As of 0.2.1, `rco tests` also treats the other files of that package, including `_test.go`, as mates, so a change to any of them selects the package's tests.
+- **PHP.** rco matches `.` (its member_sep), not `->`, so `$b->set(1)` gives no callers.
+- **Kotlin and PHP.** Top-level functions have kind `method`, not `function`.
+- **SQL.** Nothing names a `.sql` file in code, so any change to one makes `rco tests` select every test.
+- **`lines`.** Python and stub files (`.pyi`) set `line_begin`; other languages omit lines.
+
+`merge-check` uses on the 0.2.1 sample were yes for Python, JS/TS, Java, C#, Kotlin, Ruby, Rust, Swift, PowerShell and C; none found for PHP (rco matches `.`, not `->`). Go callers showed up in `diff` (same-package tests). CSS had file overlap only. SQL, Docker, Protocol Buffers, GraphQL, stub files, Terraform, COBOL and Vue had no uses in that run. Shell was not measured.
+
 ## Repo types
 
 | Repo type | Status | What happens | Token savings (measured) | Source |
