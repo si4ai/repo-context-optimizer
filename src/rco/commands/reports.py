@@ -221,6 +221,35 @@ class ForestCmd(Command):
         return emit(forest.ForestReport(forest.build_forest(repo_of(args), sha)), args.format, args.out)
 
 
+class SuspectsCmd(ReportCommand):
+    name = "suspects"
+    help = "lines worth a second look: hidden code, backdoors, weakened checks (candidates, not a verdict)"
+
+    def add_arguments(self, s: argparse.ArgumentParser) -> None:
+        s.add_argument("revs", nargs="*", metavar="REV",
+                       help="the commit to read (default: HEAD); with --diff, BASE and HEAD")
+        s.add_argument("--diff", action="store_true",
+                       help="read only what a change adds, plus the checks only a change shows "
+                            "(a check removed, a file that gained a power)")
+        snap = s.add_mutually_exclusive_group()
+        snap.add_argument("--staged", dest="snapshot", action="store_const", const="staged",
+                          help="HEAD is the index")
+        snap.add_argument("--worktree", dest="snapshot", action="store_const", const="worktree",
+                          help="HEAD is the working tree (tracked and untracked, not ignored)")
+        s.add_argument("--min-confidence", choices=("low", "medium", "high"), default="medium",
+                       help="list findings at this confidence or higher (default: medium)")
+        s.add_argument("--ignore", action="append", default=[], metavar="GLOB",
+                       help="paths not to read (repeatable)")
+        s.add_argument("--scope", action="append", default=[], metavar="GLOB",
+                       help="with --diff, the paths the change says it touches; others are flagged")
+        s.add_argument("--strict", action="store_true", help="exit 1 when anything is listed")
+
+    def report(self, args: argparse.Namespace):
+        from rco.ci import suspects
+        return suspects.suspects(repo_of(args), args.revs, args.diff, args.snapshot, args.ignore,
+                                 args.scope, args.min_confidence, args.strict)
+
+
 DIFF = Diff().spec()
 TESTS = Tests().spec()
 INIT = InitCmd().spec()
@@ -228,3 +257,4 @@ VERIFY = Verify().spec()
 BASELINE = BaselineCmd().spec()
 MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
+SUSPECTS = SuspectsCmd().spec()
