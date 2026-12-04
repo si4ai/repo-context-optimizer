@@ -13,7 +13,7 @@ import pytest
 
 import ci.ci_gate as gate
 from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, RELEASE_WORKFLOW, SELF_WORKFLOW, evaluate, latest_runs, pending,
-                        wait_and_evaluate)
+                        settle_jobs, wait_and_evaluate)
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
@@ -342,3 +342,51 @@ def test_the_push_gate_passes_when_the_release_run_was_cancelled():
         rc = wait_and_evaluate("si4ai/repo-context-optimizer", "abc", "token", event, timeout=1, interval=0,
                                sleep=lambda _n: None, now=lambda: 0, collector=lambda r, s, k: (runs, CANCELLED_RELEASE))
         assert rc == want, event
+
+
+def _ghost_world(monkeypatch, ci_conclusion, ghost_conclusion):
+    """Four expected runs, all completed; one CI job is a stuck ghost."""
+    runs = [{"id": i, "name": n, "event": "merge_group", "status": "completed", "conclusion": "success",
+             "created_at": "2026-12-04T12:15:00Z"} for i, n in enumerate(EXPECTED, 1)]
+    runs[0]["conclusion"] = ci_conclusion
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: runs)
+
+    def jobs(repo, run_id, token):
+        out = [{"name": "pytest", "conclusion": "success", "status": "completed", "workflow": ""}]
+        if run_id == 1:
+            out.append({"name": "role_trailer_report", "conclusion": ghost_conclusion,
+                        "status": "in_progress", "workflow": ""})
+        return out
+
+    monkeypatch.setattr(gate, "list_jobs", jobs)
+
+
+def test_a_ghost_job_of_a_completed_run_is_not_pending(monkeypatch, capsys):
+    _ghost_world(monkeypatch, "success", "success")
+    runs, jobs = gate.collect("o/r", "sha", "t")
+    assert pending("merge_group", runs, jobs) == []
+    sleeps = []
+    rc = wait_and_evaluate("o/r", "sha", "t", "merge_group", sleep=sleeps.append)
+    assert rc == 0 and sleeps == []
+    assert "ci_gate ok" in capsys.readouterr().out
+
+
+def test_a_ghost_job_with_no_conclusion_takes_the_run_conclusion(monkeypatch):
+    _ghost_world(monkeypatch, "success", "")
+    runs, jobs = gate.collect("o/r", "sha", "t")
+    ghost = [j for j in jobs if j["name"] == "role_trailer_report"][0]
+    assert (ghost["status"], ghost["conclusion"]) == ("completed", "success")
+
+
+def test_a_ghost_job_of_a_failed_run_still_fails_the_gate(monkeypatch, capsys):
+    _ghost_world(monkeypatch, "failure", "")
+    rc = wait_and_evaluate("o/r", "sha", "t", "merge_group", sleep=lambda s: None)
+    assert rc == 1
+    assert "role_trailer_report=failure" in capsys.readouterr().out
+
+
+def test_a_running_job_of_a_live_run_is_still_pending():
+    run = {"status": "in_progress", "conclusion": ""}
+    jobs = settle_jobs(run, [{"name": "pytest", "status": "in_progress", "conclusion": ""}])
+    assert jobs[0]["status"] == "in_progress"
+    assert pending("merge_group", [], jobs)[-1] == "job pytest=in_progress"
