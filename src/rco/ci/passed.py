@@ -34,6 +34,13 @@ all give `full`. Among the records that count:
 
 A record must only be saved after the tests passed on that tree; rco
 cannot check that. An unusable record never skips anything.
+
+A run that selected tests with the direct set (the default of `rco tests`)
+did not run every test that could fail, so its tree is not a full pass. Its
+record ends in `-narrowed`: it still skips a run on the same tree, but no
+later selection starts from it (no `incremental`), because the tests it
+left out would then never run for the diff before it. A run of every test,
+or of the `--cautious` selection, records a full pass.
 """
 from __future__ import annotations
 
@@ -48,6 +55,7 @@ from rco.core import gitread
 from rco.core.output import UsageError
 
 PREFIX = "rco-passed-"
+NARROWED = "-narrowed"
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _GIT_ENV = {"GIT_AUTHOR_NAME": "rco", "GIT_AUTHOR_EMAIL": "rco@invalid",
             "GIT_COMMITTER_NAME": "rco", "GIT_COMMITTER_EMAIL": "rco@invalid"}
@@ -61,9 +69,11 @@ class Record:
     tree: str
     parents: tuple[str, ...] = ()
     env: str = ""  # the env digest, "none" when not detected, "" for a 0.1.x record
+    narrowed: bool = False  # only the direct set ran: not a full pass
 
     def name(self) -> str:
-        return "-".join((PREFIX + self.tree, *self.parents, *((f"env{self.env}",) if self.env else ())))
+        base = "-".join((PREFIX + self.tree, *self.parents, *((f"env{self.env}",) if self.env else ())))
+        return base + NARROWED if self.narrowed else base
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +93,8 @@ def parse(text: str) -> Record | None:
     """A record from its name, or None when it is not one."""
     body = text.strip()
     body = body[len(PREFIX):] if body.startswith(PREFIX) else body
+    narrowed = body.endswith(NARROWED)
+    body = body.removesuffix(NARROWED)
     parts = body.split("-") if body else []
     m = _ENV.fullmatch(parts[-1]) if parts else None
     env = m.group(1) if m else ""
@@ -90,12 +102,13 @@ def parse(text: str) -> Record | None:
         parts = parts[:-1]
     if not parts or len(parts) > 3 or not all(_SHA.fullmatch(p) for p in parts):
         return None
-    return Record(parts[0], tuple(parts[1:]), env)
+    return Record(parts[0], tuple(parts[1:]), env, narrowed)
 
 
-def record(repo: Path, rev: str | None, env: "Env | None" = None) -> Record:
+def record(repo: Path, rev: str | None, env: "Env | None" = None, narrowed: bool = False) -> Record:
     """The record for rev (default HEAD): its tree, its parents and the
-    environment (default: detected now, rco.ci.env.detect)."""
+    environment (default: detected now, rco.ci.env.detect). narrowed: only the
+    direct set ran (see the module docstring)."""
     sha = gitread.resolve(repo, rev or "HEAD")
     if env is None:
         env = detect(repo, sha)
@@ -104,7 +117,19 @@ def record(repo: Path, rev: str | None, env: "Env | None" = None) -> Record:
         raise UsageError(f"not a commit: {rev}")
     parents = tuple(line.split()[1:])
     tree = _git(repo, "rev-parse", "--verify", f"{sha}^{{tree}}") or ""
-    return Record(tree.strip(), parents if len(parents) <= 2 else (), env.tag)
+    return Record(tree.strip(), parents if len(parents) <= 2 else (), env.tag, narrowed)
+
+
+def record_report(repo: Path, rev: str, snapshot: str | None, passed: Sequence[str] | None,
+                  full: bool) -> "RecordReport":
+    """`rco tests --record`: the record for rev. It is narrowed (see the module docstring)
+    unless full: every test passed on the tree, or the run was --cautious (also `[tests]
+    cautious = true`)."""
+    from rco.core import config
+    if snapshot or passed is not None:
+        raise UsageError("--record takes no --passed, --staged or --worktree")
+    env = detect(repo, rev)
+    return RecordReport(record(repo, rev, env, narrowed=not (full or config.load(repo).tests_cautious)), env)
 
 
 def _git(repo: Path, *args: str) -> str | None:
@@ -154,7 +179,11 @@ def choose(repo: Path, head: str, texts: Sequence[str], env: Env | None = None) 
         if r.tree == head_tree:
             return Passed("skip", r.tree, "HEAD's tree already passed in this environment", n,
                           digest)
-    usable = sorted({t for t in (_usable_tree(repo, r) for r in recs) if t},
+    full = [r for r in recs if not r.narrowed]
+    if not full:
+        return Passed("full", "", "only narrowed records (the direct set ran, not every test); "
+                      "none skips here", n, digest)
+    usable = sorted({t for t in (_usable_tree(repo, r) for r in full) if t},
                     key=lambda t: (_distance(repo, t, head_tree), t))
     if not usable:
         return Passed("full", "", "no --passed tree is in the repo or rebuilds from its parents",
@@ -170,7 +199,8 @@ class RecordReport:
 
     def to_obj(self) -> dict:
         obj = {"schema": "rco.tests.record/2", "record": self.rec.name(),
-               "tree": self.rec.tree, "parents": list(self.rec.parents)}
+               "tree": self.rec.tree, "parents": list(self.rec.parents),
+               "narrowed": self.rec.narrowed}
         if self.env is not None:
             obj["env"] = self.env.to_obj()
         return obj
