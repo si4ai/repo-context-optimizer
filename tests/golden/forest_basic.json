@@ -1,1 +1,112 @@
-{"modules":[{"depends_on":[],"entry_points":[],"id":".","layer":0,"owns":{"commands":[],"routes":[],"tables":[]},"tree_hash":"sha256:11b8f44472e93a30ac2228c252c0f7e252eb66e5fad58ff500409922ffaa2668","used_by":[]},{"depends_on":[],"entry_points":[],"id":"db","layer":0,"owns":{"commands":[],"routes":[],"tables":["users"]},"tree_hash":"sha256:fc7670e2b7d187a1fab0f690330345e8bc4fa1844e2105e30cdffa783dbb8dfc","used_by":[]},{"depends_on":["src/app/core"],"entry_points":["__main__","app"],"id":"src/app","layer":2,"owns":{"commands":["app"],"routes":[],"tables":[]},"tree_hash":"sha256:f863114f8c40860bb31599bdb2c2884f3c99f5095147b501af7c26562e82969e","used_by":[]},{"depends_on":["src/app/util"],"entry_points":[],"id":"src/app/core","layer":1,"owns":{"commands":[],"routes":[],"tables":[]},"tree_hash":"sha256:37e03e52067bf3f04c5917e56c41d63bac3f5ca3a14d3391c859cb663fa1a8a8","used_by":["src/app"]},{"depends_on":["src/app/cyc_b"],"entry_points":[],"id":"src/app/cyc_a","layer":0,"owns":{"commands":[],"routes":[],"tables":[]},"tree_hash":"sha256:f1179be3045f1cdb90b3e6ec211c9c9d706b902fe9d9e3b7fdfde99238ced09c","used_by":["src/app/cyc_b"]},{"depends_on":["src/app/cyc_a"],"entry_points":[],"id":"src/app/cyc_b","layer":0,"owns":{"commands":[],"routes":[],"tables":[]},"tree_hash":"sha256:92c33db6fdecd708335f474390fd86a27cbe5a59d2dd14a6bd6e3b3665901ed8","used_by":["src/app/cyc_a"]},{"depends_on":[],"entry_points":[],"id":"src/app/util","layer":0,"owns":{"commands":[],"routes":[],"tables":[]},"tree_hash":"sha256:4bb1adc38dff4f3082822ca2c4d00dc5b4b1130548d5b17fa729da618419f772","used_by":["src/app/core"]}],"notes":["cycle: src/app/cyc_a src/app/cyc_b"],"schema":"rco.forest/1","sha":"46ac95651895edec5135c6d535d6d8851b2deb56"}
+{
+ "modules": [
+  {
+   "depends_on": [],
+   "entry_points": [],
+   "id": ".",
+   "layer": 0,
+   "owns": {
+    "commands": [],
+    "routes": [],
+    "tables": []
+   },
+   "used_by": []
+  },
+  {
+   "depends_on": [],
+   "entry_points": [],
+   "id": "db",
+   "layer": 0,
+   "owns": {
+    "commands": [],
+    "routes": [],
+    "tables": ["users"]
+   },
+   "used_by": []
+  },
+  {
+   "depends_on": [
+    "src/app/core"
+   ],
+   "entry_points": [
+    "__main__",
+    "app"
+   ],
+   "id": "src/app",
+   "layer": 2,
+   "owns": {
+    "commands": ["app"],
+    "routes": [],
+    "tables": []
+   },
+   "used_by": []
+  },
+  {
+   "depends_on": [
+    "src/app/util"
+   ],
+   "entry_points": [],
+   "id": "src/app/core",
+   "layer": 1,
+   "owns": {
+    "commands": [],
+    "routes": [],
+    "tables": []
+   },
+   "used_by": [
+    "src/app"
+   ]
+  },
+  {
+   "depends_on": [
+    "src/app/cyc_b"
+   ],
+   "entry_points": [],
+   "id": "src/app/cyc_a",
+   "layer": 0,
+   "owns": {
+    "commands": [],
+    "routes": [],
+    "tables": []
+   },
+   "used_by": [
+    "src/app/cyc_b"
+   ]
+  },
+  {
+   "depends_on": [
+    "src/app/cyc_a"
+   ],
+   "entry_points": [],
+   "id": "src/app/cyc_b",
+   "layer": 0,
+   "owns": {
+    "commands": [],
+    "routes": [],
+    "tables": []
+   },
+   "used_by": [
+    "src/app/cyc_a"
+   ]
+  },
+  {
+   "depends_on": [],
+   "entry_points": [],
+   "id": "src/app/util",
+   "layer": 0,
+   "owns": {
+    "commands": [],
+    "routes": [],
+    "tables": []
+   },
+   "used_by": [
+    "src/app/core"
+   ]
+  }
+ ],
+ "notes": [
+  "cycle: src/app/cyc_a src/app/cyc_b"
+ ],
+ "schema": "rco.forest/1",
+ "sha": "46ac95651895edec5135c6d535d6d8851b2deb56"
+}

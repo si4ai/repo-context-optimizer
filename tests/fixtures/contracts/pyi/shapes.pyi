@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol, TypeAlias
 
@@ -6,5 +7,9 @@ class Color(Enum):
 
 class Sized(Protocol):
     def size(self) -> int: ...
+
+@dataclass
+class Point:
+    x: int
 
 Number: TypeAlias = int | float
