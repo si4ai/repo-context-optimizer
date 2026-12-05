@@ -38,9 +38,20 @@ class MapCommand(Command):
                        help="list the nodes whose name or module matches REGEX")
         k.add_argument("--get", default=None, metavar="NAME",
                        help="list the nodes with this name or module (always a list: names collide)")
+        k.add_argument("--docs", action="store_true",
+                       help="add docs: [{path, start, end}] to each node a README or docs/ "
+                            "Markdown file or a docstring names as code (paths from the "
+                            "work-tree root; pointers only, no text)")
+        k.add_argument("--doc-text", action="store_true",
+                       help="with the docs pointers, print every linked doc span once, "
+                            "verbatim, as Markdown (implies --docs and --format markdown)")
+        k.add_argument("--doc-refs", action="store_true",
+                       help="instead of the map: doc mentions of flags and subcommands that "
+                            "do not exist, commands and flags no doc names, and the share of "
+                            "public contracts and doc sections with an exact doc link")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import maplookup, pack, update
+        from rco.core import doclinks, maplookup, pack, update
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
         if args.preload or args.clear or args.name is not None:
@@ -57,7 +68,8 @@ class MapCommand(Command):
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
-        return emit(maplookup.answer(report, q), args.format, args.out)
+        return emit(doclinks.answer(report, q, repo, sha, args),
+                    doclinks.out_format(args.format, args.doc_text), args.out)
 
 
 MAP = MapCommand().spec()
