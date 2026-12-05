@@ -4,6 +4,7 @@
 # may also use lower-case words found in the tree.
 golden
 
+handing
 absence
 absolute
 abstract
@@ -342,6 +343,7 @@ cross
 cryptographic
 css
 ctags
+ctx
 cunningham
 cursor
 custom
@@ -794,6 +796,7 @@ letters
 level
 levels
 levenberg
+lexer
 lexical
 lib
 library
@@ -1796,6 +1799,7 @@ cli
 benchmark
 fuzz
 put
+opts
 classes
 boolean
 picocli
