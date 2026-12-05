@@ -1800,3 +1800,6 @@ benchmark
 fuzz
 put
 opts
+click
+typer
+argument
