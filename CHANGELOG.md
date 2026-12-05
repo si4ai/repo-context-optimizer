@@ -1,6 +1,20 @@
 # Changelog
 
-## unreleased
+## 0.2.3 - 2026-12-05
+
+### added
+
+- Doc-to-contract links (card 1488), off by default; with no flag the output is byte for byte
+  the same as 0.2.2. `rco map --docs` adds `docs` pointers (`path:start-end`, from the git work-tree
+  root) to each node that a README, a Markdown file under `docs/` or a docstring names by exact name.
+  `--doc-text` prints the linked spans as Markdown for a cold agent. `rco diff --stale-docs` lists the
+  doc spans that name a changed or removed contract and that the diff did not touch. `rco map --doc-refs`
+  reports dead references, undocumented commands and flags, and link coverage per language. Known limit:
+  most public contracts have no exact-name link, and the stale-doc check misses many doc edits, so use
+  it as a hint, not a proof. Link precision and the cold-agent check are still to be measured by someone
+  who did not build the feature.
+- The output-format habit (`--format json` for one fact, `--format markdown` for a cold pass) is in the
+  agent docs.
 
 ### fixed
 
