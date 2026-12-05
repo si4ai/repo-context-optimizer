@@ -69,8 +69,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"vis export {_DB}",
     },
     "js": {
-        "required": "vis class function method field constant route sig doc edges owns.routes",
-        "planned": f"command flag owns.commands {_TODO}",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes",
+        "planned": f"{_TODO}",
         "n/a": f"export {_DB}",
     },
     "go": {

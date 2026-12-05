@@ -4,6 +4,7 @@
 # may also use lower-case words found in the tree.
 golden
 
+handing
 absence
 absolute
 abstract
@@ -1799,6 +1800,9 @@ benchmark
 fuzz
 put
 opts
+click
+typer
+argument
 express
 fastify
 koa
