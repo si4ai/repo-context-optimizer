@@ -60,6 +60,7 @@ from rco.lang.java.extract import JavaExtractor
 from rco.lang.js.edges import _js as js_edges
 from rco.lang.js.edges import index as js_index
 from rco.lang.js import envprobe as js_env
+from rco.lang.js.cli import JsCliExtractor
 from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
@@ -72,6 +73,7 @@ from rco.lang.proto.edges import _proto as proto_edges
 from rco.lang.proto.edges import index as proto_index
 from rco.lang.proto.env import probe as proto_probe
 from rco.lang.proto.extract import PROTO_EXT, ProtoExtractor
+from rco.lang.python.click import ClickExtractor
 from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
@@ -256,6 +258,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
+        extractors=(JsCliExtractor(),),
         test_env=TestEnv(("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
                           "bun.lock", "bun.lockb", "deno.lock"),
@@ -308,7 +311,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
         test_env=PY_ENV,
-        byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
+        byte_edges=python_byte_edges, extractors=(CliExtractor(), ClickExtractor(), RoutesExtractor()),
         is_test=TestPatterns(("name:test_*.py", "name:*_test.py")),
         build_files=("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",
                      ".coveragerc", "sitecustomize.py", "Pipfile", "Pipfile.lock", "poetry.lock",
