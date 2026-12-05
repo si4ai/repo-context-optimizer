@@ -1,6 +1,6 @@
 # Output contract
 
-Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. `rco tests --list` prints one pytest node ID (or whole test file) per line whatever `--format` says. Exit codes do not depend on the format.
+Output goes to stdout by default, or to `--out FILE`. `--format json` (the default for every command, card 1394) or `--format markdown`, which renders the same object. For one field, parse the JSON: `rco tests BASE HEAD --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["select"])'`. For a cold pass of every relevant piece, use Markdown: it is smaller (no repeated keys, quotes or escaping), e.g. `rco map --for FILE... --format markdown`. Where `rco map --help` lists `--doc-text`, links default to `path:start-end` pointers relative to the git work-tree root; `--format json` gives structured pointers, and `--doc-text` prints the linked spans as raw Markdown. `rco tests --list` prints one pytest node ID (or whole test file) per line whatever `--format` says. Exit codes do not depend on the format.
 
 Exit codes, so agents can script the commands:
 

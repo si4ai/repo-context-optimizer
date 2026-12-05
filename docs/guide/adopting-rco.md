@@ -286,9 +286,9 @@ For agents that start from a fresh checkout (Cursor, Codex, Devin and the like),
 |---|---|
 | what are the public contracts of this module? | `rco tree --for <path>` |
 | How is the repo put together, and what depends on what? | `rco forest` |
-| what do I need before editing these files? | `rco map --for <files>` |
+| what do I need before editing these files? | `rco map --for <files> --format markdown` |
 | what did this branch change in contracts, and who calls them? | `rco diff <merge-base> HEAD` |
-| where is this name defined, and what is its signature? | `rco map --get <name>` |
+| where is this name defined, and what is its signature? | `rco map --get <name> --format json` |
 | Will my branch break against the target? | `rco merge-check <branch> --onto <target>` |
 | Which tests should I run for my change? | `rco tests --worktree` |
 
