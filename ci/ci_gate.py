@@ -70,7 +70,8 @@ NO_WAIT_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
 RELEASE_WORKFLOW = "release"
 
 
-def evaluate(jobs: list[dict], event: str = "", into_main: bool = False) -> tuple[bool, list[str], dict[str, str]]:
+def evaluate(jobs: list[dict], event: str = "", into_main: bool = False,
+             settled: bool = True) -> tuple[bool, list[str], dict[str, str]]:
     """Return (ok, bad labels, name->conclusion) for completed jobs.
 
     jobs is a list of {name, conclusion, status, workflow?} dicts for
@@ -78,7 +79,12 @@ def evaluate(jobs: list[dict], event: str = "", into_main: bool = False) -> tupl
     ok or bad yet; the waiter treats them as not done. event is the
     event the gate runs for (see RELEASE_WORKFLOW). into_main is a
     pull request or merge group that targets main, where
-    MAIN_EXPECTED_JOBS must be present and successful.
+    MAIN_EXPECTED_JOBS must be present and successful. settled is false
+    while a workflow on the sha is still running or has not registered: a
+    main-expected job that is missing or has no conclusion yet is then
+    left to pending() instead of failing the gate early (a faster
+    workflow's signal job ran before CI had started Windows and published
+    pytest_windows=missing; RCO #294).
     """
     results: dict[str, str] = {}
     bad: list[str] = []
@@ -98,8 +104,11 @@ def evaluate(jobs: list[dict], event: str = "", into_main: bool = False) -> tupl
         have = {job["name"] for job in jobs}
         for name in MAIN_EXPECTED_JOBS:
             if name not in have:
-                bad.append(f"{name}=missing")
+                if settled:
+                    bad.append(f"{name}=missing")
             elif results.get(name) != "success":
+                if not settled and not any((j.get("conclusion") or "") for j in jobs if j["name"] == name):
+                    continue
                 label = f"{name}={results.get(name)}"
                 if label not in bad:
                     bad.append(label)
@@ -590,14 +599,17 @@ def evaluate_once(
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    ok, bad, results = evaluate(jobs, event, into_main=into_main)
+    reasons = pending(event, finished_runs(runs, jobs), jobs, into_main=into_main)
+    ok, bad, results = evaluate(
+        jobs, event, into_main=into_main,
+        settled=not [r for r in reasons if not r.startswith("missing job ")],
+    )
     if not ok:
         msg = "ci_gate failed: " + ", ".join(bad)
         print("ci_gate jobs:", json.dumps(results, sort_keys=True))
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    reasons = pending(event, finished_runs(runs, jobs), jobs, into_main=into_main)
     if reasons:
         # Publish nothing: a check left in_progress by an early signal job
         # would never close. The last workflow to finish publishes.
