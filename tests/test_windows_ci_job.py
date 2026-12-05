@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ci.ci_gate import ADVISORY_JOBS, MAIN_EXPECTED_JOBS, evaluate  # noqa: E402
+from ci.gate_plan import judge, plan  # noqa: E402
 from ci.test_select import (  # noqa: E402
     KNOWN_JOBS,
     apply_event_jobs,
@@ -109,7 +109,7 @@ def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
     assert "run: pytest" in body
     assert "run_selected_tests.py" not in body
     assert "needs: select" in body
-    assert "needs.select.outputs.pytest_windows == 'true'" in body
+    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_windows')" in body
     assert "persist-credentials: false" in body
     assert SHA.search(body)
     assert not FLOATING.search(body)
@@ -120,46 +120,27 @@ def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
     assert "PR_BASE_REF:" in select
     assert "PR_HEAD_REF:" in select
     assert "MQ_BASE_REF:" in select
-    assert "pytest_windows" not in ADVISORY_JOBS
-    assert "pytest_windows" in MAIN_EXPECTED_JOBS
-    # On a card PR or queue run into a release branch, a skipped Windows job does not fail the gate.
-    ok, bad, _ = evaluate(
-        [
-            {"name": "pytest", "conclusion": "success"},
-            {"name": "pytest_windows", "conclusion": "skipped"},
-        ],
-        into_main=False,
-    )
-    assert ok and bad == []
-    # On a merge into main, a red or skipped or missing Windows job fails the gate.
-    ok, bad, _ = evaluate(
-        [
-            {"name": "pytest", "conclusion": "success"},
-            {"name": "pytest_windows", "conclusion": "failure"},
-        ],
-        into_main=True,
-    )
-    assert not ok and "pytest_windows=failure" in bad
-    ok, bad, _ = evaluate(
-        [
-            {"name": "pytest", "conclusion": "success"},
-            {"name": "pytest_windows", "conclusion": "skipped"},
-        ],
-        into_main=True,
-    )
-    assert not ok and "pytest_windows=skipped" in bad
-    ok, bad, _ = evaluate(
-        [
-            {"name": "pytest", "conclusion": "success"},
-        ],
-        into_main=True,
-    )
-    assert not ok and "pytest_windows=missing" in bad
-    ok, bad, _ = evaluate(
-        [
-            {"name": "pytest", "conclusion": "success"},
-            {"name": "pytest_windows", "conclusion": "success"},
-        ],
-        into_main=True,
-    )
-    assert ok and bad == []
+    # The plan carries the select flag; ci_gate needs pytest_windows.
+    card = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.2.2"}
+    into_main = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"}
+    assert "pytest_windows" not in plan({"pytest": "true", "pytest_windows": "false"}, card)
+    planned = plan({"pytest": "true", "pytest_windows": "true"}, into_main)
+    assert "pytest_windows" in planned
+    assert "- pytest_windows" in jobs["ci_gate"]
+
+    def needs(windows):
+        n = {"select": {"result": "success"}, "pytest": {"result": "success"}}
+        n.update({j: {"result": "success"} for j in planned if j != "pytest_windows"})
+        if windows:
+            n["pytest_windows"] = {"result": windows}
+        return n
+    # On a merge into main, a red, skipped or missing Windows job fails the gate.
+    assert judge(needs("success"), planned) == []
+    assert "pytest_windows is failure, expected success" in judge(needs("failure"), planned)
+    assert "pytest_windows is skipped, expected success" in judge(needs("skipped"), planned)
+    assert judge(needs(None), planned)
+    # Into a release branch a skipped Windows job is expected.
+    rel = plan({"pytest": "true"}, card)
+    n = {"select": {"result": "success"}, "pytest_windows": {"result": "skipped"}}
+    n.update({j: {"result": "success"} for j in rel})
+    assert judge(n, rel) == []
