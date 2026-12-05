@@ -30,5 +30,4 @@ def test_gitattributes_only_change_selects_pytest():
 
     rules, jobs = load_map(ROOT / "ci" / "test-select.toml")
     assert "pytest" in jobs
-    assert "pytest_windows" in jobs
-    assert select_jobs([".gitattributes"], rules) == {"pytest", "pytest_windows"}
+    assert select_jobs([".gitattributes"], rules) == {"pytest"}

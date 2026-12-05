@@ -81,6 +81,12 @@ A workflow rerun on a Dependabot PR keeps the original event payload, so
 to retrigger those checks on the current text. When a lock file bump
 lands, check that it does not drop setuptools or pip.
 
+Windows tests (`pytest_windows`) run the full suite on every merge into
+main: a pull request or merge-queue entry whose base is `main`. They do
+not run on card pull requests or merge-queue runs into a release
+branch. A red Windows run fails `ci_gate` and blocks the merge into
+main.
+
 ## rco's own jobs
 
 These jobs are report-only: keep them off the required checks and out of the merge-queue gate.

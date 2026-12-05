@@ -12,7 +12,7 @@ import urllib.error
 import pytest
 
 import ci.ci_gate as gate
-from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, RELEASE_WORKFLOW, SELF_WORKFLOW, SIGNAL_JOBS, evaluate,
+from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, MAIN_EXPECTED_JOBS, RELEASE_WORKFLOW, SELF_WORKFLOW, SIGNAL_JOBS, evaluate,
                         evaluate_once, latest_runs, pending, settle_jobs, wait_and_evaluate)
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
@@ -282,47 +282,100 @@ def test_wait_does_not_retry_a_real_api_error():
 
     assert _wait(collector) == 1
     assert len(seen) == 1
-def test_advisory_windows_job_does_not_fail_the_gate():
-    """Card 1225: pytest_windows stays off the required set until it is
-    green and stable. A red or cancelled run must not fail ci_gate.
+def test_skipped_windows_job_does_not_fail_the_gate_off_main():
+    """Card pull requests and queue runs into a release branch skip
+    pytest_windows. A skip
+    must not fail ci_gate. Into main, the job is required.
     """
-    assert "pytest_windows" in ADVISORY_JOBS
+    assert "pytest_windows" not in ADVISORY_JOBS
+    assert "pytest_windows" in MAIN_EXPECTED_JOBS
     ok, bad, results = evaluate(
         [
             {"name": "pytest", "conclusion": "success"},
-            {"name": "pytest_windows", "conclusion": "failure"},
+            {"name": "pytest_windows", "conclusion": "skipped"},
             {"name": "package", "conclusion": "skipped"},
-        ]
+        ],
+        into_main=False,
     )
     assert ok and bad == []
-    assert results["pytest_windows"] == "failure"
-    ok, bad, _ = evaluate(
-        [
-            {"name": "pytest", "conclusion": "success"},
-            {"name": "pytest_windows", "conclusion": "cancelled"},
-        ]
-    )
-    assert ok and bad == []
+    assert results["pytest_windows"] == "skipped"
     ok, bad, _ = evaluate(
         [
             {"name": "pytest", "conclusion": "failure"},
-            {"name": "pytest_windows", "conclusion": "success"},
-        ]
+            {"name": "pytest_windows", "conclusion": "skipped"},
+        ],
+        into_main=False,
     )
     assert not ok and "pytest=failure" in bad
 
 
-def test_pending_waits_for_a_running_advisory_job():
-    """An advisory job may end red, but while it runs its workflow is not
-    finished, so the gate stays pending. A skipped one does not delay it."""
+def test_into_main_gate_requires_a_green_windows_job():
+    """On a pull request or merge group into main, a red, skipped, or
+    missing Windows run fails ci_gate, and a green one does not.
+    """
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "failure"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=failure" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "cancelled"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=cancelled" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "skipped"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=skipped" in bad
+    ok, bad, _ = evaluate(
+        [{"name": "pytest", "conclusion": "success"}],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=missing" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "success"},
+        ],
+        into_main=True,
+    )
+    assert ok and bad == []
+
+
+def test_pending_waits_for_a_running_windows_job():
+    """While pytest_windows runs, the gate stays pending. A skipped one
+    does not delay an event that is not into main; a missing one delays
+    a merge into main."""
     runs = [{"name": n, "status": "completed"} for n in EXPECTED]
     jobs = [
         {"name": "pytest", "status": "completed", "conclusion": "success"},
         {"name": "pytest_windows", "status": "in_progress", "conclusion": ""},
     ]
-    assert pending("pull_request", runs, jobs) == ["job pytest_windows=in_progress"]
+    assert pending("pull_request", runs, jobs, into_main=False) == ["job pytest_windows=in_progress"]
     jobs[1] = {"name": "pytest_windows", "status": "completed", "conclusion": "skipped"}
-    assert pending("pull_request", runs, jobs) == []
+    assert pending("pull_request", runs, jobs, into_main=False) == []
+    assert pending("pull_request", runs, [{"name": "pytest", "status": "completed", "conclusion": "success"}], into_main=True) == [
+        "missing job pytest_windows"
+    ]
+    assert pending(
+        "pull_request",
+        runs,
+        [
+            {"name": "pytest", "status": "completed", "conclusion": "success"},
+            {"name": "pytest_windows", "status": "completed", "conclusion": "success"},
+        ],
+        into_main=True,
+    ) == []
 
 
 def test_every_job_that_runs_is_in_the_signal_needs():
@@ -337,10 +390,13 @@ def test_every_job_that_runs_is_in_the_signal_needs():
         assert others - set(got) == set(), name
 
 
-def test_once_stays_pending_while_the_advisory_job_runs_in_the_ci_run():
+def test_once_stays_pending_while_the_windows_job_runs_in_the_ci_run():
     """RCO #263 race: on 27bd1ce6 CI's signal saw every required job green,
     pytest_windows in_progress, and published success at 19:41:49Z; the
-    queue merged at 19:42:16Z and pytest_windows ended at 19:51:09Z."""
+    queue merged at 19:42:16Z and pytest_windows ended at 19:51:09Z.
+    This case uses merge_group without into_main, so a later skip is
+    ok; an in-progress job still holds the gate.
+    """
     runs = [{"name": "CI", "status": "in_progress", "id": 1},
             {"name": "hygiene_gate", "status": "completed", "id": 2},
             {"name": "Validator checks", "status": "completed", "id": 3}]
@@ -354,11 +410,22 @@ def test_once_stays_pending_while_the_advisory_job_runs_in_the_ci_run():
          "workflow": "hygiene_gate"},
     ]
     published = []
-    rc = _once(lambda *a: (runs, jobs), event="merge_group", publisher=lambda *a, **k: published.append(a))
+    rc = _once(lambda *a: (runs, jobs), event="merge_group", into_main=False,
+               publisher=lambda *a, **k: published.append(a))
     assert rc == 0
     assert published == []
+    # A red Windows job is no longer advisory. If it ran on a non-main
+    # event and failed, the gate fails at once.
     jobs[3] = dict(jobs[3], status="completed", conclusion="failure")
-    rc = _once(lambda *a: (runs, jobs), event="merge_group", publisher=lambda *a, **k: published.append(a))
+    rc = _once(lambda *a: (runs, jobs), event="merge_group", into_main=False,
+               publisher=lambda *a, **k: published.append(a))
+    assert rc == 1
+    assert published[0][:2] == ("completed", "failure")
+    # A skipped Windows job on a release-branch queue does not fail the gate.
+    published.clear()
+    jobs[3] = dict(jobs[3], status="completed", conclusion="skipped")
+    rc = _once(lambda *a: (runs, jobs), event="merge_group", into_main=False,
+               publisher=lambda *a, **k: published.append(a))
     assert rc == 0
     assert published[0][:2] == ("completed", "success")
 

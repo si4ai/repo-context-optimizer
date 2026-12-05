@@ -35,6 +35,44 @@ KNOWN_JOBS = (
 ZERO_SHA = "0" * 40
 
 
+def ref_name(ref: str) -> str:
+    """Branch name from a ref (refs/heads/main or main)."""
+    ref = (ref or "").strip()
+    prefix = "refs/heads/"
+    if ref.startswith(prefix):
+        return ref[len(prefix):]
+    return ref
+
+
+def targets_main(env: dict[str, str] | None = None) -> bool:
+    """True when the pull request or merge group targets main.
+
+    Windows runs on every merge into main (the pull request and the
+    queue entry). Events whose base is a release branch, and pushes,
+    do not run it. The head branch is not checked.
+    """
+    env = os.environ if env is None else env
+    event = env.get("EVENT_NAME", "")
+    if event == "pull_request":
+        base = ref_name(env.get("PR_BASE_REF") or env.get("GITHUB_BASE_REF") or "")
+        return base == "main"
+    if event == "merge_group":
+        base = ref_name(env.get("MQ_BASE_REF") or env.get("GITHUB_BASE_REF") or "")
+        return base == "main"
+    return False
+
+
+def apply_event_jobs(chosen: set[str], env: dict[str, str] | None = None) -> set[str]:
+    """Add pytest_windows only when the event targets main."""
+    chosen = set(chosen)
+    if targets_main(env):
+        chosen.add("pytest_windows")
+    else:
+        chosen.discard("pytest_windows")
+    return chosen
+
+
+
 class MapError(Exception):
     """The map file is missing a field or names an unknown job."""
 
@@ -176,6 +214,16 @@ def run(base: str, head: str, map_path: Path) -> int:
     return 0
 
 
+def choose_jobs(base: str, head: str, map_path: Path, env: dict[str, str] | None = None) -> set[str]:
+    """Path-selected jobs, then Windows when the event targets main."""
+    rules, _jobs = load_map(map_path)
+    if base == ZERO_SHA:
+        chosen = set(KNOWN_JOBS)
+    else:
+        chosen = select_jobs(changed_paths(base, head), rules)
+    return apply_event_jobs(chosen, env)
+
+
 def run_from_env(map_path: Path, env: dict[str, str] | None = None) -> int:
     """Select from EVENT_NAME and the matching sha env vars."""
     env = os.environ if env is None else env
@@ -183,12 +231,18 @@ def run_from_env(map_path: Path, env: dict[str, str] | None = None) -> int:
     if pair is None:
         output = env.get("GITHUB_OUTPUT") or os.environ.get("GITHUB_OUTPUT", "")
         if output:
-            write_output(set(), output)
+            write_output(apply_event_jobs(set(), env), output)
         return 0
     base, head = pair
     if not base or not head:
         raise MapError("base and head sha are required for this event")
-    return run(base, head, map_path)
+    chosen = choose_jobs(base, head, map_path, env)
+    for job in sorted(chosen):
+        print(job)
+    output = env.get("GITHUB_OUTPUT") or os.environ.get("GITHUB_OUTPUT", "")
+    if output:
+        write_output(chosen, output)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
