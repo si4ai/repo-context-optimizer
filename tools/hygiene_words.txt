@@ -498,6 +498,7 @@ example
 exception
 exe
 exit
+exiting
 expect
 expected
 expensive
@@ -1247,6 +1248,7 @@ reports
 repos
 repository
 repro
+reproduce
 request
 requests
 require

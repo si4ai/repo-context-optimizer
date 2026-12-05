@@ -12,8 +12,9 @@ import urllib.error
 import pytest
 
 import ci.ci_gate as gate
-from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, MAIN_EXPECTED_JOBS, RELEASE_WORKFLOW, SELF_WORKFLOW, SIGNAL_JOBS, evaluate,
-                        evaluate_once, latest_runs, pending, settle_jobs, wait_and_evaluate)
+from ci.ci_gate import (ADVISORY_JOBS, EXPECTED, MAIN_EXPECTED_JOBS, RELEASE_WORKFLOW, SELF_WORKFLOW, SIGNAL_JOBS,
+                        SETTLE_SLEEP_S, SETTLE_TRIES, evaluate, evaluate_once, lagging_unfinished, latest_runs,
+                        finished_runs, pending, settle_jobs, wait_and_evaluate)
 
 WF = ROOT / ".github" / "workflows" / "ci_gate.yml"
 SCRIPT = ROOT / "ci" / "ci_gate.py"
@@ -410,10 +411,12 @@ def test_once_stays_pending_while_the_windows_job_runs_in_the_ci_run():
          "workflow": "hygiene_gate"},
     ]
     published = []
+    slept = []
     rc = _once(lambda *a: (runs, jobs), event="merge_group", into_main=False,
-               publisher=lambda *a, **k: published.append(a))
+               publisher=lambda *a, **k: published.append(a), sleep=slept.append)
     assert rc == 0
     assert published == []
+    assert slept == [SETTLE_SLEEP_S] * SETTLE_TRIES
     # A red Windows job is no longer advisory. If it ran on a non-main
     # event and failed, the gate fails at once.
     jobs[3] = dict(jobs[3], status="completed", conclusion="failure")
@@ -906,12 +909,20 @@ def test_into_main_gate_waits_instead_of_failing_while_windows_has_not_started()
     # CI lists its jobs as their needs finish: select is still running, and
     # pytest_windows is not registered yet (or is running).
     running = {"name": "select", "conclusion": "", "status": "in_progress", "workflow": "CI"}
-    for windows in ([running], [running, {"name": "pytest_windows", "conclusion": "", "status": "in_progress",
-                                           "workflow": "CI"}]):
-        published = []
-        rc = _once(lambda *a: (runs, jobs + windows), into_main=True,
-                   publisher=lambda *a, **k: published.append(a))
-        assert rc == 0 and published == []
+    # Missing job: the settle retry does not fire, and the gate waits.
+    published, slept = [], []
+    rc = _once(lambda *a: (runs, jobs + [running]), into_main=True,
+               publisher=lambda *a, **k: published.append(a), sleep=slept.append)
+    assert rc == 0 and published == [] and slept == []
+    # A registered in_progress Windows job looks like API lag (one to three
+    # in_progress jobs), so the last-signal retry may sleep, then still wait.
+    published, slept = [], []
+    windows = [running, {"name": "pytest_windows", "conclusion": "", "status": "in_progress",
+                         "workflow": "CI"}]
+    rc = _once(lambda *a: (runs, jobs + windows), into_main=True,
+               publisher=lambda *a, **k: published.append(a), sleep=slept.append)
+    assert rc == 0 and published == []
+    assert slept == [SETTLE_SLEEP_S] * SETTLE_TRIES
     # once every run is finished, a Windows job that never appeared is red
     done = [dict(r, status="completed") for r in runs]
     published = []
@@ -922,3 +933,95 @@ def test_into_main_gate_waits_instead_of_failing_while_windows_has_not_started()
     published = []
     rc = _once(lambda *a: (runs, jobs + skipped), into_main=True, publisher=lambda *a, **k: published.append(a))
     assert rc == 1 and "pytest_windows=skipped" in published[0][2]
+
+def _merge_group_last_signal_jobs(pytest_no_sql_status, pytest_no_sql_conclusion):
+    runs = [
+        {"name": "CI", "status": "in_progress", "id": 1},
+        {"name": "hygiene_gate", "status": "completed", "id": 2},
+        {"name": "Validator checks", "status": "completed", "id": 3},
+    ]
+    jobs = [
+        {"name": "pytest_no_sql", "status": pytest_no_sql_status,
+         "conclusion": pytest_no_sql_conclusion, "workflow": "CI"},
+        {"name": "pytest", "status": "completed", "conclusion": "success", "workflow": "CI"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": "", "workflow": "CI"},
+        {"name": "hygiene / hygiene_report", "status": "completed",
+         "conclusion": "success", "workflow": "hygiene_gate"},
+        {"name": "validator_pass", "status": "completed", "conclusion": "skipped",
+         "workflow": "Validator checks"},
+    ]
+    return runs, jobs
+
+
+def test_pending_treats_a_job_with_a_conclusion_as_finished():
+    """The jobs API can leave status=in_progress after conclusion is set."""
+    runs, jobs = _merge_group_last_signal_jobs("in_progress", "success")
+    assert pending("merge_group", finished_runs(runs, jobs), jobs) == []
+
+
+def test_the_last_signal_completes_the_check_after_a_just_finished_job_settles():
+    """Reproduce the mill #587 merge-queue stall.
+
+    On that merge_group head, pytest_no_sql completed at 05:45:05Z and
+    ci_gate_signal started at 05:45:06Z (needs already green). The last
+    signal still saw the job as in_progress at 05:45:09Z and exited
+    without publishing success. No later signal ran.
+    """
+    published = []
+    seen = []
+    slept = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        if len(seen) == 1:
+            return _merge_group_last_signal_jobs("in_progress", "")
+        return _merge_group_last_signal_jobs("completed", "success")
+
+    rc = evaluate_once(
+        "si4ai/repo-context-optimizer",
+        "71c053af",
+        "token",
+        "merge_group",
+        collector=collector,
+        publisher=lambda *a, **k: published.append(a),
+        sleep=slept.append,
+        into_main=False,
+    )
+    assert rc == 0
+    assert len(seen) == 2
+    assert slept == [SETTLE_SLEEP_S]
+    assert published == [("completed", "success", "ci_gate ok")]
+
+
+def test_the_last_signal_gives_up_after_bounded_settle_tries():
+    published = []
+    seen = []
+    slept = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        return _merge_group_last_signal_jobs("in_progress", "")
+
+    rc = evaluate_once(
+        "si4ai/repo-context-optimizer",
+        "71c053af",
+        "token",
+        "merge_group",
+        collector=collector,
+        publisher=lambda *a, **k: published.append(a),
+        sleep=slept.append,
+        into_main=False,
+    )
+    assert rc == 0
+    assert len(seen) == SETTLE_TRIES + 1
+    assert slept == [SETTLE_SLEEP_S] * SETTLE_TRIES
+    # Publish nothing: a check left in_progress would never close.
+    assert published == []
+
+
+def test_once_does_not_sleep_while_other_jobs_are_still_running():
+    assert not lagging_unfinished(
+        ["run CI=in_progress", "run hygiene_gate=in_progress",
+         "job select=in_progress", "job pytest=in_progress",
+         "job package=in_progress", "job hygiene / hygiene_report=in_progress"]
+    )
