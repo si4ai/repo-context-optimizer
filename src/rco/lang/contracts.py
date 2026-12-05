@@ -80,8 +80,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"vis export {_DB}",
     },
     "java": {
-        "required": "vis class method field constant command flag sig doc edges owns.commands entry_points test_functions",
-        "planned": "route owns.routes lines deps",
+        "required": "vis class method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions",
+        "planned": "lines deps",
         "n/a": f"function export {_DB}",
     },
     "csharp": {
@@ -90,8 +90,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"function export {_DB}",
     },
     "kotlin": {
-        "required": "vis class function method field constant command flag sig doc edges owns.commands entry_points",
-        "planned": "route owns.routes lines deps test_functions",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points",
+        "planned": "lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "php": {

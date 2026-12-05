@@ -1812,3 +1812,7 @@ classes
 boolean
 picocli
 mixin
+spring
+patch
+exchange
+servlet
