@@ -1808,3 +1808,7 @@ fastify
 koa
 hono
 span
+classes
+boolean
+picocli
+mixin
