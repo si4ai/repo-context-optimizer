@@ -129,7 +129,9 @@ def hidden_code_every_event(t: Path):
     if needs != "select" and needs != ["select"]:
         probs.append(f"job needs {needs!r}, want select")
     cond = str(job.get("if") or "")
-    if "needs.select.outputs.hidden_code_report == 'true'" not in cond:
+    # the gate plan (ci/gate_plan.py) names the job; the older select output flag also counts
+    planned = "needs.select.outputs.plan" in cond and "'hidden_code_report'" in cond
+    if not planned and "needs.select.outputs.hidden_code_report == 'true'" not in cond:
         probs.append(f"job if is {cond!r}, want path-selected on hidden_code_report")
     toml_jobs = _map_jobs(t)
     if "hidden_code_report" not in toml_jobs:
