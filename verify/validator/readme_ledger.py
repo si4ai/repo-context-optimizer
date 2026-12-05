@@ -195,20 +195,53 @@ def _select_outputs(t: Path):
         sel = (wf.get("jobs") or {}).get("select") or {}
         if "ci/test_select.py" not in json.dumps(sel):
             continue
-        out |= set(sel.get("outputs") or {})
+        # plan is the gate plan (ci/gate_plan.py), not a job flag
+        out |= set(sel.get("outputs") or {}) - {"plan"}
     return out
+
+
+# Jobs that appear as select outputs so a merge into main can turn
+# them on, but that ci/test-select.toml does not path-select.
+# apply_event_jobs in ci/test_select.py adds pytest_windows only
+# when the pull request or merge group targets main.
+MAIN_ONLY_SELECT_JOBS = frozenset({"pytest_windows"})
+
+
+def _select_gap(toml_jobs, select_outputs):
+    """Return a problem string, or empty if the map and outputs agree.
+
+    Path-mapped jobs must match select outputs minus main-only jobs.
+    Main-only jobs must be select outputs, and must not be in the map.
+    """
+    mapped_outputs = set(select_outputs) - MAIN_ONLY_SELECT_JOBS
+    missing_main = MAIN_ONLY_SELECT_JOBS - set(select_outputs)
+    mapped_main = MAIN_ONLY_SELECT_JOBS & set(toml_jobs)
+    probs = []
+    if missing_main:
+        probs.append(f"select outputs missing main-only jobs {sorted(missing_main)}")
+    if mapped_main:
+        probs.append(f"main-only jobs must not be path-mapped: {sorted(mapped_main)}")
+    if set(toml_jobs) != mapped_outputs:
+        probs.append(
+            f"map jobs {sorted(toml_jobs)} != path-selected select outputs {sorted(mapped_outputs)}"
+        )
+    return "; ".join(probs)
 
 
 def ci_green_and_selects(t: Path):
     ci = _ci(t)
     sel = json.dumps(ci["jobs"].get("select", {}))
     toml_jobs = _map_jobs(t)
-    # Compare the map to the union of select outputs across workflows,
-    # not to ci.yml alone and not to every job gated on those outputs.
+    # Compare the path map to the union of select outputs across
+    # workflows, minus main-only jobs such as pytest_windows. Those
+    # stay as select outputs so a merge into main can run them, but
+    # they are not path-selected.
     select_outputs = _select_outputs(t)
     probs = []
     if "ci/test_select.py" not in sel: probs.append("select job does not run ci/test_select.py")
-    if toml_jobs != select_outputs: probs.append(f"map jobs {sorted(toml_jobs)} != select outputs {sorted(select_outputs)}")
+    gap = _select_gap(toml_jobs, select_outputs)
+    if gap:
+        probs.append(gap)
     token = os.environ.get("GITHUB_TOKEN", "")
     if CTX["offline"] or not CTX["check_runs"] or not token:
         why = "offline" if CTX["offline"] else "check runs not read (pass --check-runs with GITHUB_TOKEN set)"

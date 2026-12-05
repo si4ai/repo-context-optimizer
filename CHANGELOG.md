@@ -47,6 +47,13 @@
   requires a green run, so a red result blocks the merge. Card pull
   requests and merge-queue runs into `release/*` do not run it.
 
+- `rco tests`: a comment-only change to a Python file now selects 0
+  tests. 0.2.1 selected the importer. That matches the default direct
+  set.
+
+- Known: a cold `rco tests` on django is slower than in 0.2.1. Card
+  1480 tracks the fix for 0.2.3.
+
 ## 0.2.1 - 2026-12-03
 
 ### added
