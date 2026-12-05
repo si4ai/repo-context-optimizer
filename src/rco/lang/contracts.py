@@ -69,8 +69,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"vis export {_DB}",
     },
     "js": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes test_functions",
+        "planned": "lines entry_points deps",
         "n/a": f"export {_DB}",
     },
     "go": {
@@ -80,8 +80,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"vis export {_DB}",
     },
     "java": {
-        "required": "vis class method field constant command flag route sig doc edges owns.commands owns.routes entry_points",
-        "planned": "lines deps test_functions",
+        "required": "vis class method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions",
+        "planned": "lines deps",
         "n/a": f"function export {_DB}",
     },
     "csharp": {
@@ -105,8 +105,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "rust": {
-        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points",
-        "planned": "lines deps test_functions",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions",
+        "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
     "swift": {

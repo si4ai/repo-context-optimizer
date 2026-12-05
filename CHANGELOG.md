@@ -30,6 +30,12 @@
   work moves to the worker pool (cold preload on urfave/cli, 73 MB to
   217 MB). The full table is `docs/baseline/perf-022.md`.
 
+- CI: Windows runs on every merge into main. The `pytest_windows` job
+  runs the full Windows suite on a pull request or merge-queue entry
+  whose base is `main`. `continue-on-error` is off, and `ci_gate`
+  requires a green run, so a red result blocks the merge. Card pull
+  requests and merge-queue runs into `release/*` do not run it.
+
 ## 0.2.1 - 2026-12-03
 
 ### added

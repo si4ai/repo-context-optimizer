@@ -13,6 +13,8 @@ sys.path.insert(0, str(ROOT))
 from ci.test_select import (  # noqa: E402
     KNOWN_JOBS,
     ZERO_SHA,
+    apply_event_jobs,
+    targets_main,
     load_map,
     match_glob,
     range_from_env,
@@ -83,12 +85,12 @@ def test_real_map_src_change_selects_code_jobs():
     chosen = select_jobs(["src/rco/cli.py"], rules)
     assert chosen == {
         "pytest",
-        "pytest_windows",
         "package",
         "hidden_code_report",
         "notice_report",
         "diff_affected_report",
     }
+    assert "pytest_windows" not in chosen
 
 
 def test_real_map_watched_config_selects_config_tamper():
@@ -96,7 +98,7 @@ def test_real_map_watched_config_selects_config_tamper():
     chosen = select_jobs(["ci/test-select.toml"], rules)
     assert "config_tamper" in chosen
     assert "pytest" in chosen
-    assert "pytest_windows" in chosen
+    assert "pytest_windows" not in chosen
     assert "hidden_code_report" in chosen
 
 
@@ -242,3 +244,52 @@ def _rev(repo: Path) -> str:
         text=True,
     )
     return proc.stdout.strip()
+
+def test_targets_main_for_pull_request_and_queue_into_main():
+    assert targets_main({
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "main",
+        "PR_HEAD_REF": "release/0.2.2",
+    })
+    assert targets_main({
+        "EVENT_NAME": "pull_request",
+        "GITHUB_BASE_REF": "main",
+        "GITHUB_HEAD_REF": "card/thing",
+    })
+    assert targets_main({
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "refs/heads/main",
+        "PR_HEAD_REF": "refs/heads/release/0.2.2",
+    })
+    assert not targets_main({
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "release/0.2.2",
+        "PR_HEAD_REF": "card/thing",
+    })
+    assert targets_main({"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
+    assert targets_main({"EVENT_NAME": "merge_group", "MQ_BASE_REF": "main"})
+    assert not targets_main({"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/release/0.2.2"})
+    assert not targets_main({"EVENT_NAME": "push", "PR_BASE_REF": "main"})
+    assert targets_main({
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "main",
+        "PR_HEAD_REF": "card/thing",
+    })
+
+
+def test_apply_event_jobs_adds_windows_only_into_main():
+    into_main = {
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "main",
+        "PR_HEAD_REF": "card/thing",
+    }
+    assert apply_event_jobs(set(), into_main) == {"pytest_windows"}
+    assert apply_event_jobs({"pytest"}, into_main) == {"pytest", "pytest_windows"}
+    card = {
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "release/0.2.2",
+        "PR_HEAD_REF": "card/thing",
+    }
+    assert apply_event_jobs({"pytest", "pytest_windows"}, card) == {"pytest"}
+    assert apply_event_jobs({"pytest", "pytest_windows"}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/release/0.2.2"}) == {"pytest"}
+    assert apply_event_jobs({"pytest"}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"}) == {"pytest", "pytest_windows"}
