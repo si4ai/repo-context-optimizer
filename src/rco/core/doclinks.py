@@ -58,6 +58,7 @@ class Mention:
     fenced: bool = False           # inside a fenced block
     python: bool = False           # a Python fence or a docstring
     alone: bool = False            # the only token of its code chunk
+    near: tuple[str, ...] = ()     # plain words of the earlier code chunks in the same span
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +115,7 @@ _PY_FENCES = frozenset({"python", "py", "pycon", "python3"})
 
 
 def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: bool,
-                    python: bool) -> Iterator[Mention]:
+                    python: bool, near: tuple[str, ...] = ()) -> Iterator[Mention]:
     words: list[str] = []
     found = list(_TOKEN.finditer(text))
     for m in found:
@@ -122,7 +123,7 @@ def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: boo
         after = text[m.end():m.end() + 1]
         if after == "(" and not tok.startswith("-"):
             tok += "()"
-        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1)
+        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1, near)
         if not tok.startswith(("-", "/")) and not tok.endswith("()"):
             words.append(_word(tok))
 
@@ -198,14 +199,23 @@ def markdown_mentions(path: str, text: str) -> list[Mention]:
             s, item = _item_start(lines, i)
             e = _block_end(lines, s, item)
             span = Span(path, s + 1, e + 1)
-            for li in range(s, e + 1):
-                for c in _TICK.finditer(lines[li]):
-                    out.extend(_chunk_mentions(c.group(2), span, heading, False, False))
+            out.extend(_span_mentions([lines[li] for li in range(s, e + 1)], span, heading))
             i = e + 1
             continue
-        for c in _TICK.finditer(ln):
-            out.extend(_chunk_mentions(c.group(2), span, heading, False, False))
+        out.extend(_span_mentions([ln], span, heading))
         i += 1
+    return out
+
+
+def _span_mentions(lines: list[str], span: Span, heading: tuple[str, ...]) -> list[Mention]:
+    """Mentions of the backtick chunks of one span; each chunk knows the earlier chunks' words
+    (`rco pack` refuses `--budget`: the flag is read under `rco pack`)."""
+    out: list[Mention] = []
+    near: list[str] = []
+    for ln in lines:
+        for c in _TICK.finditer(ln):
+            out.extend(_chunk_mentions(c.group(2), span, heading, False, False, tuple(near)))
+            near.extend(_plain_words(c.group(2)))
     return out
 
 
@@ -259,10 +269,12 @@ class Index:
     qualified: dict[str, list[Contract]] = field(default_factory=lambda: defaultdict(list))
     routes: dict[str, list[Contract]] = field(default_factory=lambda: defaultdict(list))
     contracts: list[Contract] = field(default_factory=list)
+    strict: bool = False  # a flag links only under a command its line or heading names
 
     @classmethod
-    def build(cls, contracts: Iterable[Contract], modules: Mapping[str, str] | None = None) -> "Index":
-        ix = cls()
+    def build(cls, contracts: Iterable[Contract], modules: Mapping[str, str] | None = None,
+              strict: bool = False) -> "Index":
+        ix = cls(strict=strict)
         for c in contracts:
             if c.kind not in _LINKED_KINDS:
                 continue
@@ -307,11 +319,11 @@ class Index:
         cands = self.flags.get(key, [])
         if not cands:
             return []
-        for scope in (m.words, m.heading):
+        for scope in (m.words, m.near, m.heading):
             cmd = self._command_in(scope)
             if cmd is not None:
                 return [c for c in cands if tuple(_word(w) for w in c.qn.split()[:-1]) == cmd]
-        if scoped_only:
+        if scoped_only or self.strict:
             return []
         owners = {c.qn.rsplit(" ", 1)[0] for c in cands}
         return list(cands) if len(owners) == 1 else []
@@ -535,9 +547,13 @@ class DocsReport:
         return self.exit
 
 
-def answer(report, q, repo: Path, sha: str | None, docs: bool, text: bool):
-    """The map answer: maplookup.answer, or with --docs/--doc-text the DocsReport."""
+def answer(report, q, repo: Path, sha: str | None, args):
+    """The map answer: maplookup.answer, or with --docs/--doc-text the DocsReport,
+    or with --doc-refs the RefsReport (args: rco map's parsed arguments)."""
     from rco.core import maplookup
+    docs, text = args.docs, args.doc_text
+    if args.doc_refs:
+        return doc_refs(report.to_obj(), doc_files(repo, sha) if sha else {}, sha or "")
     if not (docs or text):
         return maplookup.answer(report, q)
     return map_docs(report, q, repo, sha, text)
@@ -557,3 +573,200 @@ def map_docs(report, q, repo: Path, sha: str | None, text: bool) -> DocsReport:
     answer = obj if q is None else _OPS[q.op](obj, q.arg)
     base_md = report.to_markdown() if (text and q is None) else ""
     return DocsReport(answer, report.exit_code(), files, text, base_md)
+
+
+# ------------------------------------------------------------ rco diff --stale-docs
+
+_STALE_OPS = ("removed", "changed")
+
+
+def contract_of_key(key: str) -> Contract:
+    """A diff change key `kind:path:qualname` as a Contract."""
+    kind, rest = key.split(":", 1)
+    path, qn = rest.split(":", 1)
+    return Contract(kind, path, qn)
+
+
+def _implied_commands(cs: Iterable[Contract]) -> list[Contract]:
+    """The command a changed flag sits under, so its scope is known without the whole map."""
+    return [Contract("command", c.path, c.qn.rsplit(" ", 1)[0]) for c in cs
+            if c.kind == "flag" and " " in c.qn]
+
+
+def _touched(span: Span, added: Mapping[str, tuple]) -> bool:
+    lines = added.get(span.path)
+    return bool(lines) and any(span.start <= n <= span.end for n in lines[0])
+
+
+@dataclass(frozen=True)
+class Stale:
+    """A removed or changed contract and the linked doc spans the same diff did not touch."""
+    op: str
+    key: str
+    kind: str
+    path: str
+    docs: tuple[Span, ...]
+
+    def to_obj(self) -> dict:
+        return {"op": self.op, "key": self.key, "kind": self.kind, "path": self.path,
+                "docs": [d.to_obj() for d in self.docs]}
+
+
+def stale_docs(repo: Path, base: str, head: str, changes) -> tuple[tuple[Stale, ...], dict]:
+    """(stale entries, doc files at head) for the diff's removed and changed contracts.
+
+    Docs are read at HEAD; a span is touched when HEAD added a line inside it."""
+    from rco.core import gitread
+    want = [c for c in changes if c.op in _STALE_OPS and c.kind in _LINKED_KINDS]
+    if not want:
+        return (), {}
+    cs = [contract_of_key(c.key) for c in want]
+    ix = Index.build(cs + _implied_commands(cs), strict=True)
+    files = doc_files(repo, head)
+    by = spans_by_contract(ix.links(doc_mentions(files)))
+    added = gitread.diff_lines(repo, base, head)
+    out = []
+    for ch, c in zip(want, cs):
+        left = tuple(s for s in by.get(c, ()) if not _touched(s, added))
+        if left:
+            out.append(Stale(ch.op, ch.key, ch.kind, ch.path, left))
+    return tuple(out), files
+
+
+def with_stale(report, repo: Path, on: bool, text: bool):
+    """The diff report, with `stale_docs` (and with --doc-text the span text) when asked."""
+    from dataclasses import replace as _replace
+    if not (on or text):
+        return report
+    found, files = stale_docs(repo, report.base, report.head, report.changes)
+    body = render_spans(files, [s for st in found for s in st.docs]) if text else ""
+    return _replace(report, stale=found, stale_text=body)
+
+
+def stale_markdown(found, text: str) -> list[str]:
+    lines = ["", "## Docs this diff left untouched"]
+    if not found:
+        return lines + ["", "none: no removed or changed contract is named in an untouched doc span"]
+    lines.append("")
+    for st in found:
+        lines.append(f"- {st.op.upper()} {st.kind} `{st.key.split(':', 2)[2]}` ({st.path}): "
+                     + ", ".join(s.label() for s in st.docs))
+    if text:
+        lines += ["", "## Docs", "", text.rstrip("\n")]
+    return lines
+
+
+# ------------------------------------------------------------ rco map --doc-refs
+
+_ROOT_SKIP = frozenset({"help", "h", "version"})
+_SUBWORD = re.compile(r"^[a-z][a-z0-9-]*$")
+
+
+def _public(c: Contract) -> bool:
+    return not _fixture(c.path) and not any(p.startswith("_") for p in re.split(r"[ .]", c.qn)
+                                            if p and not p.startswith("-"))
+
+
+def dead_refs(ix: Index, mentions: Iterable[Mention]) -> list[tuple[str, str, Span]]:
+    """(name as written, command it was read under, span) for Markdown mentions of a flag
+    or subcommand the named command does not have. A flag counts only right after the
+    whole command in the same code chunk (`tool run --force`), and a flag of the command or
+    of any command above it is owned (inherited global flags). Docstrings are not checked."""
+    roots = {k[0] for k in ix.commands if len(k) == 1 and any(
+        len(o) > 1 and o[0] == k[0] for o in ix.commands)}
+    out = []
+    for m in mentions:
+        if m.span.path.endswith(_PY):
+            continue
+        if m.raw.startswith("--"):
+            key = norm(m.raw)
+            cmd = m.words if m.words in ix.commands else None
+            if key in _ROOT_SKIP or cmd is None:
+                continue  # only `cmd sub --flag` with the whole known command right before it
+            owned = {norm(c.name) for cs in ix.flags.values() for c in cs
+                     if tuple(_word(w) for w in c.qn.split()[:-1]) == cmd[:len(c.qn.split()) - 1]}
+            if owned and key not in owned:
+                out.append((m.raw, " ".join(cmd), m.span))
+        elif len(m.words) == 1 and m.words[0] in roots and _SUBWORD.match(m.raw) \
+                and (m.words[0], _word(m.raw)) not in ix.commands:
+            out.append((m.raw, m.words[0], m.span))
+    return out
+
+
+def sections(path: str, text: str) -> list[Span]:
+    """The heading sections of a Markdown file (a heading to the line before the next one)."""
+    lines = text.split("\n")
+    starts, fence = [], None
+    for i, ln in enumerate(lines):
+        f = _FENCE.match(ln)
+        if f:
+            fence = None if fence and ln.lstrip().startswith(fence) else (fence or f.group(1))
+            continue
+        if fence is None and _HEAD.match(ln):
+            starts.append(i)
+    if not starts or starts[0] != 0:
+        starts.insert(0, 0)
+    ends = [s - 1 for s in starts[1:]] + [len(lines) - 1]
+    return [Span(path, a + 1, b + 1) for a, b in zip(starts, ends) if any(
+        lines[k].strip() for k in range(a, b + 1))]
+
+
+@dataclass(frozen=True)
+class RefsReport:
+    """rco map --doc-refs: dead doc references, undocumented CLI contracts, link coverage."""
+    sha: str
+    dead: tuple
+    undocumented: tuple
+    contracts: dict
+    sections: dict
+
+    def to_obj(self) -> dict:
+        return {"schema": "rco.docrefs/1", "sha": self.sha,
+                "dead": [{"name": n, "command": c, "at": s.to_obj()} for n, c, s in self.dead],
+                "undocumented": [{"kind": c.kind, "name": c.qn, "path": c.path}
+                                 for c in self.undocumented],
+                "coverage": {"contracts": self.contracts, "sections": self.sections}}
+
+    def to_markdown(self) -> str:
+        out = [f"# rco doc refs  (sha={self.sha[:12]})", "",
+               f"## Dead references ({len(self.dead)})", ""]
+        out += [f"- `{n}` under `{c}`: {s.label()}" for n, c, s in self.dead] or ["none"]
+        out += ["", f"## Undocumented commands and flags ({len(self.undocumented)})", ""]
+        out += [f"- {c.kind} `{c.qn}` ({c.path})" for c in self.undocumented] or ["none"]
+        out += ["", "## Coverage", "", "| language | public contracts | with an exact doc link |",
+                "|---|---|---|"]
+        out += [f"| {lang} | {v['total']} | {v['linked']} |" for lang, v in self.contracts.items()]
+        sec = self.sections
+        out += ["", f"Doc sections: {sec['total']}, with an exact link: {sec['linked']}"]
+        return "\n".join(out) + "\n"
+
+    def exit_code(self):
+        from rco.core.output import Exit
+        return Exit.OK
+
+
+def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
+    from rco.registry import lang_of
+    pairs = list(contracts_of_map(map_obj))
+    cs = [c for _, c in pairs if c.kind in _LINKED_KINDS]
+    ix = Index.build(cs, modules_of_map(map_obj))
+    ms = doc_mentions(files)
+    links = ix.links(ms)
+    by = spans_by_contract(links)
+    pub = sorted({c for c in cs if _public(c)}, key=lambda c: (c.path, c.kind, c.qn))
+    undoc = tuple(c for c in pub if c.kind in ("command", "flag") and c not in by)
+    cov: dict[str, dict[str, int]] = {}
+    for c in pub:
+        row = cov.setdefault(lang_of(c.path) or "other", {"total": 0, "linked": 0})
+        row["total"] += 1
+        row["linked"] += c in by
+    linked_at = defaultdict(list)
+    for ln in links:
+        linked_at[ln.mention.span.path].append(ln.mention.span)
+    secs = [s for p in sorted(files) if is_doc_path(p)
+            for s in sections(p, files[p].decode("utf-8", "replace"))]
+    hit = sum(1 for s in secs if any(t.start <= s.end and s.start <= t.end
+                                     for t in linked_at.get(s.path, ())))
+    dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))
+    return RefsReport(sha, dead, undoc, dict(sorted(cov.items())),
+                      {"total": len(secs), "linked": hit})

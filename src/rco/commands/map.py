@@ -45,6 +45,10 @@ class MapCommand(Command):
         k.add_argument("--doc-text", action="store_true",
                        help="with the docs pointers, print every linked doc span once, "
                             "verbatim, as Markdown (implies --docs and --format markdown)")
+        k.add_argument("--doc-refs", action="store_true",
+                       help="instead of the map: doc mentions of flags and subcommands that "
+                            "do not exist, commands and flags no doc names, and the share of "
+                            "public contracts and doc sections with an exact doc link")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import doclinks, maplookup, pack, update
@@ -64,7 +68,7 @@ class MapCommand(Command):
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
-        return emit(doclinks.answer(report, q, repo, sha, args.docs, args.doc_text),
+        return emit(doclinks.answer(report, q, repo, sha, args),
                     doclinks.out_format(args.format, args.doc_text), args.out)
 
 

@@ -30,10 +30,23 @@ class Diff(ReportCommand):
         snap.add_argument("--worktree", dest="snapshot", action="store_const", const="worktree",
                           help="HEAD is the working tree (tracked and untracked, not ignored); "
                                "BASE defaults to HEAD")
+        d.add_argument("--stale-docs", action="store_true",
+                       help="list, per removed or changed contract, the doc spans that name it "
+                            "and that this diff did not touch (README, docs/ Markdown, "
+                            "docstrings; paths from the work-tree root)")
+        d.add_argument("--doc-text", action="store_true",
+                       help="with --stale-docs, print those spans once, verbatim, as Markdown "
+                            "(implies --stale-docs and --format markdown)")
 
     def report(self, args: argparse.Namespace):
-        from rco.core import diff
-        return diff.diff(repo_of(args), args.base, args.head, args.snapshot)
+        from rco.core import diff, doclinks
+        repo = repo_of(args)
+        return doclinks.with_stale(diff.diff(repo, args.base, args.head, args.snapshot), repo,
+                                   args.stale_docs, args.doc_text)
+
+    def run(self, args: argparse.Namespace) -> Exit:
+        from rco.core import doclinks
+        return emit(self.report(args), doclinks.out_format(args.format, args.doc_text), args.out)
 
 
 class Tests(ReportCommand):
