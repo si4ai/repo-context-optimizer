@@ -63,6 +63,11 @@ SKIP_JOBS = frozenset(ADVISORY_JOBS + SIGNAL_JOBS + (SELF_WORKFLOW,))
 # keeps the gate pending (RCO #263 merged at 19:42Z while
 # pytest_windows ran until 19:51Z).
 NO_WAIT_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
+# When the last signal starts, the jobs API can still list a just-finished
+# needed job as in_progress. A few short retries ride that lag out so the
+# required check is not left unpublished, with no later signal to complete it.
+SETTLE_TRIES = 6
+SETTLE_SLEEP_S = 5
 # A tag on a main commit starts the release workflow on that same sha. A
 # newer release run for the tag supersedes one in flight and its jobs end
 # cancelled; that says nothing about the tests, so on a push a cancelled
@@ -392,6 +397,37 @@ def make_collector(lazy: bool = True):
     return collector
 
 
+def job_finished(job: dict) -> bool:
+    """True when the job has a terminal conclusion or is completed.
+
+    The jobs API can keep status=in_progress for a few seconds after
+    GitHub has already recorded the conclusion and unblocked needs.
+    """
+    conclusion = (job.get("conclusion") or "").lower()
+    if conclusion in OK or conclusion in BAD:
+        return True
+    return (job.get("status") or "").lower() == "completed"
+
+
+def lagging_unfinished(reasons: list[str]) -> bool:
+    """True when the only pending work looks like a just-finished job.
+
+    The last signal starts once its needs (including that job) are
+    green. If it then exits without publishing, no later signal will
+    complete the required check.
+    """
+    if any(r.startswith("missing workflow ") for r in reasons):
+        return False
+    lag = [
+        r for r in reasons
+        if r.startswith("job ") and r.split("=", 1)[-1] == "in_progress"
+    ]
+    rest = [r for r in reasons if r not in lag and not r.startswith("run ")]
+    if rest:
+        return False
+    return 1 <= len(lag) <= 3
+
+
 def pending(event: str, runs: list[dict], jobs: list[dict], into_main: bool = False) -> list[str]:
     """Why the gate should keep waiting."""
     reasons = []
@@ -416,9 +452,10 @@ def pending(event: str, runs: list[dict], jobs: list[dict], into_main: bool = Fa
     for job in jobs:
         if (job.get("name") or "") in NO_WAIT_JOBS:
             continue
-        status = (job.get("status") or "").lower()
-        if status and status != "completed":
-            reasons.append(f"job {job.get('name')}={status}")
+        if job_finished(job):
+            continue
+        status = (job.get("status") or "").lower() or "in_progress"
+        reasons.append(f"job {job.get('name')}={status}")
     if into_main:
         have_jobs = {(job.get("name") or "") for job in jobs}
         for name in MAIN_EXPECTED_JOBS:
@@ -535,7 +572,7 @@ def finished_runs(runs: list[dict], jobs: list[dict]) -> list[dict]:
         mine = [j for j in jobs if (j.get("workflow") or "") == (run.get("name") or "")
                 and (j.get("name") or "") not in NO_WAIT_JOBS]
         if (run.get("status") or "").lower() != "completed" and mine and all(
-            (j.get("status") or "").lower() == "completed" for j in mine
+            job_finished(j) for j in mine
         ):
             run = dict(run, status="completed")
         out.append(run)
@@ -554,12 +591,16 @@ def evaluate_once(
     rand=random.random,
     into_main: bool | None = None,
 ) -> int:
-    """One pass over the jobs on this sha. Does not sleep to wait for them.
+    """One pass over the jobs on this sha.
 
-    sleep and now are accepted so callers can pass the same hooks as
-    wait_and_evaluate; this path must not call sleep.
+    Does not sleep while other workflows are still running. If the only
+    pending work is a small number of jobs that still look in_progress,
+    retries a few times: the last signal can start after needs are
+    green while the jobs API still lists a just-finished job as running.
+    now and rand are accepted so callers can pass the same hooks as
+    wait_and_evaluate; this path does not use them.
     """
-    del sleep, now, rand
+    del now, rand
     if into_main is None:
         into_main = targets_main()
     if collector is None:
@@ -569,8 +610,19 @@ def evaluate_once(
         if publisher is not None:
             publisher(status, conclusion, summary)
 
-    try:
+    def one_pass():
         runs, jobs = collector(repo, sha, token)
+        ok, bad, results = evaluate(jobs, event, into_main=into_main)
+        reasons = pending(event, finished_runs(runs, jobs), jobs, into_main=into_main)
+        return ok, bad, results, reasons
+
+    try:
+        ok, bad, results, reasons = one_pass()
+        tries = 0
+        while ok and lagging_unfinished(reasons) and tries < SETTLE_TRIES:
+            sleep(SETTLE_SLEEP_S)
+            tries += 1
+            ok, bad, results, reasons = one_pass()
     except Exception as exc:  # noqa: BLE001 - rate limits and API errors go red
         if rate_limited(exc):
             msg = "ci_gate failed: %s. %s" % (rate_limit_message(exc), error_detail(exc))
@@ -581,14 +633,12 @@ def evaluate_once(
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    ok, bad, results = evaluate(jobs, event, into_main=into_main)
     if not ok:
         msg = "ci_gate failed: " + ", ".join(bad)
         print("ci_gate jobs:", json.dumps(results, sort_keys=True))
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    reasons = pending(event, finished_runs(runs, jobs), jobs, into_main=into_main)
     if reasons:
         # Publish nothing: a check left in_progress by an early signal job
         # would never close. The last workflow to finish publishes.
