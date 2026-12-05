@@ -889,3 +889,36 @@ def test_the_old_gate_mixed_the_waves(monkeypatch):
     runs, jobs = gate.collect("o/r", "sha", "t")
     ok, bad, _ = evaluate(jobs, "pull_request", into_main=True)
     assert not ok and "pytest_windows=skipped" in bad
+
+
+def test_into_main_gate_waits_instead_of_failing_while_windows_has_not_started():
+    """RCO #294 at bb1fcd9f: the hygiene_gate and pr_text signal jobs ran
+    while CI (pull request into main) had not started pytest_windows. They
+    published 'pytest_windows=missing' and 'pytest_windows=in_progress' red.
+    An unfinished or unregistered main-expected job is pending, not bad."""
+    runs = [{"name": "CI", "status": "in_progress", "id": 1, "event": "pull_request"},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2, "event": "pull_request"},
+            {"name": "Validator checks", "status": "completed", "id": 3, "event": "pull_request"},
+            {"name": "pr_text", "status": "completed", "id": 4, "event": "pull_request"}]
+    jobs = [{"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
+            {"name": "hygiene", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+            {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "hygiene_gate"}]
+    # CI lists its jobs as their needs finish: select is still running, and
+    # pytest_windows is not registered yet (or is running).
+    running = {"name": "select", "conclusion": "", "status": "in_progress", "workflow": "CI"}
+    for windows in ([running], [running, {"name": "pytest_windows", "conclusion": "", "status": "in_progress",
+                                           "workflow": "CI"}]):
+        published = []
+        rc = _once(lambda *a: (runs, jobs + windows), into_main=True,
+                   publisher=lambda *a, **k: published.append(a))
+        assert rc == 0 and published == []
+    # once every run is finished, a Windows job that never appeared is red
+    done = [dict(r, status="completed") for r in runs]
+    published = []
+    rc = _once(lambda *a: (done, jobs), into_main=True, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1 and "pytest_windows=missing" in published[0][2]
+    # and a skipped one is red at once, finished or not
+    skipped = [{"name": "pytest_windows", "conclusion": "skipped", "status": "completed", "workflow": "CI"}]
+    published = []
+    rc = _once(lambda *a: (runs, jobs + skipped), into_main=True, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1 and "pytest_windows=skipped" in published[0][2]
