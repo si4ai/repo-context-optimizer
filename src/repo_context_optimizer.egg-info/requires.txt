@@ -1,6 +1,0 @@
-
-[test]
-pyyaml==6.0.3
-
-[tokens]
-tiktoken
