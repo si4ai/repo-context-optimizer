@@ -104,7 +104,7 @@
    "path": "redis/auth",
    "concepts": [
     {
-     "id": "xcut.auth",
+     "id": "xcut.authn",
      "prov": "auto"
     }
    ],

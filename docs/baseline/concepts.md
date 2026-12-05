@@ -594,6 +594,44 @@ weights, threshold 0.5:
 The model still does not beat `names` on held-out structured data
 (0.422 against 0.601). Nothing is dropped.
 
+### Card 1482 step 0a: xcut.auth relabelled to xcut.authn
+
+Nine label assignments still used the dropped id `xcut.auth`. They
+were changed to `xcut.authn`. Each assignment kept its provenance
+(`auto` or `judged`). `xcut.authz` still has no labels. The taxonomy
+records were not edited: `xcut.authn` and `xcut.authz` stay
+`untrained`, and `xcut.auth` stays `dropped`.
+
+The official `names` score (trained concepts only, threshold 0.3) is
+unchanged. A `concept_baseline.py score` run before the relabel and a
+run after it were byte-identical (sha256
+`eb9b41553f0b...`):
+
+| Configuration | Threshold | Set | Items | Micro P | Micro R | Micro F1 | Macro P | Macro R | Macro F1 |
+|---|---|---|---|---|---|---|---|---|---|
+| `names` | 0.3 | train | 307 | 0.685 | 0.492 | 0.573 | 0.694 | 0.451 | 0.497 |
+| `names` | 0.3 | heldout_structured | 116 | 0.701 | 0.526 | 0.601 | 0.532 | 0.440 | 0.455 |
+| `names` | 0.3 | heldout_flat | 109 | 0.575 | 0.439 | 0.498 | 0.506 | 0.428 | 0.412 |
+
+`xcut.authn` and `xcut.authz` are untrained, so they are not in that
+official score. The same `names` scores at threshold 0.3, with those
+two ids added to the evaluated set, give:
+
+| Concept | Set | P | R | F1 | support | tp | fp | fn |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `xcut.authn` | train | 0.000 | 0.000 | 0.000 | 5 | 0 | 0 | 5 |
+| `xcut.authn` | heldout_structured | 0.000 | 0.000 | 0.000 | 4 | 0 | 0 | 4 |
+| `xcut.authn` | heldout_flat | - | - | - | 0 | 0 | 0 | 0 |
+| `xcut.authz` | train | - | - | - | 0 | 0 | 0 | 0 |
+| `xcut.authz` | heldout_structured | - | - | - | 0 | 0 | 0 | 0 |
+| `xcut.authz` | heldout_flat | - | - | - | 0 | 0 | 0 | 0 |
+
+Before the relabel, the same extra evaluation put those nine gold
+labels on `xcut.auth` (fn 5 on train, 4 on heldout_structured, none on
+heldout_flat) and had no support on `xcut.authn`. The scorer predicted
+neither id at this threshold (0 predictions). Train gold: httpx, pip,
+redis-py, scrapy, werkzeug. Held-out structured gold: poetry, requests
+(two items), starlette.
 
 ## Next
 

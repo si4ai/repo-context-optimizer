@@ -175,7 +175,7 @@
      "prov": "auto"
     },
     {
-     "id": "xcut.auth",
+     "id": "xcut.authn",
      "prov": "auto"
     }
    ],
@@ -208,7 +208,7 @@
      "prov": "judged"
     },
     {
-     "id": "xcut.auth",
+     "id": "xcut.authn",
      "prov": "judged"
     }
    ],
