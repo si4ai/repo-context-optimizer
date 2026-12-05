@@ -81,6 +81,27 @@ A workflow rerun on a Dependabot PR keeps the original event payload, so
 to retrigger those checks on the current text. When a lock file bump
 lands, check that it does not drop setuptools or pip.
 
+## Windows tests and the Validator pass on main
+
+Any merge into `main`, whether a release-branch fold or anything else,
+runs the Windows test job and the Validator pass. A Windows failure
+blocks that merge. Card PRs and merge-queue runs into `release/**` skip
+Windows.
+
+Linux tests catch functionality. Windows catches only platform issues:
+paths and drive letters, case-insensitive compares, CRLF line endings,
+file locking on delete or rename, the default cp1252 encoding, and
+differences in processes and shell quoting.
+
+Prefer landing PRs, Dependabot included, through the release-branch
+fold rather than straight into `main`. This is a preference, not a
+`dependabot.yml` rule.
+
+This repository added the Windows job in commit `4a3110d` on
+2026-12-03 (card 1225), as an advisory job. The CI change that runs
+`pytest_windows` only when the base is `main`, and that fails the gate
+on a Windows failure only for `main`, is being built separately.
+
 ## rco's own jobs
 
 These jobs are report-only: keep them off the required checks and out of the merge-queue gate.
