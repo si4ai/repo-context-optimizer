@@ -14,3 +14,10 @@ impl Store {
 
 /// Open a store.
 pub fn open() -> Store { Store { name: String::new() } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn gets() { open(); }
+}

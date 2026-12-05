@@ -60,6 +60,16 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Sequence
 
 from rco.ci.go_nodes import is_go_test, pick_go_tests, tainted_from as go_tainted
+from rco.ci.java_nodes import is_java_test, pick_java_tests, tainted_from as java_tainted
+from rco.ci.js_nodes import is_js_test, pick_js_tests, tainted_from as js_tainted
+from rco.ci.rust_nodes import is_rust_file, is_rust_test, pick_rust_tests, tainted_from as rust_tainted
+
+_LANG_TESTS = (
+    (is_go_test, pick_go_tests),
+    (is_js_test, pick_js_tests),
+    (is_java_test, pick_java_tests),
+    (is_rust_test, pick_rust_tests),
+)
 
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 _DYNAMIC = re.compile(rb"\bimport_module\b|\b__import__\b|\bimportlib\b|\brunpy\b")
@@ -1248,7 +1258,11 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             got = taint(got, [m], fx | fixture_names([m]), poly, cautious, attrs=attrs)
         return got
     go_names, go_own = go_tainted(list(changed), base_src, head_src)
-    local_go: dict[str, set[str]] = {}
+    js_names, js_own = js_tainted(list(changed), base_src, head_src)
+    java_names, java_own = java_tainted(list(changed), base_src, head_src)
+    rust_names, rust_own = rust_tainted(list(changed), base_src, head_src)
+    lang_names = go_names | js_names | java_names | rust_names
+    lang_own = {**go_own, **js_own, **java_own, **rust_own}
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, Module | None] = {}
@@ -1257,9 +1271,10 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         reason = None
         eff = _effective(t) if t.endswith(".py") and t in head_src else tainted
         if not t.endswith(".py") or t not in head_src:
-            if is_go_test(t) and t in head_src:
-                picked, greason = pick_go_tests(t, head_src[t], go_names | local_go.get(t, set()),
-                                                why, go_own.get(t, set()))
+            picker = next((pick for pred, pick in _LANG_TESTS if pred(t)), None)
+            if picker is not None and t in head_src:
+                picked, greason = picker(t, head_src[t], lang_names | lang_own.get(t, set()),
+                                         why, lang_own.get(t, set()))
                 if greason is None and picked:
                     out += picked
                     continue
@@ -1296,6 +1311,13 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 continue
         out.append(t)
         whole.append((t, reason))
+    # Rust unit tests live in the source file (a cfg(test) module, or a test fn).
+    for p in changed:
+        if is_rust_file(p) and p in head_src and not is_rust_test(p):
+            picked, greason = pick_rust_tests(p, head_src[p], lang_names | lang_own.get(p, set()),
+                                              why, lang_own.get(p, set()))
+            if greason is None and picked:
+                out += picked
     return Nodes(tuple(sorted(set(out))), tuple(whole), tuple(sorted(why.items())))
 
 
