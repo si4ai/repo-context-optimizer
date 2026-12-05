@@ -105,3 +105,7 @@ paths = [
   ".github/workflows/ci.yml",
 ]
 jobs = ["copy_matches_shared"]
+
+[[rule]]
+paths = ["trial-crash/**"]
+jobs = ["no_such_job"]
