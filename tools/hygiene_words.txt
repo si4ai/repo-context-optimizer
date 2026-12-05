@@ -1798,3 +1798,4 @@ cli
 benchmark
 fuzz
 put
+opts

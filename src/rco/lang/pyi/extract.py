@@ -20,7 +20,7 @@ PYI_EXT = (".pyi",)
 
 class PyiExtractor:
     name: ClassVar[str] = "pyi"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PYI_EXT)
