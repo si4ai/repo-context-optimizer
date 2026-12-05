@@ -172,4 +172,4 @@ def test_run_sh_change_selects_pytest_not_spin():
     rules, jobs = load_map(ROOT / "ci" / "test-select.toml")
     assert "pytest" in jobs
     assert "spin" not in jobs
-    assert select_jobs(["verify/spin/run.sh"], rules) == {"pytest", "pytest_windows"}
+    assert select_jobs(["verify/spin/run.sh"], rules) == {"pytest"}

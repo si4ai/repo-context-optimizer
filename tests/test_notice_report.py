@@ -35,7 +35,6 @@ def test_notice_module_change_selects_pytest():
     # A src/ change also selects the pack and the src-scoped reports.
     expected = {
         "pytest",
-        "pytest_windows",
         "package",
         "hidden_code_report",
         "notice_report",

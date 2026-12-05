@@ -61,6 +61,7 @@ from rco.lang.js.edges import _js as js_edges
 from rco.lang.js.edges import index as js_index
 from rco.lang.js import envprobe as js_env
 from rco.lang.js.cli import JsCliExtractor
+from rco.lang.js.http import JsHttpExtractor
 from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
@@ -258,7 +259,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
-        extractors=(JsCliExtractor(),),
+        extractors=(JsCliExtractor(), JsHttpExtractor()),
         test_env=TestEnv(("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
                           "bun.lock", "bun.lockb", "deno.lock"),
