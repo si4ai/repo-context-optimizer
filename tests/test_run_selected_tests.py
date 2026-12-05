@@ -38,6 +38,21 @@ def test_unknown_or_missing_select_falls_back_to_all():
     assert mode == "all"
 
 
+def test_files_pytest_cannot_run_are_not_passed_to_it():
+    sel = {"select": "tests", "changed": [], "docs": [],
+           "tests": ["tests/test_a.py", "tests/fixtures/contracts/java/app/Cli.java"]}
+    mode, tests, reason = decide(sel)
+    assert mode == "tests" and tests == ["tests/test_a.py"]
+    assert "1 more are not pytest files" in reason
+
+
+def test_a_selection_of_only_files_pytest_cannot_run_falls_back_to_all():
+    mode, tests, reason = decide({"select": "tests", "changed": [], "docs": [],
+                                  "tests": ["tests/fixtures/contracts/kotlin/Cli.kt"]})
+    assert mode == "all" and tests == []
+    assert "cannot run" in reason
+
+
 def test_named_tests_are_a_subset():
     mode, tests, reason = decide(
         {

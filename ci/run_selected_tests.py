@@ -66,6 +66,12 @@ def decide(report: dict) -> tuple[str, list[str], str]:
                 % ", ".join(source),
             )
         return "none", [], "rco tests selected no tests (docs or ignored changes)"
+    runnable = [t for t in tests if t.endswith(".py")]  # pytest cannot take a .java or .kt test file
+    if len(runnable) < len(tests):
+        if not runnable:
+            return "all", [], "rco tests selected only files pytest cannot run (%s); running every test" % ", ".join(tests)
+        return "tests", runnable, "rco tests selected %d test file(s); %d more are not pytest files" % (
+            len(runnable), len(tests) - len(runnable))
     return "tests", tests, "rco tests selected %d test file(s)" % len(tests)
 
 
