@@ -58,6 +58,7 @@ class Mention:
     fenced: bool = False           # inside a fenced block
     python: bool = False           # a Python fence or a docstring
     alone: bool = False            # the only token of its code chunk
+    near: tuple[str, ...] = ()     # plain words of the earlier code chunks in the same span
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +115,7 @@ _PY_FENCES = frozenset({"python", "py", "pycon", "python3"})
 
 
 def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: bool,
-                    python: bool) -> Iterator[Mention]:
+                    python: bool, near: tuple[str, ...] = ()) -> Iterator[Mention]:
     words: list[str] = []
     found = list(_TOKEN.finditer(text))
     for m in found:
@@ -122,7 +123,7 @@ def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: boo
         after = text[m.end():m.end() + 1]
         if after == "(" and not tok.startswith("-"):
             tok += "()"
-        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1)
+        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1, near)
         if not tok.startswith(("-", "/")) and not tok.endswith("()"):
             words.append(_word(tok))
 
@@ -198,14 +199,23 @@ def markdown_mentions(path: str, text: str) -> list[Mention]:
             s, item = _item_start(lines, i)
             e = _block_end(lines, s, item)
             span = Span(path, s + 1, e + 1)
-            for li in range(s, e + 1):
-                for c in _TICK.finditer(lines[li]):
-                    out.extend(_chunk_mentions(c.group(2), span, heading, False, False))
+            out.extend(_span_mentions([lines[li] for li in range(s, e + 1)], span, heading))
             i = e + 1
             continue
-        for c in _TICK.finditer(ln):
-            out.extend(_chunk_mentions(c.group(2), span, heading, False, False))
+        out.extend(_span_mentions([ln], span, heading))
         i += 1
+    return out
+
+
+def _span_mentions(lines: list[str], span: Span, heading: tuple[str, ...]) -> list[Mention]:
+    """Mentions of the backtick chunks of one span; each chunk knows the earlier chunks' words
+    (`rco pack` refuses `--budget`: the flag is read under `rco pack`)."""
+    out: list[Mention] = []
+    near: list[str] = []
+    for ln in lines:
+        for c in _TICK.finditer(ln):
+            out.extend(_chunk_mentions(c.group(2), span, heading, False, False, tuple(near)))
+            near.extend(_plain_words(c.group(2)))
     return out
 
 
@@ -309,7 +319,7 @@ class Index:
         cands = self.flags.get(key, [])
         if not cands:
             return []
-        for scope in (m.words, m.heading):
+        for scope in (m.words, m.near, m.heading):
             cmd = self._command_in(scope)
             if cmd is not None:
                 return [c for c in cands if tuple(_word(w) for w in c.qn.split()[:-1]) == cmd]
@@ -659,7 +669,9 @@ def _public(c: Contract) -> bool:
 
 def dead_refs(ix: Index, mentions: Iterable[Mention]) -> list[tuple[str, str, Span]]:
     """(name as written, command it was read under, span) for Markdown mentions of a flag
-    or subcommand the named command does not have. Docstrings are not checked."""
+    or subcommand the named command does not have. A flag counts only right after the
+    whole command in the same code chunk (`tool run --force`), and a flag of the command or
+    of any command above it is owned (inherited global flags). Docstrings are not checked."""
     roots = {k[0] for k in ix.commands if len(k) == 1 and any(
         len(o) > 1 and o[0] == k[0] for o in ix.commands)}
     out = []
@@ -668,17 +680,13 @@ def dead_refs(ix: Index, mentions: Iterable[Mention]) -> list[tuple[str, str, Sp
             continue
         if m.raw.startswith("--"):
             key = norm(m.raw)
-            if key in _ROOT_SKIP:
-                continue
-            for scope in (m.words, m.heading):
-                cmd = ix._command_in(scope)
-                if cmd is None:
-                    continue
-                owned = {norm(c.name) for cs in ix.flags.values() for c in cs
-                         if tuple(_word(w) for w in c.qn.split()[:-1]) == cmd}
-                if owned and key not in owned:
-                    out.append((m.raw, " ".join(cmd), m.span))
-                break
+            cmd = m.words if m.words in ix.commands else None
+            if key in _ROOT_SKIP or cmd is None:
+                continue  # only `cmd sub --flag` with the whole known command right before it
+            owned = {norm(c.name) for cs in ix.flags.values() for c in cs
+                     if tuple(_word(w) for w in c.qn.split()[:-1]) == cmd[:len(c.qn.split()) - 1]}
+            if owned and key not in owned:
+                out.append((m.raw, " ".join(cmd), m.span))
         elif len(m.words) == 1 and m.words[0] in roots and _SUBWORD.match(m.raw) \
                 and (m.words[0], _word(m.raw)) not in ix.commands:
             out.append((m.raw, m.words[0], m.span))
