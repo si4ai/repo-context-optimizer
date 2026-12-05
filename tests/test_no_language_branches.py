@@ -30,6 +30,8 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("ci/fingerprint.py", ".py"): (3, "fingerprint entry reach reads Python with rco.ci.nodes, as rco tests narrows Python only"),
     ("ci/suspects.py", "python"): (1, "Poetry's own python key in a dependency table is the interpreter version, not a package (card 1466)"),
     ("ci/fingerprint_run.py", ".py"): (1, "rco fingerprint reads the string constants of the Python files in its corpus, a Python callable is what it calls"),
+    ("core/doclinks.py", ".py"): (1, "doc links read Python docstrings with ast, and a script command `ci/x.py` is written `x.py` in docs (card 1488)"),
+    ("core/doclinks.py", "python"): (1, "a ```python fence holds code names, a shell fence holds commands (card 1488)"),
     ("ci/affected.py", ".py"): (2, "rco tests reads Python readers and tree walks with ast, pytest only (card 1410)"),
 }
 
