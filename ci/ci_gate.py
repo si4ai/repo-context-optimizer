@@ -2,11 +2,12 @@
 """ci_gate: all other jobs on this sha are success or skipped.
 
 A needed job that is failure or cancelled fails the gate. Jobs that
-never run (path or event selection) show as skipped and are ok.
-Advisory jobs (ADVISORY_JOBS) may be red; they never fail the gate.
-The gate still waits for every job that runs, advisory ones included,
-so it never goes green while a workflow on the sha is still running. The signal jobs (SIGNAL_JOBS) publish this result and
-are ignored so the gate does not wait on itself.
+never run (path or event selection) show as skipped and are ok, except
+on a pull request or merge group into main, where MAIN_EXPECTED_JOBS
+must run and succeed. The gate still waits for every job that runs, so
+it never goes green while a workflow on the sha is still running. The
+signal jobs (SIGNAL_JOBS) publish this result and are ignored so the
+gate does not wait on itself.
 
 The production entry is --once: one API pass, then exit. A red job or
 a rate limit fails at once. If other workflows are still running the
@@ -26,6 +27,17 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+# ci/test_select.py defines when an event targets main.
+# python3 ci/ci_gate.py puts ci/ on the path; tests put the repo root on it.
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+try:
+    from ci.test_select import targets_main
+except ImportError:  # pragma: no cover - script invocation from ci/
+    from test_select import targets_main
 
 # Workflows that must finish on a pull_request before the gate decides.
 # pr_text does not run on push or merge_group (no pull_request event).
@@ -37,14 +49,19 @@ SELF_WORKFLOW = "ci_gate"
 SIGNAL_JOBS = ("ci_gate_signal",)
 OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
-# Card 1225: not a required check until the job is green and stable.
-ADVISORY_JOBS = ("pytest_windows",)
+# Jobs that may be red without failing the gate. Empty: pytest_windows
+# is required on every merge into main and must not run into release/*.
+ADVISORY_JOBS = ()
+# On a pull request or merge group into main these jobs must be present
+# and successful. A skip or a miss fails the gate. Other events do not
+# expect them (a skip is ok).
+MAIN_EXPECTED_JOBS = ("pytest_windows",)
 # The check this gate publishes is listed as a job on the same sha; it
 # must not be judged by the next pass.
 SKIP_JOBS = frozenset(ADVISORY_JOBS + SIGNAL_JOBS + (SELF_WORKFLOW,))
-# Jobs the gate does not wait for: only itself. An advisory job that is
-# still running keeps the gate pending (RCO #263 merged at 19:42Z while
-# pytest_windows ran until 19:51Z); it may end red, never unfinished.
+# Jobs the gate does not wait for: only itself. A job that still runs
+# keeps the gate pending (RCO #263 merged at 19:42Z while
+# pytest_windows ran until 19:51Z).
 NO_WAIT_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
 # A tag on a main commit starts the release workflow on that same sha. A
 # newer release run for the tag supersedes one in flight and its jobs end
@@ -53,13 +70,15 @@ NO_WAIT_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
 RELEASE_WORKFLOW = "release"
 
 
-def evaluate(jobs: list[dict], event: str = "") -> tuple[bool, list[str], dict[str, str]]:
+def evaluate(jobs: list[dict], event: str = "", into_main: bool = False) -> tuple[bool, list[str], dict[str, str]]:
     """Return (ok, bad labels, name->conclusion) for completed jobs.
 
     jobs is a list of {name, conclusion, status, workflow?} dicts for
     this sha, already excluding this gate. In-progress jobs are not
     ok or bad yet; the waiter treats them as not done. event is the
-    event the gate runs for (see RELEASE_WORKFLOW).
+    event the gate runs for (see RELEASE_WORKFLOW). into_main is a
+    pull request or merge group that targets main, where
+    MAIN_EXPECTED_JOBS must be present and successful.
     """
     results: dict[str, str] = {}
     bad: list[str] = []
@@ -75,6 +94,15 @@ def evaluate(jobs: list[dict], event: str = "") -> tuple[bool, list[str], dict[s
             bad.append(f"{name}={conclusion}")
         elif conclusion and conclusion not in OK:
             bad.append(f"{name}={conclusion}")
+    if into_main:
+        have = {job["name"] for job in jobs}
+        for name in MAIN_EXPECTED_JOBS:
+            if name not in have:
+                bad.append(f"{name}=missing")
+            elif results.get(name) != "success":
+                label = f"{name}={results.get(name)}"
+                if label not in bad:
+                    bad.append(label)
     return (not bad, bad, results)
 
 
@@ -364,7 +392,7 @@ def make_collector(lazy: bool = True):
     return collector
 
 
-def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
+def pending(event: str, runs: list[dict], jobs: list[dict], into_main: bool = False) -> list[str]:
     """Why the gate should keep waiting."""
     reasons = []
     have = {(run.get("name") or "") for run in runs}
@@ -391,6 +419,11 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
         status = (job.get("status") or "").lower()
         if status and status != "completed":
             reasons.append(f"job {job.get('name')}={status}")
+    if into_main:
+        have_jobs = {(job.get("name") or "") for job in jobs}
+        for name in MAIN_EXPECTED_JOBS:
+            if name not in have_jobs:
+                reasons.append(f"missing job {name}")
     return reasons
 
 
@@ -405,7 +438,10 @@ def wait_and_evaluate(
     now=time.time,
     collector=None,
     rand=random.random,
+    into_main: bool | None = None,
 ) -> int:
+    if into_main is None:
+        into_main = targets_main()
     if collector is None:
         collector = make_collector()
     deadline = now() + timeout
@@ -432,9 +468,9 @@ def wait_and_evaluate(
             nap()
             continue
         errors = 0
-        reasons = pending(event, runs, jobs)
+        reasons = pending(event, runs, jobs, into_main=into_main)
         if not reasons:
-            ok, bad, results = evaluate(jobs, event)
+            ok, bad, results = evaluate(jobs, event, into_main=into_main)
             print("ci_gate jobs:", json.dumps(results, sort_keys=True))
             if not ok:
                 print("ci_gate failed:", ", ".join(bad))
@@ -516,6 +552,7 @@ def evaluate_once(
     sleep=time.sleep,
     now=time.time,
     rand=random.random,
+    into_main: bool | None = None,
 ) -> int:
     """One pass over the jobs on this sha. Does not sleep to wait for them.
 
@@ -523,6 +560,8 @@ def evaluate_once(
     wait_and_evaluate; this path must not call sleep.
     """
     del sleep, now, rand
+    if into_main is None:
+        into_main = targets_main()
     if collector is None:
         collector = make_collector(lazy=False)
 
@@ -542,14 +581,14 @@ def evaluate_once(
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    ok, bad, results = evaluate(jobs, event)
+    ok, bad, results = evaluate(jobs, event, into_main=into_main)
     if not ok:
         msg = "ci_gate failed: " + ", ".join(bad)
         print("ci_gate jobs:", json.dumps(results, sort_keys=True))
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    reasons = pending(event, finished_runs(runs, jobs), jobs)
+    reasons = pending(event, finished_runs(runs, jobs), jobs, into_main=into_main)
     if reasons:
         # Publish nothing: a check left in_progress by an early signal job
         # would never close. The last workflow to finish publishes.
