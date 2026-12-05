@@ -1825,3 +1825,7 @@ reverted
 contracts
 mention
 mentions
+coverage
+dead
+stale
+undocumented
