@@ -75,8 +75,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
     },
     "go": {
         # cobra gives command, flag, owns.commands and, through the root command, entry_points
-        "required": "class function method field constant command flag owns.commands entry_points sig doc edges",
-        "planned": "route owns.routes lines deps test_functions",
+        "required": "class function method field constant command flag owns.commands entry_points sig doc edges test_functions",
+        "planned": "route owns.routes lines deps",
         "n/a": f"vis export {_DB}",
     },
     "java": {
@@ -105,8 +105,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "rust": {
-        "required": "vis class function method field constant command flag sig doc edges owns.commands entry_points",
-        "planned": "route owns.routes lines deps test_functions",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points",
+        "planned": "lines deps test_functions",
         "n/a": f"export {_DB}",
     },
     "swift": {
@@ -184,12 +184,12 @@ CONTRACTS: dict[str, dict[str, str]] = {
 # or planned shape names its spelling; the enum spelling is also what shape.enum_members looks under.
 # A shape missing here is n/a for the language (it has no such construct).
 SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
-    "python": {"struct": ("planned", ("struct",)), "interface": ("planned", ("protocol",)),
-               "enum": ("planned", ("enum",)), "enum_members": ("planned", ("enum",)),
-               "alias": ("planned", ("alias",))},
-    "pyi": {"struct": ("planned", ("struct",)), "interface": ("planned", ("protocol",)),
-            "enum": ("planned", ("enum",)), "enum_members": ("planned", ("enum",)),
-            "alias": ("planned", ("alias",))},
+    "python": {"struct": ("required", ("struct",)), "interface": ("required", ("protocol",)),
+               "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+               "alias": ("required", ("alias",))},
+    "pyi": {"struct": ("required", ("struct",)), "interface": ("required", ("protocol",)),
+            "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+            "alias": ("required", ("alias",))},
     "js": {"interface": ("required", ("interface",)), "enum": ("required", ("enum",)),
            "enum_members": ("required", ("enum",)), "alias": ("required", ("type",))},
     "go": {"struct": ("required", ("struct",)), "interface": ("required", ("interface",)),

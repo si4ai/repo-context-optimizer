@@ -97,18 +97,61 @@ def _func(fn, kind: Kind) -> Node:
                 attrs=tuple(sorted(attrs)), **_span(fn))
 
 
+ENUM_BASES = {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "ReprEnum"}
+STRUCT_BASES = {"NamedTuple", "TypedDict"}
+STRUCT_DECORATORS = {"dataclass", "define", "frozen", "mutable", "s", "attrs"}
+
+
+def _tail(node: ast.AST) -> str:
+    """The last dotted name of a base or decorator: `enum.Enum` -> `Enum`, `dataclass(frozen=True)` -> `dataclass`."""
+    if isinstance(node, ast.Call):
+        node = node.func
+    if isinstance(node, ast.Subscript):
+        node = node.value
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def _shape(cls: ast.ClassDef) -> str:
+    """The type shape a class declares: enum, protocol or struct, else empty (a plain class)."""
+    bases = {_tail(b) for b in cls.bases}
+    if bases & ENUM_BASES:
+        return "enum"
+    if "Protocol" in bases:
+        return "protocol"
+    if bases & STRUCT_BASES or any(_tail(d) in STRUCT_DECORATORS for d in cls.decorator_list):
+        return "struct"
+    return ""
+
+
 def _class(cls: ast.ClassDef) -> Node:
     bases = [ast.unparse(b) for b in cls.bases] + [ast.unparse(k) for k in cls.keywords]
     sig = f"({', '.join(bases)})" if bases else ""
     tps = getattr(cls, "type_params", None)
     if tps:
         sig = "[" + ", ".join(ast.unparse(t) for t in tps) + "]" + sig
-    return Node(Kind.CLASS, cls.name, sig=sig, doc=first_doc_line(cls),
-                attrs=_decorators(cls), children=tuple(_members(cls.body, in_class=True)),
-                **_span(cls))
+    shape = _shape(cls)
+    attrs = list(_decorators(cls))
+    if shape:
+        attrs.append(("kind", shape))
+    return Node(Kind.CLASS, cls.name, sig=sig, doc=first_doc_line(cls), attrs=tuple(sorted(attrs)),
+                children=tuple(_members(cls.body, in_class=True, enum=shape == "enum")), **_span(cls))
 
 
-def _assign_nodes(st: ast.Assign | ast.AnnAssign, in_class: bool) -> list[Node]:
+def _alias(name: str, value: ast.AST | None, st: ast.stmt) -> Node:
+    return Node(Kind.CLASS, name, sig=f"= {ast.unparse(value)}" if value is not None else "",
+                attrs=(("kind", "alias"),), **_span(st))
+
+
+def _is_type_alias(st: ast.stmt) -> bool:
+    return (isinstance(st, ast.AnnAssign) and isinstance(st.target, ast.Name)
+            and _tail(st.annotation) == "TypeAlias")
+
+
+def _assign_nodes(st: ast.Assign | ast.AnnAssign, in_class: bool, enum: bool = False) -> list[Node]:
+    if _is_type_alias(st) and not in_class and is_public(st.target.id):
+        return [_alias(st.target.id, st.value, st)]
     targets = st.targets if isinstance(st, ast.Assign) else [st.target]
     names = [t.id for t in targets if isinstance(t, ast.Name)]
     ann = ast.unparse(st.annotation) if isinstance(st, ast.AnnAssign) else ""
@@ -116,7 +159,7 @@ def _assign_nodes(st: ast.Assign | ast.AnnAssign, in_class: bool) -> list[Node]:
     for name in names:
         if name == "__all__" and not in_class:
             out.append(Node(Kind.EXPORT, name, sig=_exports(st.value), **_span(st)))
-        elif name.isupper() and is_public(name):
+        elif (name.isupper() or enum) and is_public(name):
             val = literal_or_ellipsis(st.value, VALUE_MAX)
             out.append(Node(Kind.CONSTANT, name, sig=ann,
                             attrs=(("value", val),) if val else (), **_span(st)))
@@ -134,7 +177,7 @@ def _exports(value: ast.AST | None) -> str:
     return "..."
 
 
-def _members(stmts: list[ast.stmt], in_class: bool) -> list[Node]:
+def _members(stmts: list[ast.stmt], in_class: bool, enum: bool = False) -> list[Node]:
     out: list[Node] = []
     fkind = Kind.METHOD if in_class else Kind.FUNCTION
     for st in stmts:
@@ -145,13 +188,15 @@ def _members(stmts: list[ast.stmt], in_class: bool) -> list[Node]:
             if is_public(st.name):
                 out.append(_class(st))
         elif isinstance(st, (ast.Assign, ast.AnnAssign)):
-            out.extend(_assign_nodes(st, in_class))
+            out.extend(_assign_nodes(st, in_class, enum))
+        elif isinstance(st, getattr(ast, "TypeAlias", ())) and not in_class and is_public(st.name.id):
+            out.append(_alias(st.name.id, st.value, st))
     return out
 
 
 class PythonExtractor:
     name: ClassVar[str] = "python"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")

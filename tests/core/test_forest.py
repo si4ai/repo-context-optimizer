@@ -1,5 +1,4 @@
 """Phase 2 step 2: the computed Forest is deterministic, mirrored and checked for edges."""
-import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -11,6 +10,7 @@ from rco.core.forest import build_forest, compare_edges, compute_forest, layers,
 from rco.core.forest_model import Forest, forest_from_obj, forest_to_obj
 from rco.core.model import Map
 from rco.core.output import Exit
+from tests.golden_io import check_golden
 
 HERE = Path(__file__).resolve().parents[1]
 CASES = ["forest_basic"]
@@ -30,10 +30,7 @@ def repo(tmp_path):
 def test_golden(case, tmp_path):
     r, sha = fixture.make_repo(tmp_path / case, _files(HERE / "fixtures" / case))
     got = canon.canonical_json(forest_to_obj(build_forest(r, sha))) + b"\n"
-    golden = HERE / "golden" / f"{case}.json"
-    if os.environ.get("RCO_REGEN") == "1":
-        golden.write_bytes(got)
-    assert got == golden.read_bytes()
+    check_golden(HERE / "golden" / f"{case}.json", got)
     assert canon.canonical_json(forest_to_obj(build_forest(r, sha))) + b"\n" == got
 
 
