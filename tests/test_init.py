@@ -282,7 +282,7 @@ def test_init_without_agents_omits_token_fields(tmp_path):
 
 
 def test_agents_block_reruns_map_after_compaction():
-    assert "- After a compaction, rerun `rco map --for FILE...` instead of rereading the files." in AGENT_BLOCK
+    assert "- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files." in AGENT_BLOCK
     assert "rco pack" not in AGENT_BLOCK and "budget" not in AGENT_BLOCK
 
 

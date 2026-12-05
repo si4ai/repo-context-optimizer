@@ -49,13 +49,13 @@ Two things set rco apart from grep, ctags and other search tools:
 
 ## rco: look up the map before the code
 - Run `rco map --preload` once per checkout.
-- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Before you read code, run `rco map --for FILE... --format markdown` for the files you will touch. Markdown is smaller than JSON for a full report (no repeated keys, quotes or escaping).
 - Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
-- The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
+- For one field, parse the JSON (the default): `rco tests BASE HEAD --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["select"])'`. Look up a name with `rco map --get NAME` (a list; `--search REGEX` and `--list [KIND|PATH]` too). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
   By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
-- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
+- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files.
 
 ## The proof: tokens to finish a task
 
@@ -96,7 +96,7 @@ rco init --agents               # point AGENTS.md and similar files at `rco map`
 
 ## Commands
 
-Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`.
+Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping).
 
 ```mermaid
 flowchart LR
