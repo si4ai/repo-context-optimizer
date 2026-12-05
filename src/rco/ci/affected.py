@@ -83,6 +83,7 @@ from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 
 from rco.ci.nodes import Nodes, code_text, reads_repo, scanned, select_nodes, tree_scans
 from rco.core import gitread, imports
+from rco.ci import fingerprint
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
 from rco.registry import LANGUAGES, lang_of, pick
@@ -90,6 +91,7 @@ from rco.registry import LANGUAGES, lang_of, pick
 if TYPE_CHECKING:  # rco.ci.passed is imported only when --passed is given
     from rco.ci.env import Env
     from rco.ci.passed import Passed
+    from rco.core.config import Fingerprint
 
 SCHEMA_TESTS = "rco.tests/1"
 _TEST_DIRS = {"tests", "test"}
@@ -293,6 +295,8 @@ class Affected:
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
     passed: "Passed | None" = None  # --passed: the green tree used as base (rco.ci.passed)
     why: tuple[tuple[str, str], ...] = ()  # selected test file or node ID -> why (card 1414)
+    cautious: bool = False  # selected with --cautious (widened where unsure)
+    fingerprint: "fingerprint.Result | None" = None  # narrowed by [[tests.fingerprint]]
 
     @property
     def select(self) -> str:
@@ -424,7 +428,8 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
              ignore: Sequence[str] = (), passed: Sequence[str] | None = None,
-             env: "Env | None" = None) -> Affected:
+             env: "Env | None" = None, cautious: bool = False,
+             fingerprints: Sequence["Fingerprint"] = ()) -> Affected:
     """Tests for BASE..HEAD. With passed (records of trees already tested green,
     rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
     none when HEAD's tree passed, BASE when no record is usable. Only records
@@ -432,11 +437,20 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     from rco.core import memo
     if not memo.active():  # base and head are mostly the same blobs: parse each once
         with memo.scope():
-            return affected(repo, base, head, snapshot, ignore, passed, env)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints)
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:  # one facts store for the run: the cut modules and edges kept by blob
+        with facts_scope():
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints)
+    facts = facts_active()
+    if not facts.in_batch():  # one commit for the run's puts, not one per file
+        with facts.batch():
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints)
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)
     green = None
+    fp = None
     if passed is not None:
         from rco.ci.passed import choose
         green = choose(repo, head_sha, passed, env)
@@ -458,8 +472,19 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         pats = [glob_regex(g) for g in ignore]
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
         sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
-                           dict(s.by_path), dict(s.scans))
-        sel = _cover_tests(sel, s.tests)
+                           dict(s.by_path), dict(s.scans), head_paths, cautious)
+        if cautious:
+            sel = _cover_tests(sel, s.tests)
+        elif fingerprints:
+            fp = fingerprint.compare(fingerprints, repo, base_sha, head_sha, kept, set(all_tests),
+                                     texts[0], texts[1])
+            if fp is not None:
+                sel = _by_fingerprint(sel, fp, texts[1], all_tests)
+    # the direct set: a test file runs only for the tests in it that reach the change;
+    # cautious (and run_all) keeps every file the import graph picked
+    picked = {n.split("::", 1)[0] for n in sel.nodes}
+    tests = s.tests if s.run_all or cautious else tuple(
+        sorted({t for t in s.tests if t in picked} | (picked & set(all_tests))))
     why = () if s.run_all else tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
     if s.run_all:
         print(f"rco tests: {counted(len(changed), 'changed file')}, "
@@ -467,13 +492,28 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
               file=sys.stderr)
     else:
         print(f"rco tests: {counted(len(changed), 'changed file')}, "
-              f"{counted(len(s.tests), 'test')}, {counted(len(sel.nodes), 'node')}"
+              f"{counted(len(tests), 'test')}, {counted(len(sel.nodes), 'node')}"
               f" in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
     from rco.core.record import note_tests
-    note_tests(len(s.tests) if not s.run_all else len(all_tests), len(all_tests),
+    note_tests(len(tests) if not s.run_all else len(all_tests), len(all_tests),
                s.run_all, s.reasons[0] if s.run_all and s.reasons else None)
-    return Affected(base_sha, head_sha, tuple(changed), s.files, s.tests, s.run_all, s.reasons,
-                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why)
+    return Affected(base_sha, head_sha, tuple(changed), s.files, tests, s.run_all, s.reasons,
+                    all_tests, s.by_path, s.docs, sel.nodes, sel.whole, s.scans, green, why, cautious,
+                    fp)
+
+
+def _by_fingerprint(sel: Nodes, fp: "fingerprint.Result", texts: Mapping[str, bytes],
+                    all_tests: Sequence[str]) -> Nodes:
+    """The selection narrowed by an output fingerprint (rco.ci.fingerprint), with the
+    shared code's own tests always in it."""
+    nodes = fingerprint.narrow(fp, sel.nodes, texts)
+    pats = [glob_regex(g) for g in fp.own]
+    files = {n.split("::", 1)[0] for n in nodes}
+    own = [t for t in all_tests if t not in files and any(r.fullmatch(t) for r in pats)]
+    keep = set(nodes) | set(own)
+    why = "the shared code's own tests (fingerprint)"
+    return Nodes((*nodes, *own), (*((t, w) for t, w in sel.whole if t in keep), *((t, why) for t in own)),
+                 tuple((k, v) for k, v in sel.why if k in keep or k.split("::", 1)[0] in files))
 
 
 def _cover_tests(sel: Nodes, tests: Sequence[str]) -> Nodes:
@@ -501,7 +541,10 @@ class AffectedReport:
                 "run_all": r.run_all, "reasons": list(r.reasons), "select": r.select,
                 "by_path": {p: list(rs) for p, rs in r.by_path}, "docs": list(r.docs),
                 "nodes": list(r.nodes), "whole": dict(r.whole),
-                "scans": {p: list(rs) for p, rs in r.scans}, "why": dict(r.why)}
+                "scans": {p: list(rs) for p, rs in r.scans}, "why": dict(r.why),
+                "cautious": r.cautious,
+                "fingerprint": None if r.fingerprint is None else {
+                    "keys": list(r.fingerprint.keys), "changed": list(r.fingerprint.changed)}}
         if r.passed is not None:
             obj["passed"] = r.passed.to_obj()
         return obj

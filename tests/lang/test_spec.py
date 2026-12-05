@@ -100,7 +100,7 @@ def test_registry_specs_keep_the_language_quirks():
     py = pick("python")
     assert py.dotted and py.byte_edges is not None and py.edges is None
     assert py.module_name("src/pkg/a.py") == "pkg.a"
-    assert [e.name for e in (py.extractor, *py.extractors)] == ["python", "cli", "routes"]
+    assert [e.name for e in (py.extractor, *py.extractors)] == ["python", "cli", "click", "routes"]
     assert BUILD_FILES["python"] == py.build_files
     assert py.side_files == ("pyproject.toml",)
     assert "sh" in NO_BUILD_FILES

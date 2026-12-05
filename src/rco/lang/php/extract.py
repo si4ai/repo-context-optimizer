@@ -4,7 +4,7 @@ A deterministic scanner (rco.lang.engine, lang "php": only the code between
 `<?php` and `?>`, `#` and `//` comments, heredocs, strings with `{$...}`)
 masks comments and strings; declarations are read in order. Bodies are
 dropped. Each file is one SRCMODULE node (lang php, namespace attr).
-Top-level functions and constants are its children, like Go; CLASS (kind:
+Top-level functions (FUNCTION) and constants are its children, like Go; CLASS (kind:
 class, interface, trait, enum), METHOD, FIELD (properties and enum cases)
 and CONSTANT (`const`) nest inside.
 
@@ -59,6 +59,8 @@ def _visible(mods: list[str], owner: str) -> bool:
 def _attrs(kind: str | None, mods: list[str], extra: tuple = ()) -> tuple[tuple[str, str], ...]:
     a = [("kind", kind)] if kind else []
     a += [(m, "1") for m in _KEEP if m in mods]
+    if "protected" in mods:
+        a.append(("vis", "protected"))
     return tuple(sorted(a + list(extra)))
 
 
@@ -94,7 +96,8 @@ def _function(s: Scan, q: int, hi: int, mods: list[str], owner: str, start: int,
     after = hi if e < 0 else (block_end(code, e) if code[e] == "{" else e + 1)
     if _visible(mods, owner):
         sig = _tidy(s.nc[t:end])
-        nodes.append(Node(Kind.METHOD, m.group(0), sig=sig, doc=doc_before(s, start),
+        kind = Kind.FUNCTION if owner == "top" else Kind.METHOD
+        nodes.append(Node(kind, m.group(0), sig=sig, doc=doc_before(s, start),
                           attrs=_attrs(None, mods)))
     return after
 
@@ -259,7 +262,7 @@ def _scope(s: Scan, lo: int, hi: int, nodes: list[Node], info: dict) -> None:
 
 class PhpExtractor:
     name: ClassVar[str] = "php"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PHP_EXT)

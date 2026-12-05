@@ -40,3 +40,12 @@ def test_go_exported_only_and_methods_on_types():
     assert "modeSlow" not in flat
     assert dict(flat["DefaultName"].attrs) == {"value": '"svc"', "var": "1"}
     assert dict(flat["ID"].attrs)["kind"] == "alias"
+
+
+def test_a_const_spec_without_type_or_value_repeats_the_one_before():
+    src = ("package p\n\ntype E int\n\nconst (\n\tA E = iota\n\tB\n\tc\n\tD\n)\n\n"
+           "const (\n\tX int = 1\n\tY\n\tZ string = \"z\"\n\tW\n)\n")
+    flat = {n.name: n for n in _nodes(GoExtractor(), "p/e.go", src)[0].children if n.kind is Kind.CONSTANT}
+    assert [(k, flat[k].sig) for k in ("A", "B", "D", "X", "Y", "Z", "W")] == [
+        ("A", "E"), ("B", "E"), ("D", "E"), ("X", "int"), ("Y", "int"), ("Z", "string"), ("W", "string")]
+    assert dict(flat["Y"].attrs) == {"value": "1"} and "c" not in flat

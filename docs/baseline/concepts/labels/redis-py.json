@@ -336,9 +336,13 @@
     {
      "id": "xcut.logging",
      "prov": "judged"
+    },
+    {
+     "id": "se.metrics",
+     "prov": "auto"
     }
    ],
-   "evidence": "metrics collector"
+   "evidence": "metrics collector; auto-seed: name stem matches se.metrics"
   },
   {
    "kind": "file",

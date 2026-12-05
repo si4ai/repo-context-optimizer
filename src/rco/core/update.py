@@ -89,9 +89,32 @@ def _complete(store: Store, sha: str) -> bool:
                               for r in rows)
 
 
+def _prefetch(repo: Path, plan: _Plan, mods: list[Module]) -> None:
+    """Load or compute the nodes of every file of mods in one pass: one blob read, the
+    facts store (card 1373) and the worker pool, so the per-module extracts that follow
+    only build Trees from the kept nodes."""
+    ents = [plan.entries[p] for m in mods for p in m.files]
+    links = frozenset(e.path for e in ents if e.mode == gitread.MODE_SYMLINK)
+    data = gitread.read_blobs(repo, [e.blob for e in ents if e.path not in links])
+    srcs = {e.path: SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob])
+            for e in ents}
+    build.fill_file_nodes(srcs, links)
+
+
 def _store_trees(repo: Path, store: Store, plan: _Plan, order, hit: Hook,
                  extracted: list[str]) -> dict[str, str]:
     """Extract and store every Tree of plan the store lacks; module id -> TreeHash."""
+    from rco.core import memo
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if not memo.active():
+        with memo.scope():
+            return _store_trees(repo, store, plan, order, hit, extracted)
+    if facts_active() is None:
+        with facts_scope():
+            return _store_trees(repo, store, plan, order, hit, extracted)
+    missing = [m for m in order if store.get_node(NodeKind.TREE, plan.hashes[m.id]) is None]
+    if missing:
+        _prefetch(repo, plan, missing)
     trees: dict[str, str] = {}
     for mod in order:
         mh = plan.hashes[mod.id]

@@ -80,11 +80,13 @@ def _sym_names(rest: str) -> list[str]:
     return [m.group("n") or m.group("s") for m in _SYMS.finditer(rest)]
 
 
-def _def_node(s: Scan, k: int, m: re.Match, body_end: int, singleton: bool, kind: Kind) -> Node:
+def _def_node(s: Scan, k: int, m: re.Match, body_end: int, singleton: bool, kind: Kind,
+              vis: str = "public") -> Node:
     name = m.group("name")
     if m.group("self") or singleton:
         name = "self." + name
-    return Node(kind, name, sig=_def_sig(s, m.end(), body_end), doc=doc_before(s, k))
+    attrs = (("vis", "protected"),) if vis == "protected" else ()
+    return Node(kind, name, sig=_def_sig(s, m.end(), body_end), doc=doc_before(s, k), attrs=attrs)
 
 
 def _blocks_in(blocks, lo: int, hi: int):
@@ -107,7 +109,7 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             word, rest = vm.group("vis"), vm.group("rest").strip()
             if not rest or rest.startswith("#"):
                 if word in ("private", "protected", "public", "module_function"):
-                    vis = "private" if word == "private" else "public"
+                    vis = "private" if word == "private" else ("protected" if word == "protected" else "public")
                 continue
             if word in ("private_constant", "private_class_method", "private") and not rest.startswith("def"):
                 for nm in _sym_names(rest):
@@ -122,7 +124,7 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             if m and m.group("self") and line_vis == "private" and p == k:
                 line_vis = "public"  # a bare `private` does not reach `def self.x`
             if m and line_vis != "private":
-                out.kids.append(_def_node(s, k, m, b[3], singleton, Kind.METHOD))
+                out.kids.append(_def_node(s, k, m, b[3], singleton, Kind.METHOD, line_vis))
             continue
         if b is not None and b[0] in ("class", "module"):
             if _SINGLETON.match(code, p):
@@ -134,15 +136,16 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             continue
         m = _DEF.match(code, k)
         if m and (line_vis != "private" or m.group("self")):  # an endless def: no block
-            out.kids.append(_def_node(s, k, m, le, singleton, Kind.METHOD))
+            out.kids.append(_def_node(s, k, m, le, singleton, Kind.METHOD, line_vis))
             continue
         if vis == "private":
             continue
         am = _ATTR.match(code, k, le)
         if am:
+            extra = (("vis", "protected"),) if vis == "protected" else ()
             for nm in _sym_names(s.nc[am.start("rest"):le]):
                 out.kids.append(Node(Kind.FIELD, nm, doc=doc_before(s, k),
-                                     attrs=(("access", am.group("kind")),)))
+                                     attrs=(("access", am.group("kind")),) + extra))
             continue
         al = _ALIAS.match(s.nc, k, le)
         if al:
@@ -152,8 +155,57 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
             continue
         cm = _CONST.match(code, k, le)
         if cm and not singleton:
-            out.kids.append(Node(Kind.CONSTANT, cm.group("name"), doc=doc_before(s, k),
-                                 attrs=(("value", _value(s, cm.end(), le)),)))
+            if not _as_struct(s, blocks, k, cm, le, depth, out):
+                out.kids.append(Node(Kind.CONSTANT, cm.group("name"), doc=doc_before(s, k),
+                                     attrs=(("value", _value(s, cm.end(), le)),)))
+
+
+
+_STRUCT_NEW = re.compile(r"(?:::+)?Struct\.new\s*\(")
+
+
+def _struct_fields(args: str) -> list[str]:
+    """Member names of a Struct.new call: symbols, plus non-leading string names."""
+    out, first = [], True
+    for m in _SYMS.finditer(args):
+        if m.group("n"):
+            out.append(m.group("n"))
+        elif first and m.group("s") and m.group("s")[:1].isupper():
+            pass  # Struct.new("Point", :x): the string is the class name, not a field
+        elif m.group("s"):
+            out.append(m.group("s"))
+        first = False
+    return out
+
+
+def _as_struct(s: Scan, blocks, k: int, cm: re.Match, le: int, depth: int, out: "_Body") -> bool:
+    """If this assignment is `Name = Struct.new(...)`, emit a class node with kind struct; True when so."""
+    j = cm.end()
+    while j < le and s.code[j] in " \t":
+        j += 1
+    m = _STRUCT_NEW.match(s.code, j)
+    if not m:
+        return False
+    o = j + m.end() - m.start() - 1
+    # m.end() is after '(', so the '(' is at m.end()-1
+    o = m.end() - 1
+    close = match_paren(s.code, o)
+    fields = _struct_fields(s.nc[o + 1:close])
+    kids = [Node(Kind.FIELD, f) for f in fields]
+    # an optional do...end or { } block may add methods
+    p = close + 1
+    while p < len(s.code) and s.code[p] in " \t":
+        p += 1
+    if p < len(s.code) and (s.code[p] == "{" or s.code.startswith("do", p)):
+        for b in blocks:
+            if b[1] == p or (b[0] in ("do", "{") and b[1] >= p and b[1] <= p + 3):
+                body = _Body()
+                _body(s, blocks, b[2] if len(b) > 2 else p, b[3], depth + 1, False, body, [])
+                kids.extend(body.kids)
+                break
+    out.kids.append(Node(Kind.CLASS, cm.group("name"), doc=doc_before(s, k),
+                         attrs=(("kind", "struct"),), children=tuple(kids)))
+    return True
 
 
 def _uniq(kids: list[Node], hidden: set[str]) -> list[Node]:
@@ -203,7 +255,7 @@ def _type(s: Scan, blocks, at: int, open_end: int, close: int, outer: str, depth
 
 class RubyExtractor:
     name: ClassVar[str] = "ruby"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(RUBY_EXT)

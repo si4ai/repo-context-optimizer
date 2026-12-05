@@ -2,8 +2,8 @@
 
 Fall back to the full suite when rco errors, returns an unknown select
 value, or returns an empty test list for a source change. A docs-only
-change (select "none") runs no tests. Writes the decision and the
-selected list to the job summary when GITHUB_STEP_SUMMARY is set.
+change (select "none") runs no tests. Writes the decision and the selected
+list to the job summary when GITHUB_STEP_SUMMARY is set.
 
 RCO_PASSED holds records of trees already tested green (space
 separated, from earlier green runs; see the pytest job in ci.yml). They
@@ -66,6 +66,12 @@ def decide(report: dict) -> tuple[str, list[str], str]:
                 % ", ".join(source),
             )
         return "none", [], "rco tests selected no tests (docs or ignored changes)"
+    runnable = [t for t in tests if t.endswith(".py")]  # pytest cannot take a .java or .kt test file
+    if len(runnable) < len(tests):
+        if not runnable:
+            return "all", [], "rco tests selected only files pytest cannot run (%s); running every test" % ", ".join(tests)
+        return "tests", runnable, "rco tests selected %d test file(s); %d more are not pytest files" % (
+            len(runnable), len(tests) - len(runnable))
     return "tests", tests, "rco tests selected %d test file(s)" % len(tests)
 
 
@@ -112,11 +118,24 @@ def describe_env(repo: Path, label: str) -> str:
     return "%s\n%s" % (label, body)
 
 
+def kind_file(repo: Path) -> Path:
+    """Where run() leaves what ran, for record(): inside .git, so no checkout sees it."""
+    return repo / ".git" / "rco-run-kind"
+
+
 def record(repo: Path) -> int:
-    """Print HEAD's pass record (`rco tests --record`), in rco_env."""
+    """Print HEAD's pass record (`rco tests --record`), in rco_env. Only a run of
+    every test is a full pass: after anything else (the direct set, no tests, no
+    note of the run) the record is narrowed, which skips the same tree and is never
+    the base of a later selection."""
     print(describe_env(repo, "environment after the tests"), file=sys.stderr)
-    proc = subprocess.run([sys.executable, "-m", "rco", "tests", "--record", "--format", "markdown",
-                           "--repo", str(repo)], cwd=repo, env=rco_env(repo), check=False)
+    try:
+        full = kind_file(repo).read_text(encoding="utf-8").strip() == "all"
+    except OSError:
+        full = False
+    proc = subprocess.run([sys.executable, "-m", "rco", "tests", "--record", *(["--full"] if full else []),
+                           "--format", "markdown", "--repo", str(repo)],
+                          cwd=repo, env=rco_env(repo), check=False)
     return proc.returncode
 
 
@@ -194,6 +213,10 @@ def run(
             if isinstance(passed, dict) and passed.get("records"):
                 reason += "; pass record: %s (%s)" % (passed.get("mode"), passed.get("reason"))
     write_summary(mode, tests, reason, os.environ.get("GITHUB_STEP_SUMMARY", ""))
+    try:
+        kind_file(repo).write_text(mode + "\n", encoding="utf-8")
+    except OSError:
+        pass  # no .git here: record() then says narrowed
     return run_pytest(mode, tests, pytest_args, repo)
 
 

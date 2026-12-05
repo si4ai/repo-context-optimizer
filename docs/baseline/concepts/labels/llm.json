@@ -317,9 +317,13 @@
     {
      "id": "layer.persistence",
      "prov": "judged"
+    },
+    {
+     "id": "se.test_fixture",
+     "prov": "auto"
     }
    ],
-   "evidence": "fixtures: db factory, logs db, plugin registration"
+   "evidence": "fixtures: db factory, logs db, plugin registration; auto-seed: name stem matches se.test_fixture"
   },
   {
    "kind": "file",

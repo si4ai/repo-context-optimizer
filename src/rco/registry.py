@@ -51,14 +51,19 @@ from rco.lang.graphql.edges import _graphql as graphql_edges
 from rco.lang.graphql.edges import index as graphql_index
 from rco.lang.graphql.extract import GRAPHQL_EXT, GraphqlExtractor
 from rco.lang.go.edges import index as go_index
+from rco.lang.go.cli import GoCliExtractor
 from rco.lang.go.extract import GO_EXT, GoExtractor
 from rco.lang.go import env as go_env
 from rco.lang.java.edges import _java as java_edges
 from rco.lang.java.edges import index as java_index
+from rco.lang.java.cli import JavaCliExtractor, KotlinCliExtractor
+from rco.lang.java.http import JavaHttpExtractor, KotlinHttpExtractor
 from rco.lang.java.extract import JavaExtractor
 from rco.lang.js.edges import _js as js_edges
 from rco.lang.js.edges import index as js_index
 from rco.lang.js import envprobe as js_env
+from rco.lang.js.cli import JsCliExtractor
+from rco.lang.js.http import JsHttpExtractor
 from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
@@ -71,6 +76,7 @@ from rco.lang.proto.edges import _proto as proto_edges
 from rco.lang.proto.edges import index as proto_index
 from rco.lang.proto.env import probe as proto_probe
 from rco.lang.proto.extract import PROTO_EXT, ProtoExtractor
+from rco.lang.python.click import ClickExtractor
 from rco.lang.python.cli import CliExtractor
 from rco.lang.python.edges import _dotted_index, _package_of, byte_edges as python_byte_edges
 from rco.lang.python.edges import index as python_index
@@ -89,6 +95,8 @@ from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
 from rco.lang.rust.env import cargo_config
+from rco.lang.rust.cli import RustCliExtractor
+from rco.lang.rust.http import RustHttpExtractor
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
 from rco.lang.sfc.blocks import SFC_EXT
 from rco.lang.sfc.edges import _sfc as sfc_edges
@@ -226,7 +234,8 @@ _SPECS: tuple[Language, ...] = (
         ci_infra=r"(?i)\b(?:docker|podman|buildah|kaniko|testcontainers)\b",
     ),
     Language(
-        name="go", exts=GO_EXT, extractor=GoExtractor(), index=go_index, edges=go_edges,
+        name="go", exts=GO_EXT, extractor=GoExtractor(), extractors=(GoCliExtractor(),),
+        index=go_index, edges=go_edges,
         test_env=TestEnv(GO_RUNTIME, ("go.sum",), installed_probe=go_env.installed),
         manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
         build_files=("go.mod", "go.sum"),
@@ -240,6 +249,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="java", exts=(".java",), extractor=JavaExtractor(), index=java_index, edges=java_edges,
+        extractors=(JavaCliExtractor(), JavaHttpExtractor()),
         test_env=JVM_ENV,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemprefix:Test", "dir:test", "dir:tests")),
@@ -252,6 +262,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="js", exts=JS_EXT, extractor=JsExtractor(), index=js_index, edges=js_edges,
+        extractors=(JsCliExtractor(), JsHttpExtractor()),
         test_env=TestEnv(("probe:js", "env:NODE_OPTIONS", "env:NODE_ENV", "env:NODE_PATH"),
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
                           "bun.lock", "bun.lockb", "deno.lock"),
@@ -264,6 +275,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="kotlin", exts=(".kt",), extractor=KotlinExtractor(), index=kotlin_index,
+        extractors=(KotlinCliExtractor(), KotlinHttpExtractor()),
         test_env=JVM_ENV,
         edges=kotlin_edges,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
@@ -287,7 +299,7 @@ _SPECS: tuple[Language, ...] = (
         build_files=("composer.json", "composer.lock", "phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml"),
         decls=(r"^[ \t]*(?:[a-z]+[ \t]+)*function[ \t]+&?[ \t]*{n}[ \t]*\(",
                r"^[ \t]*(?:[a-z]+[ \t]+)*(?:class|interface|trait|enum)[ \t]+{n}\b"),
-        fn_words={"php": ""},
+        fn_words={"php": ""}, member_sep=r"(?:\??->|::)",  # `.` is string concat in PHP
     ),
     Language(
         # a contract: protoc stubs and the code that imports them link it (rco.lang.stubs)
@@ -304,7 +316,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         name="python", exts=(".py",), extractor=PythonExtractor(), index=python_index,
         test_env=PY_ENV,
-        byte_edges=python_byte_edges, extractors=(CliExtractor(), RoutesExtractor()),
+        byte_edges=python_byte_edges, extractors=(CliExtractor(), ClickExtractor(), RoutesExtractor()),
         is_test=TestPatterns(("name:test_*.py", "name:*_test.py")),
         build_files=("pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "pytest.ini", "noxfile.py",
                      ".coveragerc", "sitecustomize.py", "Pipfile", "Pipfile.lock", "poetry.lock",
@@ -330,6 +342,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         name="rust", exts=RUST_EXT, extractor=RustExtractor(), index=rust_index, edges=rust_edges,
+        extractors=(RustCliExtractor(), RustHttpExtractor()),
         test_env=TestEnv(RUST_RUNTIME, ("Cargo.lock",), ("cmd:cargo metadata --format-version 1 --quiet",),
                          probe=cargo_config),
         manifests=("Cargo.toml",), root_manifests=("Cargo.toml",),

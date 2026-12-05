@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.2.1` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.2.2` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
 
 The lines below are defaults to adapt, not fixed rules. This project uses an independent Validator that passes and merges pull requests, and by default authors do not merge their own PRs; another repository can pick a different passer.
 
@@ -46,6 +46,62 @@ For the test job itself, `rco init --ci-tests` writes one that runs only the tes
 Add a merge queue only when the repo needs one, that is, when several PRs land on the default branch close together and each must pass against the others. Then: merge commit, group when all required checks are green, a generous check timeout, and a `merge_group` trigger on every workflow that has a required job. Without a queue, requiring the branch to be up to date is optional: it catches semantic conflicts at the cost of one update per merge.
 
 Keep a second ruleset or tag protection for release tags (`v*`) if you publish them: no updates, no deletions, no force-pushes.
+
+## Release branches and the CI gate
+
+A product release uses a `release/X.Y.Z` branch, not `main`, for card
+merges. Push the branch first, then create its per-branch merge-queue
+ruleset. If the ruleset already exists, disable it, push the branch,
+then re-enable the ruleset. Creating or leaving the ruleset active first
+blocks the push.
+
+Before arming auto-merge, read the target's ruleset and confirm it
+requires the always-running checks. On a release branch, arm with
+`gh pr merge N --auto` and no method flag, so the ruleset chooses the
+merge method.
+
+`ci_gate` must not poll while it holds a runner. A gate that waits in a
+loop takes a runner for the whole wait. On 2026-12-04, 18 polling gates
+filled the org's concurrent-job limit, so the test jobs they were
+waiting on never got runners: a deadlock, with 80 runs queued. The gate
+should be a final job in the same workflow, with `needs:` on the test
+jobs and `if: always()`, or a separate workflow that starts on
+`workflow_run` completion. It must not start until the jobs it checks
+have finished. If gates need a rerun, rerun a few at a time, after the
+tests have finished.
+
+A GitHub API rate limit fails the gate red. The message must say it is
+a rate limit and give the reset time. Do not wait the limit out in the
+job. The fix is fewer API calls: slower polls if any remain, cached
+results for a finished run, and no one `gh run watch` process per open
+PR at the same time.
+
+A workflow rerun on a Dependabot PR keeps the original event payload, so
+`pr_text` and `check_pack` re-read the old PR text. Push a fresh commit
+to retrigger those checks on the current text. When a lock file bump
+lands, check that it does not drop setuptools or pip.
+
+## Windows tests and the Validator pass on main
+
+Any merge into `main`, whether a release-branch fold or anything else,
+runs the Windows test job and the Validator pass. A Windows failure
+blocks that merge. Card PRs and merge-queue runs into `release/**` skip
+Windows.
+
+Linux tests catch functionality. Windows catches only platform issues:
+paths and drive letters, case-insensitive compares, CRLF line endings,
+file locking on delete or rename, the default cp1252 encoding, and
+differences in processes and shell quoting.
+
+Prefer landing PRs, Dependabot included, through the release-branch
+fold rather than straight into `main`. This is a preference, not a
+`dependabot.yml` rule.
+
+This repository added the Windows job in commit `4a3110d` on
+2026-12-03 (card 1225), as an advisory job. `pytest_windows` now runs
+the full suite only when the pull request or merge group targets
+`main`. `continue-on-error` is off, and `ci_gate` fails the merge when
+that Windows run is missing, skipped, or red.
 
 ## rco's own jobs
 

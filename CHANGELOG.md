@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.2.2 - 2026-12-04
+
+### added
+
+- `rco fingerprint`: hashes a function's output per key over a fixed corpus, for a
+  `[[tests.fingerprint]]` entry, so a change to shared code that leaves the output
+  the same runs only the scope's own tests. It replaces RCO's
+  `ci/scan_fingerprint.py` with the same hashes. See the adoption guide.
+
+- Merge queue: `ci/queue_batch.py` (card 1477) picks which armed pull requests
+  enter the merge queue together. It asks `rco merge-check --order` which of
+  them overlap each other or what is already queued, keeps a non-overlapping
+  group (up to 4), and holds the rest (auto-merge off, label `queue-hold`) until
+  the batch ahead lands. Without a clear rco answer it arms one at a time, only
+  when the queue is empty. Dry run by default; `--apply` changes pull requests.
+
+### changed
+
+- Speed: the facts store keeps Trees, the cut of each Python file, and
+  the per-file index facts of PHP, Ruby, C#, Kotlin and Java, so a later
+  command does not extract them again. Uncached import edges run on the
+  worker pool. `rco map` reads the working tree once and builds its JSON
+  once when counting tokens. Measured wall time (median, 2026-12-04,
+  America/Los_Angeles): on urfave/cli, cold `rco tests` 4.09 s to 1.23 s,
+  cold `rco forest` 4.34 s to 2.01 s, cold `rco map --preload` 11.02 s to
+  5.03 s; on laravel-framework, a warm `rco forest` 15.21 s to 1.51 s,
+  cold `rco map --preload` 47.39 s to 26.57 s. Peak RSS can rise where
+  work moves to the worker pool (cold preload on urfave/cli, 73 MB to
+  217 MB). The full table is `docs/baseline/perf-022.md`.
+
+- CI: Windows runs on every merge into main. The `pytest_windows` job
+  runs the full Windows suite on a pull request or merge-queue entry
+  whose base is `main`. `continue-on-error` is off, and `ci_gate`
+  requires a green run, so a red result blocks the merge. Card pull
+  requests and merge-queue runs into `release/*` do not run it.
+
+- `rco tests`: a comment-only change to a Python file now selects 0
+  tests. 0.2.1 selected the importer. That matches the default direct
+  set.
+
+- Known: a cold `rco tests` on django is slower than in 0.2.1. Card
+  1480 tracks the fix for 0.2.3.
+
 ## 0.2.1 - 2026-12-03
 
 ### added
