@@ -186,3 +186,5 @@ Once per checkout, turn on the repo hooks with `git config core.hooksPath .githo
 ## What not to copy from a mill-style office
 
 Skip anything that is about one product's database, CLI, or failure-class catalog. The portable parts are the process: the map, the hidden-code report, report-only checks, Validator-as-passer, the merge queue, pinned Actions, CodeQL, and Dependabot.
+
+Trial note for card 1485: a docs-only change on a throwaway branch.
