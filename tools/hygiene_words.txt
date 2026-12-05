@@ -1800,6 +1800,9 @@ benchmark
 fuzz
 put
 opts
+click
+typer
+argument
 classes
 boolean
 picocli
