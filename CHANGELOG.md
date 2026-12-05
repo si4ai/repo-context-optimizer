@@ -2,6 +2,16 @@
 
 ## unreleased
 
+### fixed
+
+- `rco tests` cold on a large Python suite is back near 0.2.1 (card 1480). On django
+  (`c896b3e536e5`, `rco tests HEAD~3 HEAD`) the median cold time is 20.5 s, against 88.0 s on the
+  0.2.2 tip and 23.6 s on 0.2.1, with the same 261 of 641 test files and 1215 node ids, byte for
+  byte. Each test file's taint no longer starts from a pass over every tainted name, `key_hits`
+  looks up a token or uses `str.find` instead of one regex scan per key, and each unit is walked once.
+  The numbers are in `docs/baseline/perf-023-tests-cold.md`; `tests/ci/test_nodes_scale.py` pins
+  the shape of the fix.
+
 ### changed
 
 - CI is one workflow with one gate (card 1485): `select` plans the jobs
