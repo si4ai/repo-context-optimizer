@@ -824,6 +824,116 @@ def test_the_published_ci_gate_check_is_not_one_of_the_jobs_it_judges():
     assert pending("pull_request", runs, [{"name": "ci_gate", "status": "in_progress", "conclusion": ""}]) == []
 
 
+def _wave_world(monkeypatch):
+    """One sha, three waves (RCO #294 at 4f760ce3): the merge group entry of
+    #295 into release/0.2.2 (CI there skips Windows and the main-only jobs)
+    and the pull request into main (CI there runs them)."""
+    t = "2026-12-05T05:%02d:00Z"
+    runs = []
+    nid = [0]
+
+    def add(name, event, minute):
+        nid[0] += 1
+        runs.append({"id": nid[0], "name": name, "event": event, "status": "completed",
+                     "conclusion": "success", "created_at": t % minute})
+        return nid[0]
+
+    # GitHub lists runs newest first, so the older wave is read last and its
+    # job conclusions overwrite the newer wave's in the gate's name->result map.
+    pr = {n: add(n, "pull_request", 3) for n in ("CI", "hygiene_gate", "Validator checks", "pr_text")}
+    mg = {n: add(n, "merge_group", 2) for n in ("CI", "hygiene_gate", "Validator checks")}
+    by_run = {
+        mg["CI"]: ("skipped", "skipped", "skipped"),
+        pr["CI"]: ("success", "success", "success"),
+    }
+
+    def jobs(repo, run_id, token):
+        win, ledger, full = by_run.get(run_id, ("success",) * 3)
+        if run_id not in (mg["CI"], pr["CI"]):
+            return [{"name": "other", "conclusion": "success", "status": "completed"}]
+        return [{"name": "pytest", "conclusion": "success", "status": "completed"},
+                {"name": "pytest_windows", "conclusion": win, "status": "completed"},
+                {"name": "readme_ledger", "conclusion": ledger, "status": "completed"},
+                {"name": "pytest_full", "conclusion": full, "status": "completed"}]
+
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: runs)
+    monkeypatch.setattr(gate, "list_jobs", jobs)
+
+
+def test_the_gate_reads_only_its_own_event_wave(monkeypatch):
+    """The pull request wave into main has pytest_windows=success. The older
+    merge group wave on the same sha has it skipped. The gate for the pull
+    request must not read the merge group wave (it published
+    'pytest_windows=skipped' and went red)."""
+    _wave_world(monkeypatch)
+    published = []
+    rc = evaluate_once("o/r", "sha", "t", "pull_request", into_main=True,
+                       publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][:2] == ("completed", "success")
+    runs, jobs = gate.collect("o/r", "sha", "t", event="pull_request")
+    assert {r["event"] for r in runs} == {"pull_request"}
+    assert {j["conclusion"] for j in jobs if j["name"] == "pytest_windows"} == {"success"}
+
+
+def test_the_merge_group_gate_ignores_the_pull_request_wave(monkeypatch):
+    """The other way round: a merge group into release needs no Windows, and
+    the pull request wave's results do not count for it."""
+    _wave_world(monkeypatch)
+    runs, jobs = gate.collect("o/r", "sha", "t", event="merge_group")
+    assert {r["event"] for r in runs} == {"merge_group"}
+    ok, bad, _ = evaluate(jobs, "merge_group", into_main=False)
+    assert ok and bad == []
+
+
+def test_the_old_gate_mixed_the_waves(monkeypatch):
+    """Without the event filter the same data is red: the repro."""
+    _wave_world(monkeypatch)
+    runs, jobs = gate.collect("o/r", "sha", "t")
+    ok, bad, _ = evaluate(jobs, "pull_request", into_main=True)
+    assert not ok and "pytest_windows=skipped" in bad
+
+
+def test_into_main_gate_waits_instead_of_failing_while_windows_has_not_started():
+    """RCO #294 at bb1fcd9f: the hygiene_gate and pr_text signal jobs ran
+    while CI (pull request into main) had not started pytest_windows. They
+    published 'pytest_windows=missing' and 'pytest_windows=in_progress' red.
+    An unfinished or unregistered main-expected job is pending, not bad."""
+    runs = [{"name": "CI", "status": "in_progress", "id": 1, "event": "pull_request"},
+            {"name": "hygiene_gate", "status": "in_progress", "id": 2, "event": "pull_request"},
+            {"name": "Validator checks", "status": "completed", "id": 3, "event": "pull_request"},
+            {"name": "pr_text", "status": "completed", "id": 4, "event": "pull_request"}]
+    jobs = [{"name": "pytest", "conclusion": "success", "status": "completed", "workflow": "CI"},
+            {"name": "hygiene", "conclusion": "success", "status": "completed", "workflow": "hygiene_gate"},
+            {"name": "ci_gate_signal", "conclusion": "", "status": "in_progress", "workflow": "hygiene_gate"}]
+    # CI lists its jobs as their needs finish: select is still running, and
+    # pytest_windows is not registered yet (or is running).
+    running = {"name": "select", "conclusion": "", "status": "in_progress", "workflow": "CI"}
+    # Missing job: the settle retry does not fire, and the gate waits.
+    published, slept = [], []
+    rc = _once(lambda *a: (runs, jobs + [running]), into_main=True,
+               publisher=lambda *a, **k: published.append(a), sleep=slept.append)
+    assert rc == 0 and published == [] and slept == []
+    # A registered in_progress Windows job looks like API lag (one to three
+    # in_progress jobs), so the last-signal retry may sleep, then still wait.
+    published, slept = [], []
+    windows = [running, {"name": "pytest_windows", "conclusion": "", "status": "in_progress",
+                         "workflow": "CI"}]
+    rc = _once(lambda *a: (runs, jobs + windows), into_main=True,
+               publisher=lambda *a, **k: published.append(a), sleep=slept.append)
+    assert rc == 0 and published == []
+    assert slept == [SETTLE_SLEEP_S] * SETTLE_TRIES
+    # once every run is finished, a Windows job that never appeared is red
+    done = [dict(r, status="completed") for r in runs]
+    published = []
+    rc = _once(lambda *a: (done, jobs), into_main=True, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1 and "pytest_windows=missing" in published[0][2]
+    # and a skipped one is red at once, finished or not
+    skipped = [{"name": "pytest_windows", "conclusion": "skipped", "status": "completed", "workflow": "CI"}]
+    published = []
+    rc = _once(lambda *a: (runs, jobs + skipped), into_main=True, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1 and "pytest_windows=skipped" in published[0][2]
+
 def _merge_group_last_signal_jobs(pytest_no_sql_status, pytest_no_sql_conclusion):
     runs = [
         {"name": "CI", "status": "in_progress", "id": 1},
