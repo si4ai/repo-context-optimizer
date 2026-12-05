@@ -26,9 +26,8 @@ def test_the_second_run_reads_the_facts_and_scans_nothing(fn, text, monkeypatch)
     with facts_scope(), memo.scope():
         first = fn(text)
     scans: list[int] = []
-    real = engine._scan_ruby if fn is rb._rb_file_facts else engine._scan
-    name = "_scan_ruby" if fn is rb._rb_file_facts else "_scan"
-    monkeypatch.setattr(engine, name, lambda *a, **k: (scans.append(1), real(*a, **k))[1])
+    real = engine._scan  # Ruby's own scanner runs from here too (rco.lang.ruby.lex)
+    monkeypatch.setattr(engine, "_scan", lambda *a, **k: (scans.append(1), real(*a, **k))[1])
     with facts_scope(), memo.scope():
         second = fn(text)
     assert first == fresh == second

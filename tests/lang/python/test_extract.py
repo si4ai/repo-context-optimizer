@@ -138,3 +138,66 @@ def test_a_later_comment_is_not_a_module_header():
     assert n.module == "pkg.m"
     n = _one("def f():\n    # module: custom.name\n    pass\n")
     assert n.module == "pkg.m"
+
+
+SHAPES_SRC = '''\
+import enum
+import dataclasses as dc
+from typing import NamedTuple, Protocol, TypeAlias, TypedDict
+
+
+class Color(enum.IntEnum):
+    RED = 1
+    green = 2
+    _hidden = 3
+
+
+class Sized(Protocol):
+    def size(self) -> int: ...
+
+
+@dc.dataclass(frozen=True)
+class Point:
+    x: int
+
+
+class Pair(NamedTuple):
+    first: int
+
+
+class Opts(TypedDict):
+    verbose: bool
+
+
+class Plain:
+    n: int
+
+
+Number: TypeAlias = int | float
+Ids: "TypeAlias" = list[int]
+_Private: TypeAlias = int
+type Maybe = int | None
+'''
+
+
+def _kind(n: Node) -> str:
+    return dict(n.attrs).get("kind", "")
+
+
+def test_class_shapes_are_named_by_kind():
+    m = _one(SHAPES_SRC)
+    got = {c.name: _kind(c) for c in m.children if c.kind is Kind.CLASS}
+    assert got == {"Color": "enum", "Sized": "protocol", "Point": "struct", "Pair": "struct",
+                   "Opts": "struct", "Plain": "", "Number": "alias", "Maybe": "alias"}
+
+
+def test_enum_members_of_any_case_are_constants_and_privates_are_not():
+    color = _child(_one(SHAPES_SRC), "Color")
+    assert [(c.kind, c.name, c.sig) for c in color.children] == [(Kind.CONSTANT, "RED", ""), (Kind.CONSTANT, "green", "")]
+    assert dict(color.children[1].attrs) == {"value": "2"}
+
+
+def test_a_type_alias_shows_its_target_and_a_plain_class_has_no_kind():
+    m = _one(SHAPES_SRC)
+    assert _child(m, "Number").sig == "= int | float" and _child(m, "Maybe").sig == "= int | None"
+    assert "kind" not in dict(_child(m, "Plain").attrs)
