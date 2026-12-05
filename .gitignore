@@ -5,3 +5,5 @@ verify/spin/results/**
 
 __pycache__/
 .rco/
+
+*.egg-info/
