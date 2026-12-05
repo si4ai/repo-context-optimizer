@@ -147,3 +147,47 @@ def test_without_the_flags_the_map_is_unchanged(tmp_path, capsys):
             return {k: strip(v) for k, v in o.items() if k != "docs"}
         return [strip(v) for v in o] if isinstance(o, list) else o
     assert strip(with_docs) == plain
+
+
+def _renamed(tmp_path, touch_readme: bool):
+    root, base = _repo(tmp_path)
+    files = {"tool/cli.py": CLI.replace(b'"--dry-run"', b'"--plan"')}
+    if touch_readme:
+        files["README.md"] = README.replace(b"`tool run --dry-run`", b"`tool run --plan`")
+    head = fixture.commit(root, files)
+    return root, base, head
+
+
+def test_stale_docs_lists_the_untouched_span_of_a_removed_flag(tmp_path, capsys):
+    root, base, head = _renamed(tmp_path, touch_readme=False)
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    stale = {s["key"]: s["docs"] for s in got["stale_docs"]}
+    assert stale == {"flag:tool/cli.py:tool run --dry-run": [
+        {"end": 3, "path": "README.md", "start": 3}, {"end": 5, "path": "docs/guide.md", "start": 5}]}
+
+
+def test_stale_docs_drops_a_span_the_diff_touched(tmp_path, capsys):
+    root, base, head = _renamed(tmp_path, touch_readme=True)
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    assert [d["path"] for s in got["stale_docs"] for d in s["docs"]] == ["docs/guide.md"]
+
+
+def test_stale_docs_text_is_markdown_and_off_is_unchanged(tmp_path, capsys):
+    root, base, head = _renamed(tmp_path, touch_readme=False)
+    md = _get(capsys, "diff", base, head, "--repo", str(root), "--doc-text")
+    assert "## Docs this diff left untouched" in md
+    assert "#### docs/guide.md:5-5\nUse `dry_run` or `--repo` here.\n" in md
+    plain = json.loads(_get(capsys, "diff", base, head, "--repo", str(root)))
+    assert "stale_docs" not in plain
+
+
+def test_doc_refs_finds_dead_flags_and_subcommands(tmp_path, capsys):
+    root, _ = _repo(tmp_path)
+    fixture.commit(root, {"docs/old.md": b"# Old\n\nRun `tool run --force` or `tool purge`.\n"})
+    got = json.loads(_get(capsys, "map", "--repo", str(root), "--doc-refs"))
+    dead = {(d["name"], d["command"], d["at"]["path"]) for d in got["dead"]}
+    assert dead == {("--force", "tool run", "docs/old.md"), ("purge", "tool", "docs/old.md")}
+    # the root `tool` is never written alone in code; every subcommand and flag is
+    assert got["undocumented"] == [{"kind": "command", "name": "tool", "path": "tool/cli.py"}]
+    assert got["coverage"] == {"contracts": {"python": {"linked": 7, "total": 8}},
+                               "sections": {"linked": 4, "total": 5}}
