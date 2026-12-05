@@ -184,12 +184,12 @@ CONTRACTS: dict[str, dict[str, str]] = {
 # or planned shape names its spelling; the enum spelling is also what shape.enum_members looks under.
 # A shape missing here is n/a for the language (it has no such construct).
 SHAPES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
-    "python": {"struct": ("planned", ("struct",)), "interface": ("planned", ("protocol",)),
-               "enum": ("planned", ("enum",)), "enum_members": ("planned", ("enum",)),
-               "alias": ("planned", ("alias",))},
-    "pyi": {"struct": ("planned", ("struct",)), "interface": ("planned", ("protocol",)),
-            "enum": ("planned", ("enum",)), "enum_members": ("planned", ("enum",)),
-            "alias": ("planned", ("alias",))},
+    "python": {"struct": ("required", ("struct",)), "interface": ("required", ("protocol",)),
+               "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+               "alias": ("required", ("alias",))},
+    "pyi": {"struct": ("required", ("struct",)), "interface": ("required", ("protocol",)),
+            "enum": ("required", ("enum",)), "enum_members": ("required", ("enum",)),
+            "alias": ("required", ("alias",))},
     "js": {"interface": ("required", ("interface",)), "enum": ("required", ("enum",)),
            "enum_members": ("required", ("enum",)), "alias": ("required", ("type",))},
     "go": {"struct": ("required", ("struct",)), "interface": ("required", ("interface",)),

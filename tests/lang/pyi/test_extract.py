@@ -15,3 +15,10 @@ def test_a_stub_is_a_srcmodule_with_its_members():
 def test_a_stub_that_does_not_parse_shows_by_path():
     [node] = PyiExtractor().extract(SourceFile("pkg/bad.pyi", "0", b"def (:\n"))
     assert node.kind is Kind.FILE and node.path == "pkg/bad.pyi"
+
+
+def test_a_stub_names_its_class_shapes_and_aliases():
+    src = (b"from enum import Enum\nfrom typing import Protocol, TypeAlias\n"
+           b"class C(Enum):\n    A = 1\nclass P(Protocol): ...\nN: TypeAlias = int\n")
+    [mod] = PyiExtractor().extract(SourceFile("pkg/s.pyi", "0", src))
+    assert {c.name: dict(c.attrs).get("kind") for c in mod.children} == {"C": "enum", "P": "protocol", "N": "alias"}
