@@ -187,3 +187,4 @@ Once per checkout, turn on the repo hooks with `git config core.hooksPath .githo
 
 Skip anything that is about one product's database, CLI, or failure-class catalog. The portable parts are the process: the map, the hidden-code report, report-only checks, Validator-as-passer, the merge queue, pinned Actions, CodeQL, and Dependabot.
 # trial note, edge b, second push.
+# trial note, edge b, fourth push.
