@@ -67,12 +67,23 @@ def test_update_store_stays_out_of_the_select_map():
     assert "diff_affected_report" in jobs
 
 
+def _gate_plan(flags, event):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gate_plan", CI.parents[2] / "ci/gate_plan.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.plan(flags, {"EVENT_NAME": event})
+
+
 def test_diff_affected_report_is_advisory_and_skipped_in_the_queue():
     text = CI.read_text(encoding="utf-8")
     jobs = _jobs(text)
     assert "diff_affected_report" in jobs
     body = jobs["diff_affected_report"]
-    assert "github.event_name == 'pull_request'" in body
+    # the event rule lives in ci/gate_plan.py: pull requests only
+    assert "'diff_affected_report')" in body
+    assert "diff_affected_report" not in _gate_plan({"diff_affected_report": "true"}, "merge_group")
+    assert "diff_affected_report" in _gate_plan({"diff_affected_report": "true"}, "pull_request")
     assert "fetch-depth: 0" in body
     assert "PYTHONPATH=src python -m rco" in body
     assert " diff " in body or ' diff "' in body or "diff \"$base\"" in body
@@ -87,7 +98,9 @@ def test_update_store_runs_on_push_and_caches_the_store():
     jobs = _jobs(text)
     assert "update_store" in jobs
     body = jobs["update_store"]
-    assert "github.event_name == 'push'" in body
+    assert "'update_store')" in body
+    assert "update_store" in _gate_plan({}, "push")
+    assert "update_store" not in _gate_plan({}, "pull_request")
     assert "fetch-depth: 0" in body
     assert "PYTHONPATH=src python -m rco map --preload --name" in body
     assert re.search(r"actions/cache@[0-9a-f]{40}", body)

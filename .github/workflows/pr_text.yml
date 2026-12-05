@@ -5,9 +5,9 @@
 # checks its scripts out at that same sha.
 name: pr_text
 
+# Pull request text is checked by the pr_text job in ci.yml, inside
+# the gate. This workflow keeps the issue, comment and daily sweeps.
 "on":
-  pull_request:
-    types: [opened, edited, synchronize, reopened]
   issues:
     types: [opened, edited]
   issue_comment:
@@ -29,28 +29,4 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@62bfc74fbc4e782b1dd36671dc943fa30a16edfe
-
-  # Publishes the required check named ci_gate in one pass and exits.
-  # Does not hold a runner while other jobs on this sha are still running.
-  ci_gate_signal:
-    needs:
-      - pr_text
-    if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      checks: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Publish ci_gate without waiting
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: python3 ci/ci_gate.py --once --publish-check
+    uses: si4ai/.github/.github/workflows/pr_text.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381

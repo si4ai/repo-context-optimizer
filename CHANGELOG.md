@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.3 - 2026-12-05
+
+### added
+
+- Doc-to-contract links (card 1488), off by default; with no flag the output is byte for byte
+  the same as 0.2.2. `rco map --docs` adds `docs` pointers (`path:start-end`, from the git work-tree
+  root) to each node that a README, a Markdown file under `docs/` or a docstring names by exact name.
+  `--doc-text` prints the linked spans as Markdown for a cold agent. `rco diff --stale-docs` lists the
+  doc spans that name a changed or removed contract and that the diff did not touch. `rco map --doc-refs`
+  reports dead references, undocumented commands and flags, and link coverage per language. Known limit:
+  most public contracts have no exact-name link, and the stale-doc check misses many doc edits, so use
+  it as a hint, not a proof. Link precision and the cold-agent check are still to be measured by someone
+  who did not build the feature.
+- The output-format habit (`--format json` for one fact, `--format markdown` for a cold pass) is in the
+  agent docs.
+
+### fixed
+
+- `rco tests` cold on a large Python suite is back near 0.2.1 (card 1480). On django
+  (`c896b3e536e5`, `rco tests HEAD~3 HEAD`) the median cold time is 20.5 s, against 88.0 s on the
+  0.2.2 tip and 23.6 s on 0.2.1, with the same 261 of 641 test files and 1215 node ids, byte for
+  byte. Each test file's taint no longer starts from a pass over every tainted name, `key_hits`
+  looks up a token or uses `str.find` instead of one regex scan per key, and each unit is walked once.
+  The numbers are in `docs/baseline/perf-023-tests-cold.md`; `tests/ci/test_nodes_scale.py` pins
+  the shape of the fix.
+
+### changed
+
+- CI is one workflow with one gate (card 1485): `select` plans the jobs
+  for the commit (`ci/gate_plan.py plan`), every job runs only when
+  planned, and the final `ci_gate` job (`needs:` every job, `if: always()`)
+  is red unless the results match the plan. The strict hygiene gate,
+  PR-text check and Validator checks run inside it. `ci/ci_gate.py`,
+  `ci_gate.yml` and `hygiene_gate.yml` are removed.
+
 ## 0.2.2 - 2026-12-04
 
 ### added

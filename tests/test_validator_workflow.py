@@ -32,8 +32,10 @@ def test_ci_yml_has_no_spin_job():
 
 def test_config_tamper_is_path_selected():
     text = WF.read_text(encoding="utf-8")
-    assert "needs.select.outputs.config_tamper == 'true'" in text
-    assert "python ci/test_select.py --from-env" in text
+    assert "if: inputs.config_tamper" in text
+    ci = CI.read_text(encoding="utf-8")
+    assert "config_tamper: ${{ needs.select.outputs.config_tamper == 'true' }}" in ci
+    assert "python ci/test_select.py --from-env" in ci
 
 
 def test_full_pytest_is_fold_or_dispatch_only():

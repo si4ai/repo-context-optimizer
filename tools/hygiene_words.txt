@@ -498,6 +498,7 @@ example
 exception
 exe
 exit
+exiting
 expect
 expected
 expensive
@@ -905,6 +906,7 @@ minimize
 minitest
 minor
 miss
+missing
 mistake
 mixed
 mocks
@@ -1247,6 +1249,7 @@ reports
 repos
 repository
 repro
+reproduce
 request
 requests
 require
@@ -1342,6 +1345,7 @@ security
 see
 seed
 seeded
+seeding
 segment
 select
 selected
@@ -1817,3 +1821,12 @@ patch
 exchange
 servlet
 remeasures
+throwaway
+reverted
+contracts
+mention
+mentions
+coverage
+dead
+stale
+undocumented

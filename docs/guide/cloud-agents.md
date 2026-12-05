@@ -24,7 +24,7 @@ keeps a symlinked `CLAUDE.md` or `AGENTS.md` as a link.
 ## The block
 
 [`examples/AGENTS.rco.md`](examples/AGENTS.rco.md) is exactly what
-`rco init --agents` writes. It is under 1 KiB and carries no version. When a
+`rco init --agents` writes. It is under 1.5 KiB and carries no version. When a
 release changes it, rerun `rco init --agents` and the block is replaced
 (`updated`).
 
@@ -32,12 +32,12 @@ release changes it, rerun `rco init --agents` and the block is replaced
 <!-- rco:begin (rco init --agents) -->
 ## rco: look up the map before the code
 - Run `rco map --preload` once per checkout.
-- Before you read code, run `rco map --for FILE...` for the files you will touch. It prints JSON.
+- Before you read code, run `rco map --for FILE... --format markdown` for the files you will touch. Markdown is smaller than JSON for a full report (no repeated keys, quotes or escaping).
 - Do not read a source file top to bottom: `parts` has each `--for` file's nodes and what `changed` against `base`. Open the file only to edit at the part you looked up.
-- The map is JSON, not text to grep: look things up with `rco map --get NAME`, `--search REGEX` or `--list [KIND|PATH]` (each returns a list). Open a raw file only when the map does not answer.
+- For one field, parse the JSON (the default): `rco tests BASE HEAD --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["select"])'`. Look up a name with `rco map --get NAME` (a list; `--search REGEX` and `--list [KIND|PATH]` too). Open a raw file only when the map does not answer.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly. If `built.source` is `worktree`, the map already has those uncommitted edits.
 - To test a change, run `pytest $(rco tests BASE HEAD --list)` instead of the full suite.
-- After a compaction, rerun `rco map --for FILE...` instead of rereading the files.
+- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files.
 - Paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`.
 <!-- rco:end -->
 ```
@@ -61,7 +61,7 @@ Devin injects the first 16 KiB. `rco init --agents` warns when a file is over
 The install line is the same everywhere:
 
 ```sh
-pip install repo-context-optimizer==0.2.2 && rco map --preload
+pip install repo-context-optimizer==0.2.3 && rco map --preload
 ```
 
 `rco map --preload` builds the store at `.rco/rco.db`, which is local to the
@@ -75,7 +75,7 @@ idempotent; `pip install` and `rco map --preload` both are. Commit
 [`examples/cursor-environment.json`](examples/cursor-environment.json):
 
 ```json
-{"install":"pip install repo-context-optimizer==0.2.2 && rco map --preload"}
+{"install":"pip install repo-context-optimizer==0.2.3 && rco map --preload"}
 ```
 
 Cursor reads `.cursor/environment.json` only when no saved environment

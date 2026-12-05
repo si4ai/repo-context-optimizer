@@ -1,7 +1,15 @@
 name: CI
 
+# One workflow, one gate: select plans the jobs for this commit, each
+# job runs only when it is in the plan, and ci_gate (needs: every job,
+# if: always()) is red unless the results match the plan. It replaces
+# the one-shot ci_gate_signal jobs that read other workflows' runs from
+# the jobs API (card 1485 trial).
 "on":
   pull_request:
+    # edited: pr_text checks the PR body, so a body edit re-runs the
+    # whole plan for the same commit; passed trees are not retested.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - main
@@ -9,6 +17,12 @@ name: CI
 
 permissions:
   contents: read
+
+# A newer run for the same pull request cancels the older one; the
+# cancelled run's ci_gate still runs (if: always()) and is red.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   select:
@@ -20,6 +34,9 @@ jobs:
       hidden_code_report: ${{ steps.select.outputs.hidden_code_report }}
       notice_report: ${{ steps.select.outputs.notice_report }}
       diff_affected_report: ${{ steps.select.outputs.diff_affected_report }}
+      config_tamper: ${{ steps.select.outputs.config_tamper }}
+      copy_matches_shared: ${{ steps.select.outputs.copy_matches_shared }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,13 +58,21 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.event.after }}
         run: python ci/test_select.py --from-env
+      - name: Plan the gate
+        id: plan
+        env:
+          SELECTED: ${{ toJSON(steps.select.outputs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: python ci/gate_plan.py plan
 
   # Never reruns tests on a tree that already passed: the same lookup and
   # record steps `rco init --ci-tests` writes (docs/guide/adopting-rco.md),
   # with `rco tests --passed` called by ci/run_selected_tests.py.
   pytest:
     needs: select
-    if: needs.select.outputs.pytest == 'true'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -133,7 +158,7 @@ jobs:
   # the runner shell so the steps match the ubuntu job.
   pytest_windows:
     needs: select
-    if: needs.select.outputs.pytest_windows == 'true'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_windows')
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -158,7 +183,7 @@ jobs:
   # (release.yml) does not find a packaging break first.
   package:
     needs: select
-    if: needs.select.outputs.package == 'true'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'package')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -190,7 +215,7 @@ jobs:
   # change does not run it. Unlisted files run no path-selected job.
   hidden_code_report:
     needs: select
-    if: needs.select.outputs.hidden_code_report == 'true'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hidden_code_report')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -244,15 +269,19 @@ jobs:
   # the shared org workflow runs the same check_hygiene.py, byte for byte;
   # tools/check_hygiene.py stays here for the pre-commit hook.
   hygiene_report:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@23c056780f193d140e042491ac81a59cafb71a14
+    uses: si4ai/.github/.github/workflows/hygiene.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
 
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
   # a crash or git failure fails the job. kept out of the test-select
   # map: it verifies commit trailers, not file paths, so it stays always-on.
   role_trailer_report:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'role_trailer_report')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -303,7 +332,7 @@ jobs:
   # src/ changes.
   notice_report:
     needs: select
-    if: needs.select.outputs.notice_report == 'true' && github.event_name != 'merge_group'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'notice_report')
     permissions:
       contents: read
       pull-requests: read
@@ -340,7 +369,7 @@ jobs:
   # notice_report, not a published wheel.
   diff_affected_report:
     needs: select
-    if: needs.select.outputs.diff_affected_report == 'true' && github.event_name == 'pull_request'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'diff_affected_report')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -378,7 +407,8 @@ jobs:
   # a pull-request test. a usage error or crash (2/3) fails the job.
   # runs the tree under test, like the other rco jobs in this file.
   update_store:
-    if: github.event_name == 'push'
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'update_store')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -406,9 +436,79 @@ jobs:
             *) exit "$code" ;;
           esac
 
-  # Publishes the required check named ci_gate in one pass and exits.
-  # Does not hold a runner while other jobs on this sha are still running.
-  ci_gate_signal:
+  # The merge gate for identifier findings (card 1353): the same shared
+  # workflow as hygiene_report, with strict: true. The job id keeps the
+  # check name hygiene / hygiene_report that main requires.
+  hygiene:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
+    permissions:
+      contents: read
+    uses: si4ai/.github/.github/workflows/hygiene.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    with:
+      strict: true
+
+  # tools/check_hygiene.py here is the pre-commit copy of the shared
+  # check the hygiene job runs. Fail when it drifts from the shared file
+  # at the same pin. Path-selected.
+  copy_matches_shared:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'copy_matches_shared')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          pin=$(sed -n '/^  hygiene:$/,/strict: true/p' .github/workflows/ci.yml | grep -oE 'si4ai/\.github/\.github/workflows/hygiene\.yml@[0-9a-f]{40}' | head -1 | cut -d@ -f2)
+          test -n "$pin"
+          echo "sha=$pin" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: ${{ steps.pin.outputs.sha }}
+          path: .si4ai-github
+          persist-credentials: false
+      - run: |
+          here=$(sha256sum tools/check_hygiene.py | cut -d' ' -f1)
+          shared=$(sha256sum .si4ai-github/tools/check_hygiene.py | cut -d' ' -f1)
+          echo "tools/check_hygiene.py $here; shared at ${{ steps.pin.outputs.sha }} $shared"
+          if [ "$here" != "$shared" ]; then
+            echo "::error::tools/check_hygiene.py differs from si4ai/.github tools/check_hygiene.py at the pinned sha; copy the shared file here"
+            exit 1
+          fi
+
+  # PR title and body text on pull requests (opened, synchronize,
+  # reopened, edited). The issue, comment and daily sweeps stay in
+  # .github/workflows/pr_text.yml, which is not part of the gate.
+  pr_text:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pr_text')
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: si4ai/.github/.github/workflows/pr_text.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+
+  # Validator's orthogonal checks: config_tamper when a watched file
+  # changed, readme_ledger and pytest_full on a fold into main.
+  validator_checks:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator_checks')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validator.yml
+    with:
+      config_tamper: ${{ needs.select.outputs.config_tamper == 'true' }}
+
+  # The required check. Red unless select succeeded, every planned job
+  # is success and every other job is skipped (ci/gate_plan.py judge).
+  # Runs on cancel too, so a cancelled run never leaves a stale green.
+  ci_gate:
     needs:
       - select
       - pytest
@@ -420,24 +520,19 @@ jobs:
       - notice_report
       - diff_affected_report
       - update_store
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+      - hygiene
+      - copy_matches_shared
+      - pr_text
+      - validator_checks
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      checks: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Publish ci_gate without waiting
+      - name: Judge the plan
         env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          MQ_BASE_REF: ${{ github.event.merge_group.base_ref }}
-        run: python3 ci/ci_gate.py --once --publish-check
+          NEEDS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.select.outputs.plan }}
+        run: python3 ci/gate_plan.py judge

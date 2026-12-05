@@ -12,40 +12,18 @@ name: Validator checks
 # crash or bad arguments exits 2 and fails the job.
 
 "on":
-  pull_request:
-  push:
-    branches:
-      - main
-  merge_group:
+  # called by ci.yml (the gate); dispatch is Validator's manual Pass
+  workflow_call:
+    inputs:
+      config_tamper:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  select:
-    runs-on: ubuntu-latest
-    outputs:
-      config_tamper: ${{ steps.select.outputs.config_tamper }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Select test jobs
-        id: select
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          MQ_BASE: ${{ github.event.merge_group.base_sha }}
-          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_AFTER: ${{ github.event.after }}
-        run: python ci/test_select.py --from-env
-
   # check 2 then check 1: the ledger's SPIN claims read this job's SPIN
   # run for the same commit, so both run in one job, in this order.
   # Fold-only: a PR from release/** into main, or a manual dispatch.
@@ -100,8 +78,7 @@ jobs:
   # config file (or this check) changed. base vs head runs on pull
   # requests and the merge queue only.
   config_tamper:
-    needs: select
-    if: needs.select.outputs.config_tamper == 'true'
+    if: inputs.config_tamper
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -146,30 +123,3 @@ jobs:
             exit 0
           fi
           python3 verify/validator/config_tamper.py --base "$base" --head "$head"
-
-  # Publishes the required check named ci_gate in one pass and exits.
-  # Does not hold a runner while other jobs on this sha are still running.
-  ci_gate_signal:
-    needs:
-      - select
-      - readme_ledger
-      - pytest_full
-      - config_tamper
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      checks: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Publish ci_gate without waiting
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: python3 ci/ci_gate.py --once --publish-check

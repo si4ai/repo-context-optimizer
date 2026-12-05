@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.2.2 and its eleven commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All eleven are in the 0.2.2 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
+Written against rco 0.2.3 and its eleven commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All eleven are in the 0.2.3 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
@@ -115,9 +115,9 @@ Details: [test selection](test-selection.md#scope-not-language) and [`rco finger
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.2.2 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.2.3 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
-### shipped in 0.2.2
+### shipped in 0.2.3
 
 | Code | Command | what it answers | Exit codes |
 |---|---|---|---|
@@ -286,9 +286,9 @@ For agents that start from a fresh checkout (Cursor, Codex, Devin and the like),
 |---|---|
 | what are the public contracts of this module? | `rco tree --for <path>` |
 | How is the repo put together, and what depends on what? | `rco forest` |
-| what do I need before editing these files? | `rco map --for <files>` |
+| what do I need before editing these files? | `rco map --for <files> --format markdown` |
 | what did this branch change in contracts, and who calls them? | `rco diff <merge-base> HEAD` |
-| where is this name defined, and what is its signature? | `rco map --get <name>` |
+| where is this name defined, and what is its signature? | `rco map --get <name> --format json` |
 | Will my branch break against the target? | `rco merge-check <branch> --onto <target>` |
 | Which tests should I run for my change? | `rco tests --worktree` |
 

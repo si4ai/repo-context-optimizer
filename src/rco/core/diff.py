@@ -69,12 +69,14 @@ class DiffReport:
     head: str
     changes: tuple[Change, ...] = field(default_factory=tuple)
     body_only: tuple[str, ...] = ()   # changed non-test code files with no change above
+    stale: tuple | None = None        # --stale-docs: doclinks.Stale entries (card 1488)
+    stale_text: str = ""              # --doc-text: those spans as Markdown
 
     def to_obj(self) -> dict:
         counts = {op: 0 for op in OPS}
         for c in self.changes:
             counts[c.op] += 1
-        return {
+        obj = {
             "schema": SCHEMA_DIFF, "base": self.base, "head": self.head, "counts": counts,
             "body_only": list(self.body_only),
             "changes": [
@@ -83,8 +85,18 @@ class DiffReport:
                 for c in self.changes
             ],
         }
+        if self.stale is not None:
+            obj["stale_docs"] = [st.to_obj() for st in self.stale]
+        return obj
 
     def to_markdown(self) -> str:
+        md = self._markdown()
+        if self.stale is None:
+            return md
+        from rco.core.doclinks import stale_markdown
+        return md.rstrip("\n") + "\n" + "\n".join(stale_markdown(self.stale, self.stale_text)) + "\n"
+
+    def _markdown(self) -> str:
         n = sum(1 for c in self.changes if c.op != "doc")
         docs = len(self.changes) - n
         lines = [f"# rco diff  (base={self.base[:12]}, head={self.head[:12]})", ""]

@@ -129,7 +129,9 @@ def hidden_code_every_event(t: Path):
     if needs != "select" and needs != ["select"]:
         probs.append(f"job needs {needs!r}, want select")
     cond = str(job.get("if") or "")
-    if "needs.select.outputs.hidden_code_report == 'true'" not in cond:
+    # the gate plan (ci/gate_plan.py) names the job; the older select output flag also counts
+    planned = "needs.select.outputs.plan" in cond and "'hidden_code_report'" in cond
+    if not planned and "needs.select.outputs.hidden_code_report == 'true'" not in cond:
         probs.append(f"job if is {cond!r}, want path-selected on hidden_code_report")
     toml_jobs = _map_jobs(t)
     if "hidden_code_report" not in toml_jobs:
@@ -186,9 +188,8 @@ def _map_jobs(t: Path):
 def _select_outputs(t: Path):
     """All select-job outputs in every workflow that runs ci/test_select.py.
 
-    The map's jobs live in more than one workflow: pytest and the reports
-    in ci.yml, config_tamper in validator.yml, copy_matches_shared in
-    hygiene_gate.yml.
+    ci.yml's select plans every map job, including config_tamper (run in
+    the called validator.yml) and copy_matches_shared.
     """
     out = set()
     for p in sorted((t / ".github/workflows").glob("*.yml")):
@@ -196,7 +197,8 @@ def _select_outputs(t: Path):
         sel = (wf.get("jobs") or {}).get("select") or {}
         if "ci/test_select.py" not in json.dumps(sel):
             continue
-        out |= set(sel.get("outputs") or {})
+        # plan is the gate plan (ci/gate_plan.py), not a job flag
+        out |= set(sel.get("outputs") or {}) - {"plan"}
     return out
 
 
