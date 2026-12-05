@@ -1,0 +1,545 @@
+"""Doc-to-contract links by exact name (card 1488). Deterministic, no model.
+
+A contract is a map node with a name an agent types: a command, a flag, a
+route, a class, a function or a method. A doc mention is that name written
+as code: in backticks or a fenced block of a README or a docs/ Markdown
+file, or in backticks inside a Python docstring. A link joins the two by
+normalized name: flags and commands drop dashes, underscores and case
+(`--dry-run`, `dry_run` and `dryRun` are one key), and a flag is scoped by
+its command path, so `--repo` under `rco map` never links to `--repo`
+under `rco diff`. Code names match exactly (case kept); a bare name with
+more than MAX_CANDIDATES nodes is ambiguous and links to none.
+
+A link is a pointer, never text: the doc file's path relative to the git
+work-tree root (the same paths git ls-tree --full-tree gives, so a run from
+a subdirectory gives the same answer) and the 1-based inclusive lines of
+the span: the fenced block, the table row, the list item, the heading or
+the paragraph that holds the mention. Span text is only read by
+render_spans, for --doc-text, as raw Markdown with each span once.
+"""
+from __future__ import annotations
+
+import ast
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable, Iterator, Mapping
+
+__all__ = ["Contract", "Index", "Link", "Mention", "Span", "doc_mentions", "is_doc_path", "norm"]
+
+MAX_CANDIDATES = 3
+_LINKED_KINDS = frozenset({"command", "flag", "route", "class", "function", "method"})
+_CODE_KINDS = frozenset({"class", "function", "method"})
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class Span:
+    """A doc span: path from the work-tree root, first and last line (1-based, inclusive)."""
+    path: str
+    start: int
+    end: int
+
+    def label(self) -> str:
+        return f"{self.path}:{self.start}-{self.end}"
+
+    def to_obj(self) -> dict:
+        return {"path": self.path, "start": self.start, "end": self.end}
+
+
+@dataclass(frozen=True, slots=True)
+class Mention:
+    """One name written as code in a doc span."""
+    raw: str                       # the token as written: `--dry-run`, `Foo.bar()`, `/users`
+    span: Span
+    words: tuple[str, ...] = ()    # plain words before the token in the same code chunk
+    heading: tuple[str, ...] = ()  # plain words of the nearest heading's code
+    fenced: bool = False           # inside a fenced block
+    python: bool = False           # a Python fence or a docstring
+    alone: bool = False            # the only token of its code chunk
+
+
+@dataclass(frozen=True, slots=True)
+class Contract:
+    """A linkable map node: kind, file path, qualname within the file, its lines when known."""
+    kind: str
+    path: str
+    qn: str
+    lines: tuple[int, int] | None = None
+
+    @property
+    def name(self) -> str:
+        if self.kind in ("command", "flag"):
+            return self.qn.rsplit(" ", 1)[-1]
+        return self.qn.rsplit(".", 1)[-1]
+
+
+@dataclass(frozen=True, slots=True)
+class Link:
+    contract: Contract
+    mention: Mention
+
+
+def norm(name: str) -> str:
+    """The flag/command key: no leading dashes, no `-` or `_`, lower case."""
+    return name.lstrip("-").replace("-", "").replace("_", "").lower()
+
+
+def _word(w: str) -> str:
+    """A command word as docs write it: `ci/queue_batch.py` and `queue_batch.py` are one."""
+    return norm(w.rsplit("/", 1)[-1]) if w.endswith(".py") else norm(w)
+
+
+def is_doc_path(path: str) -> bool:
+    """A README (any directory) or a Markdown file under a docs/ directory."""
+    base = path.rsplit("/", 1)[-1].lower()
+    if base.startswith("readme") and (base.endswith((".md", ".markdown")) or "." not in base):
+        return True
+    return ("/" + path).lower().find("/docs/") >= 0 and base.endswith((".md", ".markdown"))
+
+
+# ------------------------------------------------------------ doc mentions
+
+_FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)")
+_HEAD = re.compile(r"^\s{0,3}#{1,6}\s")
+_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+_ROW = re.compile(r"^\s*\|")
+_TICK = re.compile(r"(`+)(.+?)\1")
+_TOKEN = re.compile(r"(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|ANY)\s+/[^\s`'\"),]*"
+                    r"|--?[A-Za-z][\w-]*"
+                    r"|/[A-Za-z{<:][^\s`'\"),]*"
+                    r"|[A-Za-z_][\w./-]*")
+_PY_FENCES = frozenset({"python", "py", "pycon", "python3"})
+
+
+def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: bool,
+                    python: bool) -> Iterator[Mention]:
+    words: list[str] = []
+    found = list(_TOKEN.finditer(text))
+    for m in found:
+        tok = m.group(0).rstrip(".:,;")
+        after = text[m.end():m.end() + 1]
+        if after == "(" and not tok.startswith("-"):
+            tok += "()"
+        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1)
+        if not tok.startswith(("-", "/")) and not tok.endswith("()"):
+            words.append(_word(tok))
+
+
+def _block_end(lines: list[str], i: int, item: bool) -> int:
+    """Last line index of the paragraph (or list item) that starts at or holds line i."""
+    j = i
+    while j + 1 < len(lines):
+        nxt = lines[j + 1]
+        if not nxt.strip() or _HEAD.match(nxt) or _FENCE.match(nxt) or _ROW.match(nxt):
+            break
+        if _ITEM.match(nxt):
+            break
+        if item and not nxt.startswith((" ", "\t")):
+            break
+        j += 1
+    return j
+
+
+def _item_start(lines: list[str], i: int) -> tuple[int, bool]:
+    """(first line index, is a list item) of the block that holds line i."""
+    if _ITEM.match(lines[i]):
+        return i, True
+    k = i
+    while k > 0 and lines[k][:1] in (" ", "\t") and lines[k - 1].strip() \
+            and not _HEAD.match(lines[k - 1]) and not _FENCE.match(lines[k - 1]):
+        k -= 1
+        if _ITEM.match(lines[k]):
+            return k, True
+    return _block_start(lines, i), False
+
+
+def _block_start(lines: list[str], i: int) -> int:
+    j = i
+    while j > 0:
+        prev = lines[j - 1]
+        if (not prev.strip() or _HEAD.match(prev) or _FENCE.match(prev) or _ROW.match(prev)
+                or _ITEM.match(lines[j])):
+            break
+        j -= 1
+    return j
+
+
+def markdown_mentions(path: str, text: str) -> list[Mention]:
+    """Every name written as code in a Markdown file, with the span that holds it."""
+    lines = text.split("\n")
+    out: list[Mention] = []
+    heading: tuple[str, ...] = ()
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        f = _FENCE.match(ln)
+        if f:
+            mark, lang = f.group(1), f.group(2).lower()
+            j = i + 1
+            while j < len(lines) and not lines[j].lstrip().startswith(mark):
+                j += 1
+            end = min(j, len(lines) - 1)
+            span = Span(path, i + 1, end + 1)
+            for body in lines[i + 1:end if j < len(lines) else end + 1]:
+                out.extend(_chunk_mentions(body, span, heading, True, lang in _PY_FENCES))
+            i = end + 1
+            continue
+        if _HEAD.match(ln):
+            heading = tuple(w for c in _TICK.finditer(ln) for w in _plain_words(c.group(2)))
+            span = Span(path, i + 1, i + 1)
+        elif "`" not in ln:
+            i += 1
+            continue
+        elif _ROW.match(ln):
+            span = Span(path, i + 1, i + 1)
+        else:
+            s, item = _item_start(lines, i)
+            e = _block_end(lines, s, item)
+            span = Span(path, s + 1, e + 1)
+            for li in range(s, e + 1):
+                for c in _TICK.finditer(lines[li]):
+                    out.extend(_chunk_mentions(c.group(2), span, heading, False, False))
+            i = e + 1
+            continue
+        for c in _TICK.finditer(ln):
+            out.extend(_chunk_mentions(c.group(2), span, heading, False, False))
+        i += 1
+    return out
+
+
+def _plain_words(text: str) -> list[str]:
+    return [_word(t) for t in _TOKEN.findall(text) if not t.startswith(("-", "/"))]
+
+
+def docstring_mentions(path: str, text: str) -> list[Mention]:
+    """Names in backticks inside the Python docstrings of a file (module, class, def)."""
+    if "`" not in text:
+        return []
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return []
+    out: list[Mention] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        body = node.body
+        if not body or not isinstance(body[0], ast.Expr):
+            continue
+        c = body[0].value
+        if not (isinstance(c, ast.Constant) and isinstance(c.value, str)) or "`" not in c.value:
+            continue
+        span = Span(path, c.lineno, c.end_lineno or c.lineno)
+        for t in _TICK.finditer(c.value):
+            out.extend(_chunk_mentions(t.group(2), span, (), False, True))
+    return out
+
+
+def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
+    """Mentions in every doc file and Python docstring of files (path -> bytes)."""
+    out: list[Mention] = []
+    for path in sorted(files):
+        if is_doc_path(path):
+            out.extend(markdown_mentions(path, files[path].decode("utf-8", "replace")))
+        elif path.endswith(".py"):
+            out.extend(docstring_mentions(path, files[path].decode("utf-8", "replace")))
+    return out
+
+
+# ------------------------------------------------------------ the index
+
+@dataclass
+class Index:
+    """Contracts by key, and the links each mention makes."""
+    commands: dict[tuple[str, ...], list[Contract]] = field(default_factory=lambda: defaultdict(list))
+    flags: dict[str, list[Contract]] = field(default_factory=lambda: defaultdict(list))
+    code: dict[str, list[Contract]] = field(default_factory=lambda: defaultdict(list))
+    qualified: dict[str, list[Contract]] = field(default_factory=lambda: defaultdict(list))
+    routes: dict[str, list[Contract]] = field(default_factory=lambda: defaultdict(list))
+    contracts: list[Contract] = field(default_factory=list)
+
+    @classmethod
+    def build(cls, contracts: Iterable[Contract], modules: Mapping[str, str] | None = None) -> "Index":
+        ix = cls()
+        for c in contracts:
+            if c.kind not in _LINKED_KINDS:
+                continue
+            ix.contracts.append(c)
+            if c.kind == "command":
+                ix.commands[tuple(_word(w) for w in c.qn.split())].append(c)
+            elif c.kind == "flag":
+                ix.flags[norm(c.name)].append(c)
+            elif c.kind == "route":
+                path = c.qn.split(" ", 1)[-1]
+                if len(path) > 1:
+                    ix.routes[path].append(c)
+            else:
+                ix.code[c.name].append(c)
+                if "." in c.qn:
+                    ix.qualified[c.qn].append(c)
+                mod = (modules or {}).get(c.path)
+                if mod:
+                    ix.qualified[f"{mod}.{c.qn}"].append(c)
+        return ix
+
+    def _command_in(self, words: tuple[str, ...]) -> tuple[str, ...] | None:
+        """The longest known command path that ends the words."""
+        for n in range(min(len(words), 6), 0, -1):
+            tail = words[-n:]
+            if tail in self.commands:
+                return tail
+        return None
+
+    def resolve(self, m: Mention) -> list[Contract]:
+        tok = m.raw
+        if tok.startswith("-"):
+            return self._flag(norm(tok), m)
+        if tok.startswith("/") or tok.split(" ", 1)[0] in _METHODS:
+            return self._route(tok)
+        flag = self._flag(norm(tok), m, scoped_only=True) if _distinct(tok) else []
+        return self._command(m) + self._name(m) + flag
+
+    def _flag(self, key: str, m: Mention, scoped_only: bool = False) -> list[Contract]:
+        """A flag by key under the command its chunk or heading names; unscoped, only a
+        dashed flag that one command owns. `dry_run` in prose needs the command scope."""
+        cands = self.flags.get(key, [])
+        if not cands:
+            return []
+        for scope in (m.words, m.heading):
+            cmd = self._command_in(scope)
+            if cmd is not None:
+                return [c for c in cands if tuple(_word(w) for w in c.qn.split()[:-1]) == cmd]
+        if scoped_only:
+            return []
+        owners = {c.qn.rsplit(" ", 1)[0] for c in cands}
+        return list(cands) if len(owners) == 1 else []
+
+    def _route(self, tok: str) -> list[Contract]:
+        parts = tok.split(" ", 1)
+        if len(parts) == 2 and parts[0] in _METHODS:
+            hits = self.routes.get(parts[1], [])
+            same = [c for c in hits if c.qn.split(" ", 1)[0] in (parts[0], "ANY")]
+            return same or hits
+        return list(self.routes.get(tok, []))
+
+    def _command(self, m: Mention) -> list[Contract]:
+        if m.raw.endswith("()") or ("." in m.raw and not m.raw.endswith(".py")):
+            return []
+        words = m.words + (_word(m.raw),)
+        for n in range(min(len(words), 6), 1, -1):  # a path of 2+ words: `rco map`
+            got = self.commands.get(words[-n:])
+            if got:
+                return list(got)
+        if m.alone:  # a one-word command only alone in its chunk
+            return list(self.commands.get((_word(m.raw),), []))
+        return []
+
+    def _name(self, m: Mention) -> list[Contract]:
+        tok = m.raw[:-2] if m.raw.endswith("()") else m.raw
+        if m.fenced and not m.python and not m.raw.endswith("()") and "." not in tok:
+            return []  # a bare word in a shell block is not a code name
+        if "." in tok and not tok.endswith(".py"):
+            parts = tok.split(".")
+            for n in range(len(parts), 1, -1):
+                got = self.qualified.get(".".join(parts[-n:]))
+                if got and len(got) <= MAX_CANDIDATES:
+                    return list(got)
+            tok = parts[-1]
+        called = m.raw.endswith("()")
+        if not (called or _distinct(tok)):
+            return []  # `load`, `Module`, `name`: a word, not one node
+        got = [c for c in self.code.get(tok, []) if called or c.kind != "method" or _distinct(tok)]
+        return list(got) if 0 < len(got) <= MAX_CANDIDATES else []
+
+    def links(self, mentions: Iterable[Mention]) -> list[Link]:
+        out = []
+        for m in mentions:
+            for c in _near(self.resolve(m), m.span.path):
+                if c.kind in _CODE_KINDS and c.lines and m.span.path == c.path \
+                        and c.lines[0] <= m.span.start <= c.lines[1]:
+                    continue  # a docstring naming its own node is not a link
+                out.append(Link(c, m))
+        return out
+
+
+def _distinct(name: str) -> bool:
+    """A name no prose word is: snake_case, or two capitals (`PackReport`, `diffMaps`)."""
+    core = name.strip("_")
+    return "_" in core or sum(ch.isupper() for ch in core) >= 2 or (
+        any(ch.isupper() for ch in core[1:]))
+
+
+def _fixture(path: str) -> bool:
+    parts = path.split("/")[:-1]
+    return any(p in ("tests", "test", "fixtures", "testdata", "spec") for p in parts)
+
+
+def _near(cands: list[Contract], doc: str) -> list[Contract]:
+    """Drop test and fixture contracts unless the doc sits in the same top directory."""
+    keep = [c for c in cands if not _fixture(c.path)
+            or c.path.split("/", 1)[0] == doc.split("/", 1)[0] and "/" in doc]
+    return keep
+
+
+_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"})
+
+
+def spans_by_contract(links: Iterable[Link]) -> dict[Contract, tuple[Span, ...]]:
+    acc: dict[Contract, set[Span]] = defaultdict(set)
+    for ln in links:
+        acc[ln.contract].add(ln.mention.span)
+    return {c: merge(s) for c, s in acc.items()}
+
+
+def merge(spans: Iterable[Span]) -> tuple[Span, ...]:
+    """Sorted spans with overlapping or touching spans of one file joined (17-17 + 18-20 = 17-20)."""
+    out: list[Span] = []
+    for s in sorted(set(spans)):
+        if out and out[-1].path == s.path and s.start <= out[-1].end + 1:
+            if s.end > out[-1].end:
+                out[-1] = Span(s.path, out[-1].start, s.end)
+            continue
+        out.append(s)
+    return tuple(out)
+
+
+# ------------------------------------------------------------ map JSON
+
+def contracts_of_map(map_obj: Mapping) -> Iterator[tuple[dict, Contract]]:
+    """Every node of a map JSON object with the Contract it is (qualname from its parents)."""
+    def go(nodes, file: str, prefix: str, pkind: str) -> Iterator[tuple[dict, Contract]]:
+        for n in nodes:
+            here = n.get("path") or file
+            kind = n.get("kind", "")
+            name = n.get("name", "")
+            if kind in ("file", "pymodule", "srcmodule"):
+                qn, nxt = "", ""
+            elif kind == "flag" and pkind == "command":
+                qn = f"{prefix} {name}"
+            elif kind == "command":
+                qn = name  # a command's name is its full path (`rco map`)
+            else:
+                qn = f"{prefix}.{name}" if prefix and pkind not in ("command",) else name
+            lines = n.get("lines")
+            c = Contract(kind, here, qn, tuple(lines) if lines else None)
+            yield n, c
+            nxt = qn if kind not in ("file", "pymodule", "srcmodule") else ""
+            yield from go(n.get("children") or (), here, nxt, kind)
+    for t in map_obj.get("trees", ()):
+        yield from go(t["nodes"], "", "", "")
+    for f in map_obj.get("parts", ()):
+        yield from go(f["nodes"], f["path"], "", "")
+
+
+def modules_of_map(map_obj: Mapping) -> dict[str, str]:
+    """file path -> its Python module name, from the map's trees."""
+    out: dict[str, str] = {}
+    for t in map_obj.get("trees", ()):
+        for n in t["nodes"]:
+            if n.get("kind") == "pymodule" and n.get("path"):
+                out[n["path"]] = n.get("module") or t.get("module") or ""
+    return out
+
+
+def doc_files(repo: Path, sha: str) -> dict[str, bytes]:
+    """path -> bytes of every doc file and Python file at sha (paths from the work-tree root)."""
+    from rco.core import gitread
+    ents = [e for e in gitread.ls_tree(repo, sha)
+            if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
+            and (is_doc_path(e.path) or e.path.endswith(".py"))]
+    data = gitread.read_blobs(repo, [e.blob for e in ents])
+    return {e.path: data[e.blob] for e in ents}
+
+
+def annotate_map(map_obj: dict, files: Mapping[str, bytes]) -> dict[Contract, tuple[Span, ...]]:
+    """Add `docs: [{path, start, end}]` to every linked node of map_obj, in place."""
+    pairs = list(contracts_of_map(map_obj))
+    ix = Index.build((c for _, c in pairs), modules_of_map(map_obj))
+    by = spans_by_contract(ix.links(doc_mentions(files)))
+    for n, c in pairs:
+        spans = by.get(c)
+        if spans:
+            n["docs"] = [s.to_obj() for s in spans]
+    return by
+
+
+# ------------------------------------------------------------ --doc-text
+
+def span_text(files: Mapping[str, bytes], s: Span) -> str:
+    lines = files[s.path].decode("utf-8", "replace").split("\n")
+    return "\n".join(lines[s.start - 1:s.end])
+
+
+def render_spans(files: Mapping[str, bytes], spans: Iterable[Span]) -> str:
+    """Each span once, in path and line order: a `path:start-end` heading, then the lines verbatim.
+
+    Overlapping or touching spans of one file are joined, so no line is shown twice."""
+    parts = []
+    for s in merge(spans):
+        parts.append(f"#### {s.label()}\n{span_text(files, s)}")
+    return "\n\n".join(parts) + ("\n" if parts else "")
+
+
+# ------------------------------------------------------------ rco map --docs / --doc-text
+
+def _node_spans(nodes: Iterable[Mapping]) -> list[Span]:
+    return [Span(d["path"], d["start"], d["end"]) for n in nodes for d in n.get("docs") or ()]
+
+
+def _pointer_line(n: Mapping) -> str:
+    sig = f" {n['sig']}" if n.get("sig") else ""
+    where = f"  ({n['path']})" if n.get("path") else ""
+    docs = n.get("docs") or ()
+    tail = ("  docs: " + ", ".join(Span(d["path"], d["start"], d["end"]).label() for d in docs)
+            if docs else "")
+    return f"- {n.get('kind', '')} {n.get('name', '')}{sig}{where}{tail}"
+
+
+@dataclass(frozen=True)
+class DocsReport:
+    """A map or lookup answer with doc pointers on its nodes.
+
+    JSON: the same object or list, each linked node with `docs: [{path, start, end}]`.
+    With text (--doc-text), the answer is Markdown: one line per node with its pointers
+    (a lookup), or the map's own Markdown (the plain map), then every linked span once,
+    verbatim, under a `path:start-end` heading."""
+    obj: object
+    exit: object
+    files: Mapping[str, bytes]
+    text: bool = False
+    base_markdown: str = ""
+
+    def nodes(self) -> list[Mapping]:
+        if isinstance(self.obj, list):
+            return list(self.obj)
+        from rco.core.maplookup import located
+        return [n for n, _ in located(self.obj)]
+
+    def to_obj(self) -> object:
+        return self.obj
+
+    def to_markdown(self) -> str:
+        nodes = self.nodes()
+        if isinstance(self.obj, list):
+            head = "\n".join(_pointer_line(n) for n in nodes) if nodes else "(no nodes)"
+        else:
+            head = self.base_markdown.rstrip("\n")
+        if not self.text:
+            return head + "\n"
+        body = render_spans(self.files, _node_spans(nodes))
+        return head + "\n\n## Docs\n\n" + (body if body else "(no linked docs)\n")
+
+    def exit_code(self):
+        return self.exit
+
+
+def map_docs(report, q, repo: Path, sha: str | None, text: bool) -> DocsReport:
+    """The map report (or the lookup q in it) with doc pointers on its nodes (card 1488)."""
+    from rco.core.maplookup import _OPS
+    obj = report.to_obj()
+    files = doc_files(repo, sha) if sha else {}
+    annotate_map(obj, files)
+    answer = obj if q is None else _OPS[q.op](obj, q.arg)
+    base_md = report.to_markdown() if (text and q is None) else ""
+    return DocsReport(answer, report.exit_code(), files, text, base_md)
