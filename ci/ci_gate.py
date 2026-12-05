@@ -349,9 +349,16 @@ def settle_jobs(run: dict, jobs: list[dict]) -> list[dict]:
     return jobs
 
 
-def collect(repo: str, sha: str, token: str, cache: dict | None = None, lazy: bool = False) -> tuple[list[dict], list[dict]]:
+def collect(repo: str, sha: str, token: str, cache: dict | None = None, lazy: bool = False,
+            event: str = "") -> tuple[list[dict], list[dict]]:
     """Return (other_runs, other_jobs) excluding this workflow; the newest
-    run of each workflow and event only (see latest_runs).
+    run of each workflow for the gate's own event (see latest_runs).
+
+    One sha collects runs from several events: a push to release, a merge
+    group entry, the pull request into main. Each event is its own wave
+    with its own job selection (pytest_windows is skipped on a merge group
+    into release and runs on the pull request into main). The gate for an
+    event reads only that event's runs; with event empty it reads all.
 
     lazy skips the jobs of a run that has not finished: the gate waits for
     the run anyway, so they cannot change its answer, and each one costs a
@@ -360,6 +367,8 @@ def collect(repo: str, sha: str, token: str, cache: dict | None = None, lazy: bo
     for run in latest_runs(list_runs(repo, sha, token)):
         name = run.get("name") or ""
         if name == SELF_WORKFLOW:
+            continue
+        if event and (run.get("event") or "") != event:
             continue
         runs.append(run)
     jobs = []
@@ -380,14 +389,14 @@ def collect(repo: str, sha: str, token: str, cache: dict | None = None, lazy: bo
     return runs, jobs
 
 
-def make_collector(lazy: bool = True):
+def make_collector(lazy: bool = True, event: str = ""):
     """A collect that polls with one request while runs are in flight and
     fetches the jobs of each finished run once. lazy=False also reads the
     jobs of runs in flight (the one-pass gate needs them)."""
     cache: dict = {}
 
     def collector(repo: str, sha: str, token: str):
-        return collect(repo, sha, token, cache=cache, lazy=lazy)
+        return collect(repo, sha, token, cache=cache, lazy=lazy, event=event)
 
     return collector
 
@@ -443,7 +452,7 @@ def wait_and_evaluate(
     if into_main is None:
         into_main = targets_main()
     if collector is None:
-        collector = make_collector()
+        collector = make_collector(event=event)
     deadline = now() + timeout
     nap = lambda: sleep(interval + rand() * JITTER * interval)  # noqa: E731
     last = None
@@ -563,7 +572,7 @@ def evaluate_once(
     if into_main is None:
         into_main = targets_main()
     if collector is None:
-        collector = make_collector(lazy=False)
+        collector = make_collector(lazy=False, event=event)
 
     def publish(status: str, conclusion: str = "", summary: str = "") -> None:
         if publisher is not None:
