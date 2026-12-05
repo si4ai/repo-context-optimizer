@@ -186,9 +186,8 @@ def _map_jobs(t: Path):
 def _select_outputs(t: Path):
     """All select-job outputs in every workflow that runs ci/test_select.py.
 
-    The map's jobs live in more than one workflow: pytest and the reports
-    in ci.yml, config_tamper in validator.yml, copy_matches_shared in
-    hygiene_gate.yml.
+    ci.yml's select plans every map job, including config_tamper (run in
+    the called validator.yml) and copy_matches_shared.
     """
     out = set()
     for p in sorted((t / ".github/workflows").glob("*.yml")):

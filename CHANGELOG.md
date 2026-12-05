@@ -1,5 +1,16 @@
 # Changelog
 
+## unreleased
+
+### changed
+
+- CI is one workflow with one gate (card 1485): `select` plans the jobs
+  for the commit (`ci/gate_plan.py plan`), every job runs only when
+  planned, and the final `ci_gate` job (`needs:` every job, `if: always()`)
+  is red unless the results match the plan. The strict hygiene gate,
+  PR-text check and Validator checks run inside it. `ci/ci_gate.py`,
+  `ci_gate.yml` and `hygiene_gate.yml` are removed.
+
 ## 0.2.2 - 2026-12-04
 
 ### added
