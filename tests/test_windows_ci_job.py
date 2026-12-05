@@ -1,4 +1,4 @@
-"""Card 1225: a path-selected windows-latest pytest job, not a required check."""
+"""Windows pytest job: full suite on every merge into main, and it blocks."""
 from __future__ import annotations
 
 import re
@@ -8,13 +8,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ci.ci_gate import ADVISORY_JOBS, evaluate  # noqa: E402
-from ci.test_select import KNOWN_JOBS, load_map, select_jobs  # noqa: E402
+from ci.ci_gate import ADVISORY_JOBS, MAIN_EXPECTED_JOBS, evaluate  # noqa: E402
+from ci.test_select import (  # noqa: E402
+    KNOWN_JOBS,
+    apply_event_jobs,
+    targets_main,
+    load_map,
+    select_jobs,
+)
 
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 SELECT = ROOT / "ci" / "test-select.toml"
-SHA = re.compile(r"actions/(checkout|setup-python|upload-artifact)@[0-9a-f]{40}")
-FLOATING = re.compile(r"actions/(checkout|setup-python|upload-artifact)@v[0-9]")
+SHA = re.compile(r"actions/(checkout|setup-python)@[0-9a-f]{40}")
+FLOATING = re.compile(r"actions/(checkout|setup-python)@v[0-9]")
 
 
 def _jobs(text: str) -> dict[str, str]:
@@ -42,44 +48,118 @@ def _jobs(text: str) -> dict[str, str]:
     return found
 
 
-def test_pytest_windows_is_path_selected_and_known():
+def test_pytest_windows_runs_on_every_merge_into_main():
     assert "pytest_windows" in KNOWN_JOBS
     rules, jobs = load_map(SELECT)
-    assert "pytest_windows" in jobs
-    # The windows job verifies the same files as the ubuntu pytest job.
-    assert select_jobs(["src/rco/cli.py"], rules) >= {"pytest", "pytest_windows"}
-    assert select_jobs(["tests/test_windows_ci_job.py"], rules) >= {"pytest", "pytest_windows"}
-    assert select_jobs(["ci/run_selected_tests.py"], rules) >= {"pytest", "pytest_windows"}
-    assert select_jobs([".gitattributes"], rules) == {"pytest", "pytest_windows"}
+    assert "pytest_windows" not in jobs
+    # The path map still selects the ubuntu pytest job for the same files.
+    assert select_jobs(["src/rco/cli.py"], rules) >= {"pytest"}
+    assert "pytest_windows" not in select_jobs(["src/rco/cli.py"], rules)
+    assert "pytest_windows" not in select_jobs(["tests/test_windows_ci_job.py"], rules)
+    assert "pytest_windows" not in select_jobs(["ci/run_selected_tests.py"], rules)
+    assert "pytest_windows" not in select_jobs([".gitattributes"], rules)
     assert "pytest_windows" not in select_jobs(["README.md", "CHANGELOG.md"], rules)
+    into_main_pr = {
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "main",
+        "PR_HEAD_REF": "release/0.2.2",
+    }
+    assert targets_main(into_main_pr)
+    assert "pytest_windows" in apply_event_jobs({"pytest"}, into_main_pr)
+    # Head is not checked: a non-release branch into main also runs it.
+    other_into_main = {
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "main",
+        "PR_HEAD_REF": "card/other",
+    }
+    assert targets_main(other_into_main)
+    assert "pytest_windows" in apply_event_jobs({"pytest"}, other_into_main)
+    card = {
+        "EVENT_NAME": "pull_request",
+        "PR_BASE_REF": "release/0.2.2",
+        "PR_HEAD_REF": "card/windows",
+    }
+    assert not targets_main(card)
+    assert "pytest_windows" not in apply_event_jobs({"pytest", "pytest_windows"}, card)
+    release_queue = {
+        "EVENT_NAME": "merge_group",
+        "MQ_BASE_REF": "refs/heads/release/0.2.2",
+    }
+    assert not targets_main(release_queue)
+    assert "pytest_windows" not in apply_event_jobs({"pytest", "pytest_windows"}, release_queue)
+    main_queue = {
+        "EVENT_NAME": "merge_group",
+        "MQ_BASE_REF": "refs/heads/main",
+    }
+    assert targets_main(main_queue)
+    assert "pytest_windows" in apply_event_jobs({"pytest"}, main_queue)
+    assert "MQ_BASE_REF:" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
 
-def test_pytest_windows_job_is_advisory_windows_runner():
+def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
     text = CI.read_text(encoding="utf-8")
     jobs = _jobs(text)
     assert "pytest_windows" in jobs
     body = jobs["pytest_windows"]
     assert "runs-on: windows-latest" in body
-    assert "continue-on-error: true" in body
+    assert "continue-on-error" not in body
     assert "shell: bash" in body
-    assert "python-version: \"3.12\"" in body
-    assert "python ci/run_selected_tests.py --from-env" in body
+    assert 'python-version: "3.12"' in body
+    assert "Run the full Windows suite" in body
+    assert "run: pytest" in body
+    assert "run_selected_tests.py" not in body
     assert "needs: select" in body
     assert "needs.select.outputs.pytest_windows == 'true'" in body
     assert "persist-credentials: false" in body
     assert SHA.search(body)
     assert not FLOATING.search(body)
-    for action in ("checkout", "setup-python", "upload-artifact"):
+    for action in ("checkout", "setup-python"):
         assert re.search(rf"actions/{action}@[0-9a-f]{{40}}", body)
-    # The select job exposes the path-map output this job waits on.
     select = jobs["select"]
     assert "pytest_windows: ${{ steps.select.outputs.pytest_windows }}" in select
-    # Not a required check: ci_gate ignores a red run.
-    assert "pytest_windows" in ADVISORY_JOBS
+    assert "PR_BASE_REF:" in select
+    assert "PR_HEAD_REF:" in select
+    assert "MQ_BASE_REF:" in select
+    assert "pytest_windows" not in ADVISORY_JOBS
+    assert "pytest_windows" in MAIN_EXPECTED_JOBS
+    # On a card PR or queue run into a release branch, a skipped Windows job does not fail the gate.
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "skipped"},
+        ],
+        into_main=False,
+    )
+    assert ok and bad == []
+    # On a merge into main, a red or skipped or missing Windows job fails the gate.
     ok, bad, _ = evaluate(
         [
             {"name": "pytest", "conclusion": "success"},
             {"name": "pytest_windows", "conclusion": "failure"},
-        ]
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=failure" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "skipped"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=skipped" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=missing" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "success"},
+        ],
+        into_main=True,
     )
     assert ok and bad == []

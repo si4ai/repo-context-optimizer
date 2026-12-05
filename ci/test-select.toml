@@ -20,8 +20,9 @@
 
 # tests/test_check_hygiene.py and tests/test_check_role_trailer.py
 # are included by tests/**/*.py below.
-# pytest_windows is the windows-latest run of the same selected suite
-# (card 1225). It is advisory until it is green and stable.
+# pytest_windows is not path-selected. ci/test_select.py adds it only
+# when the pull request or merge group targets main, where it runs the
+# full Windows suite and ci_gate requires a green result.
 [[rule]]
 paths = [
   "src/**/*.py",
@@ -33,7 +34,7 @@ paths = [
   ".gitattributes",
   "verify/spin/run.sh",
 ]
-jobs = ["pytest", "pytest_windows"]
+jobs = ["pytest"]
 
 [[rule]]
 paths = [
@@ -49,7 +50,7 @@ paths = [
   ".github/workflows/validator.yml",
   ".github/workflows/release.yml",
 ]
-jobs = ["pytest", "pytest_windows"]
+jobs = ["pytest"]
 
 # The wheel and sdist check the packaged tree, not the test suite.
 [[rule]]

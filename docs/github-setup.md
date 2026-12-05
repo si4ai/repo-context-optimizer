@@ -98,9 +98,10 @@ fold rather than straight into `main`. This is a preference, not a
 `dependabot.yml` rule.
 
 This repository added the Windows job in commit `4a3110d` on
-2026-12-03 (card 1225), as an advisory job. The CI change that runs
-`pytest_windows` only when the base is `main`, and that fails the gate
-on a Windows failure only for `main`, is being built separately.
+2026-12-03 (card 1225), as an advisory job. `pytest_windows` now runs
+the full suite only when the pull request or merge group targets
+`main`. `continue-on-error` is off, and `ci_gate` fails the merge when
+that Windows run is missing, skipped, or red.
 
 ## rco's own jobs
 

@@ -217,6 +217,11 @@ Every approach uses the same rule for pull requests: base = `git merge-base <PR 
 
 ### Branch folding vs no folding
 
+This repository runs the full Windows suite on every merge into main (a
+pull request or merge-queue entry whose base is `main`). A red run
+blocks that merge. Work that targets a release branch does not run it.
+
+
 ```mermaid
 flowchart LR
   subgraph fold["branch folding"]
