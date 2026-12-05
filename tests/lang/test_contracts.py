@@ -95,6 +95,18 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
         if go in files:
             src = change.get(go, files[go])
             change[go] = src.replace(b"return &Store{}", b"return &Store{Name: \"x\"}")
+        js = "js/store.ts"
+        if js in files:
+            src = change.get(js, files[js])
+            change[js] = src.replace(b"return new Store();", b"const s = new Store(); return s;")
+        java = "java/app/Store.java"
+        if java in files:
+            src = change.get(java, files[java])
+            change[java] = src.replace(b"return key;", b"return key + \"\";")
+        rust = "rust/src/store.rs"
+        if rust in files:
+            src = change.get(rust, files[rust])
+            change[rust] = src.replace(b"String::new()", b"String::from(\"\")")
         head = fixture.commit(repo, change)
         for node in affected(repo, sha, head).nodes:
             if "::" in node:
