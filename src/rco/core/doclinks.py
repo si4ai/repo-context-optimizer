@@ -29,6 +29,7 @@ from typing import Iterable, Iterator, Mapping
 __all__ = ["Contract", "Index", "Link", "Mention", "Span", "doc_mentions", "is_doc_path", "norm"]
 
 MAX_CANDIDATES = 3
+_PY = ".py"  # Python docstrings are read with ast; `ci/x.py` and `x.py` name one script command
 _LINKED_KINDS = frozenset({"command", "flag", "route", "class", "function", "method"})
 _CODE_KINDS = frozenset({"class", "function", "method"})
 
@@ -87,7 +88,7 @@ def norm(name: str) -> str:
 
 def _word(w: str) -> str:
     """A command word as docs write it: `ci/queue_batch.py` and `queue_batch.py` are one."""
-    return norm(w.rsplit("/", 1)[-1]) if w.endswith(".py") else norm(w)
+    return norm(w.rsplit("/", 1)[-1]) if w.endswith(_PY) else norm(w)
 
 
 def is_doc_path(path: str) -> bool:
@@ -242,7 +243,7 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
     for path in sorted(files):
         if is_doc_path(path):
             out.extend(markdown_mentions(path, files[path].decode("utf-8", "replace")))
-        elif path.endswith(".py"):
+        elif path.endswith(_PY):
             out.extend(docstring_mentions(path, files[path].decode("utf-8", "replace")))
     return out
 
@@ -324,7 +325,7 @@ class Index:
         return list(self.routes.get(tok, []))
 
     def _command(self, m: Mention) -> list[Contract]:
-        if m.raw.endswith("()") or ("." in m.raw and not m.raw.endswith(".py")):
+        if m.raw.endswith("()") or ("." in m.raw and not m.raw.endswith(_PY)):
             return []
         words = m.words + (_word(m.raw),)
         for n in range(min(len(words), 6), 1, -1):  # a path of 2+ words: `rco map`
@@ -339,7 +340,7 @@ class Index:
         tok = m.raw[:-2] if m.raw.endswith("()") else m.raw
         if m.fenced and not m.python and not m.raw.endswith("()") and "." not in tok:
             return []  # a bare word in a shell block is not a code name
-        if "." in tok and not tok.endswith(".py"):
+        if "." in tok and not tok.endswith(_PY):
             parts = tok.split(".")
             for n in range(len(parts), 1, -1):
                 got = self.qualified.get(".".join(parts[-n:]))
@@ -447,7 +448,7 @@ def doc_files(repo: Path, sha: str) -> dict[str, bytes]:
     from rco.core import gitread
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (is_doc_path(e.path) or e.path.endswith(".py"))]
+            and (is_doc_path(e.path) or e.path.endswith(_PY))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return {e.path: data[e.blob] for e in ents}
 
@@ -532,6 +533,19 @@ class DocsReport:
 
     def exit_code(self):
         return self.exit
+
+
+def answer(report, q, repo: Path, sha: str | None, docs: bool, text: bool):
+    """The map answer: maplookup.answer, or with --docs/--doc-text the DocsReport."""
+    from rco.core import maplookup
+    if not (docs or text):
+        return maplookup.answer(report, q)
+    return map_docs(report, q, repo, sha, text)
+
+
+def out_format(fmt: str, text: bool) -> str:
+    """--doc-text is Markdown for a cold agent; otherwise the asked format."""
+    return "markdown" if text else fmt
 
 
 def map_docs(report, q, repo: Path, sha: str | None, text: bool) -> DocsReport:

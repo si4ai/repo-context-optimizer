@@ -47,7 +47,7 @@ class MapCommand(Command):
                             "verbatim, as Markdown (implies --docs and --format markdown)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import maplookup, pack, update
+        from rco.core import doclinks, maplookup, pack, update
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
         if args.preload or args.clear or args.name is not None:
@@ -64,11 +64,8 @@ class MapCommand(Command):
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
-        if args.docs or args.doc_text:
-            from rco.core import doclinks
-            fmt = "markdown" if args.doc_text else args.format
-            return emit(doclinks.map_docs(report, q, repo, sha, args.doc_text), fmt, args.out)
-        return emit(maplookup.answer(report, q), args.format, args.out)
+        return emit(doclinks.answer(report, q, repo, sha, args.docs, args.doc_text),
+                    doclinks.out_format(args.format, args.doc_text), args.out)
 
 
 MAP = MapCommand().spec()
