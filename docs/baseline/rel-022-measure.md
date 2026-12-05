@@ -1,6 +1,6 @@
 # rco 0.2.2 remeasure: every language and command at `f48a51e`
 
-Measured on 2026-12-04 (America/Los_Angeles). The tip is `f48a51e` of release/0.2.2, with the parity pull requests #269, #270, #271, #274, #275, #277 and #291 landed. The 0.2.1 side is `b1a9eb1d`, the fold before them. Both print `rco 0.2.1`, so every figure here names a sha, never a version. Only measured numbers are in this file. A cell with no number says `not measured` and why. Raw run files are held by the auditor desk, and the tables below are the record.
+Measured on 2026-12-04 (America/Los_Angeles). The tip is `f48a51e` of release/0.2.2, with the parity pull requests #269, #270, #271, #274, #275, #277 and #291 landed. The 0.2.1 side is `b1a9eb1d`, the fold before them. Both print `rco 0.2.1`, so every figure here names a sha, never a version. Only measured numbers are in this file. A cell with no number says `not measured` and why. The tables below are the record.
 
 Box: 8 CPUs, shared with other jobs, Python 3.13. Speed differences under about 10 percent, or under 0.2 s, are noise.
 
@@ -30,7 +30,7 @@ Box: 8 CPUs, shared with other jobs, Python 3.13. Speed differences under about 
 | shell | nvm `eb0c8b95c` | 0.0% | 0.0% | 0.0% | 0.0% | 0/10/0 | 0/10/0 | 649,529 | 649,529 |
 | C | redis `15d19442c` | 54.4% | 54.4% | -37.0% | -36.9% | 2/0/8 | 2/0/8 | 2,162,737 | 2,162,504 |
 
-Without-rco tokens are the same on both shas for every repo (the commits and the method did not change). The with-rco side grew on every repo (on serilog by 64 to 136 tokens per commit): the map JSON now lists more extractor versions (extractors `click`, `gocli`, `javacli`, `javahttp`, `jscli`, `jshttp`, `kotlincli` and others are new) and C# members carry a `vis` attribute. On serilog at `6c3fbcf6` that is 358 more characters in a 15,540-character map. A commit whose files are small now tips from win to loss (serilog, 8/0/2 to 7/0/3). Languages with no pinned repository on the box (SQL, PowerShell, CSS, Docker, Protocol Buffers, GraphQL, `.pyi`, Terraform, COBOL, Vue/Svelte/Astro) were not replayed: see the unmeasured list.
+Without-rco tokens are the same on both shas for every repo (the commits and the method did not change). The with-rco side grew on every repo (on serilog by 64 to 136 tokens per commit): the map JSON now lists more extractor versions (extractors `click`, `gocli`, `javacli`, `javahttp`, `jscli`, `jshttp`, `kotlincli` and others are new) and C# members carry a `vis` attribute. On serilog at `6c3fbcf6` that is 358 more characters in a 15,540-character map. A commit whose files are small now tips from win to loss (serilog, 8/0/2 to 7/0/3). Languages with no pinned repository in the 0.2.2 set (SQL, PowerShell, CSS, Docker, Protocol Buffers, GraphQL, `.pyi`, Terraform, COBOL, Vue/Svelte/Astro) were not replayed: see the unmeasured list.
 
 ## Test selection: fixtures, 0.2.1 (`b1a9eb1d`) and 0.2.2 (`f48a51e`)
 
@@ -61,7 +61,7 @@ Total: 89 mutations, 125 failing test files. Hits 0.2.1 125, 0.2.2 direct 125. M
 
 Test-function ids (`path::name`) come back in 0.2.2 for Python (as in 0.2.1), Go, JS/TS and Rust on these fixtures; the SFC fixture gets one through its `.ts` test. Java has code for it (`java_nodes.py`) but no fixture mutation narrows, because no fixture test body names a changed method. A hand-made probe (one Java method changed, two `@Test` methods) selected `BoxTest.java::testOpen` only, in `direct` and `cautious`. Kotlin, C#, PHP, Ruby, Swift, C and the other languages return whole test files.
 
-Not scored: shell, PowerShell and CSS have no test-file pattern (the sample returns `none`). SQL and GraphQL: a change selects every test when no code file names it (the sample returns `all`, 17 test files). These four have no fixture, so their hits and misses are not measured. Selection on real repositories (fmt, element-plus, skeleton, terraform-aws-vpc) was not re-run: the clones are not on the box.
+Not scored: shell, PowerShell and CSS have no test-file pattern (the sample returns `none`). SQL and GraphQL: a change selects every test when no code file names it (the sample returns `all`, 17 test files). These four have no fixture, so their hits and misses are not measured. Selection on real repositories (fmt, element-plus, skeleton, terraform-aws-vpc) was not re-run: the clones are not in the 0.2.2 set.
 
 ## Grid cells, per language and command
 
@@ -133,7 +133,7 @@ Extra probes (sample at `262451de`, rco `f48a51e`), because the first sample cha
 
 `rco verify` takes captured outputs and does not depend on a language. On the sample at `f48a51e`: `--schema` exit 0 with 0 findings; `--openapi` exit 0 with 0 findings; `--help-text cli.py run=FILE` exit 0 with 0 findings (`--help-text run=FILE` exits 2, "no command 'run' in the map", because the Python command key is `cli.py run`). Languages other than SQL (schema) and Python (OpenAPI, help text) have nothing for `verify` to read: not measured per language, for that reason.
 
-`merge-check` on the sample (two branches): 18 impacted changes in 0.2.2, 17 in 0.2.1; the difference is PHP (`php/Use.php:open`). `--order` exits 0.
+`merge-check` on the sample (two branches): 18 impacted changes in 0.2.2, 17 in 0.2.1; the difference is PHP (`php/Use.php:open`). `--order` exits 1.
 
 Scanner fingerprint keys (13: c, csharp, css, go, java, js, kotlin, php, ruby, rust, sh, swift, plain) are read from the registry. The savings from `rco fingerprint` per language are not measured: only this repository has a `[[tests.fingerprint]]` entry, and a per-language measurement needs a repository for each language with such an entry.
 
@@ -346,9 +346,9 @@ Every other grid cell matched its measurement and is unchanged.
 
 | item | reason |
 |---|---|
-| Replay savings for CSS, SQL, PowerShell, Docker, Protocol Buffers, GraphQL, `.pyi`, Terraform, COBOL, Vue, Svelte, Astro | no pinned repository for them on the box; the older figures stay with their own sha |
+| Replay savings for CSS, SQL, PowerShell, Docker, Protocol Buffers, GraphQL, `.pyi`, Terraform, COBOL, Vue, Svelte, Astro | no pinned repository for them in the 0.2.2 set; the older figures stay with their own sha |
 | Test selection hits and misses for shell, PowerShell, CSS, SQL | no selection fixture (sample answers `none` or `all`) |
-| Test selection on real repositories (fmt, element-plus, skeleton, terraform-aws-vpc) | clones not on the box |
+| Test selection on real repositories (fmt, element-plus, skeleton, terraform-aws-vpc) | clones not in the 0.2.2 set |
 | Fixture `failed` lists | committed lists used, not re-measured: needs each toolchain, and dotnet, swift, terraform, protoc and kotlinc are not installed |
 | `rco verify` per language | the command reads captured outputs, not a language; measured on the sample for `--schema`, `--openapi`, `--help-text` |
 | `merge-check` uses for shell | the two-branch run changed no shell function |
