@@ -1,18 +1,32 @@
-"""Card 1353: identifier findings fail CI via the strict hygiene job in ci.yml."""
+"""Card 1353: identifier findings fail CI via the strict hygiene job in ci.yml.
+
+Card 1487 (shared CI dedupe): every si4ai/.github call in every workflow
+here uses one pin, SHARED_PIN.
+"""
+import re
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-GATE_PIN = ("si4ai/.github/.github/workflows/hygiene.yml@"
-            "62bfc74fbc4e782b1dd36671dc943fa30a16edfe")
-CI_PIN = ("si4ai/.github/.github/workflows/hygiene.yml@"
-          "23c056780f193d140e042491ac81a59cafb71a14")
+SHARED_PIN = "ba6be94ccf3d9e58debedc7e110ef497bdfba381"
+HYGIENE = "si4ai/.github/.github/workflows/hygiene.yml@" + SHARED_PIN
+_USES_RE = re.compile(r"uses:\s*si4ai/\.github/\S+@([0-9a-f]{40})")
 
 
 def test_hygiene_job_is_strict_and_hygiene_report_stays_report_only():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-    assert jobs["hygiene"]["uses"] == GATE_PIN
+    assert jobs["hygiene"]["uses"] == HYGIENE
     assert jobs["hygiene"]["with"] == {"strict": True}
-    assert jobs["hygiene_report"]["uses"] == CI_PIN
+    assert jobs["hygiene_report"]["uses"] == HYGIENE
     assert "with" not in jobs["hygiene_report"]
+
+
+def test_every_shared_call_uses_one_pin():
+    pins = {
+        (path.name, pin)
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml"))
+        for pin in _USES_RE.findall(path.read_text(encoding="utf-8"))
+    }
+    assert pins, "no si4ai/.github call found"
+    assert {pin for _name, pin in pins} == {SHARED_PIN}, sorted(pins)
