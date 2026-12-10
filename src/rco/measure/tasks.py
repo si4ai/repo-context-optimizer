@@ -29,7 +29,7 @@ from typing import Callable
 
 from rco import __version__
 from rco.ci.affected import is_code, is_test
-from rco.core import canon, gitread
+from rco.core import canon, gitread, textio
 from rco.core.diff import changed_paths
 from rco.core.output import Exit, UsageError, timed
 from rco.measure import baseline
@@ -62,9 +62,9 @@ def assumptions(tokenizer: str, is_estimate: bool) -> list[str]:
 
 def _run(cmd: list[str], cwd: Path | None = None, stdin: str | None = None,
          env: dict[str, str] | None = None) -> tuple[int, str]:
-    p = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, errors="replace",
-                       env=env)
-    return p.returncode, p.stdout
+    p = textio.run_outside(cmd, cwd=cwd, input=None if stdin is None else textio.encode_outside(stdin),
+                           env=env)
+    return p.returncode, textio.decode_outside(p.stdout)
 
 
 def _git(repo: Path, *args: str) -> tuple[int, str]:
@@ -80,7 +80,7 @@ def _rco(repo: Path, *args: str) -> tuple[int, str]:
 
 
 def _cj(obj) -> str:
-    return canon.canonical_json(obj).decode("utf-8")
+    return textio.decode_outside(canon.canonical_json(obj))
 
 
 def _blob(repo: Path, rev: str, path: str) -> str | None:
@@ -110,7 +110,7 @@ def _tags(repo: Path, rev: str, paths: list[str]) -> tuple[str, list[Tag]]:
                 continue
             dest = root / p
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(text, encoding="utf-8", errors="replace")
+            textio.Output.write_file(dest, text)
             have.append(p)
         if not have:
             return "", []

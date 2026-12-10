@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
+from rco.core import textio
 from rco.lang.engine import (doc_before, find_open, line_starts, match_brace, match_paren,
                              scan)
 from rco.core.model import Kind, Node, SourceFile
@@ -493,7 +494,7 @@ class RustCliExtractor:
         if not any(k in data for k in (b"clap", b"Parser", b"Subcommand", b"Command::new")):
             return []
         try:
-            s = scan(src.data.decode("utf-8", errors="replace"), "rust")
+            s = scan(textio.decode_outside(src.data), "rust")
             return [Node(n.kind, n.name, src.path, doc=n.doc, attrs=n.attrs, children=n.children)
                     for n in commands(s)]
         except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)

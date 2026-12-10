@@ -5,6 +5,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping, Sequence
 
+from rco.core import textio
 from rco.core.module_name import module_name
 from rco.lang.facts import RepoFacts
 from rco.lang.stubs.generated import go_import, refs, stub_stem
@@ -45,7 +46,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
         names["stem"].setdefault(stem, []).append(p)
         if p not in sources:
             continue
-        opts = options(sources[p].decode("utf-8-sig", "replace"))
+        opts = options(textio.decode_outside(sources[p], strip_bom=True))
         for kind, key in (("go", go_import(opts.get("go_package", ""))), ("java", opts.get("java_package", "")),
                           ("cs", opts.get("csharp_namespace", "")), ("rs", opts.get("package", ""))):
             if key:

@@ -7,6 +7,7 @@ import re
 from functools import lru_cache
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.docker.parse import flags, instructions, is_compose, yaml_load
 from rco.lang.facts import RepoFacts
@@ -142,7 +143,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     ctx: dict[str, set[str]] = {}
     for p in sorted(sources):
         if is_compose(p):
-            doc = yaml_load(sources[p].decode("utf-8-sig", errors="replace"))
+            doc = yaml_load(textio.decode_outside(sources[p], strip_bom=True))
             for c, d in _builds(p, doc):
                 ctx.setdefault(d, set()).add(c)
     return {"docker_contexts": {d: tuple(sorted(cs)) for d, cs in sorted(ctx.items())}} if ctx else {}

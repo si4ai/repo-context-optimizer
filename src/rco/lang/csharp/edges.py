@@ -6,6 +6,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
 from rco.lang.resolve_package import pick_nearest
@@ -43,7 +44,7 @@ def _cs_index(paths: frozenset[str], sources: Mapping[str, bytes]):
     for p in sorted(paths):
         if not p.endswith(".cs") or p not in sources:
             continue
-        nss, tnames, uses = _cs_file_facts(sources[p].decode("utf-8-sig", "replace"))
+        nss, tnames, uses = _cs_file_facts(textio.decode_outside(sources[p], strip_bom=True))
         for ns in nss or ("",):
             bucket = types.setdefault(ns, {})
             for t in tnames:
@@ -129,7 +130,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     csproj: dict[str, str] = {}
     for p in sorted(paths):
         if PurePosixPath(p).name.endswith(".csproj") and p in sources:
-            csproj[p] = sources[p].decode("utf-8-sig", "replace")
+            csproj[p] = textio.decode_outside(sources[p], strip_bom=True)
     cs_types, cs_global = _cs_index(paths, sources)
     cs_projects, cs_visible = _cs_projects(csproj)
     return {"cs_types": cs_types, "cs_global": cs_global, "cs_projects": cs_projects,

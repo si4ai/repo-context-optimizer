@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
-from rco.core import build, canon
+from rco.core import textio, build, canon
 from rco.core.model import Kind, Map, Node, Tree, walk
 from rco.core.output import Exit
 
@@ -132,8 +132,7 @@ def check(repo: Path, sha: str, claimed: Map | None = None, store=None,
         if not map_sha:
             map_sha = claimed_forest.sha
     rep = CheckReport(sha=sha, map_sha=map_sha, findings=findings)
-    print(f"rco check: {len(rep.findings)} findings in {time.perf_counter() - t0:.3f}s",
-          file=sys.stderr)
+    textio.Output.stderr(f'rco check: {len(rep.findings)} findings in {time.perf_counter() - t0:.3f}s')
     return rep
 
 
@@ -225,7 +224,7 @@ def selftest() -> SelftestReport:
     t0 = time.perf_counter()
     with fixture.drift_repo() as (repo, sha):
         rep = selftest_on(build.build_map(repo, sha))
-    print(f"rco check --selftest: {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    textio.Output.stderr(f'rco check --selftest: {time.perf_counter() - t0:.3f}s')
     return rep
 
 
@@ -234,7 +233,7 @@ def read_claim(path: str):
     import json
     from rco.core.output import UsageError
     try:
-        obj = json.loads(Path(path).read_text(encoding="utf-8"))
+        obj = json.loads(textio.decode_outside(textio.read_outside(path)))
     except (OSError, ValueError) as e:
         raise UsageError(f"unreadable map {path}: {e}") from None
     schema = obj.get("schema") if isinstance(obj, dict) else None

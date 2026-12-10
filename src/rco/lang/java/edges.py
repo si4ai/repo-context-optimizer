@@ -5,6 +5,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs
 from rco.lang.jvm import _java_class, _java_pick, _java_pkg_files, _kt_lookup, _kt_pick
@@ -89,7 +90,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             stems.setdefault(PurePosixPath(p).stem, []).append(p)
             jdirs.setdefault(dir_of(p), []).append(p)
             if p in sources:
-                jpkg[p] = _java_package(sources[p].decode("utf-8-sig", "replace"))
+                jpkg[p] = _java_package(textio.decode_outside(sources[p], strip_bom=True))
                 jpkgs.setdefault(jpkg[p], []).append(p)
     return {"java_stems": {k: tuple(v) for k, v in stems.items()},
             "java_dirs": {k: tuple(v) for k, v in jdirs.items()}, "java_pkg": jpkg,

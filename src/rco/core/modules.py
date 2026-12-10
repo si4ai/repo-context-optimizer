@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping
 
+from rco.core import textio
 from rco.core.model import Module
 
 OVERRIDE_FILE = "rco.toml"
@@ -127,8 +128,8 @@ def group(paths: Iterable[str], layout: Layout | None = None) -> tuple[Module, .
 def _rules(raw: bytes) -> tuple[tuple[Rule, ...], list[str]]:
     notes: list[str] = []
     try:
-        doc = tomllib.loads(raw.decode("utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        doc = tomllib.loads(textio.decode_outside(raw))
+    except tomllib.TOMLDecodeError as e:
         return (), [f"{OVERRIDE_FILE}: not valid TOML ({type(e).__name__}); override ignored"]
     items = doc.get("module", [])
     if not isinstance(items, list):
@@ -150,11 +151,11 @@ def _rules(raw: bytes) -> tuple[tuple[Rule, ...], list[str]]:
 
 def _is_root(name: str, raw: bytes) -> bool:
     try:
-        text = raw.decode("utf-8-sig")
+        text = textio.decode_outside(raw, strip_bom=True)
         if name == "package.json":
             return isinstance(json.loads(text), dict)
         return isinstance(tomllib.loads(text).get("package"), dict)
-    except (ValueError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+    except (ValueError, tomllib.TOMLDecodeError):
         return False
 
 

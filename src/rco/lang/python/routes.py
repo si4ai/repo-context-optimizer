@@ -36,6 +36,7 @@ import re
 from pathlib import PurePosixPath
 from typing import ClassVar, Iterator
 
+from rco.core import textio
 from rco.lang.python.extract import first_doc_line
 from rco.core.model import Kind, Node, SourceFile
 from rco.core.module_name import file_module, leading_comment, stamp_module
@@ -283,7 +284,7 @@ class RoutesExtractor:
         return path.endswith(".py")
 
     def extract(self, src: SourceFile) -> list[Node]:
-        text = src.data.decode("utf-8-sig", errors="replace")
+        text = textio.decode_outside(src.data, strip_bom=True)
         mod = file_module(src.path, leading_comment(text))
         error = stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
                       attrs=(("error", "parse"),))], mod)

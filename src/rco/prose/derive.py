@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping
 
+from rco.core import textio
 from rco.core.forest_model import PROSE_CAP
 from rco.lang.engine import find_open, match_brace, scan
 from rco.core.model import CONTAINERS, Kind, Node, Tree
@@ -356,7 +357,7 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
     names = tuple(sorted(set(fn_names)))
 
     def compute() -> dict[str, list[str]]:
-        s = scan(data.decode("utf-8-sig", errors="replace"), lang)
+        s = scan(textio.decode_outside(data, strip_bom=True), lang)
         flags = re.M | (re.I if nocase(path) else 0)
         wanted = sorted({qn.rsplit(".", 1)[-1] for qn in names}, key=lambda x: (-len(x), x))
         if not wanted:
@@ -429,7 +430,7 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
             for path, qns in _defs(t).items():
                 fdefs.setdefault(path, set()).update(qns)
         names = sorted({q.rsplit(".", 1)[-1] for qs in fdefs.values() for q in qs})
-        rx = re.compile(b"|".join(re.escape(n.encode()) for n in names)) if names else None
+        rx = re.compile(b"|".join(re.escape(textio.encode_outside(n)) for n in names)) if names else None
         keep = {p for p in sources
                 if p in fdefs or (rx is not None and rx.search(sources[p]) is not None)}
     def build() -> dict:

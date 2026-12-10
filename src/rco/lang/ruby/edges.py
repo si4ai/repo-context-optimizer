@@ -6,6 +6,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.engine import line_starts, ruby_blocks
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
@@ -239,7 +240,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             base = "" if d == "." else d
             dirs.update(posixpath.join(base, x) for x in ("lib", "spec", "test"))
             if p in sources:
-                dirs.update(_gem_paths(d, sources[p].decode("utf-8-sig", "replace"), name))
+                dirs.update(_gem_paths(d, textio.decode_outside(sources[p], strip_bom=True), name))
     have = {dir_of(p) for p in rb}
     roots: set[str] = set()
     for d in dirs:
@@ -249,7 +250,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     consts: dict[str, list[str]] = {}
     for p in rb:
         if p in sources:
-            for q in _rb_file_facts(sources[p].decode("utf-8-sig", "replace"))[1]:
+            for q in _rb_file_facts(textio.decode_outside(sources[p], strip_bom=True))[1]:
                 consts.setdefault(q, []).append(p)
     return {"rb_load_paths": tuple(sorted(roots)), "rb_consts": {k: tuple(v) for k, v in consts.items()}}
 

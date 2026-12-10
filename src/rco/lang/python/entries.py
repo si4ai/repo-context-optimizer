@@ -4,6 +4,7 @@ from __future__ import annotations
 import tomllib
 from typing import Mapping, Sequence
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.core.module_name import module_name
 
@@ -18,8 +19,8 @@ def _scripts(sources: Mapping[str, bytes], index: Mapping[str, str],
     if raw is None:
         return out
     try:
-        scripts = tomllib.loads(raw.decode("utf-8")).get("project", {}).get("scripts", {})
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError, AttributeError):
+        scripts = tomllib.loads(textio.decode_outside(raw)).get("project", {}).get("scripts", {})
+    except (tomllib.TOMLDecodeError, AttributeError):
         return out
     if not isinstance(scripts, dict):
         return out

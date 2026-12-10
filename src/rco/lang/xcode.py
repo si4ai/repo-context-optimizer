@@ -12,6 +12,8 @@ from __future__ import annotations
 import platform
 from typing import Callable, Sequence
 
+from rco.core import textio
+
 Run = Callable[[Sequence[str]], "bytes | None"]
 
 COMMANDS = (("xcodebuild", "-version"), ("xcrun", "--show-sdk-version"))
@@ -24,5 +26,5 @@ def sdk(run: Run) -> bytes:
     out = []
     for argv in COMMANDS:
         got = run(list(argv))
-        out.append(" ".join(argv).encode() + b"\n" + (b"absent" if got is None else got))
+        out.append(textio.key_bytes(" ".join(argv)) + b"\n" + (b"absent" if got is None else got))
     return b"\1".join(out)

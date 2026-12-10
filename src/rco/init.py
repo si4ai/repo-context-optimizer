@@ -51,7 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rco import __version__
-from rco.core import gitread
+from rco.core import gitread, textio
 from rco.core.canon import canonical_json
 from rco.core.config import worktree_top
 from rco.core.forest_model import estimate_tokens, token_method
@@ -486,7 +486,7 @@ def _write_new(top: Path, rel: str, text: str, mode: int | None = None) -> Step:
     if p.exists():
         return Step(rel, "kept", "exists; not overwritten")
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, encoding="utf-8", newline="\n")
+    textio.Output.write_file(p, text)
     if mode is not None:
         os.chmod(p, mode)
     return Step(rel, "wrote")
@@ -529,7 +529,7 @@ def _upsert_block(top: Path, rel: str, body: str, create: bool,
         if not create:
             return Step(rel, "absent")
         p.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(p, agent_block(body).encode("utf-8"))
+        write_atomic(p, textio.encode_outside(agent_block(body)))
         return Step(rel, "wrote")
     mode = stat.S_IMODE(p.stat().st_mode)
     try:
@@ -555,7 +555,7 @@ def _upsert_block(top: Path, rel: str, body: str, create: bool,
     else:
         at = _frontmatter_end(text)
         new, action = text[:at] + block + nl + text[at:], "added"
-    write_atomic(p, (bom + new).encode("utf-8"), mode)
+    write_atomic(p, textio.encode_outside(bom + new), mode)
     return Step(rel, action)
 
 
@@ -577,12 +577,12 @@ def _refresh_hook(hook: Path, rel: str) -> Step:
     """An existing post-merge hook. Only rco's own hook (it carries HOOK_MARK) is changed, and
     only its old run line: the update command an older init ran is gone, so that line would
     do nothing."""
-    text = hook.read_text(encoding="utf-8", errors="replace")
+    text = textio.decode_outside(textio.read_outside(hook))
     if HOOK_MARK not in text:
         return Step(rel, "kept", "another post-merge hook exists; add `rco map --preload` to it by hand")
     if _OLD_HOOK_RUN not in text:
         return Step(rel, "kept", "already rco's")
-    hook.write_bytes(hook.read_bytes().replace(_OLD_HOOK_RUN.encode(), _HOOK_RUN.encode()))
+    hook.write_bytes(hook.read_bytes().replace(textio.key_bytes(_OLD_HOOK_RUN), textio.key_bytes(_HOOK_RUN)))
     return Step(rel, "updated", "rco's hook now runs `rco map --preload`")
 
 
@@ -595,7 +595,7 @@ def _agent_steps(top: Path) -> list[Step]:
     steps = [_size_warning(top, _upsert_block(top, rel, body, create, seen))
              for rel, body, create in AGENT_TARGETS]
     aider = top / AIDER_CONF
-    if aider.is_file() and AGENTS_FILE not in aider.read_text(encoding="utf-8", errors="replace"):
+    if aider.is_file() and AGENTS_FILE not in textio.decode_outside(textio.read_outside(aider)):
         steps.append(Step(AIDER_CONF, "kept", f"add `read: [{AGENTS_FILE}]` by hand"))
     env = top / CURSOR_ENV
     if env.exists():
@@ -611,7 +611,7 @@ def hooks_dir(repo: Path, top: Path) -> Path:
                        capture_output=True)
     if p.returncode != 0:
         raise UsageError(f"not a git repository: {repo}")
-    d = Path(p.stdout.decode().strip())
+    d = Path(textio.decode_outside(p.stdout).strip())
     return d if d.is_absolute() else (top / d)
 
 
@@ -647,13 +647,13 @@ def init(repo: Path, config: bool = True, ci: bool = True, hooks: bool = False,
             steps.append(_refresh_hook(hook, _rel(hook, top)))
         else:
             hook.parent.mkdir(parents=True, exist_ok=True)
-            hook.write_text(HOOK_TEXT, encoding="utf-8", newline="\n")
+            textio.Output.write_file(hook, HOOK_TEXT)
             os.chmod(hook, 0o755)
             steps.append(Step(_rel(hook, top), "wrote"))
     if remove_hooks:
         if not hook.exists():
             steps.append(Step(_rel(hook, top), "absent"))
-        elif HOOK_MARK in hook.read_text(encoding="utf-8", errors="replace"):
+        elif HOOK_MARK in textio.decode_outside(textio.read_outside(hook)):
             hook.unlink()
             steps.append(Step(_rel(hook, top), "removed"))
         else:

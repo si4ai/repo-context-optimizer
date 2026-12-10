@@ -15,6 +15,7 @@ import hashlib
 import os
 import re
 
+from rco.core import textio
 from rco.lang.engine import Scan, header_doc
 from rco.core.model import Kind, Node, SourceFile
 from rco.core.module_name import file_module, stamp_module
@@ -28,7 +29,7 @@ def is_public(name: str) -> bool:
 
 
 def _text(src: SourceFile) -> str:
-    return src.data.decode("utf-8-sig", errors="replace")
+    return textio.decode_outside(src.data, strip_bom=True)
 
 
 def _value(s: Scan, a: int, b: int, bare: bool = False) -> str:
@@ -110,5 +111,5 @@ def files_signature(root: str, skip: tuple[str, ...] = (".git",), limit: int = 5
             count += 1
             if count > limit:
                 return None
-            h.update(f"{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+            h.update(textio.encode_outside(f'{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n'))
     return h.hexdigest()

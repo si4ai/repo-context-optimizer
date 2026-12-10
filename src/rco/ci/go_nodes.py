@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import find_open, line_starts, match_brace, scan
 from rco.registry import lang_of
 
@@ -35,7 +36,7 @@ def is_test_func(name: str) -> bool:
 def _funcs(text: bytes) -> dict[str, str]:
     """name -> body text (s.nc, so strings stay; comments already gone in s.code span)."""
     try:
-        s = scan(text.decode("utf-8", errors="replace"), _GO)
+        s = scan(textio.decode_outside(text), _GO)
     except Exception:  # noqa: BLE001
         return {}
     out: dict[str, str] = {}
