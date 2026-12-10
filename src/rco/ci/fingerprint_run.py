@@ -39,7 +39,7 @@ def texts(root: Path, directory: str, constants: bool, generate: int, seed: int,
         if not p.is_file() or p.stat().st_size > MAX_BYTES or "__pycache__" in p.parts:
             continue
         try:
-            text = textio.decode_outside(textio.read_outside(p))
+            text = textio.normalize_newlines(textio.decode_outside(textio.read_outside(p)))
         except OSError:
             continue
         out.append(text)
