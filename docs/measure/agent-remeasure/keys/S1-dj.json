@@ -1,0 +1,31 @@
+{
+ "check": "success when definition names django/utils/crypto.py with a line in 81-81, and the set of caller files equals the 5 key files exactly. Functions are a guard: report the share named, do not gate on it.",
+ "key": {
+  "callers": {
+   "django/contrib/auth/__init__.py": [
+    "aget_user",
+    "alogin",
+    "get_user",
+    "login"
+   ],
+   "django/contrib/auth/hashers.py": [
+    "verify"
+   ],
+   "django/contrib/auth/tokens.py": [
+    "check_token"
+   ],
+   "django/core/signing.py": [
+    "unsign"
+   ],
+   "django/middleware/csrf.py": [
+    "_does_token_match"
+   ]
+  },
+  "definition": "django/utils/crypto.py:81",
+  "note": "hashers.py verify is a method of PBKDF2PasswordHasher (347), BCryptSHA256PasswordHasher (530), ScryptPasswordHasher (620) and MD5PasswordHasher (677)"
+ },
+ "method": "rg for the name under django/, then the Python ast module for the enclosing function of each call (aliased imports checked: none)",
+ "repo": "django",
+ "sha": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+ "task": "S1-dj"
+}

@@ -1,0 +1,255 @@
+{
+ "check": "success when conflicting_pairs equals the key set (pairs unordered), order is one of best_orders, and needs_rebase equals the branches that order leaves failed in orders",
+ "key": {
+  "best_orders": [
+   [
+    "pr-a",
+    "pr-b",
+    "pr-c",
+    "pr-d"
+   ],
+   [
+    "pr-a",
+    "pr-b",
+    "pr-d",
+    "pr-c"
+   ],
+   [
+    "pr-a",
+    "pr-c",
+    "pr-b",
+    "pr-d"
+   ],
+   [
+    "pr-a",
+    "pr-c",
+    "pr-d",
+    "pr-b"
+   ],
+   [
+    "pr-a",
+    "pr-d",
+    "pr-b",
+    "pr-c"
+   ],
+   [
+    "pr-a",
+    "pr-d",
+    "pr-c",
+    "pr-b"
+   ],
+   [
+    "pr-b",
+    "pr-a",
+    "pr-c",
+    "pr-d"
+   ],
+   [
+    "pr-b",
+    "pr-a",
+    "pr-d",
+    "pr-c"
+   ],
+   [
+    "pr-b",
+    "pr-c",
+    "pr-a",
+    "pr-d"
+   ],
+   [
+    "pr-b",
+    "pr-c",
+    "pr-d",
+    "pr-a"
+   ],
+   [
+    "pr-b",
+    "pr-d",
+    "pr-a",
+    "pr-c"
+   ],
+   [
+    "pr-b",
+    "pr-d",
+    "pr-c",
+    "pr-a"
+   ],
+   [
+    "pr-c",
+    "pr-a",
+    "pr-b",
+    "pr-d"
+   ],
+   [
+    "pr-c",
+    "pr-a",
+    "pr-d",
+    "pr-b"
+   ],
+   [
+    "pr-c",
+    "pr-b",
+    "pr-a",
+    "pr-d"
+   ],
+   [
+    "pr-c",
+    "pr-b",
+    "pr-d",
+    "pr-a"
+   ],
+   [
+    "pr-c",
+    "pr-d",
+    "pr-a",
+    "pr-b"
+   ],
+   [
+    "pr-c",
+    "pr-d",
+    "pr-b",
+    "pr-a"
+   ],
+   [
+    "pr-d",
+    "pr-a",
+    "pr-b",
+    "pr-c"
+   ],
+   [
+    "pr-d",
+    "pr-a",
+    "pr-c",
+    "pr-b"
+   ],
+   [
+    "pr-d",
+    "pr-b",
+    "pr-a",
+    "pr-c"
+   ],
+   [
+    "pr-d",
+    "pr-b",
+    "pr-c",
+    "pr-a"
+   ],
+   [
+    "pr-d",
+    "pr-c",
+    "pr-a",
+    "pr-b"
+   ],
+   [
+    "pr-d",
+    "pr-c",
+    "pr-b",
+    "pr-a"
+   ]
+  ],
+  "branches": {
+   "pr-a": "d96462b208ac9479ec657fd6da29582e1066a122",
+   "pr-b": "601229bb8565f43b854de8f93c0e2b8d96fa597d",
+   "pr-c": "84dda9d81ea63d1e1fb60c4e7ada0d16882305c5",
+   "pr-d": "9efdd4cf64946a6d215e0fd93e0b1f45b22e0864"
+  },
+  "conflicting_pairs": [
+   [
+    "pr-a",
+    "pr-d"
+   ]
+  ],
+  "file": "nvm.sh",
+  "min_rebases": 1,
+  "orders": {
+   "pr-a pr-b pr-c pr-d": [
+    "pr-d"
+   ],
+   "pr-a pr-b pr-d pr-c": [
+    "pr-d"
+   ],
+   "pr-a pr-c pr-b pr-d": [
+    "pr-d"
+   ],
+   "pr-a pr-c pr-d pr-b": [
+    "pr-d"
+   ],
+   "pr-a pr-d pr-b pr-c": [
+    "pr-d"
+   ],
+   "pr-a pr-d pr-c pr-b": [
+    "pr-d"
+   ],
+   "pr-b pr-a pr-c pr-d": [
+    "pr-d"
+   ],
+   "pr-b pr-a pr-d pr-c": [
+    "pr-d"
+   ],
+   "pr-b pr-c pr-a pr-d": [
+    "pr-d"
+   ],
+   "pr-b pr-c pr-d pr-a": [
+    "pr-a"
+   ],
+   "pr-b pr-d pr-a pr-c": [
+    "pr-a"
+   ],
+   "pr-b pr-d pr-c pr-a": [
+    "pr-a"
+   ],
+   "pr-c pr-a pr-b pr-d": [
+    "pr-d"
+   ],
+   "pr-c pr-a pr-d pr-b": [
+    "pr-d"
+   ],
+   "pr-c pr-b pr-a pr-d": [
+    "pr-d"
+   ],
+   "pr-c pr-b pr-d pr-a": [
+    "pr-a"
+   ],
+   "pr-c pr-d pr-a pr-b": [
+    "pr-a"
+   ],
+   "pr-c pr-d pr-b pr-a": [
+    "pr-a"
+   ],
+   "pr-d pr-a pr-b pr-c": [
+    "pr-a"
+   ],
+   "pr-d pr-a pr-c pr-b": [
+    "pr-a"
+   ],
+   "pr-d pr-b pr-a pr-c": [
+    "pr-a"
+   ],
+   "pr-d pr-b pr-c pr-a": [
+    "pr-a"
+   ],
+   "pr-d pr-c pr-a pr-b": [
+    "pr-a"
+   ],
+   "pr-d pr-c pr-b pr-a": [
+    "pr-a"
+   ]
+  },
+  "pairs": {
+   "pr-a+pr-b": "clean",
+   "pr-a+pr-c": "clean",
+   "pr-a+pr-d": "conflict",
+   "pr-b+pr-c": "clean",
+   "pr-b+pr-d": "clean",
+   "pr-c+pr-d": "clean"
+  },
+  "rebased_in_best_orders": [
+   "pr-a",
+   "pr-d"
+  ]
+ },
+ "method": "git merge-tree --write-tree (git 2.47.3), every pair and every order; an order merges each branch in turn onto the result so far (a merge commit per step); a branch whose merge conflicts is counted as needing a rebase and skipped",
+ "repo": "nvm",
+ "sha": "eb0c8b95c89f20acc6008b406c71bed1c478641e",
+ "task": "S6-nvm"
+}

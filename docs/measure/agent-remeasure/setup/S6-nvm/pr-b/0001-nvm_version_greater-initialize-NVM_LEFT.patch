@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] nvm_version_greater: initialize NVM_LEFT
+
+---
+ nvm.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/nvm.sh b/nvm.sh
+index 14251bb..a01c1fe 100755
+--- a/nvm.sh
++++ b/nvm.sh
+@@ -1223,7 +1223,7 @@ nvm_curl_version() {
+ # Try to do some shell magic to do semver greater-than maths.
+ # Fall through to the expensive test by calling `awk` if we can't be sure.
+ nvm_version_greater() {
+-  local NVM_LEFT
++  local NVM_LEFT=
+   NVM_LEFT="${1#v}"
+   local NVM_RIGHT
+   NVM_RIGHT="${2#v}"

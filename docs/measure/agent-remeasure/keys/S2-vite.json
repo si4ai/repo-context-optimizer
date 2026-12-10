@@ -1,0 +1,31 @@
+{
+ "check": "success when packages equals the 3 key packages (playground/ and docs/ are allowed extras, marked as workspaces not packages), core_source_areas contains at least 4 of the 5, hmr_server contains packages/vite/src/node/server/hmr.ts, and hmr_client contains at least one of the two key files",
+ "key": {
+  "core_source_areas": [
+   "client",
+   "module-runner",
+   "node",
+   "shared",
+   "types"
+  ],
+  "hmr_client": [
+   "packages/vite/src/client/client.ts",
+   "packages/vite/src/shared/hmr.ts"
+  ],
+  "hmr_server": [
+   "packages/vite/src/node/server/hmr.ts"
+  ],
+  "packages": [
+   "packages/create-vite",
+   "packages/plugin-legacy",
+   "packages/vite"
+  ]
+ },
+ "method": "ls packages/ and packages/vite/src, pnpm-workspace.yaml, rg for hmr in packages/vite/src",
+ "repo": "vite",
+ "rubric": [
+  "extra files in hmr_server or hmr_client are not penalized when they are in packages/vite/src/node/server/, packages/vite/src/client/ or packages/vite/src/shared/"
+ ],
+ "sha": "7d0c054f41ba1107a1d7d9ddae23930d9d6b4f8e",
+ "task": "S2-vite"
+}
