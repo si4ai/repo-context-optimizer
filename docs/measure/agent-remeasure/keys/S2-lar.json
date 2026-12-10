@@ -1,0 +1,23 @@
+{
+ "check": "success when components_root is src/Illuminate, and retry_backoff names Worker.php with calculateBackoff and at least one of handleJobException or markJobAsFailedIfWillExceedMaxAttempts. Job.php is a guard. components: credit when Queue is listed and the list has at least 10 real directory names under src/Illuminate, none invented.",
+ "key": {
+  "components_count": 38,
+  "components_root": "src/Illuminate",
+  "retry_backoff": {
+   "src/Illuminate/Queue/Jobs/Job.php": [
+    "backoff (324)",
+    "maxTries (294)",
+    "release (131)"
+   ],
+   "src/Illuminate/Queue/Worker.php": [
+    "handleJobException (677)",
+    "markJobAsFailedIfWillExceedMaxAttempts (790)",
+    "calculateBackoff (878)"
+   ]
+  }
+ },
+ "method": "ls src/Illuminate, then reading src/Illuminate/Queue/Worker.php (handleJobException, calculateBackoff) and Jobs/Job.php",
+ "repo": "laravel-framework",
+ "sha": "1f4b7cde51ba36252dd71ee3e638e176e55549a9",
+ "task": "S2-lar"
+}

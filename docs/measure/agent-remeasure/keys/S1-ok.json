@@ -1,0 +1,20 @@
+{
+ "check": "success when function names RealConnectionPool.kt with a line in 183-279 (the KDoc or body of closeConnections), limits contains both names (keep alive duration and max idle connections, any spelling), and the returns sentence passes the rubric",
+ "key": {
+  "function": "okhttp/src/commonJvmAndroid/kotlin/okhttp3/internal/connection/RealConnectionPool.kt:190 (closeConnections)",
+  "limits": [
+   "keepAliveDurationNs",
+   "maxIdleConnections"
+  ],
+  "returns": "nanoseconds to wait until the next cleanup: 0 after an eviction, the time until the oldest evictable connection expires, keepAliveDurationNs when all are in use, -1 when the pool is empty"
+ },
+ "method": "rg for keepAliveDurationNs and maxIdleConnections in non-test Kotlin, then reading RealConnectionPool.kt",
+ "repo": "okhttp",
+ "rubric": [
+  "says the return value is a delay or nanoseconds until the next run (required)",
+  "mentions -1 for nothing left to do (required)",
+  "says an idle-past-keep-alive connection is closed regardless and an evictable one only when the idle count exceeds maxIdleConnections (bonus, not gated)"
+ ],
+ "sha": "b7d98b0c8e0889b437141c0e951114fa555379cb",
+ "task": "S1-ok"
+}
