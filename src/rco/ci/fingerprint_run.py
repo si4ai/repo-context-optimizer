@@ -15,13 +15,18 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib
+import importlib.util
 import json
 import random
 import sys
 from pathlib import Path
 
-from rco.core import textio
+# This file runs as a script under `python -I`, which drops the script directory and
+# PYTHONPATH from sys.path, so `import rco` fails. Load the one text boundary by path.
+_spec = importlib.util.spec_from_file_location(
+    "textio", Path(__file__).resolve().parents[1] / "core" / "textio.py")
+textio = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(textio)
 
 MAX_BYTES = 200_000
 

@@ -97,7 +97,7 @@ from rco.core import textio
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "Auth\udcffor",
-    "GIT_COMMITTER_NAME": "Comm\udcfeitter",
+    "GIT_COMMITTER_NAME": "comm\udcfeitter",
     "GIT_AUTHOR_EMAIL": "a@example.com",
     "GIT_COMMITTER_EMAIL": "c@example.com",
 }
