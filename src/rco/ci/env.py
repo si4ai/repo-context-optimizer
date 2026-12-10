@@ -78,6 +78,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
+from rco.core import textio
+
 # TZ and the locale change what date, collation and text tests see in every language
 COMMON = ("os", "arch", "libc", "os_version", "container", "env:RCO_TESTS_LEG", "env:TZ", "env:LC_ALL",
           "env:LANG")
@@ -119,7 +121,7 @@ class Env:
         if self.undetected:
             return None
         body = "\n".join(f"{c.name}\t{c.sha}" for c in sorted(self.components, key=lambda c: c.name))
-        return hashlib.sha256(body.encode()).hexdigest()[:16]
+        return hashlib.sha256(textio.key_bytes(body)).hexdigest()[:16]
 
     @property
     def tag(self) -> str:
@@ -240,7 +242,7 @@ def _run(argv: Sequence[str], cwd: Path) -> bytes | None:
 def _read(path: str) -> str | None:
     """A host file's text, or None when it is missing or unreadable."""
     try:
-        return Path(path).read_text(encoding="utf-8", errors="replace")
+        return textio.decode_outside(textio.read_outside(path))
     except OSError:
         return None
 
@@ -301,17 +303,17 @@ def probe(name: str, top: Path, paths: Sequence[str]) -> str | None:
     """One component's sha, or None when it is not detected."""
     if name in _PLAIN:
         val = _plain(name)
-        return None if val is None else _sha(f"{name}={val}".encode())
+        return None if val is None else _sha(textio.key_bytes(f"{name}={val}"))
     kind, _, arg = name.partition(":")
     if kind == "cmd":
         out = _run(shlex.split(arg), top)
         return None if out is None else _sha(out)
     if kind == "env" and "*" in arg:
         hits = sorted((k, v) for k, v in os.environ.items() if v and fnmatch.fnmatchcase(k, arg))
-        return _sha(b"pattern\n" + b"".join(f"{k}={v}\n".encode("utf-8", "surrogateescape") for k, v in hits))
+        return _sha(b"pattern\n" + b"".join(textio.encode_outside(f'{k}={v}\n') for k, v in hits))
     if kind == "env":
         val = os.environ.get(arg)
-        return _sha(b"unset" if not val else b"set=" + val.encode("utf-8", "surrogateescape"))
+        return _sha(b"unset" if not val else b"set=" + textio.encode_outside(val))
     if kind == "file":
         try:
             return _sha((top / arg).read_bytes())
@@ -336,7 +338,7 @@ def _lock(lang: str, top: Path, paths: Sequence[str]) -> str | None:
         return None
     found = _tree_locks(te, paths)
     if found:
-        return _sha(("tree\n" + "\n".join(found)).encode())  # the tree keys their contents
+        return _sha(textio.key_bytes("tree\n" + "\n".join(found)))  # the tree keys their contents
     if te.installed_probe is not None:
         out = te.installed_probe(top, lambda argv: _run(argv, top), paths)
         return None if out is None else _sha(out)

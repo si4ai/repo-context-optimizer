@@ -11,7 +11,7 @@ from typing import Sequence
 from rco import __version__
 from rco.commands import map as map_cmd, reports, tree
 from rco.commands.common import Spec, take_event
-from rco.core.output import Exit, UsageError
+from rco.core.output import Exit, UsageError, stderr
 
 
 class _ParserError(UsageError):
@@ -91,14 +91,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         code = int(run(args))
     except UsageError as e:
         text = str(e) if isinstance(e, _ParserError) else f"rco: {e}"
-        print(text, file=sys.stderr)
+        stderr(text)
         code = int(Exit.USAGE)
     except SystemExit as e:  # --help / --version: not a run, no event
         return int(e.code or 0)
     except Exception as e:  # noqa: BLE001 - the exit-3 contract
         if os.environ.get("RCO_DEBUG") == "1":
             raise
-        print(f"rco: internal error: {type(e).__name__}: {e}", file=sys.stderr)
+        stderr(f'rco: internal error: {type(e).__name__}: {e}')
         code = int(Exit.INTERNAL)
     cmd = _event_cmd(args)
     # a usage error (args is None) still logs, with cmd null, when .rco/ exists.

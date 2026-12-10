@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+from rco.core import textio
+
 from rco.core.model import Kind, Map, Module, Node, Tree
 
 SCHEMA_TREE = "rco.tree/1"
@@ -16,8 +18,7 @@ _MAP_KEYS = frozenset({"schema", "sha", "notes", "modules"})
 
 
 def canonical_json(obj) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return textio.json_bytes(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def sha256_tag(b: bytes) -> str:

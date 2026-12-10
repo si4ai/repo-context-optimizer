@@ -16,6 +16,8 @@ import shutil
 from pathlib import Path
 from typing import Callable
 
+from rco.core import textio
+
 TOOLS = (("protoc", "--version"), ("buf", "--version"))
 
 
@@ -25,18 +27,18 @@ def probe(top: Path, run: Callable[[list[str]], bytes | None]) -> bytes | None:
     out: list[bytes] = []
     for tool, flag in TOOLS:
         if shutil.which(tool) is None:
-            out.append(f"{tool}: absent".encode())
+            out.append(textio.key_bytes(f"{tool}: absent"))
             continue
         got = run([tool, flag])
         if got is None:
             return None
-        out.append(f"{tool}: ".encode() + got)
+        out.append(textio.key_bytes(f"{tool}: ") + got)
     exe = shutil.which("protoc")
     if exe:
         inc = Path(exe).resolve().parent.parent / "include" / "google" / "protobuf"
         for p in sorted(inc.glob("*.proto")) if inc.is_dir() else ():
             try:
-                out.append(f"wkt {p.name}\n".encode() + p.read_bytes())
+                out.append(textio.key_bytes(f"wkt {p.name}\n") + p.read_bytes())
             except OSError:
                 continue
     return b"\0".join(out)

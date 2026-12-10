@@ -31,6 +31,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
+from rco.core import textio
 from rco.lang.engine import scan
 from rco.core.model import CONTAINERS, Kind, Map, qualname
 from rco.registry import dotted_index, is_dotted, lang_of, nocase, pick
@@ -288,7 +289,7 @@ def _line_of(starts: list[int], pos: int) -> int:
 
 def _src_refs(path: str, data: bytes, targets: Iterable[Target]) -> dict[Target, set[int]]:
     lang = lang_of(path)
-    text = data.decode("utf-8", errors="replace")
+    text = textio.decode_outside(data)
     code = scan(text, lang).code
     starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
     flags = re.I if nocase(path) else 0
@@ -370,7 +371,7 @@ def _references(want: set[Target], m: Map, sources: Mapping[str, bytes],
     src_t = {t for t in want if lang_of(t.path) and not is_dotted(t.path)}
     if py_t:
         index = dotted_index(list(sources))
-        needles = {t.qn.rsplit(".", 1)[-1].encode() for t in py_t}
+        needles = {textio.encode_outside(t.qn.rsplit(".", 1)[-1]) for t in py_t}
         for p in files:  # a file that never spells a target's name cannot reference it
             if is_dotted(p) and p in sources and any(n in sources[p] for n in needles):
                 for t, lines in _py_refs(p, sources[p], defs, index, types, py_t).items():

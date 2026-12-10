@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from rco.core.canon import canonical_json
 from rco.core.forest_model import Prose, prose_from_obj, prose_to_obj
+from rco.core import textio
 from rco.core.output import UsageError
 from rco.store import IndexRow, NodeKind, StoreConflict
 
@@ -52,7 +53,7 @@ def read_pointer(db: Path, name: str) -> str | None:
         return None
     try:
         uri = "file:" + quote(Path(db).resolve().as_posix()) + "?mode=ro"
-        con = sqlite3.connect(uri, uri=True, timeout=1.0)
+        con = textio.sqlite_connect(uri, uri=True, timeout=1.0)
         try:
             row = con.execute("SELECT sha FROM pointer WHERE name=?", (name,)).fetchone()
         finally:
@@ -69,7 +70,7 @@ class SqliteStore:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(str(self.path), timeout=timeout, isolation_level=None,
+        self._db = textio.sqlite_connect(str(self.path), timeout=timeout, isolation_level=None,
                                    check_same_thread=False)
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
@@ -225,7 +226,7 @@ class SqliteStore:
         with self._lock:
             for t in _TABLES:
                 rows = self._db.execute(f"SELECT * FROM {t} ORDER BY 1, 2").fetchall()
-                out[t] = [[bytes(v).decode("utf-8") if isinstance(v, bytes) else v for v in r]
+                out[t] = [[textio.path_from_store(bytes(v)) if isinstance(v, bytes) else v for v in r]
                           for r in rows]
         return canonical_json(out)
 
@@ -234,7 +235,7 @@ def _git_path(repo: Path, *args: str) -> str:
     p = subprocess.run(["git", "-C", str(repo), "rev-parse", *args], capture_output=True)
     if p.returncode != 0:
         raise UsageError(f"not a git repository: {repo}")
-    return p.stdout.decode().strip()
+    return textio.decode_outside(p.stdout).strip()
 
 
 def ensure_excluded(repo: Path) -> Path:
@@ -243,11 +244,11 @@ def ensure_excluded(repo: Path) -> Path:
     excl = Path(_git_path(repo, "--git-path", "info/exclude"))
     if not excl.is_absolute():
         excl = (top / excl).resolve()
-    text = excl.read_text(encoding="utf-8") if excl.exists() else ""
+    text = textio.decode_outside(textio.read_outside(excl)) if excl.exists() else ""
     if EXCLUDE_LINE not in text.splitlines():
         excl.parent.mkdir(parents=True, exist_ok=True)
         sep = "" if not text or text.endswith("\n") else "\n"
-        excl.write_text(f"{text}{sep}{EXCLUDE_LINE}\n", encoding="utf-8")
+        textio.Output.write_file(excl, f"{text}{sep}{EXCLUDE_LINE}\n")
     return top
 
 

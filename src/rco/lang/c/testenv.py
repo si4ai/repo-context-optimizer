@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
 from rco.lang import xcode
 
 Run = Callable[[Sequence[str]], "bytes | None"]
@@ -26,7 +27,7 @@ def _libraries(run: Run) -> bytes:
     if listed is None:
         return b"absent"
     names = [line.split(None, 1)[0] for line in listed.partition(b"\0")[0].splitlines() if line.strip()]
-    versions = run(["pkg-config", "--modversion", *[n.decode("utf-8", "replace") for n in names]]) if names else b""
+    versions = run(["pkg-config", "--modversion", *[textio.decode_outside(n) for n in names]]) if names else b""
     return listed + b"\1" + (b"no versions" if versions is None else versions)
 
 
@@ -34,7 +35,7 @@ def probe(top: Path, run: Run) -> bytes:
     out = []
     for tool in (*COMPILERS, "pkg-config"):
         got = run([tool, "--version"])
-        out.append(f"{tool} --version\n".encode() + (b"absent" if got is None else got))
+        out.append(textio.key_bytes(f"{tool} --version\n") + (b"absent" if got is None else got))
     out.append(b"pkg-config libraries\n" + _libraries(run))
     out.append(b"xcode\n" + xcode.sdk(run))
     return b"\1".join(out)

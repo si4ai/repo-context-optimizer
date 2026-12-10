@@ -28,13 +28,12 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
 
 from rco.ci import affected
-from rco.core import diff, forest, gitread, modules
+from rco.core import diff, forest, gitread, modules, textio
 from rco.core.output import Exit, UsageError, counted
 
 SCHEMA = "rco.merge-check.planned/1"
@@ -180,9 +179,9 @@ def resolve(entries: Sequence[str], tree_paths: Sequence[str]) -> tuple[tuple[st
 
 def _read(path: str) -> str:
     if path == "-":
-        return sys.stdin.read()
+        return textio.read_stdin()
     try:
-        return Path(path).read_text(encoding="utf-8")
+        return textio.decode_outside(textio.read_outside(path))
     except OSError as e:
         raise UsageError(f"cannot read {path}: {e.strerror}") from None
 

@@ -29,7 +29,7 @@ from pathlib import Path
 from collections.abc import Callable
 from typing import Sequence
 
-from rco.core import build, canon, forest, gitread, imports, memo, modules
+from rco.core import build, canon, forest, gitread, imports, memo, modules, textio
 from rco.core.contract import call_sites, changed_names, first_use
 from rco.core.forest_model import (BuiltFrom, CallSite, FilePart, ForestEntry, Pack, ProseSource,
                                    estimate_tokens, is_stale, pack_to_obj)
@@ -313,7 +313,7 @@ def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
     order = sorted(by, key=lambda q: (min(_dir_distance(d, q) for d in by[q]), q))
     calls: list[CallSite] = []
     for q in order:
-        text = sources[q].decode("utf-8", "replace")
+        text = textio.decode_outside(sources[q])
         wanted: set[str] = set()
         for d in by[q]:
             wanted |= names[d]
@@ -440,13 +440,13 @@ def _measure(p: Pack) -> Pack:
     """p with `used` = estimated tokens of its own JSON (card 1388: measured from the
     JSON the command emits, not from markdown). `used` is part of that JSON, so repeat
     until the digit length settles."""
-    text = map_json(replace(p, used=_USED_MARK)).decode("utf-8")
+    text = textio.decode_outside(map_json(replace(p, used=_USED_MARK)))
     head, mark, tail = text.partition(str(_USED_MARK))
     if not mark or str(_USED_MARK) in tail:  # `used` is the only number that can look like this
         text = None
     used = 0
     for _ in range(4):
-        body = head + str(used) + tail if text is not None else map_json(replace(p, used=used)).decode("utf-8")
+        body = head + str(used) + tail if text is not None else textio.decode_outside(map_json(replace(p, used=used)))
         nxt = estimate_tokens(body)
         if nxt == used:
             break

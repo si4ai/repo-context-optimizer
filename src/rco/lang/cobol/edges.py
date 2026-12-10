@@ -5,6 +5,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.cobol.extract import COBOL_EXT, _names, source
 from rco.lang.facts import RepoFacts, _common_dirs
@@ -39,7 +40,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     programs: dict[str, list[str]] = {}
     for p in sorted(sources):
         if p.endswith(COBOL_EXT):
-            _, s = source(sources[p].decode("utf-8", "replace"))
+            _, s = source(textio.decode_outside(sources[p]))
             for _, n in _names(s):
                 programs.setdefault(n.upper(), []).append(p)
     return {"cobol_books": {k: tuple(v) for k, v in books.items()},

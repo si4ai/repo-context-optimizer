@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 from typing import ClassVar
 
+from rco.core import textio
 from rco.core.model import Kind, Node, SourceFile
 
 
@@ -209,7 +210,7 @@ class ClickExtractor:
         if not any(k in data for k in (b"click", b"typer", b"Typer", b"Option", b"Argument")):
             return []
         try:
-            tree = ast.parse(src.data.decode("utf-8", errors="replace"), filename=src.path)
+            tree = ast.parse(textio.decode_outside(src.data), filename=src.path)
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             return []
         try:
