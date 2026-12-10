@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Iterator, Mapping
 
+from rco.core import textio
+
 __all__ = ["Contract", "Index", "Link", "Mention", "Span", "doc_mentions", "is_doc_path", "norm"]
 
 MAX_CANDIDATES = 3
@@ -252,9 +254,9 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
     out: list[Mention] = []
     for path in sorted(files):
         if is_doc_path(path):
-            out.extend(markdown_mentions(path, files[path].decode("utf-8", "replace")))
+            out.extend(markdown_mentions(path, textio.decode_outside(files[path])))
         elif path.endswith(_PY):
-            out.extend(docstring_mentions(path, files[path].decode("utf-8", "replace")))
+            out.extend(docstring_mentions(path, textio.decode_outside(files[path])))
     return out
 
 
@@ -480,7 +482,7 @@ def annotate_map(map_obj: dict, files: Mapping[str, bytes]) -> dict[Contract, tu
 # ------------------------------------------------------------ --doc-text
 
 def span_text(files: Mapping[str, bytes], s: Span) -> str:
-    lines = files[s.path].decode("utf-8", "replace").split("\n")
+    lines = textio.decode_outside(files[s.path]).split("\n")
     return "\n".join(lines[s.start - 1:s.end])
 
 
@@ -764,7 +766,7 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
     for ln in links:
         linked_at[ln.mention.span.path].append(ln.mention.span)
     secs = [s for p in sorted(files) if is_doc_path(p)
-            for s in sections(p, files[p].decode("utf-8", "replace"))]
+            for s in sections(p, textio.decode_outside(files[p]))]
     hit = sum(1 for s in secs if any(t.start <= s.end and s.start <= t.end
                                      for t in linked_at.get(s.path, ())))
     dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))

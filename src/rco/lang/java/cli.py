@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
+from rco.core import textio
 from rco.lang.engine import doc_before, find_open, line_starts, match_brace, match_paren, scan
 from rco.core.model import Kind, Node, SourceFile
 
@@ -350,7 +351,7 @@ def _extract(src: SourceFile) -> list[Node]:
     if not any(k in data for k in (b"@Command", b"@Option", b"@Parameters", b"picocli")):
         return []
     try:
-        s = scan(src.data.decode("utf-8", errors="replace"), _lang_of(src.path))
+        s = scan(textio.decode_outside(src.data), _lang_of(src.path))
         return [Node(n.kind, n.name, src.path, doc=n.doc, attrs=n.attrs, children=n.children)
                 for n in _commands(s)]
     except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)

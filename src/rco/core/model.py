@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterator
 
+from rco.core import textio
+
 
 class Kind(str, Enum):
     """Node kinds. Declaration order is the sort order."""
@@ -65,7 +67,7 @@ class SourceFile:
     data: bytes
 
     def text(self) -> str:
-        return self.data.decode("utf-8", errors="replace")
+        return textio.decode_outside(self.data)
 
 
 @dataclass(frozen=True, slots=True)

@@ -18,6 +18,8 @@ import os
 from pathlib import Path
 from typing import Callable
 
+from rco.core import textio
+
 CONFIG_NAMES = ("config.toml", "config")
 # cargo reads these before the config's build.rustflags / build.rustdocflags
 FLAG_VARS = ("CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS",
@@ -35,8 +37,8 @@ def cargo_config(top: Path, run: Callable[[list[str]], bytes | None] | None = No
                 data = (d / name).read_bytes()
             except OSError:
                 continue
-            out.append(f"{where} {name}\n".encode() + data)
+            out.append(textio.key_bytes(f"{where} {name}\n") + data)
     if out:
         empty = [v for v in FLAG_VARS if os.environ.get(v) == ""]
-        out.append(("set empty: " + " ".join(empty)).encode())
+        out.append(textio.key_bytes("set empty: " + " ".join(empty)))
     return b"\0".join(out)

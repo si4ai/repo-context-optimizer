@@ -21,6 +21,8 @@ import random
 import sys
 from pathlib import Path
 
+from rco.core import textio
+
 MAX_BYTES = 200_000
 
 
@@ -32,8 +34,8 @@ def texts(root: Path, directory: str, constants: bool, generate: int, seed: int,
         if not p.is_file() or p.stat().st_size > MAX_BYTES or "__pycache__" in p.parts:
             continue
         try:
-            text = p.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+            text = textio.decode_outside(textio.read_outside(p))
+        except OSError:
             continue
         out.append(text)
         if constants and p.suffix == ".py":
@@ -87,13 +89,13 @@ def fingerprint(cfg: dict, root: Path) -> dict[str, str]:
         for t in corpus:
             r = func(t, keys[name])
             got = tuple(getattr(r, f) for f in cfg["fields"]) if cfg["fields"] else r
-            h.update(repr(got).encode())
+            h.update(textio.key_bytes(repr(got)))
         out[name] = h.hexdigest()
     return out
 
 
 def main(argv: list[str]) -> int:
-    print(json.dumps(fingerprint(json.loads(argv[0]), Path.cwd()), sort_keys=True))
+    textio.Output.stdout(textio.json_text(fingerprint(json.loads(argv[0]), Path.cwd()), sort_keys=True), end="\n")
     return 0
 
 

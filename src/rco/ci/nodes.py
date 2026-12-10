@@ -60,6 +60,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator, Mapping, Sequence, cast
 
+from rco.core import textio
 from rco.ci.go_nodes import is_go_test, pick_go_tests, tainted_from as go_tainted
 from rco.ci.java_nodes import is_java_test, pick_java_tests, tainted_from as java_tainted
 from rco.ci.js_nodes import is_js_test, pick_js_tests, tainted_from as js_tainted
@@ -442,7 +443,7 @@ def code_text(text: bytes, written: bool = False) -> bytes | None:
     """Python source without comments and docstrings (what runs), or None when it does
     not parse. written: also drop the file names it only writes (see _NoProse)."""
     try:
-        return ast.unparse(_NoProse(written).visit(ast.parse(text))).encode()
+        return textio.key_bytes(ast.unparse(_NoProse(written).visit(ast.parse(text))))
     except (SyntaxError, ValueError, RecursionError):
         return None
 
@@ -638,7 +639,7 @@ def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
             opaque = True
             _add(units, "module", [], stmt, outside=out, aliases=aliases)
     for u in units.values():  # only compared for equality: keep the digest, not the dump
-        u.dump = hashlib.sha256(u.dump.encode()).hexdigest()
+        u.dump = hashlib.sha256(textio.key_bytes(u.dump)).hexdigest()
     return Module(units, opaque)
 
 

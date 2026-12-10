@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Mapping, Sequence
 
 from rco.ci import affected
-from rco.core import build, canon, diff, gitread, imports, refs
+from rco.core import textio, build, canon, diff, gitread, imports, refs
 from rco.core.forest import compute_forest, layers, map_modules
 from rco.core.output import Exit, UsageError, counted
 
@@ -310,9 +310,7 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None,
                   for i in range(max(layer.values()) + 1))
     notes = tuple(c.replace("cycle:", "cycle (each uses the other; merge together or split):")
                   for c in cycles)
-    print(f"{progress}: {len(names)} branches, "
-          f"{sum(not p.clean for p in pairs)} pairs with findings "
-          f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    textio.Output.stderr(f'{progress}: {len(names)} branches, {sum((not p.clean for p in pairs))} pairs with findings in {time.perf_counter() - t0:.3f}s')
     from rco.core.record import note_merge_check, overlap_paths
     note_merge_check(overlap_paths(*(p.overlap for p in pairs)))
     return Plan(common, target, tuple(h.side for h in heads), tuple(pairs), order, notes)

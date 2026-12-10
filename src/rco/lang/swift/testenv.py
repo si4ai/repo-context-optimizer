@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
 from rco.lang import xcode
 
 Run = Callable[[Sequence[str]], "bytes | None"]
@@ -56,4 +57,4 @@ def resolved(top: Path, run: Run, paths: Sequence[str]) -> bytes | None:
     if pins is None:
         return None
     key = lambda p: str(p.get("identity") or p.get("package") or "")  # noqa: E731
-    return json.dumps(sorted(pins, key=key), sort_keys=True).encode()
+    return textio.key_bytes(json.dumps(sorted(pins, key=key), sort_keys=True))

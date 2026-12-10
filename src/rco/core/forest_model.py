@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from rco.core import mapjson
+from rco.core import mapjson, textio
 from rco.core.canon import canonical_json, sha256_tag
 from rco.core.model import Node, Tree
 
@@ -192,7 +192,7 @@ def estimate_tokens(text: str) -> int:
     key = None
     if store is not None:
         import hashlib
-        key = layer_key("tokens", method, hashlib.sha256(text.encode("utf-8")).hexdigest())
+        key = layer_key("tokens", method, hashlib.sha256(textio.key_bytes(text)).hexdigest())
         hit = store.get_layer("tokens", key)
         if hit is not None:
             import json

@@ -39,7 +39,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable, Iterator, Literal, Mapping
 
-from rco.core import build, canon, gitread
+from rco.core import textio, build, canon, gitread
 from rco.core.model import Kind, Map, Node, walk
 from rco.core.output import Exit, UsageError, counted
 
@@ -185,7 +185,7 @@ class _Entry:
 
 
 def _shape_json(n: Node) -> str:
-    return canon.canonical_json({"sig": n.sig, "attrs": dict(n.attrs)}).decode("utf-8")
+    return textio.decode_outside(canon.canonical_json({"sig": n.sig, "attrs": dict(n.attrs)}))
 
 
 def _index(m: Map) -> dict[str, _Entry]:
@@ -211,7 +211,7 @@ def _join(items: tuple[str, ...]) -> str:
 
 
 def _docs_json(docs: tuple[str, ...]) -> str:
-    return _join(tuple(canon.canonical_json({"doc": d}).decode("utf-8") for d in docs))
+    return _join(tuple(textio.decode_outside(canon.canonical_json({"doc": d})) for d in docs))
 
 
 def compare(base: Map, head: Map) -> tuple[tuple[str, Op, _Entry, _Entry | None], ...]:
@@ -323,7 +323,5 @@ def diff(repo: Path, base: str | None, head: str | None,
     from rco.registry import lang_of
     report = replace(report, body_only=tuple(p for p in paths if p not in seen and lang_of(p)
                                               and not _is_test_path(p)))
-    print(f"{progress}: {counted(len(paths), 'changed file')}, "
-          f"{counted(len(report.changes), 'change')} "
-          f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    textio.Output.stderr(f"{progress}: {counted(len(paths), 'changed file')}, {counted(len(report.changes), 'change')} in {time.perf_counter() - t0:.3f}s")
     return report

@@ -28,6 +28,7 @@ import uuid
 from pathlib import Path
 from typing import Mapping, Sequence
 
+from rco.core import textio
 from rco.core.canon import canonical_json
 from rco.core.modules import for_path
 
@@ -41,7 +42,7 @@ def _head(top: Path) -> str | None:
                        capture_output=True)
     if p.returncode != 0:
         return None
-    return p.stdout.decode().strip() or None
+    return textio.decode_outside(p.stdout).strip() or None
 
 
 def _store_pointer(repo: Path) -> str | None:
@@ -116,8 +117,10 @@ def _fit(obj: dict) -> bytes:
         line = _enc(obj)
     over = len(line) - MAX_LINE
     if over > 0 and obj.get("cmd"):
-        raw = obj["cmd"].encode("utf-8")
-        obj = {**obj, "cmd": raw[:max(0, len(raw) - over)].decode("utf-8", "ignore")}
+        cmd = obj["cmd"]
+        while cmd and len(_enc({**obj, "cmd": cmd})) > MAX_LINE:
+            cmd = cmd[:-1]
+        obj = {**obj, "cmd": cmd}
         line = _enc(obj)
     return line
 

@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import Sequence
 
 from rco.ci.env import Env, detect
-from rco.core import gitread
+from rco.core import gitread, textio
 from rco.core.output import UsageError
 
 PREFIX = "rco-passed-"
@@ -133,9 +133,9 @@ def record_report(repo: Path, rev: str, snapshot: str | None, passed: Sequence[s
 
 
 def _git(repo: Path, *args: str) -> str | None:
-    p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+    p = textio.run_outside(["git", "-C", str(repo), *args],
                        env={**gitread._env(), **_GIT_ENV})
-    return p.stdout.strip() if p.returncode == 0 else None
+    return textio.decode_outside(p.stdout).strip() if p.returncode == 0 else None
 
 
 def _is_tree(repo: Path, sha: str) -> bool:

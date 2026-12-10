@@ -6,6 +6,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import match_paren, scan
 from rco.lang.facts import RepoFacts, _common_dirs
 from rco.core.modules import dir_of
@@ -69,7 +70,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     dirs: list[tuple[str, str]] = []  # (directory, target name)
     for p in sorted(paths):
         if PurePosixPath(p).name == "Package.swift" and p in sources:
-            dirs += [(d, n) for n, d in _targets(p, sources[p].decode("utf-8-sig", "replace"))]
+            dirs += [(d, n) for n, d in _targets(p, textio.decode_outside(sources[p], strip_bom=True))]
     dirs.sort(key=lambda x: (-len(x[0]), x))
     module: dict[str, str] = {}
     targets: dict[str, list[str]] = {}
@@ -87,7 +88,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     for p in swift:
         if p not in sources:
             continue
-        s = scan(sources[p].decode("utf-8-sig", "replace"), "swift")
+        s = scan(textio.decode_outside(sources[p], strip_bom=True), "swift")
         for m in _DECL.finditer(s.code):
             ls = s.code.rfind("\n", 0, m.start()) + 1
             if s.depth_at(m.start()) != 0 or s.code[ls:m.start()].strip():

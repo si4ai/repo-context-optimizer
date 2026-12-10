@@ -16,6 +16,7 @@ import tomllib
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import Scan, scan
 from rco.lang.facts import RepoFacts
 from rco.core.modules import dir_of
@@ -146,7 +147,7 @@ def _roots(paths: frozenset[str], sources: Mapping[str, bytes]
             continue
         d = dir_of(p)
         try:
-            doc = tomllib.loads(sources[p].decode("utf-8-sig", "replace"))
+            doc = tomllib.loads(textio.decode_outside(sources[p], strip_bom=True))
         except tomllib.TOMLDecodeError:
             continue
         pkg = doc.get("package")
@@ -201,7 +202,7 @@ def _walk(root: str, paths: frozenset[str], sources: Mapping[str, bytes],
         dirs.setdefault(f, cdir)
         if f not in sources:
             continue
-        s = scan(sources[f].decode("utf-8-sig", "replace"), "rust")
+        s = scan(textio.decode_outside(sources[f], strip_bom=True), "rust")
         for sub, target, tdir in _decls(f, cdir, s, paths):
             if target is None:
                 t.setdefault("::".join(mp + sub), f)
@@ -353,7 +354,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     for p, (root, mp) in sorted(mods.items()):
         if p in sources:
             _exports(root, tuple(mp.split("::")) if mp else (),
-                     scan(sources[p].decode("utf-8-sig", "replace"), "rust"), base, exports)
+                     scan(textio.decode_outside(sources[p], strip_bom=True), "rust"), base, exports)
     return {"rust_crates": crates, "rust_roots": tuple(sorted(set(src_dirs), key=lambda x: (-len(x), x))),
             "rust_tree": tree, "rust_mods": mods, "rust_dirs": dirs,
             "rust_exports": {r: {m: {n: tuple(v) for n, v in t.items()} for m, t in mt.items()}

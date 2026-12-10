@@ -7,6 +7,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import match_brace, scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
 from rco.core.modules import dir_of
@@ -173,11 +174,11 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     psr4: list[tuple[str, str]] = []
     for p in sorted(paths):
         if PurePosixPath(p).name == "composer.json" and p in sources:
-            psr4 += _composer_psr4(dir_of(p), sources[p].decode("utf-8-sig", "replace"))
+            psr4 += _composer_psr4(dir_of(p), textio.decode_outside(sources[p], strip_bom=True))
     decls: dict[str, list[str]] = {}
     for p in sorted(paths):
         if p.endswith(".php") and p in sources:
-            for fq in _php_file_facts(sources[p].decode("utf-8-sig", "replace"))[1]:
+            for fq in _php_file_facts(textio.decode_outside(sources[p], strip_bom=True))[1]:
                 decls.setdefault(fq, []).append(p)
     php_decls = {k: tuple(v) for k, v in decls.items()}
     return {"php_psr4": tuple(sorted(set(psr4), key=lambda x: (-len(x[0]), x))), "php_decls": php_decls,

@@ -29,6 +29,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar, Mapping, Protocol, Sequence
 
+from rco.core import textio
 from rco.lang.facts import RepoFacts
 from rco.core.model import Node, SourceFile
 
@@ -225,7 +226,7 @@ class Language:
         if self.byte_edges is not None:
             got = self.byte_edges(path, data, f, local)
         else:
-            got = self.edges(path, data.decode("utf-8-sig", errors="replace"), f)
+            got = self.edges(path, textio.decode_outside(data, strip_bom=True), f)
             got.discard(path)
             got = tuple(sorted(got))
         from rco.lang.stubs.edges import stub_edges

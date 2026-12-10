@@ -22,6 +22,7 @@ import re
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.terraform.parse import attrs, blocks, is_test_file, is_tf, mask, unquote
 
@@ -76,7 +77,7 @@ def probe(top: Path, run: Callable[[Sequence[str]], bytes | None]) -> bytes | No
         if not is_tf(p) or not_source(p):
             continue
         try:
-            text = (top / p).read_text(encoding="utf-8-sig", errors="replace")
+            text = textio.decode_outside(textio.read_outside(top / p), strip_bom=True)
         except OSError:
             continue
         if any(not pinned(src, ver) for src, ver in module_sources(text)):
@@ -91,5 +92,5 @@ def probe(top: Path, run: Callable[[Sequence[str]], bytes | None]) -> bytes | No
             data = (top / r / ".terraform" / "modules" / "modules.json").read_bytes()
         except OSError:
             return None
-        parts.append(f"{r or '.'}\n".encode() + data)
+        parts.append(textio.key_bytes(f"{r or '.'}\n") + data)
     return b"modules\n" + b"\n".join(parts)

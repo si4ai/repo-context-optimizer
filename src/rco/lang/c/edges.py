@@ -5,6 +5,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.c.extract import C_EXT, C_HEADER_EXT, C_SOURCE_EXT
 from rco.lang.engine import scan
@@ -132,16 +133,16 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     for p in sorted(sources):
         name = p.rsplit("/", 1)[-1]
         if name == "CMakeLists.txt" or name.endswith(".cmake"):
-            text = sources[p].decode("utf-8", "replace")
+            text = textio.decode_outside(sources[p])
             found += _cmake_dirs(p, text)
             for g in _cmake_groups(p, text, paths):
                 tests = {q for q in g if matches_test(q.split("/"), TEST_PATTERNS)}
                 for q in g:  # a library source never links to a test it is built with
                     groups.setdefault(q, set()).update(g - {q} if q in tests else g - {q} - tests)
         elif name in ("Makefile", "GNUmakefile", "makefile") or name.endswith(".mk"):
-            found += _make_dirs(p, sources[p].decode("utf-8", "replace"))
+            found += _make_dirs(p, textio.decode_outside(sources[p]))
         elif name == "meson.build":
-            found += _meson_dirs(p, sources[p].decode("utf-8", "replace"))
+            found += _meson_dirs(p, textio.decode_outside(sources[p]))
     conventional = sorted((d for d in dirs_with_files if d.rsplit("/", 1)[-1] in ("include", "src")),
                           key=lambda d: (d.count("/"), d))
     out: list[str] = []

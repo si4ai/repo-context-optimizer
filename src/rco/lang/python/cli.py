@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import ClassVar
 
+from rco.core import textio
 from rco.core.model import Kind, Node, SourceFile
 from rco.core.module_name import file_module, leading_comment, stamp_module
 
@@ -163,7 +164,7 @@ def _render_sig(v: object, expr: ast.AST) -> str:
     if isinstance(v, str):
         return v
     if isinstance(v, tuple) and all(isinstance(x, _LITERAL_TYPES) for x in v):
-        return json.dumps(list(v), ensure_ascii=False, separators=(",", ":"))
+        return textio.json_text(list(v), ensure_ascii=False, separators=(",", ":"))
     if isinstance(v, _LITERAL_TYPES):
         return repr(v)
     s = ast.unparse(expr)
@@ -996,7 +997,7 @@ class CliExtractor:
     def extract(self, src: SourceFile) -> list[Node]:
         if b"ArgumentParser" not in src.data:
             return []
-        text = src.data.decode("utf-8-sig", errors="replace")
+        text = textio.decode_outside(src.data, strip_bom=True)
         mod = file_module(src.path, leading_comment(text))
         error = stamp_module([Node(Kind.FILE, PurePosixPath(src.path).name, src.path,
                       attrs=(("error", "parse"),))], mod)
