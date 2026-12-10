@@ -56,6 +56,15 @@ def read_outside(path: str | Path) -> bytes:
     return Path(path).read_bytes()
 
 
+def normalize_newlines(s: str) -> str:
+    """s with universal newlines applied, as a text-mode read did: CRLF and a lone CR
+    become LF. Use it on decoded outside text whose line endings must not change a hash
+    or a comparison (the fingerprint corpus)."""
+    if "\r" not in s:
+        return s
+    return s.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def read_stdin() -> str:
     """Text piped to rco, decoded like every other outside byte string.
     A text-only stdin (a test's StringIO) is already str."""
