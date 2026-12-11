@@ -13,11 +13,13 @@ guards, not goals.
 
 ## Versions frozen with this kit
 
+Kit version 2. Version 1 is the table as committed in PR 320, which pinned tw and mill 0.8.20 and rco 0.2.3.
+
 | part | value |
 |---|---|
-| tw and mill pack | `0.8.20` (`tw --version`); each run log repeats it |
-| rco, rco arm only | `repo-context-optimizer==0.2.3` from the package index, wheel sha256 `4857e30072071cfc5fef0c78a3e8660c8a60a6bc6db5963165c93351213e6c2a`, in its own virtualenv |
-| rco skill, rco arm only | `docs/guide/examples/AGENTS.rco.md` at tag `v0.2.3`, sha256 `18ef6cc33d55bff6535fdd66e9af9fc113c67c470999fed2b8d07039467c8bef` |
+| tw and mill pack | `0.8.21` (`tw --version`); each run log repeats it |
+| rco, rco arm only | `repo-context-optimizer` 0.2.4, built from this release/0.2.4 branch (not on the package index before the fold), in its own virtualenv; the commit it was built from and its sha256 go in each run record |
+| rco skill, rco arm only | `docs/guide/examples/AGENTS.rco.md` on release/0.2.4 (card 1521), sha256 `f7cc42046dad634372ddd78a4fc373ca9729bdc3eebe7066eaead925a0a9d9a3` |
 | repositories | the 14 pinned shas in [`tasks.md`](tasks.md) |
 | agent | one harness, one model id and one settings set for all 96 runs, named in every result row |
 
@@ -66,8 +68,8 @@ Known failures at the pinned shas on that environment are listed in each key as
 |---|---|---|
 | shell, git, grep and rg, reading files | yes | yes |
 | the repository's own test runner and full suite | yes | yes |
-| `rco` on PATH | no (`command -v rco` must fail; checked and logged before the prompt) | yes, 0.2.3 above |
-| rco skill | no | the 0.2.3 `AGENTS.rco.md` block, given through the harness's instruction or skill slot, not written into the checkout |
+| `rco` on PATH | no (`command -v rco` must fail; checked and logged before the prompt) | yes, 0.2.4 above |
+| rco skill | no | the 0.2.4 `AGENTS.rco.md` block, given through the harness's instruction or skill slot, not written into the checkout |
 | prompt frame last line | none | "rco is installed and its skill is available." |
 
 Everything else (model, harness, settings, caps, machine) is the same.

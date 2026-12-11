@@ -4,6 +4,8 @@
 
 ### fixed
 
+- The agent block that `rco init --agents` writes now says when to use each user-facing command (`map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `map --doc-refs`, `suspects`), and asks for the measured line in the PR body only when the task opens or updates a PR, never a line that counts 0 files (card 1521). The remeasure kit's version table is kit version 2: tw and mill 0.8.21, rco 0.2.4, and the new block.
+
 - Outside text no longer crashes rco with an encoding error (PR 318). File names, file bodies, commit messages, author names, and Python string literals such as `"\udcff"` are decoded, displayed, written and stored through one boundary, `rco.core.textio`. A lone surrogate is shown as the ASCII escape `\udcxx`, and JSON uses the JSON escape only when a surrogate is present, so output for valid text is unchanged.
 
 
