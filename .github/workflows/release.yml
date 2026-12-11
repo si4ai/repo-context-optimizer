@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
+          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
