@@ -45,7 +45,7 @@ rco map --get merge_check --format markdown
 ```
 - function merge_check (repo: Path, branches: Sequence[str], onto: str | None=None, base: str | None=None, head: str | None=None, progress: str='rco merge-check') -> MergeCheckReport  (src/rco/ci/triage.py)
 ```
-Why: one line, 207 bytes, with the signature and the file. `git grep -n "def merge_check\b"` finds the definition too but not its full signature (103 bytes for the one line). `git grep -n "merge_check" -- '*.py'` returns 26 matching lines, 2,514 bytes, most of them calls and tests.
+Why: one line, 207 bytes, with the signature and the file. `git grep -n "def merge_check\b" -- '*.py'` finds the definition too but not its full signature (103 bytes for the one line; without `-- '*.py'` it also matches this README line). `git grep -n "merge_check" -- '*.py'` returns 26 matching lines, 2,514 bytes, most of them calls and tests.
 
 ### 3. Reviewing a change: `rco diff`
 Task: see what the commit `c616d21` changed that other code can see. This repo, `da5d7b2..c616d21`.
@@ -165,13 +165,13 @@ What each command supports per language, and contract parity: [docs/languages.md
 
 ## Work in progress
 
-Three capabilities ship in 0.2.4 as work in progress. They work and are tested, but they will take more iterations before their answers can be trusted on their own:
+Three capabilities ship in 0.2.5 as work in progress. They work and are tested, but they will take more iterations before their answers can be trusted on their own:
 
 - the concept classifier (search by meaning over prose),
 - doc sync: `rco diff --stale-docs`, `rco map --doc-refs`, and the module-level architecture view,
 - `rco suspects` (lines worth a second look for malicious code).
 
-Known gaps from the 0.2.4 remeasure (card 1497):
+Known gaps found by the 0.2.4 remeasure (card 1497), as of 0.2.5:
 
 - Fixed in 0.2.5: `rco map --doc-refs` was silent on a planned ripgrep flag rename (`--max-columns-preview`): it reports flags the docs name that a command lacks, not where a flag is mentioned, and a Rust CLI that declares flags through its own trait (ripgrep's `name_long()`) yields no flag contracts (card 1544).
 - `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file. Listing private names is a design change, not a fix, so it is not in 0.2.4 (card 1538).

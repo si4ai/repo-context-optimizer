@@ -69,7 +69,8 @@ class Tests(ReportCommand):
         a.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                        help="changed paths no test reads (repeatable)")
         a.add_argument("--list", dest="as_list", action="store_true",
-                       help="print only test paths, one per line (every test when run_all); "
+                       help="print only the selected tests, one per line: path::node lines, or a bare path for a "
+                            "file selected whole (every test file when run_all); "
                             "plain text whatever --format says")
         a.add_argument("--passed", action="append", default=None, metavar="RECORD",
                        help="a tree already tested green, as `rco tests --record` printed it "
