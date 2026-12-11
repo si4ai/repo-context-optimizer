@@ -63,34 +63,23 @@ def test_update_store_stays_out_of_the_select_map():
     _rules, jobs = load_map(SELECT)
     assert "update_store" not in jobs
     assert "drift_report" not in jobs
-    assert "notice_report" in jobs
-    assert "diff_affected_report" in jobs
+    assert "notice_report" not in jobs
+    assert "diff_affected_report" not in jobs
 
 
 def _gate_plan(flags, event):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("gate_plan", CI.parents[2] / "ci/gate_plan.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.plan(flags, {"EVENT_NAME": event})
+    from tests.shared_gate import plan
+    return plan(flags, {"EVENT_NAME": event})
 
 
-def test_diff_affected_report_is_advisory_and_skipped_in_the_queue():
+def test_the_reports_run_in_the_shared_hygiene_workflow():
     text = CI.read_text(encoding="utf-8")
     jobs = _jobs(text)
-    assert "diff_affected_report" in jobs
-    body = jobs["diff_affected_report"]
-    # the event rule lives in ci/gate_plan.py: pull requests only
-    assert "'diff_affected_report')" in body
-    assert "diff_affected_report" not in _gate_plan({"diff_affected_report": "true"}, "merge_group")
-    assert "diff_affected_report" in _gate_plan({"diff_affected_report": "true"}, "pull_request")
-    assert "fetch-depth: 0" in body
-    assert "PYTHONPATH=src python -m rco" in body
-    assert " diff " in body or ' diff "' in body or "diff \"$base\"" in body
-    assert " affected " in body or "affected \"$base\"" in body
-    assert "GITHUB_STEP_SUMMARY" in body
-    assert "code" in body and "-ge 2" in body
-    assert "persist-credentials: false" in body
+    assert "notice_report" not in jobs
+    assert "diff_affected_report" not in jobs
+    body = jobs["hygiene_report"]
+    assert "rco_reports: true" in body
+    assert "pull-requests: read" in body
 
 
 def test_update_store_runs_on_push_and_caches_the_store():

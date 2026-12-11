@@ -189,7 +189,7 @@ def _select_outputs(t: Path):
     """All select-job outputs in every workflow that runs ci/test_select.py.
 
     ci.yml's select plans every map job, including config_tamper (run in
-    the called validator.yml) and copy_matches_shared.
+    the validator jobs in ci.yml).
     """
     out = set()
     for p in sorted((t / ".github/workflows").glob("*.yml")):

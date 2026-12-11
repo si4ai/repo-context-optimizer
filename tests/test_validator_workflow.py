@@ -1,26 +1,27 @@
-"""validator.yml: SPIN and the README ledger are fold-only."""
+"""The validator checks are jobs of ci.yml, planned by ci/gate.toml: SPIN and the
+README ledger and the full suite on a fold only, config tamper when selected."""
 
+import tomllib
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
-WF = ROOT / ".github" / "workflows" / "validator.yml"
 CI = ROOT / ".github" / "workflows" / "ci.yml"
-
-FOLD_IF = (
-    "github.event_name == 'workflow_dispatch' || "
-    "(github.event_name == 'pull_request' && "
-    "github.base_ref == 'main' && "
-    "startsWith(github.head_ref, 'release/'))"
-)
+JOBS = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
+CFG = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
 
 
-def test_readme_ledger_is_fold_or_dispatch_only():
-    text = WF.read_text(encoding="utf-8")
-    assert "readme_ledger:" in text
-    assert FOLD_IF in text
-    # The workflow itself still starts on every pull request so
-    # path-selected config_tamper can run; the ledger job must not.
-    assert "workflow_dispatch:" in text
+def test_there_is_no_separate_validator_workflow():
+    assert not (ROOT / ".github" / "workflows" / "validator.yml").exists()
+
+
+def test_readme_ledger_and_full_pytest_are_fold_only():
+    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full"}
+    assert CFG["fold"]["base"] == "main" and CFG["fold"]["head_prefix"] == "release/"
+    for name in ("readme_ledger", "pytest_full"):
+        assert f"'{name}'" in JOBS[name]["if"]
+        assert name not in CFG.get("always", []) and name not in CFG.get("flagged", [])
 
 
 def test_ci_yml_has_no_spin_job():
@@ -31,14 +32,12 @@ def test_ci_yml_has_no_spin_job():
 
 
 def test_config_tamper_is_path_selected():
-    text = WF.read_text(encoding="utf-8")
-    assert "if: inputs.config_tamper" in text
-    ci = CI.read_text(encoding="utf-8")
-    assert "config_tamper: ${{ needs.select.outputs.config_tamper == 'true' }}" in ci
-    assert "python ci/test_select.py --from-env" in ci
+    assert "config_tamper" in CFG["flagged"]
+    assert "'config_tamper'" in JOBS["config_tamper"]["if"]
+    assert "python ci/test_select.py --from-env" in CI.read_text(encoding="utf-8")
 
 
-def test_full_pytest_is_fold_or_dispatch_only():
-    text = WF.read_text(encoding="utf-8")
-    assert "pytest_full:" in text
-    assert FOLD_IF in text
+def test_the_gate_waits_for_every_validator_job():
+    needs = JOBS["ci_gate"]["needs"]
+    for name in ("readme_ledger", "pytest_full", "config_tamper", "pytest_macos"):
+        assert name in needs

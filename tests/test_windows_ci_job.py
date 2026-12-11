@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ci.gate_plan import judge, plan  # noqa: E402
+from tests.shared_gate import judge, plan  # noqa: E402
 from ci.test_select import (  # noqa: E402
     KNOWN_JOBS,
     apply_event_jobs,
