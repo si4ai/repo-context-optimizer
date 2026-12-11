@@ -263,3 +263,20 @@ def test_plan_reads_the_head_tests_so_a_test_that_uses_containers_counts(tmp_pat
         CI_DOCKER: "jobs:\n  t:\n    steps:\n      - run: pytest -q\n",
         "tests/test_main.py": DOCKER_BASE["tests/test_main.py"] + "\nimport testcontainers\n"})
     assert side.unseen == ("Dockerfile",)
+
+
+def test_order_merges_the_most_conflicted_branch_last_and_names_the_rebase(tmp_path):
+    """Card 1541 (transformers S6-tf shape): a conflicts with b and d; c is clean. In one step
+    the order is c, b, d, a, so only a needs a rebase, and the report says so."""
+    def u(a: int, b: int) -> str:
+        return f"A = {a}\n" + "".join(f"P{i} = 0\n" for i in range(6)) + f"B = {b}\n"
+    repo, base = fixture.make_repo(tmp_path / "r", {"u.py": u(1, 1), "v.py": "X = 1\n"})
+    for name, files in (("pr-a", {"u.py": u(2, 2)}), ("pr-b", {"u.py": u(3, 1)}),
+                        ("pr-c", {"v.py": "X = 2\n"}), ("pr-d", {"u.py": u(1, 4)})):
+        fixture.git(repo, "switch", "-q", "-c", name, base)
+        fixture.commit(repo, files)
+    fixture.git(repo, "switch", "-q", "main")
+    p = plan.plan(repo, ["pr-a", "pr-b", "pr-c", "pr-d"], onto="main")
+    assert p.order == (("pr-c", "pr-b", "pr-d", "pr-a"),)
+    assert p.rebase == ("pr-a",) and p.to_obj()["needs_rebase"] == ["pr-a"]
+    assert "need a rebase after the branches before them merge: `pr-a`" in p.to_markdown()
