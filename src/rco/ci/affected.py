@@ -234,19 +234,24 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
 
 
 _NAME_RUN = re.compile(rb"[\w.-]+")
+
+
+def _python(path: str) -> bool:
+    """A Python file: its readers are judged on its code text (card 1410)."""
+    return path.endswith(".py")
 _NAME_CHARS = re.compile(r"[\w.-]+", re.ASCII)
 
 
 def _run_names(text: bytes) -> list[list[str]]:
     """Each distinct run of name characters as the names the readers regex can match at its
     start, longest first: the whole run, or a prefix the run continues with `.` then `.` or its
-    end (`plan.py.` ends a sentence). Bytes as latin-1, so every byte round-trips."""
+    end (`plan.py.` ends a sentence). The runs are ASCII, so they decode losslessly."""
     out: set[tuple[str, ...]] = set()
     for m in _NAME_RUN.finditer(text):
         r = m.group()
         names = [r] + [r[:k] for k in range(len(r) - 1, 0, -1)
                        if r[k:k + 1] == b"." and (k + 1 == len(r) or r[k + 1:k + 2] == b".")]
-        out.add(tuple(n.decode("latin-1") for n in names))
+        out.add(tuple(textio.decode_outside(n) for n in names))
     return [list(t) for t in sorted(out)]
 
 
@@ -254,7 +259,7 @@ def _name_tokens(path: str, text: bytes) -> dict:
     """What readers_by_path needs from one file, for any changed set (card 1592): the name runs
     of its text and, for Python, of the code text it scans when the raw text names a file."""
     raw = _run_names(text)
-    if not path.endswith(".py"):
+    if not _python(path):
         return {"raw": raw, "code": None}
     code = code_text(text, written=not reads_repo(path, text)) or text
     return {"raw": raw, "code": None if code == text else _run_names(code)}
@@ -280,7 +285,7 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
         if n in names:
             count[n] = count.get(n, 0) + 1
     shared = {p for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
-    want = {n.encode("ascii").decode("latin-1"): n for n in names}
+    want = {n: n for n in names}
     found: dict[str, set[str]] = {}
     seen: set[tuple[str, str]] = set()
     code = (__name__, "rco.ci.nodes")
@@ -293,7 +298,7 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
             raw = t["raw"]
             if not any(c in want for run in raw for c in run):
                 continue
-            runs = t["code"] if path.endswith(".py") and t["code"] is not None else raw
+            runs = t["code"] if _python(path) and t["code"] is not None else raw
             hit = {next(c for c in run if c in want) for run in runs if any(c in want for c in run)}
             for m in hit:
                 for p in names[want[m]]:
@@ -311,7 +316,7 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
 
 def _in_dir_names(path: str, text: bytes, p: str) -> bool:
     """Whether the text a reader scans names p's directory next to its file name (card 1410)."""
-    if path.endswith(".py"):
+    if _python(path):
         text = code_text(text, written=not reads_repo(path, text)) or text
     rx = re.compile(rb"(?<![\w.-])" + re.escape(textio.encode_outside(p.rsplit("/", 2)[-2]))
                     + rb"[^\w\n]{1,8}" + re.escape(textio.encode_outside(p.rsplit("/", 1)[-1])) + rb"(?![\w-])")
@@ -366,7 +371,7 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     from rco.core.sources import Sources, per_blob, paths_key
     if isinstance(sources, Sources):  # each file's scans kept by its blob id (card 1592)
         fp = paths_key(sources)  # what `pkg.__file__` resolves against
-        py = [p for p in sources if p.endswith(".py")]
+        py = [p for p in sources if _python(p)]
         got = per_blob("tree_scans", sources, py, lambda p: [p, sources.blob(p), fp],
                        lambda p, text: [[x.key, x.root, x.pattern] for x in tree_scans(p, text, sources)],
                        code=(__name__, "rco.ci.nodes"))

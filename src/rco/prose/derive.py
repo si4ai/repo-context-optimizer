@@ -444,10 +444,10 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
             # so each file's distinct runs, kept by blob id, answer any focus (card 1591)
             rest = [p for p in sources if p not in fdefs]
             words = per_blob("word_runs", sources, rest, lambda p: [p, sources.blob(p)],
-                             lambda p, data: b"\n".join(sorted(set(_WORDS.findall(data)))).decode("latin-1"),
+                             lambda p, data: textio.decode_outside(b"\n".join(sorted(set(_WORDS.findall(data))))),
                              code=(__name__,))
             return set(fdefs) & set(sources) | {p for p in rest
-                                                if rx.search(words[p].encode("latin-1")) is not None}
+                                                if rx.search(textio.encode_outside(words[p])) is not None}
         return {p for p in sources
                 if p in fdefs or (rx is not None and rx.search(sources[p]) is not None)}
 
