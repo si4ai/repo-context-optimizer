@@ -330,16 +330,6 @@ Known limits it found outside the work-in-progress capabilities (fixes planned f
 - `rco tests --list` on Django (task S4-dj) selected 19 of 641 tests that the change does not reach, through the `django.test` and `views/debug.py` import chains, and missed `template_tests.filter_tests.test_slugify` (card 1546).
 - `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file (card 1538).
 
-## Repo types and planned work
-
-| Status | Languages and repo types | Token savings |
-|---|---|---|
-| 🗓️ upcoming, no date | A concept classifier for prose (`map --search` matches only node and module names today, so a prose phrase finds nothing); richer map nodes (signatures, imports, callers) and other optimizations in progress | not measured |
-| ⚪ fallback, dropped | Any other language: the file shows by path. Dropped: none yet. A dropped language is a deliberate decision and is never deleted; each one is listed with `dropped_reason` (one line), `evidence` (path to the replay result), `dropped_on` (date) and `revisit_when`, the same four fields as [the concept taxonomy](docs/baseline/concepts.md). A language listed nowhere here is a real gap, to be added as planned | not measured |
-| ✅ repo types | Single package, monorepo, polyglot, submodules (skipped with a note), LFS (opaque), empty repo | not measured by type |
-
-- **Not measured:** the pass record's saving, and a live agent's tokens to finish a task.
-
 ## How rco is built
 
 ```mermaid
