@@ -122,20 +122,27 @@ def file_edges_many(items: Sequence[tuple[str, bytes]], f: RepoFacts, local: boo
 
 def lazy_facts(paths, sources):
     """(facts(), digest()) for sources. facts() reads what the language indexes read, on the
-    first call. For a Sources, digest() is kept by blob ids (card 1582), so a warm run
-    asks for facts() only when some file's edges are missing."""
-    from rco.core.sources import Sources, cached_by_blobs, paths_key
-    box: list[RepoFacts] = []
+    first call. For a Sources, digest() is kept by the blob ids of only the files the indexes
+    read (card 1582), so a change to a file no index reads keeps it and reads nothing more."""
+    from rco.core.sources import Sources, cached_by_reads, paths_key
+    box: list[tuple[RepoFacts, frozenset[str]]] = []
 
     def facts() -> RepoFacts:
         if not box:
-            box.append(repo_facts(frozenset(paths), sources))
-        return box[0]
+            if isinstance(sources, Sources):
+                with sources.tracking() as read:
+                    f = repo_facts(frozenset(paths), sources)
+                box.append((f, frozenset(read)))
+            else:
+                box.append((repo_facts(frozenset(paths), sources), frozenset()))
+        return box[0][0]
 
     def digest() -> str:
         if isinstance(sources, Sources):
-            return cached_by_blobs("repo_facts_digest", [paths_key(paths), sources.key()],
-                                   lambda: facts_digest(facts()))
+            def compute():
+                dg = facts_digest(facts())
+                return dg, box[0][1]
+            return cached_by_reads("repo_facts_digest", [paths_key(paths)], sources, compute)
         return facts_digest(facts())
 
     return facts, digest
