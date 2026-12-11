@@ -102,7 +102,7 @@ def test_body_and_file_only_changes_are_clean(tmp_path):
     assert rep.body_only == ("pkg/core.py",)
     md = rep.to_markdown()
     assert "no contract changes\n\n1 changed code file with no contract change" in md
-    assert md.endswith("inside bodies): `pkg/core.py`\n") and md.count("\n\n1 changed") == 1
+    assert md.endswith("git diff these files): `pkg/core.py`\n") and md.count("\n\n1 changed") == 1
 
 
 def test_same_sha_no_changes(tmp_path):
@@ -239,6 +239,13 @@ def test_body_only_note_skips_a_file_whose_contract_changed(tmp_path):
     assert rep.to_markdown().count("changed code file") == 1
 
 
+def test_body_only_note_says_private_names_are_not_listed(tmp_path):
+    """Card 1538: a removed private method is not a contract; the note says so and points at git diff."""
+    repo, a = fixture.make_repo(tmp_path / "r", {"a.py": "def pub() -> int:\n    return _p()\n\n\n"
+                                                         "def _p() -> int:\n    return 1\n"})
+    b = fixture.commit(repo, {"a.py": "def pub() -> int:\n    return 1\n"})
+    md = diff.diff(repo, a, b).to_markdown()
+    assert "`a.py`" in md and "a private name changed" in md and "git diff these files" in md
 def test_exit_1_says_findings_not_error(tmp_path, capsys):
     """Card 1539: exit 1 is a result; stderr and --help say so, exit 0 prints no such line."""
     repo, a, b = _two(tmp_path, {"pkg/core.py": HEAD_CORE})
