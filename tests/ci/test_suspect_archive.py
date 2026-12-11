@@ -298,6 +298,7 @@ def test_a_cap_error_is_an_archive_error():
 # --- nothing is written, imported or run
 
 def test_nothing_is_written_to_disk(tmp_path, monkeypatch):
+    monkeypatch.delattr(os, "mkfifo", raising=False)  # as on Windows
     cwd = tmp_path / "cwd"
     cwd.mkdir()
     monkeypatch.chdir(cwd)
@@ -310,12 +311,14 @@ def test_nothing_is_written_to_disk(tmp_path, monkeypatch):
         raise AssertionError(f"disk write attempted: {a[:1]}")
 
     with monkeypatch.context() as m:
-        for mod, attr in ((builtins, "open"), (io, "open"), (os, "open"), (os, "mkdir"), (os, "makedirs"),
-                          (os, "symlink"), (os, "link"), (os, "mkfifo"), (os, "rename"), (os, "replace"),
+        calls = [(builtins, "open"), (io, "open"), (os, "open"), (os, "mkdir"), (os, "makedirs"),
+                 (os, "symlink"), (os, "link"), (os, "mkfifo"), (os, "rename"), (os, "replace"),
                           (tarfile.TarFile, "extract"), (tarfile.TarFile, "extractall"),
                           (zipfile.ZipFile, "extract"), (zipfile.ZipFile, "extractall"),
-                          (Path, "write_bytes"), (Path, "write_text"), (Path, "mkdir")):
-            m.setattr(mod, attr, refuse)
+                 (Path, "write_bytes"), (Path, "write_text"), (Path, "mkdir")]
+        for mod, attr in calls:
+            if hasattr(mod, attr):  # os.mkfifo does not exist on Windows
+                m.setattr(mod, attr, refuse)
         for data in archives:
             got = A.extract(data)
             assert [x.path for x in got.members] == ["pkg/a.py"]

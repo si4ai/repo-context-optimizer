@@ -129,6 +129,13 @@ class _Reader:
         return Extracted(tuple(self.members), tuple(self.skipped), self.total)
 
 
+def _zip_name(info: zipfile.ZipInfo) -> str:
+    """The name as the archive stored it. On Windows zipfile rewrites a backslash in
+    `filename` to `/`, so `a\\b` would read as `a/b` and pass the escape check;
+    `orig_filename` keeps the stored bytes' name (cut at a NUL, as zipfile does)."""
+    return info.orig_filename
+
+
 def _zip_kind(info: zipfile.ZipInfo) -> str:
     mode = info.external_attr >> 16
     if info.is_dir():
@@ -154,10 +161,10 @@ def _read_zip(data: bytes, r: _Reader) -> None:
                 if kind == "dir":
                     continue
                 if kind != "file":
-                    r.skipped.append(Skipped(info.filename, kind))
+                    r.skipped.append(Skipped(_zip_name(info), kind))
                     continue
                 with z.open(info) as fp:
-                    r.take(info.filename, info.file_size, fp)
+                    r.take(_zip_name(info), info.file_size, fp)
     except ArchiveError:
         raise
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError, ValueError) as e:
