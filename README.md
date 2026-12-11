@@ -307,17 +307,28 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | COBOL | 6: `class`, `field`, `procedure`, `sig`, `doc`, `edges` | 1: `lines` | none | 23 |
 <!-- contracts:end -->
 
+## Work in progress
+
+Three capabilities ship in 0.2.4 as work in progress. They work and are tested, but they will take more iterations before their answers can be trusted on their own:
+
+- the concept classifier (search by meaning over prose),
+- doc sync: `rco diff --stale-docs`, `rco map --doc-refs`, and the module-level architecture view,
+- `rco suspects` (lines worth a second look for malicious code).
+
+Known gaps from the 0.2.4 remeasure (card 1497):
+
+- `rco diff --stale-docs` on vite: a removed TypeScript option inside an inline object type (`server.warmup.ssrFiles`) is now a field change and links two of the three stale doc lines (card 1537); the third is inside a fenced code example, and mentions inside fenced code are not linked yet (card 1553).
+- `rco map --doc-refs` was silent on a planned ripgrep flag rename (`--max-columns-preview`): it reports flags the docs name that a command lacks, not where a flag is mentioned, and a Rust CLI that declares flags through its own trait (ripgrep's `name_long()`) yields no flag contracts (card 1544).
+
 ## Measured with agents: the 0.2.4 remeasure
 
 Cold coding agents ran 16 tasks in two arms, without rco (normal) and with rco, three times each (96 runs, card 1497, release/0.2.4 at `5b38f0c`, kit version 3). Success was near the ceiling in both arms: 48/48 normal and 47/48 with rco. So the remeasure shows no outcome gain, and any value claim for rco has to rest on cost, not on success. Token totals for the two arms have not been computed yet.
 
-Known limits it found (fixes planned for 0.2.5):
+Known limits it found outside the work-in-progress capabilities (fixes planned for 0.2.5):
 
 - `rco tests --list` over-selects on Go: on cli (task S4-cli) a one-line change selected 367 of 471 tests, because a Go change reaches every file of its package directory (card 1545).
 - `rco tests --list` on Django (task S4-dj) selected 19 of 641 tests that the change does not reach, through the `django.test` and `views/debug.py` import chains, and missed `template_tests.filter_tests.test_slugify` (card 1546).
 - `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file (card 1538).
-- `rco diff --stale-docs` links a removed name to the doc spans that name it in prose or inline code, not to a mention inside a fenced code example (card 1537).
-- `rco map --doc-refs` reports flags the docs name that a command does not have; it does not list where a flag is mentioned. A Rust CLI that declares flags through its own trait (ripgrep's `name_long()`) yields no flag contracts, so a planned flag rename gets no doc list (card 1544).
 
 ## Repo types and planned work
 
