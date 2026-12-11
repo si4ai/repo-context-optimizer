@@ -34,7 +34,8 @@ def test_every_rco_command_the_readme_names_exists(capsys):
 
 
 def test_the_readme_command_table_lists_every_command(capsys):
-    text = README.read_text(encoding="utf-8")
+    # the command table moved from README.md to docs/readme-commands.md
+    text = (ROOT / "docs" / "readme-commands.md").read_text(encoding="utf-8")
     table = text.split("## Commands", 1)[1].split("\n## ", 1)[0]
     listed = set(re.findall(r"^\| `rco ([a-z-]+)` \|", table, re.M))
     assert listed - _PENDING_NEW == _commands(capsys) - _PENDING_GONE, (
@@ -57,7 +58,8 @@ def _anchors(path: Path) -> set[str]:
 
 def test_relative_links_in_the_readme_and_its_moved_docs_resolve():
     docs = [README, ROOT / "docs" / "commands.md", ROOT / "docs" / "architecture.md",
-            ROOT / "docs" / "support-matrix.md", ROOT / "docs" / "baseline" / "v0.1.8-compare.md", ROOT / "docs" / "baseline" / "main-8730f35-compare.md",
+            ROOT / "docs" / "support-matrix.md",
+            ROOT / "docs" / "readme-commands.md", ROOT / "docs" / "languages.md", ROOT / "docs" / "proof.md", ROOT / "docs" / "baseline" / "v0.1.8-compare.md", ROOT / "docs" / "baseline" / "main-8730f35-compare.md",
             *sorted((ROOT / "docs" / "design").glob("*.md"))]
     bad = []
     for doc in docs:
