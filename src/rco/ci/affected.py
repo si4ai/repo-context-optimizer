@@ -202,6 +202,13 @@ def is_doc(path: str) -> bool:
             or bool(dirs & _DOC_DIRS))
 
 
+def _named(alt: bytes, rx: "re.Pattern[bytes]", text: bytes) -> list[bytes]:
+    """rx.findall(text), once per run for the same names and text (branches of one plan
+    scan the same files for the same changed names)."""
+    from rco.core import memo
+    return memo.cached("readers_named", (alt, text), lambda: rx.findall(text))
+
+
 def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes]],
                     paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
     """Changed path -> code files whose text names its file name (not the file itself).
@@ -243,7 +250,7 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
                 # inside the repo, a dict key (a fixture tree) or a name joined onto a
                 # parameter (`tmp_path / "README.md"`) is a file it writes (card 1410)
                 text = code_text(text, written=not reads_repo(path, text)) or text
-            for m in set(rx.findall(text)):
+            for m in set(_named(alt, rx, text)):
                 for p in names[textio.decode_outside(m)]:
                     if p != path and (p not in in_dir or in_dir[p].search(text)):
                         found.setdefault(p, set()).add(path)
