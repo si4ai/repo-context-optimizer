@@ -138,10 +138,9 @@ After you copy them, rewrite `KNOWN_JOBS` in `ci/test_select.py`, the job names 
 
 - `ci/test_select.py`, and `ci/test-select.toml` as a starting map
 - `tools/check_hidden_code.py`
-- `tools/check_hygiene.py` and `tools/hygiene_words.txt`
-- `tools/check_role_trailer.py`, which imports `check_hygiene`, so keep both in `tools/`
+- `tools/hygiene_words.txt` (the scanners themselves are si4ai/.github `tools/check_hygiene.py` and `tools/check_role_trailer.py`; the workflows check them out at the pin, so copy no scanner)
 - `ci/hygiene.toml`, with `roles` set to your own desks
-- `.githooks/pre-commit`
+- `.githooks/pre-commit` (si4ai/.github `templates/githooks/hook`, unchanged)
 - from `.github/workflows/ci.yml`: the `select`, `hidden_code_report`, `hygiene_report` and `role_trailer_report` jobs
 
 ## CI workflow template
@@ -175,13 +174,13 @@ Flags `--map` and `--control-plane` override the same fields. Defaults match the
 
 ## Hygiene and PR text
 
-`hygiene_report` in `.github/workflows/ci.yml` calls the shared `si4ai/.github` hygiene workflow, pinned to a full commit sha, on every pull request, push to the default branch, and `merge_group`, the same way as `hidden_code_report`. That workflow runs the same `tools/check_hygiene.py`; this repo keeps its copy for the pre-commit hook. That job is report-only (no `--strict`). The merge gate is the `hygiene` job in the same file, which calls the same shared workflow with `strict: true` so identifier findings fail the check (card 1353); `ci_gate` needs it, and main requires `hygiene / hygiene_report` by name. It flags non-documentation addresses, home paths with a login segment, emails outside placeholder domains, credential shapes, title-case name tokens that are not ordinary words, typographic marks, byte-order marks, and junk files, in the commit range and in the PR title and body. The report names the kind and the path or commit, never the matched text; a crash fails the job. Flags or `ci/hygiene.toml` tune the words file and options.
+`hygiene_report` in `.github/workflows/ci.yml` calls the shared `si4ai/.github` hygiene workflow, pinned to a full commit sha, on every pull request, push to the default branch, and `merge_group`, the same way as `hidden_code_report`. That workflow runs si4ai/.github `tools/check_hygiene.py` at the pin; this repo keeps no copy. That job is report-only (no `--strict`). The merge gate is the `hygiene` job in the same file, which calls the same shared workflow with `strict: true` so identifier findings fail the check (card 1353); `ci_gate` needs it, and main requires `hygiene / hygiene_report` by name. It flags non-documentation addresses, home paths with a login segment, emails outside placeholder domains, credential shapes, title-case name tokens that are not ordinary words, typographic marks, byte-order marks, and junk files, in the commit range and in the PR title and body. The report names the kind and the path or commit, never the matched text; a crash fails the job. Flags or `ci/hygiene.toml` tune the words file and options.
 
 The `pr_text` job in `ci.yml` calls the shared pr_text workflow for pull requests (opened, synchronize, reopened, edited), inside the gate. `.github/workflows/pr_text.yml` keeps the issue, comment and daily sweeps outside the gate. Together they scan PR and issue titles and bodies and comments when they are posted or edited, plus a daily sweep, and fails on a hit, because the edit history keeps every revision. Title-case words this repo uses in headings belong in `tools/hygiene_words.txt`.
 
-Once per checkout, turn on the repo hooks with `git config core.hooksPath .githooks`. `pre-commit` runs `tools/check_hygiene.py --staged --strict` on staged blobs (byte-order marks and typographic marks on the whole blob; the other rules on added lines).
+Once per checkout, turn on the repo hooks with `git config core.hooksPath .githooks`. `pre-commit` is the shared hook shim: it fetches si4ai/.github at the workflows' pin into `.git/si4ai-shared/` and runs its `check_hygiene.py --staged --strict` on staged blobs (byte-order marks and typographic marks on the whole blob; the other rules on added lines).
 
-`role_trailer_report` runs `tools/check_role_trailer.py` on the same events. Each commit in the range must carry a `Role: <desk>` trailer whose value is in the configured role list. A missing or unknown role is a finding; bot-authored commits may omit the trailer. The job is report-only in CI, and a crash fails it. Whether either job becomes a required check, or whether the trailer feeds a self-merge gate, is a later settings decision.
+`role_trailer_report` runs si4ai/.github `tools/check_role_trailer.py` (at the pin) on the same events. Each commit in the range must carry a `Role: <desk>` trailer whose value is in the configured role list. A missing or unknown role is a finding; bot-authored commits may omit the trailer. The job is report-only in CI, and a crash fails it. Whether either job becomes a required check, or whether the trailer feeds a self-merge gate, is a later settings decision.
 
 ## What not to copy from a mill-style office
 

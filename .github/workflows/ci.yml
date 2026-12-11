@@ -44,7 +44,6 @@ jobs:
       notice_report: ${{ steps.select.outputs.notice_report }}
       diff_affected_report: ${{ steps.select.outputs.diff_affected_report }}
       config_tamper: ${{ steps.select.outputs.config_tamper }}
-      copy_matches_shared: ${{ steps.select.outputs.copy_matches_shared }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,7 +71,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -103,6 +102,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene scanner
+      # that ci/check_dist.py and its tests load (no copy kept here).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -192,6 +201,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene scanner
+      # that ci/check_dist.py and its tests load (no copy kept here).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -211,6 +230,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene and
+      # role-trailer scanners (no copy kept in this repo).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -294,7 +323,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    uses: si4ai/.github/.github/workflows/hygiene.yml@15581bb33faaaa37553fa90d2879e9b94cbe5e25
 
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
@@ -310,6 +339,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene and
+      # role-trailer scanners (no copy kept in this repo).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -343,7 +382,7 @@ jobs:
             echo "root commit, nothing to compare: no role-trailer report."
             exit 0
           fi
-          python3 tools/check_role_trailer.py --base "$base" --head "$head"
+          python3 .si4ai-tools/check_role_trailer.py --root . --base "$base" --head "$head"
 
   # cross-PR contract notice (README roadmap, Phase 5): lists other
   # open PR heads and reports which of them use a contract this head
@@ -465,43 +504,9 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    uses: si4ai/.github/.github/workflows/hygiene.yml@15581bb33faaaa37553fa90d2879e9b94cbe5e25
     with:
       strict: true
-
-  # tools/check_hygiene.py here is the pre-commit copy of the shared
-  # check the hygiene job runs. Fail when it drifts from the shared file
-  # at the same pin. Path-selected.
-  copy_matches_shared:
-    needs: select
-    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'copy_matches_shared')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: pin
-        run: |
-          pin=$(sed -n '/^  hygiene:$/,/strict: true/p' .github/workflows/ci.yml | grep -oE 'si4ai/\.github/\.github/workflows/hygiene\.yml@[0-9a-f]{40}' | head -1 | cut -d@ -f2)
-          test -n "$pin"
-          echo "sha=$pin" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: si4ai/.github
-          ref: ${{ steps.pin.outputs.sha }}
-          path: .si4ai-github
-          persist-credentials: false
-      - run: |
-          here=$(sha256sum tools/check_hygiene.py | cut -d' ' -f1)
-          shared=$(sha256sum .si4ai-github/tools/check_hygiene.py | cut -d' ' -f1)
-          echo "tools/check_hygiene.py $here; shared at ${{ steps.pin.outputs.sha }} $shared"
-          if [ "$here" != "$shared" ]; then
-            echo "::error::tools/check_hygiene.py differs from si4ai/.github tools/check_hygiene.py at the pinned sha; copy the shared file here"
-            exit 1
-          fi
 
   # PR title and body text on pull requests (opened, synchronize,
   # reopened, edited). The issue, comment and daily sweeps stay in
@@ -513,7 +518,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    uses: si4ai/.github/.github/workflows/pr_text.yml@15581bb33faaaa37553fa90d2879e9b94cbe5e25
 
   # Validator's orthogonal checks: config_tamper when a watched file
   # changed, readme_ledger and pytest_full on a fold into main.
@@ -533,7 +538,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    uses: si4ai/.github/.github/workflows/codeql.yml@15581bb33faaaa37553fa90d2879e9b94cbe5e25
 
   # Shared build_pack, check_pack and cli_smoke. check_pack is report
   # only (strict: false) until this repo's findings are cleaned up.
@@ -542,7 +547,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pack.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    uses: si4ai/.github/.github/workflows/pack.yml@15581bb33faaaa37553fa90d2879e9b94cbe5e25
     with:
       dist_name: repo-context-optimizer
       cli: rco
@@ -559,7 +564,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    uses: si4ai/.github/.github/workflows/validator.yml@15581bb33faaaa37553fa90d2879e9b94cbe5e25
 
   # Lint every workflow file (pinned actionlint, checked by sha256).
   actionlint:
@@ -600,7 +605,6 @@ jobs:
       - diff_affected_report
       - update_store
       - hygiene
-      - copy_matches_shared
       - pr_text
       - validator_checks
       - codeql
@@ -617,7 +621,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
