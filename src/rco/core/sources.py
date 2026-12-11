@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 from typing import Callable, Iterable, Iterator, Mapping, Sequence
 
-from rco.core import gitread
+from rco.core import gitread, textio
 
 # bump when the shape or meaning of a blob-keyed layer value changes
 SCHEMA = "b1"
@@ -73,14 +73,14 @@ class Sources(Mapping[str, bytes]):
         names = sorted(self._blobs if paths is None else (p for p in paths if p in self._blobs))
         h = hashlib.sha256()
         for p in names:
-            h.update(f"{p}\0{self._blobs[p]}\n".encode("utf-8", "surrogateescape"))
+            h.update(textio.key_bytes(f"{p}\0{self._blobs[p]}\n"))
         return h.hexdigest()
 
 
 def paths_key(paths: Iterable[str]) -> str:
     h = hashlib.sha256()
     for p in sorted(paths):
-        h.update(p.encode("utf-8", "surrogateescape") + b"\n")
+        h.update(textio.key_bytes(p) + b"\n")
     return h.hexdigest()
 
 
@@ -98,7 +98,7 @@ def code_hash(*modules: str) -> str:
             f = importlib.import_module(name).__file__
             _code[name] = hashlib.sha256(Path(f).read_bytes()).hexdigest() if f else ""
         out.append(_code[name])
-    return hashlib.sha256("".join(out).encode()).hexdigest()
+    return hashlib.sha256(textio.key_bytes("".join(out))).hexdigest()
 
 
 def cached_by_blobs(kind: str, parts: Sequence[object], compute: Callable[[], object],

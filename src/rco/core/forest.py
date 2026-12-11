@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from rco.core import build, canon, gitread, imports
+from rco.core import build, canon, gitread, imports, textio
 from rco.ci.check import Finding
 from rco.registry import entry_points
 from rco.core.forest_model import Forest, ForestEntry, Owns, forest_to_obj
@@ -125,7 +125,7 @@ def _entry_points(paths: list[str], sources: Mapping[str, bytes],
     if not isinstance(sources, Sources):
         return entry_points(paths, sources, owner)
     import hashlib
-    ok = hashlib.sha256(repr(sorted(owner.items())).encode("utf-8", "surrogateescape")).hexdigest()
+    ok = hashlib.sha256(textio.key_bytes(repr(sorted(owner.items())))).hexdigest()
     got = cached_by_blobs("entry_points", [paths_key(paths), ok, sources.key()],
                           lambda: {m: sorted(n) for m, n in entry_points(paths, sources, owner).items()})
     return {m: set(n) for m, n in got.items()}

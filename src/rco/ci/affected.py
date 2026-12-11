@@ -454,10 +454,10 @@ def _select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans, h
     if not (isinstance(base_src, Sources) and isinstance(head_src, Sources)):
         return select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
                             head_paths, cautious)
-    rest = hashlib.sha256(repr([sorted(kept), list(tests), list(files),
-                                sorted((k, sorted(v)) for k, v in rev.items()),
-                                sorted(by_path.items()), sorted(scans.items()),
-                                cautious]).encode("utf-8", "surrogateescape")).hexdigest()
+    rest = hashlib.sha256(textio.key_bytes(repr([sorted(kept), list(tests), list(files),
+                                                 sorted((k, sorted(v)) for k, v in rev.items()),
+                                                 sorted(by_path.items()), sorted(scans.items()),
+                                                 cautious]))).hexdigest()
 
     def compute() -> dict:
         n = select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
@@ -487,14 +487,13 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
     if not ents:
         return b""
     from rco.core.sources import cached_by_blobs
-    import base64
 
     def compute() -> str:
         data = gitread.read_blobs(repo, [e.blob for e in ents])
-        return base64.b64encode(b"\n".join(data[e.blob] for e in ents)).decode("ascii")
+        return b"\n".join(data[e.blob] for e in ents).hex()
 
     # kept by the CI files' blob ids (card 1582): a warm run reads none of them
-    return base64.b64decode(cached_by_blobs("ci_text", [[[e.path, e.blob] for e in ents]], compute))
+    return bytes.fromhex(cached_by_blobs("ci_text", [[[e.path, e.blob] for e in ents]], compute))
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
