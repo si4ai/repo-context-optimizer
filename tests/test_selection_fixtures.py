@@ -19,11 +19,11 @@ sys.path.insert(0, str(ROOT))
 from tests.test_readme_languages import NAME  # noqa: E402
 from tools import select_truth  # noqa: E402
 
-README = ROOT / "docs" / "languages.md"
+LANGUAGES_DOC = ROOT / "docs" / "languages.md"
 
 
 def _shipped() -> list[str]:
-    rows = [ln.split("|") for ln in README.read_text(encoding="utf-8").splitlines()
+    rows = [ln.split("|") for ln in LANGUAGES_DOC.read_text(encoding="utf-8").splitlines()
             if ln.startswith("| ") and ln.count("|") == 6]
     out = []
     for lang, name in NAME.items():
@@ -37,7 +37,7 @@ def _shipped() -> list[str]:
     return sorted(set(out))
 
 
-def test_the_readme_lists_the_selection_languages():
+def test_the_languages_doc_lists_the_selection_languages():
     assert {"python", "go", "js", "rust", "docker"} <= set(_shipped())
 
 

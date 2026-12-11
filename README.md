@@ -45,7 +45,7 @@ rco map --get merge_check --format markdown
 ```
 - function merge_check (repo: Path, branches: Sequence[str], onto: str | None=None, base: str | None=None, head: str | None=None, progress: str='rco merge-check') -> MergeCheckReport  (src/rco/ci/triage.py)
 ```
-Why: one line, 207 bytes, with the signature and the file. `git grep -n "def merge_check\b"` finds the definition too but not its full signature (103 bytes for the one line). `git grep -n "merge_check" -- '*.py'` returns 103 matching lines, 2,514 bytes, most of them calls and tests.
+Why: one line, 207 bytes, with the signature and the file. `git grep -n "def merge_check\b"` finds the definition too but not its full signature (103 bytes for the one line). `git grep -n "merge_check" -- '*.py'` returns 26 matching lines, 2,514 bytes, most of them calls and tests.
 
 ### 3. Reviewing a change: `rco diff`
 Task: see what the commit `c616d21` changed that other code can see. This repo, `da5d7b2..c616d21`.

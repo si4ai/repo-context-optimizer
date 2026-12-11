@@ -1,6 +1,9 @@
 # Documentation
 
 - [Commands](commands.md): every command, its options and examples.
+- [README command reference](readme-commands.md): the command tables and `rco suspects`, moved from the README.
+- [Languages](languages.md): language details and commands by language, moved from the README.
+- [Measure and proof](proof.md): the 0.2.4 remeasure with agents, the proof (tokens to finish a task) and how rco is built, moved from the README.
 - [Support matrix](support-matrix.md): languages and repo types, with measured token savings.
 - [Architecture](architecture.md): the layers and the modules behind each command.
 - [Guides](guide/adopting-rco.md): adopting rco, and running it with cloud agents.
