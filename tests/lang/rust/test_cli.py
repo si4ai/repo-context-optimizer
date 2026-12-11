@@ -72,3 +72,44 @@ def test_command_new_and_arg_new():
 def test_a_file_without_clap_is_empty():
     assert EX.extract(SourceFile("lib.rs", "0", b"pub fn add(a: i32) -> i32 { a }\n")) == []
     assert EX.claims("lib.rs") and not EX.claims("lib.py")
+
+
+TRAIT = """\
+/// --max-columns-preview
+#[derive(Debug)]
+struct MaxColumnsPreview;
+
+impl Flag for MaxColumnsPreview {
+    fn is_switch(&self) -> bool {
+        true
+    }
+    fn name_long(&self) -> &'static str {
+        "max-columns-preview"
+    }
+    fn name_negated(&self) -> Option<&'static str> {
+        Some("no-max-columns-preview")
+    }
+}
+
+impl Flag for Help {
+    fn name_long(&self) -> &'static str {
+        "help"
+    }
+}
+
+trait Flag {
+    fn name_long(&self) -> &'static str;
+}
+"""
+
+
+def test_trait_declared_flags_are_flag_contracts():
+    """Card 1544: a Rust CLI that declares flags through its own trait (ripgrep's
+    `impl Flag for` with `name_long`) yields flag contracts, with the negated spelling."""
+    got = {n.name: n for n in EX.extract(SourceFile("crates/core/flags/defs.rs", "0", TRAIT.encode()))}
+    assert set(got) == {"--max-columns-preview", "--help"}
+    mcp = got["--max-columns-preview"]
+    assert mcp.kind is Kind.FLAG
+    assert dict(mcp.attrs) == {"decl": "name_long", "negated": "--no-max-columns-preview"}
+    assert (mcp.line_begin, mcp.line_end) == (5, 15)
+    assert dict(got["--help"].attrs) == {"decl": "name_long"}
