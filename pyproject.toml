@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repo-context-optimizer"
 dynamic = ["version"]
-description = "Deterministic repo context for coding agents: contract Trees, contract diffs, and a map checker. Installed with pip; works on Python, JavaScript, TypeScript, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker, Protocol Buffers, GraphQL, Python stub files, and Rust (partial)."
+description = "Gives coding agents a token-dense map of any repo: signatures, what a change touches, and which tests to run. No model or keys needed."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

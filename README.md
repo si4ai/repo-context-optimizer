@@ -1,5 +1,7 @@
 # repo-context-optimizer
 
+Gives coding agents a token-dense map of any repo: signatures, what a change touches, and which tests to run. No model or keys needed.
+
 `rco` gives a coding agent a map of a repo as one JSON object: the signatures of each file, how modules fit together, and the parts of a file that changed. No model, no keys, and no network except tiktoken's one-time encoding download when the tokens extra is installed. Install with `pip install repo-context-optimizer`.
 
 Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
@@ -10,6 +12,8 @@ Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
 pip install repo-context-optimizer
 pip install "repo-context-optimizer[tokens]"   # tiktoken adds real token counts
 ```
+
+Needs Python 3.12 or newer.
 
 ## Languages
 
