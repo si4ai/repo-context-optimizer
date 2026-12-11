@@ -299,6 +299,9 @@ def merge_check(repo: Path, branches: Sequence[str], onto: str | None = None,
                 base: str | None = None, head: str | None = None,
                 progress: str = "rco merge-check") -> MergeCheckReport:
     _need(branches, "merge-check")
+    if base is None and onto is not None:  # --onto names the target: no default branch (card 1542)
+        base = gitread.merge_base(repo, gitread.resolve(repo, onto),
+                                  gitread.resolve(repo, head or "HEAD"))
     rep = MergeCheckReport(
         triage(repo, branches, onto, progress=progress),
         notice(repo, base, head, branches, progress=progress),

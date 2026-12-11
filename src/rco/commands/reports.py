@@ -19,6 +19,8 @@ from rco.core.output import Exit, UsageError, emit
 class Diff(ReportCommand):
     name = "diff"
     help = "contract changes between two commits"
+    exit_note = ("exit 1 means contract changes were found, not an error: the report is "
+                 "complete (exit 0 means no contract change)")
 
     def add_arguments(self, d: argparse.ArgumentParser) -> None:
         d.add_argument("base", nargs="?", default=None,
@@ -46,7 +48,8 @@ class Diff(ReportCommand):
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import doclinks
-        return emit(self.report(args), doclinks.out_format(args.format, args.doc_text), args.out)
+        fmt = doclinks.out_format(args.format, args.doc_text)
+        return self.emit(self.report(args), fmt, args.out)
 
 
 class Tests(ReportCommand):
@@ -190,13 +193,17 @@ class MergeCheckCmd(ReportCommand):
     name = "merge-check"
     help = ("text conflicts and affected branches per branch; --order for a merge order; "
             "--planned for a claim-time overlap hint")
+    exit_note = ("exit 1 means text conflicts (or, with --order, pair findings) were found, "
+                 "not an error: the report is complete")
 
     def add_arguments(self, r: argparse.ArgumentParser) -> None:
         r.add_argument("branches", nargs="+", metavar="BRANCH",
                        help="branch to check (at least one; two or more with --order)")
         r.add_argument("--order", action="store_true",
                        help="report a safe merge order for the branches (needs two or more)")
-        r.add_argument("--onto", default=None, help="target ref (default: the default branch)")
+        r.add_argument("--onto", default=None,
+                       help="target ref (default: the default branch: origin/HEAD, main or "
+                            "master; pass --onto HEAD on a detached checkout)")
         r.add_argument("--base", default=None,
                        help="this PR's base, or with --order every branch's base "
                             "(default: merge-base; with --order, each branch's merge-base "
@@ -212,6 +219,12 @@ class MergeCheckCmd(ReportCommand):
     def report(self, args: argparse.Namespace):
         from rco.ci import overlap, plan, triage
         repo = repo_of(args)
+        if args.onto is None:
+            try:
+                gitread.default_branch(repo)
+            except UsageError as e:  # a detached checkout with no main or master (card 1542)
+                raise UsageError(f"{e}; pass --onto TARGET, for example --onto HEAD "
+                                 f"to check against the checked-out commit") from None
         if args.planned is not None or args.card or args.others:
             rep = overlap.planned(repo, args.branches, args.planned, args.card, args.others,
                                   args.onto, args.order, args.base, args.head)
