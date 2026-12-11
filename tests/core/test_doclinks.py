@@ -191,3 +191,26 @@ def test_doc_refs_finds_dead_flags_and_subcommands(tmp_path, capsys):
     assert got["undocumented"] == [{"kind": "command", "name": "tool", "path": "tool/cli.py"}]
     assert got["coverage"] == {"contracts": {"python": {"linked": 7, "total": 8}},
                                "sections": {"linked": 4, "total": 5}}
+
+
+TS_OPTS = (b"export interface ServerOptions {\n"
+           b"  /** Warm-up files. */\n"
+           b"  warmup?: {\n"
+           b"    clientFiles?: string[]\n"
+           b"    ssrFiles?: string[]\n"
+           b"  }\n"
+           b"}\n")
+TS_DOC = (b"# Server\n\n## server.warmup\n\n- **Type:** `{ clientFiles?: string[], ssrFiles?: string[] }`\n\n"
+          b"`clientFiles` are client only, while `ssrFiles` are used in SSR only.\n")
+
+
+def test_stale_docs_names_a_removed_member_of_an_inline_object_type(tmp_path, capsys):
+    """Card 1537: a TS option inside an inline object type is a field; removing it is a
+    contract change, and the docs that name it are stale (vite server.warmup.ssrFiles)."""
+    root, base = fixture.make_repo(tmp_path / "r", {"src/server.ts": TS_OPTS, "docs/server.md": TS_DOC})
+    head = fixture.commit(root, {"src/server.ts": TS_OPTS.replace(b"    ssrFiles?: string[]\n", b"")})
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    assert [c["key"] for c in got["changes"]] == ["field:src/server.ts:ServerOptions.warmup.ssrFiles"]
+    stale = {s["key"]: [(d["path"], d["start"]) for d in s["docs"]] for s in got["stale_docs"]}
+    assert stale == {"field:src/server.ts:ServerOptions.warmup.ssrFiles": [
+        ("docs/server.md", 5), ("docs/server.md", 7)]}

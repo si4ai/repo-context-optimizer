@@ -275,10 +275,10 @@ class Index:
 
     @classmethod
     def build(cls, contracts: Iterable[Contract], modules: Mapping[str, str] | None = None,
-              strict: bool = False) -> "Index":
+              strict: bool = False, kinds: frozenset[str] = _LINKED_KINDS) -> "Index":
         ix = cls(strict=strict)
         for c in contracts:
-            if c.kind not in _LINKED_KINDS:
+            if c.kind not in kinds:
                 continue
             ix.contracts.append(c)
             if c.kind == "command":
@@ -580,6 +580,9 @@ def map_docs(report, q, repo: Path, sha: str | None, text: bool) -> DocsReport:
 # ------------------------------------------------------------ rco diff --stale-docs
 
 _STALE_OPS = ("removed", "changed")
+# a removed or changed field (a TS option such as ServerOptions.warmup.ssrFiles) makes its docs
+# stale too (card 1537); fields are not linked in rco map --docs
+_STALE_KINDS = _LINKED_KINDS | {"field"}
 
 
 def contract_of_key(key: str) -> Contract:
@@ -619,11 +622,11 @@ def stale_docs(repo: Path, base: str, head: str, changes) -> tuple[tuple[Stale, 
 
     Docs are read at HEAD; a span is touched when HEAD added a line inside it."""
     from rco.core import gitread
-    want = [c for c in changes if c.op in _STALE_OPS and c.kind in _LINKED_KINDS]
+    want = [c for c in changes if c.op in _STALE_OPS and c.kind in _STALE_KINDS]
     if not want:
         return (), {}
     cs = [contract_of_key(c.key) for c in want]
-    ix = Index.build(cs + _implied_commands(cs), strict=True)
+    ix = Index.build(cs + _implied_commands(cs), strict=True, kinds=_STALE_KINDS)
     files = doc_files(repo, head)
     by = spans_by_contract(ix.links(doc_mentions(files)))
     added = gitread.diff_lines(repo, base, head)
