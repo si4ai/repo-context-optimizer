@@ -1,0 +1,16 @@
+# The jobs ci.yml plans for each event; si4ai/.github tools/gate_plan.py
+# (checked out at the workflow pin) reads this. pytest_windows and
+# pytest_macos run only into main; readme_ledger, pytest_full and
+# config_tamper (the validator checks) are this repo's own fold jobs.
+always = ["hygiene", "hygiene_report", "role_trailer_report", "codeql", "pack", "actionlint"]
+flagged = ["pytest", "package", "hidden_code_report", "config_tamper"]
+into_main = ["pytest_windows", "pytest_macos", "validator"]
+# a v* tag push (release.yml calls ci.yml): the full suites again
+tag = ["pytest", "pytest_windows", "pytest_macos", "package", "hidden_code_report", "pytest_full"]
+event_jobs.pull_request = ["pr_text"]
+event_jobs.push = ["update_store"]
+
+[fold]
+jobs = ["readme_ledger", "pytest_full"]
+base = "main"
+head_prefix = "release/"

@@ -4,7 +4,7 @@ usage: python ci/check_dist.py DIST_DIR
 
 - The sdist file list holds no junk or private paths: no .rco/, work/,
   .git/, dist/, __pycache__ or *.pyc, and passes the hygiene text checks
-  (tools/check_hygiene.py) on its member names.
+  (si4ai/.github tools/check_hygiene.py) on its member names.
 - The sdist carries every file under tests/ (MANIFEST.in), so the test
   packages and fixtures ship, not only the top-level tests/test*.py.
 - The wheel carries every module under src/rco, so a new subpackage cannot
@@ -21,7 +21,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tools import check_hygiene as hygiene  # noqa: E402
+import os  # noqa: E402
+
+# The shared si4ai/.github scanner, placed at .si4ai-tools/ by the workflow
+# (or SI4AI_TOOLS); this repo keeps no copy.
+_SHARED = Path(os.environ.get("SI4AI_TOOLS") or ROOT / ".si4ai-tools")
+sys.path.insert(0, str(_SHARED))
+import check_hygiene as hygiene  # noqa: E402
 
 FORBIDDEN_PARTS = {".rco", "work", ".git", "dist", "__pycache__"}
 
