@@ -115,10 +115,9 @@ _TOKEN = re.compile(r"(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|ANY)\s+/[^\s`'\"
                     r"|/[A-Za-z{<:][^\s`'\"),]*"
                     r"|[A-Za-z_][\w./-]*")
 _PY_FENCES = frozenset({"python", "py", "pycon", "python3"})
-_CODE_FENCES = _PY_FENCES | frozenset({
-    "js", "javascript", "jsx", "mjs", "cjs", "ts", "typescript", "tsx", "json", "jsonc", "vue",
-    "java", "kotlin", "kt", "go", "rust", "rs", "ruby", "rb", "php", "cs", "csharp", "swift",
-    "c", "cpp", "scala"})
+_TEXT_FENCES = frozenset({  # a fence tagged one of these is output or a command line, not code
+    "sh", "bash", "shell", "zsh", "fish", "console", "terminal", "powershell", "ps1", "cmd", "bat",
+    "text", "txt", "plain", "diff", "log", "output", "http", "mermaid"})
 
 
 def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: bool,
@@ -193,7 +192,7 @@ def markdown_mentions(path: str, text: str) -> list[Mention]:
             span = Span(path, i + 1, end + 1)
             for body in lines[i + 1:end if j < len(lines) else end + 1]:
                 out.extend(_chunk_mentions(body, span, heading, True, lang in _PY_FENCES, (),
-                                           lang in _CODE_FENCES))
+                                           bool(lang) and lang not in _TEXT_FENCES))
             i = end + 1
             continue
         if _HEAD.match(ln):
