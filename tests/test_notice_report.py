@@ -20,9 +20,9 @@ WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 QUIET = "no other open PRs: no cross-PR contract notice."
 
 
-def test_workflow_runs_the_module_not_an_inline_copy():
+def test_workflow_asks_the_shared_hygiene_for_the_reports():
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "PYTHONPATH=src python -m rco.notice_report" in text
+    assert "rco_reports: true" in text
     assert "gh api --paginate" not in text
 
 
@@ -37,8 +37,6 @@ def test_notice_module_change_selects_pytest():
         "pytest",
         "package",
         "hidden_code_report",
-        "notice_report",
-        "diff_affected_report",
     }
     for rel in ("src/rco/notice_report.py", "src/rco/notice_heads.py"):
         assert select_jobs([rel], rules) == expected
@@ -209,12 +207,6 @@ def test_notice_runs_on_merge_base_and_lists_only_same_base_prs(tmp_path):
     # with the base tip as BASE, pkg/later.py would show as a change of this PR
     assert "later" not in summary
     assert "pkg/use.py" in summary
-
-
-def test_workflow_passes_the_base_ref_and_pushed_ref():
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "PR_BASE_REF: ${{ github.event.pull_request.base.ref }}" in text
-    assert "PUSH_REF_NAME: ${{ github.ref_name }}" in text
 
 
 def test_missing_gh_fails_the_job_not_a_quiet_repo(tmp_path):
