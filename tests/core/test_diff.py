@@ -237,3 +237,12 @@ def test_body_only_note_skips_a_file_whose_contract_changed(tmp_path):
     rep = diff.diff(repo, a, b)
     assert rep.body_only == ("pkg/use.py",)
     assert rep.to_markdown().count("changed code file") == 1
+
+
+def test_body_only_note_says_private_names_are_not_listed(tmp_path):
+    """Card 1538: a removed private method is not a contract; the note says so and points at git diff."""
+    repo, a = fixture.make_repo(tmp_path / "r", {"a.py": "def pub() -> int:\n    return _p()\n\n\n"
+                                                         "def _p() -> int:\n    return 1\n"})
+    b = fixture.commit(repo, {"a.py": "def pub() -> int:\n    return 1\n"})
+    md = diff.diff(repo, a, b).to_markdown()
+    assert "`a.py`" in md and "a private name changed" in md and "git diff these files" in md

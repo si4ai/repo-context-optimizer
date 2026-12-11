@@ -135,7 +135,8 @@ class DiffReport:
         more = len(self.body_only) - _BODY_SHOWN
         tail = f" and {more} more" if more > 0 else ""
         return ["", f"{counted(len(self.body_only), 'changed code file')} with no contract change "
-                    f"(a body or a value changed; rco diff does not read inside bodies): {shown}{tail}"]
+                    f"(a body, a value or a private name changed; rco diff lists public contracts "
+                    f"only and does not read inside bodies; git diff these files): {shown}{tail}"]
 
     def exit_code(self) -> Exit:
         return Exit.FINDINGS if any(c.op != "doc" for c in self.changes) else Exit.OK
