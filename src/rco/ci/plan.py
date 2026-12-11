@@ -262,7 +262,7 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None,
         for s in shas[1:]:
             common = gitread.merge_base(repo, common, s)
         forced = None
-        target = gitread.resolve(repo, onto or gitread.default_branch(repo))
+        target = gitread.resolve(repo, onto or gitread.default_branch(repo, gitread.ONTO_HINT))
         bases = [gitread.merge_base(repo, target, s) for s in shas]
     else:
         common = gitread.resolve(repo, base)

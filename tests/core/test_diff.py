@@ -246,3 +246,15 @@ def test_body_only_note_says_private_names_are_not_listed(tmp_path):
     b = fixture.commit(repo, {"a.py": "def pub() -> int:\n    return 1\n"})
     md = diff.diff(repo, a, b).to_markdown()
     assert "`a.py`" in md and "a private name changed" in md and "git diff these files" in md
+def test_exit_1_says_findings_not_error(tmp_path, capsys):
+    """Card 1539: exit 1 is a result; stderr and --help say so, exit 0 prints no such line."""
+    repo, a, b = _two(tmp_path, {"pkg/core.py": HEAD_CORE})
+    assert cli.main(["diff", a, b, "--repo", str(repo)]) == Exit.FINDINGS
+    assert "exit 1 means contract changes were found, not an error" in capsys.readouterr().err
+    assert cli.main(["diff", a, a, "--repo", str(repo)]) == Exit.OK
+    assert "exit 1 means" not in capsys.readouterr().err
+    try:
+        cli.main(["diff", "--help"])
+    except SystemExit:
+        pass
+    assert "exit codes: 0 ok; exit 1 means contract changes" in capsys.readouterr().out

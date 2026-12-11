@@ -7,7 +7,7 @@ Exit codes, so agents can script the commands:
 | Code | Meaning |
 |---|---|
 | 0 | Ok (clean pack, no contract findings, triage all clean). |
-| 1 | Findings (contract changed, Forest stale, or triage emitted a structural brief). `rco merge-check` never exits 1. |
+| 1 | Findings, not an error: the report is complete (contract changed, Forest stale, a text conflict in `rco merge-check`, or a pair finding with `--order`). `rco diff` and `rco merge-check` say so on stderr and in `--help`. |
 | 2 | Usage error. |
 | 3 | Internal error. |
 
