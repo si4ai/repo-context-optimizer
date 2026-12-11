@@ -73,6 +73,7 @@ or a `*Tests` target folder; Terraform and OpenTofu `*.tftest.hcl` and
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 import time
@@ -263,8 +264,13 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     A test that scans the tree (`SRC.rglob("*.py")`) reads a new module it never
     names or imports; see rco.ci.nodes.tree_scans.
     """
+    from rco.core import memo
+    # a file's scans depend on its text and on which repo paths its imports name (`pkg.__file__`),
+    # so the branches of one plan, whose path sets mostly agree, share one answer per file
+    fp = hashlib.sha1(textio.key_bytes("\0".join(sorted(sources)))).digest()
     scans = {path: s for path, text in sources.items() if path.endswith(".py")
-             and (s := tree_scans(path, text, sources))}
+             and (s := memo.cached("tree_scans", (path, text, fp),
+                                   lambda path=path, text=text: tree_scans(path, text, sources)))}
     found: dict[str, tuple[str, ...]] = {}
     for p in changed:
         rs = tuple(sorted(f for f, s in scans.items() if f != p and scanned(p, s)))
