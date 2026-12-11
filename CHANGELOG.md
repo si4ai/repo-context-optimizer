@@ -2,9 +2,13 @@
 
 ## 0.2.4 - 2026-12-10
 
+### changed
+
+- The package description (the PyPI one-liner) is now "Gives coding agents a token-dense map of any repo: signatures, what a change touches, and which tests to run. No model or keys needed." The README opens with the same sentence, and its install block says Python 3.12 or newer.
+
 ### added
 
-- README: a short Examples section after the 30-second start, with five tasks (before editing a file, looking up a name, reviewing a change, testing a change, planning merges), each with the command, a trimmed excerpt of its real output and the measured comparison from the same run. The README is also reordered top-down: install, languages, the agent block, Examples, output format (JSON by default, Markdown for the whole context), then the command tables and the other sections; content is moved, not dropped.
+- README: a short Examples section after the 30-second start, with five tasks (before editing a file, looking up a name, reviewing a change, testing a change, planning merges), each with the command, a trimmed excerpt of its real output and the measured comparison from the same run. The README is also reordered top-down: install, languages, the agent block, Examples, output format (JSON by default, Markdown for the whole context), then the command tables and the other sections; content is moved, not dropped. Final order: the one-liner, install (Python 3.12 or newer), languages, Examples, output format, Using rco with an agent, CI savings, 30-second start, the command tables with the moved test-environment paragraph, then Work in progress, the remeasure and the proof.
 
 ### fixed
 
