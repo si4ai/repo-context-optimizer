@@ -317,18 +317,25 @@ Three capabilities ship in 0.2.4 as work in progress. They work and are tested, 
 
 Known gaps from the 0.2.4 remeasure (card 1497):
 
-- `rco diff --stale-docs` on vite: a removed TypeScript option inside an inline object type (`server.warmup.ssrFiles`) is now a field change and links two of the three stale doc lines (card 1537); the third is inside a fenced code example, and mentions inside fenced code are not linked yet (card 1553).
 - `rco map --doc-refs` was silent on a planned ripgrep flag rename (`--max-columns-preview`): it reports flags the docs name that a command lacks, not where a flag is mentioned, and a Rust CLI that declares flags through its own trait (ripgrep's `name_long()`) yields no flag contracts (card 1544).
+- `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file. Listing private names is a design change, not a fix, so it is not in 0.2.4 (card 1538).
+- `rco tests --list` on Django (task S4-dj) selects the direct set by default since 0.2.2: 19 of 641 test files for the measured change, and it misses `template_tests.filter_tests.test_slugify`, a test that reaches the change only through an import chain. `--cautious` selects 620 files and includes it. This is the precision against recall trade made in 0.2.2, not a defect, and a project with indirect users should pass `--cautious` (card 1546).
+- `rco map --for` on a large file prints a lot: 72,357 bytes of markdown for vite's `packages/vite/src/node/server/hmr.ts`. rco writes it to stdout and writes nothing outside the checkout except its facts cache (`$XDG_CACHE_HOME/rco/facts.db`, else `~/.cache/rco/facts.db`); an agent harness that spills long output to a file can hide it. Narrow it with `rco map --get NAME` (card 1564).
 
 ## Measured with agents: the 0.2.4 remeasure
 
-Cold coding agents ran 16 tasks in two arms, without rco (normal) and with rco, three times each (96 runs, card 1497, release/0.2.4 at `5b38f0c`, kit version 3). Success was near the ceiling in both arms: 48/48 normal and 47/48 with rco. So the remeasure shows no outcome gain, and any value claim for rco has to rest on cost, not on success. Token totals for the two arms have not been computed yet.
+Cold coding agents ran 16 tasks in two arms, without rco (normal) and with rco, three times each (96 runs, card 1497, release/0.2.4 at `796b51e`, kit version 3). All 96 answers parsed. The measure ran before the `merge-check --order` speed fix (redis about 9 s to about 3 s, transformers 46 s to about 21 s, byte-identical output), so it does not include that speed-up.
 
-Known limits it found outside the work-in-progress capabilities (fixes planned for 0.2.5):
+- Success was near the ceiling in both arms: 45/48 normal and 47/48 with rco (the earlier pass at `5b38f0c`: 48/48 and 47/48). 18 runs need a human check of a rubric answer; all 18 succeeded.
+- Only one cell differs: S4-cli (a one-line change to `ghrepo` in cli). Normal went from 3/3 to 0/3 and rco stayed at 2/3. All three normal runs and one rco run picked the direct callers of `ghrepo` and missed `Test_BaseRepo`, `Test_OverrideBaseRepo` and `Test_SmartBaseRepo` in `pkg/cmd/factory`. Same task, same key: the normal swing is variance on one hard indirect-caller key, not an rco effect.
+- So the remeasure shows no outcome gain, and any value claim for rco has to rest on cost, tokens and time, not on success. This run did not record them (its results hold success and checks only), so this README makes no cost claim from it; the token comparison is the modeled replay in [The proof](#the-proof-tokens-to-finish-a-task).
+- Uptake, from the 48 rco answers: `rco diff` named in 12, `rco merge-check` in 9, `rco tests` in 7, `rco map --preload` in 3, `--stale-docs` in 3, `rco map --for` in 1, `rco tree` and `--doc-refs` in none.
 
-- `rco tests --list` over-selects on Go: on cli (task S4-cli) a one-line change selected 367 of 471 tests, because a Go change reaches every file of its package directory (card 1545).
-- `rco tests --list` on Django (task S4-dj) selected 19 of 641 tests that the change does not reach, through the `django.test` and `views/debug.py` import chains, and missed `template_tests.filter_tests.test_slugify` (card 1546).
-- `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file (card 1538).
+What the measure found, and where each stands:
+
+- Fixed after it, in 0.2.4: `rco diff --stale-docs` now links a name inside a fenced code example (vite `server-options.md:302`, card 1553); `rco diff` names the package-private types of a removed Java file (card 1563); `rco merge-check --order` prints a summary first and cuts each long list to 10 entries, with `--detail` for all of them (387,167 bytes to 5,852 on a four-branch Terraform plan, card 1565); `merge-check --order` reads each blob once per run and is about 3 times faster on redis and 2.2 times on transformers.
+- Not a bug: `rco tests --list` on Go selects 367 to 380 of 471 test files for the one-line `ghrepo` change. Checked against `go list -test -deps`, 237 packages have an affected test and rco selects all 237 plus one extra. 0.1.9 selected 125 of the 237 and missed 112; the selection since 0.2.1 is correct recall, not over-selection.
+- Still open: the gaps listed under Work in progress above.
 
 ## How rco is built
 
