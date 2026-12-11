@@ -774,14 +774,20 @@ class RefsReport:
         return Exit.OK
 
 
-_FLAG_TEXT_SUFFIX = (".md", ".markdown", ".zsh", ".bash", ".fish", ".sh", ".ps1", ".1")
-_COMPLETION_SUFFIX = (".zsh", ".bash", ".fish", ".sh", ".ps1")
+_FLAG_TEXT_SUFFIX = (".md", ".markdown", ".1")
+_COMPLETION_DIRS = frozenset({"complete", "completion", "completions"})
+
+
+def _completion_path(path: str) -> bool:
+    """A file in a completion directory (ripgrep's crates/core/flags/complete/rg.zsh)."""
+    return any(p.lower() in _COMPLETION_DIRS for p in path.split("/")[:-1])
 
 
 def is_flag_text_path(path: str) -> bool:
-    """A file that can tell a user about a flag: Markdown, a shell completion file, a man page."""
+    """A file that can tell a user about a flag: Markdown, a file in a completion directory,
+    a man page."""
     base = path.rsplit("/", 1)[-1].lower()
-    return base.endswith(_FLAG_TEXT_SUFFIX) and not _fixture(path)
+    return (base.endswith(_FLAG_TEXT_SUFFIX) or _completion_path(path)) and not _fixture(path)
 
 
 def _flag_spellings(c: Contract) -> list[tuple[str, bool]]:
@@ -812,7 +818,7 @@ def flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list
             for p, lines in texts.items():
                 if p == c.path:
                     continue  # the flag's own definition
-                if not dashed and not p.rsplit("/", 1)[-1].lower().endswith(_COMPLETION_SUFFIX):
+                if not dashed and not _completion_path(p):
                     continue
                 for i, ln in enumerate(lines):
                     if rx.search(ln):
