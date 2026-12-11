@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
 from rco import __version__
-from rco.core import gitread
+from rco.core import gitread, textio
 from rco.measure.meter import (arms, interface_changed, map_object, merge_graphs, map_is_skipped,
                                read_set)
 from rco.core.imports import file_graph
@@ -87,7 +87,7 @@ def measure(changed: Sequence[str], graph: Mapping[str, Sequence[str]],
     reads = present + imported + importers
 
     def text(paths: list[str]) -> str:
-        return "".join(blobs[p].decode("utf-8", "replace") for p in paths)
+        return "".join(textio.decode_outside(blobs[p]) for p in paths)
 
     skipped = map_is_skipped(map_object(map_text))
     map_tokens = 0 if skipped else count(map_text)
@@ -104,7 +104,7 @@ def measure(changed: Sequence[str], graph: Mapping[str, Sequence[str]],
     )
     without_bytes = sum(len(blobs[p]) for p in reads)
     with_bytes = (without_bytes if skipped
-                  else len(map_text.encode("utf-8")) + sum(len(blobs[p]) for p in present))
+                  else len(textio.key_bytes(map_text)) + sum(len(blobs[p]) for p in present))
     without = {**without, "bytes": without_bytes,
                "importer_files": len(importers), "importer_tokens": importer_tokens}
     with_ = {**with_, "bytes": with_bytes}
@@ -225,7 +225,7 @@ def _check_schema1(doc: dict) -> list[str]:
 def load_file(path: Path) -> dict:
     """A usable schema-1 document, or UsageError."""
     try:
-        text = path.read_text(encoding="utf-8")
+        text = textio.decode_outside(textio.read_outside(path))
     except OSError as e:
         raise UsageError(f"unreadable metrics {path}: {e}") from None
     if not text.strip():
@@ -412,7 +412,7 @@ def read_map(path: str | None) -> str:
     if not path:
         return ""
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        text = textio.decode_outside(textio.read_outside(path))
     except OSError as e:
         raise UsageError(f"unreadable map {path}: {e}") from None
     try:

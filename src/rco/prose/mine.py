@@ -15,6 +15,7 @@ import warnings
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.forest_model import PROSE_CAP
 from rco.core.model import Module
 from rco.core.redact import redact_text
@@ -67,7 +68,7 @@ def mine(module: Module, sources: Mapping[str, bytes]) -> str:
     if len(others) == 1:
         candidates.append(docstring(sources[others[0]]))
     candidates += [docstring(sources[p]) for p in init]
-    candidates += [sources[p].decode("utf-8", "replace") for p in readmes]
+    candidates += [textio.decode_outside(sources[p]) for p in readmes]
     candidates += [docstring(sources[p]) for p in others]
     for c in candidates:
         para = first_paragraph(c)

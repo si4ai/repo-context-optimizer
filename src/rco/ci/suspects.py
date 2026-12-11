@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Iterable
 
 from rco.ci import suspect_rules as R
-from rco.core import diff as core_diff, gitread
+from rco.core import textio, diff as core_diff, gitread
 from rco.core.output import Exit, UsageError, counted
 
 SCHEMA = "rco.suspects/1"
@@ -585,7 +585,7 @@ def text_of(data: bytes | None) -> str | None:
     """The file as text, or None for a binary, a missing or an oversized file."""
     if data is None or len(data) > MAX_BYTES or b"\0" in data[:8192] or data.startswith(gitread.LFS_MAGIC):
         return None
-    return data.decode("utf-8", "replace")
+    return textio.decode_outside(data)
 
 
 # ------------------------------------------------------------------ entry points
@@ -620,8 +620,7 @@ def suspects(repo: Path, revs: list[str], diff: bool, snapshot: str | None, igno
                          key=lambda f: (f.path, f.line, f.sign, f.rule)))
     rep = SuspectsReport(mode, base, head, min_confidence, scanned, skipped, shown,
                          len(found) - len(shown), strict, time.perf_counter() - t0)
-    print(f"rco suspects: {counted(scanned, 'file')} read, {counted(len(shown), 'finding')} "
-          f"({rep.hidden} lower) in {rep.seconds:.3f}s", file=sys.stderr)
+    textio.Output.stderr(f"rco suspects: {counted(scanned, 'file')} read, {counted(len(shown), 'finding')} ({rep.hidden} lower) in {rep.seconds:.3f}s")
     return rep
 
 

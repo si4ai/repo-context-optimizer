@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4 - 2026-12-10
+
+### fixed
+
+- Outside text no longer crashes rco with an encoding error (PR 318). File names, file bodies, commit messages, author names, and Python string literals such as `"\udcff"` are decoded, displayed, written and stored through one boundary, `rco.core.textio`. A lone surrogate is shown as the ASCII escape `\udcxx`, and JSON uses the JSON escape only when a surrogate is present, so output for valid text is unchanged.
+
+
 ## 0.2.3 - 2026-12-05
 
 ### added

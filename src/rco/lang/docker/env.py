@@ -31,6 +31,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
 from rco.lang.docker.parse import flags, instructions, is_compose, is_docker, pairs, substitute, yaml_load
 
 _DIGEST = re.compile(rb"sha256:[0-9a-f]{64}")
@@ -84,7 +85,7 @@ def refs(top: Path, paths: Sequence[str], skip: Callable[[str], bool]) -> list[s
         if not is_docker(p) or skip(p):
             continue
         try:
-            text = (top / p).read_text(encoding="utf-8-sig", errors="replace")
+            text = textio.decode_outside(textio.read_outside(top / p), strip_bom=True)
         except OSError:
             continue
         found.update(compose_refs(text) if is_compose(p) else dockerfile_refs(text))
@@ -101,7 +102,7 @@ def identity(ref: str, run: Callable[[Sequence[str]], bytes | None]) -> str | No
         out = run(argv(ref))
         m = _DIGEST.search(out or b"")
         if m:
-            return f"{ref} {m.group(0).decode()}"
+            return f"{ref} {textio.decode_outside(m.group(0))}"
     return None
 
 
@@ -112,7 +113,7 @@ def tracked(top: Path) -> list[str] | None:
                              stdin=subprocess.DEVNULL, timeout=60, check=True).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    return [p.decode("utf-8", "surrogateescape") for p in out.split(b"\0") if p]
+    return [textio.decode_outside(p) for p in out.split(b"\0") if p]
 
 
 ENGINE = ["docker", "version", "--format", "{{.Server.Version}}"]
@@ -124,7 +125,7 @@ def tests_use_containers(top: Path, names: Sequence[str]) -> bool:
     from rco.ci.affected import is_ci, is_test
     from rco.ci.env import not_source
     from rco.registry import pick
-    rx = re.compile(pick("docker").ci_infra.encode())
+    rx = re.compile(textio.encode_outside(pick("docker").ci_infra))
     for p in names:
         if not (is_ci(p) or (is_test(p) and not not_source(p))):
             continue
@@ -152,7 +153,7 @@ def probe(top: Path, run: Callable[[Sequence[str]], bytes | None]) -> bytes | No
         if got is None:
             return None
         ids.append(got)
-    out = ("images\n" + "\n".join(ids)).encode()
+    out = textio.key_bytes("images\n" + "\n".join(ids))
     if not uses:
         return out
     engine = run(ENGINE)

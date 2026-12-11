@@ -19,6 +19,8 @@ import os
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
+
 Run = Callable[[list[str]], "bytes | None"]
 
 LIST_ALL = ["go", "list", "-m", "all"]
@@ -45,7 +47,7 @@ def local_replacements(top: Path, listed: bytes) -> bytes:
     """`dir PATH SHA` for each `=> ./x`, `=> ../x` or `=> /x` target outside the tree."""
     top_r = os.path.realpath(top)
     lines = []
-    for line in listed.decode("utf-8", "replace").splitlines():
+    for line in textio.decode_outside(listed).splitlines():
         _, sep, target = line.partition(" => ")
         if not sep:
             continue
@@ -56,7 +58,7 @@ def local_replacements(top: Path, listed: bytes) -> bytes:
         if d == top_r or d.startswith(top_r + os.sep) or not os.path.isdir(d):
             continue  # inside the tree: the tree keys it
         lines.append(f"\ndir {d} {_tree_hash(d)}")
-    return "".join(sorted(set(lines))).encode("utf-8", "surrogateescape")
+    return textio.encode_outside(''.join(sorted(set(lines))))
 
 
 def _tree_hash(root: str) -> str:
@@ -69,5 +71,5 @@ def _tree_hash(root: str) -> str:
                 st = os.stat(p)
             except OSError:
                 continue
-            h.update(f"{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+            h.update(textio.encode_outside(f'{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n'))
     return h.hexdigest()

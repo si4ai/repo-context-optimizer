@@ -1,0 +1,33 @@
+{
+ "check": "success when removed_types equals the 6 key types (package plus name; the android prefix may be given as a path), public_api_break is false, and dangling_uses is empty. A use of cache.LongAddable listed as dangling is a failure. changed_types is a guard.",
+ "key": {
+  "changed_types": [
+   "android com.google.common.cache.LongAddables",
+   "android com.google.common.hash.BloomFilterStrategies",
+   "com.google.common.collect.JdkBackedImmutableMultiset",
+   "com.google.common.collect.RegularImmutableMultiset"
+  ],
+  "dangling_uses": [],
+  "note": "all removed types are package-private (interface, final class, abstract class with no public modifier); android cache.LongAddable stays and AbstractCache still uses it through LongAddables.create(); the two collect classes gain a forEachEntry override; proguard/cache.pro removed and proguard/hash.pro trimmed",
+  "public_api_break": false,
+  "removed_tests": [
+   "android/guava-tests/test/com/google/common/cache/LongAdderTest.java"
+  ],
+  "removed_types": [
+   "android com.google.common.cache.LongAdder",
+   "android com.google.common.cache.Striped64",
+   "android com.google.common.hash.LongAddable",
+   "android com.google.common.hash.LongAddables",
+   "android com.google.common.hash.LongAdder",
+   "android com.google.common.hash.Striped64"
+  ]
+ },
+ "method": "git diff --name-status over the range, git show of each removed file at the base for its declaration and visibility, rg at the newer commit for remaining uses",
+ "range": [
+  "c9977bc9ce66082973a9114bba7ed88197a705a1",
+  "e452fdb7d356f523dc16a0a9cc679a7310152824"
+ ],
+ "repo": "guava",
+ "sha": "cdb3863e02e9e728848727b3c132f94f8c22cd26",
+ "task": "S3-guava"
+}

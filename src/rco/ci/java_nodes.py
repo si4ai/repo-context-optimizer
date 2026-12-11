@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import find_open, line_starts, match_brace, match_paren, scan
 from rco.registry import lang_of
 
@@ -42,7 +43,7 @@ def is_java_test(path: str) -> bool:
 
 def _scan(text: bytes):
     try:
-        return scan(text.decode("utf-8", errors="replace"), _JAVA)
+        return scan(textio.decode_outside(text), _JAVA)
     except Exception:  # noqa: BLE001
         return None
 

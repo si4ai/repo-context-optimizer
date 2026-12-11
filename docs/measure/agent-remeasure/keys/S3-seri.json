@@ -1,0 +1,29 @@
+{
+ "check": "success when public_signature_change is false and behavior passes the rubric",
+ "key": {
+  "affects": [
+   "every sink wrapped by the batching sink (batched sinks)",
+   "message templates with an extreme alignment value",
+   "anyone listening to Serilog's System.Diagnostics.Metrics meter"
+  ],
+  "behavior": [
+   "MessageTemplateParser: an alignment of int.MinValue is now kept as text instead of overflowing (src/Serilog/Parsing/MessageTemplateParser.cs)",
+   "BatchingSink times every EmitBatchAsync call, failed ones too, and records it on the serilog.batching.emit_batch.duration histogram (ms) tagged with the sink type and, on failure, the error type",
+   "SelfMetrics (internal) gains that histogram and two tag names; net8.0, net9.0 and net10.0 builds define FEATURE_STOPWATCHGETELAPSEDTIME"
+  ],
+  "public_signature_change": false
+ },
+ "method": "git diff over src/ for the range and reading each hunk; visibility read from the declarations",
+ "range": [
+  "49b5339ce85385dc52d4d8e8f2b8308becf23506",
+  "005a659010598f0ceb172b5e3d0cd14910874862"
+ ],
+ "repo": "serilog",
+ "rubric": [
+  "names the int.MinValue alignment fix (required)",
+  "names the batch emit duration metric in BatchingSink (required)",
+  "affects mentions batched sinks (required)"
+ ],
+ "sha": "43105b35095337d77f022561a8f2d3db2f9a7937",
+ "task": "S3-seri"
+}

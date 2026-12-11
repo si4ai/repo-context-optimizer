@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] text: only strip dashes in slugify
+
+---
+ django/utils/text.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/django/utils/text.py b/django/utils/text.py
+index f9d1855..246edec 100644
+--- a/django/utils/text.py
++++ b/django/utils/text.py
+@@ -495,7 +495,7 @@ def slugify(value, allow_unicode=False):
+             .decode("ascii")
+         )
+     value = re.sub(r"[^\w\s-]", "", value.lower())
+-    return re.sub(r"[-\s]+", "-", value).strip("-_")
++    return re.sub(r"[-\s]+", "-", value).strip("-")
+ 
+ 
+ def camel_case_to_spaces(value):

@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Callable
 
 from rco import extract
-from rco.core import build, canon, gitread, modules
+from rco.core import build, canon, gitread, modules, textio
 from rco.core.forest_model import DEFAULT_POINTER, SCHEMA_UPDATE, UpdateResult
 from rco.core.model import Module, SourceFile
 from rco.core.output import Exit
@@ -53,7 +53,7 @@ def is_ancestor(repo: Path, old: str, new: str) -> bool:
 
 def _changed_paths(repo: Path, old: str, new: str) -> set[str]:
     out = gitread._git(repo, "diff", "--name-only", "-z", "--no-renames", old, new)
-    return {p.decode("utf-8", "surrogateescape") for p in out.split(b"\0") if p}
+    return {textio.decode_outside(p) for p in out.split(b"\0") if p}
 
 
 @dataclass(frozen=True)

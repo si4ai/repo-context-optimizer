@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] t_string: pass DECR's step as a long long literal
+
+---
+ src/t_string.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/t_string.c b/src/t_string.c
+index b71ce73..689959e 100644
+--- a/src/t_string.c
++++ b/src/t_string.c
+@@ -950,7 +950,7 @@ void incrCommand(client *c) {
+ }
+ 
+ void decrCommand(client *c) {
+-    incrDecrCommand(c,-1);
++    incrDecrCommand(c,-1LL);
+ }
+ 
+ void incrbyCommand(client *c) {

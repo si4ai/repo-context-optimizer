@@ -17,6 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 
+from rco.core import textio
 from rco.core.canon import canonical_json
 from rco.core.forest_model import Pack, estimate_tokens, pack_to_obj
 from rco.core.output import counted, note
@@ -63,7 +64,7 @@ def parts_tokens(pack: Pack) -> int:
     parts = pack_to_obj(pack)["parts"]
     if not parts:
         return 0
-    return estimate_tokens(canonical_json(parts).decode("utf-8"))
+    return estimate_tokens(textio.decode_outside(canonical_json(parts)))
 
 
 def file_tokens(repo: Path, sha: str, for_paths: Sequence[str] | None) -> tuple[int, int]:
@@ -81,10 +82,7 @@ def file_tokens(repo: Path, sha: str, for_paths: Sequence[str] | None) -> tuple[
     tokens = 0
     for p in have:
         raw = data[ents[p].blob]
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            text = raw.decode("utf-8", "replace")
+        text = textio.decode_outside(raw)
         tokens += estimate_tokens(text)
     return tokens, len(have)
 

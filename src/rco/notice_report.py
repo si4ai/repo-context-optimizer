@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from rco.core import textio
 from rco.notice_heads import PrHead, fetch_spec, load_pulls, other_heads
 
 ZEROS = "0" * 40
@@ -41,39 +42,36 @@ class StepError(Exception):
 def _summary(text: str) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+        textio.Output.write_file(path, text, append=True)
 
 
 def _note(line: str) -> int:
-    print(line)
+    textio.Output.stdout(line, end="\n")
     _summary(line + "\n")
     return 0
 
 
 def _git(*args: str) -> str:
-    p = subprocess.run(["git", *args], capture_output=True, text=True)
+    p = textio.run_outside(["git", *args])
     if p.returncode != 0:
-        raise StepError(f"git {' '.join(args)} failed: {p.stderr.strip()}")
-    return p.stdout.strip()
+        raise StepError(f"git {' '.join(args)} failed: {textio.decode_outside(p.stderr).strip()}")
+    return textio.decode_outside(p.stdout).strip()
 
 
 def _open_pulls(repo: str) -> str:
     gh = shutil.which("gh")
     if gh is None:
         raise StepError("gh not found on PATH: cannot list open PRs")
-    p = subprocess.run([gh, "api", "--paginate", f"repos/{repo}/pulls?state=open&per_page=100"],
-                       capture_output=True, text=True)
+    p = textio.run_outside([gh, "api", "--paginate", f"repos/{repo}/pulls?state=open&per_page=100"])
     if p.returncode != 0:
-        raise StepError(f"gh api failed: {p.stderr.strip()}")
-    return p.stdout
+        raise StepError(f"gh api failed: {textio.decode_outside(p.stderr).strip()}")
+    return textio.decode_outside(p.stdout)
 
 
 def _fetch(head: PrHead) -> None:
     subprocess.run(["git", "fetch", "--no-tags", "origin", fetch_spec(head)], check=False)
-    p = subprocess.run(["git", "rev-parse", "--verify", f"{head.label}^{{commit}}"],
-                       capture_output=True, text=True)
-    got = p.stdout.strip()
+    p = textio.run_outside(["git", "rev-parse", "--verify", f"{head.label}^{{commit}}"])
+    got = textio.decode_outside(p.stdout).strip()
     if got != head.sha:
         raise StepError(f"fetched {head.label} is {got or 'missing'}, expected {head.sha}")
 
@@ -90,7 +88,7 @@ def run(env: dict[str, str]) -> int:
         return _note(NO_BASE)
     # the PR's own changes are merge-base(base tip, head) -> head.
     base = _git("merge-base", tip, head) if pr else tip
-    print(f"notice base: {base}")
+    textio.Output.stdout(f"notice base: {base}", end="\n")
     try:
         heads = other_heads(load_pulls(_open_pulls(env.get("GITHUB_REPOSITORY", ""))), exclude,
                             base_ref or None)
@@ -105,7 +103,7 @@ def run(env: dict[str, str]) -> int:
     from rco.ci import triage
     rep = triage.notice(Path("."), base, head, [h.label for h in heads])
     md = rep.to_markdown()
-    print(md, end="")
+    textio.Output.stdout(md)
     _summary(md)
     return int(rep.exit_code())
 
@@ -118,7 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return run(dict(os.environ))
     except StepError as e:
-        print(f"notice_report: {e}", file=sys.stderr)
+        textio.Output.stderr(f'notice_report: {e}')
         return 3
 
 

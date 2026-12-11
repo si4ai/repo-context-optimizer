@@ -27,6 +27,8 @@ import posixpath
 from pathlib import Path, PurePosixPath
 from typing import Callable, Sequence
 
+from rco.core import textio
+
 Run = Callable[[Sequence[str]], "bytes | None"]
 
 PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj")
@@ -44,7 +46,7 @@ def probe(top: Path, run: Run) -> bytes | None:
         got = run([exe, *args])
         if got is None:
             return None  # a DOTNET_ROOT rco cannot run: not detected
-        out.append(" ".join(args).encode() + b"\n" + got)
+        out.append(textio.key_bytes(" ".join(args)) + b"\n" + got)
     return b"\1".join(out)
 
 
@@ -79,5 +81,5 @@ def resolved(top: Path, run: Run, paths: Sequence[str]) -> bytes | None:
             return None
         if data.get("problems") or not isinstance(data.get("projects"), list):
             return None
-        out.append(json.dumps(data["projects"], sort_keys=True).encode())
+        out.append(textio.key_bytes(json.dumps(data["projects"], sort_keys=True)))
     return b"\n".join(out)

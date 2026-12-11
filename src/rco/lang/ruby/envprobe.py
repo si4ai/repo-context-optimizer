@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
 from rco.lang.common import files_signature
 
 Run = Callable[[list[str]], "bytes | None"]
@@ -36,11 +37,11 @@ def runtime(top: Path, run: Run) -> bytes:
     parts = []
     for f in _settings_files(top):
         try:
-            text = f.read_text(encoding="utf-8", errors="replace")
+            text = textio.decode_outside(textio.read_outside(f))
         except OSError:
             text = "absent"
         parts.append(text.replace(str(top), "<top>"))
-    return "\n\0".join(parts).encode()
+    return textio.key_bytes("\n\0".join(parts))
 
 
 def installed(top: Path, run: Run, paths: Sequence[str] = ()) -> bytes | None:
@@ -67,7 +68,7 @@ def _outside_gems(top: Path, listed: bytes | None) -> bytes | None:
         return b""
     real = os.path.realpath(top)
     out = []
-    for line in listed.partition(b"\0")[0].decode("utf-8", "replace").splitlines():
+    for line in textio.decode_outside(listed.partition(b'\x00')[0]).splitlines():
         path = line.strip()
         if not os.path.isabs(path) or not os.path.isdir(path):
             continue
@@ -78,4 +79,4 @@ def _outside_gems(top: Path, listed: bytes | None) -> bytes | None:
         if sig is None:
             return None
         out.append(f"{path}\n{sig}")
-    return "\n".join(sorted(out)).encode()
+    return textio.key_bytes("\n".join(sorted(out)))

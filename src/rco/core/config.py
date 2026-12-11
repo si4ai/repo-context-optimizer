@@ -41,6 +41,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, Mapping
 
+from rco.core import textio
 from rco.core.output import UsageError
 
 CONFIG_FILE = "rco.toml"
@@ -82,15 +83,14 @@ def worktree_top(repo: Path) -> Path:
                        capture_output=True)
     if p.returncode != 0:
         raise UsageError(f"not a git repository: {repo}")
-    return Path(p.stdout.decode().strip())
+    return Path(textio.decode_outside(p.stdout).strip())
 
 
 def parse(text: str, top: Path | None = None) -> Config:
     try:
         doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
-        print(f"rco: {CONFIG_FILE}: not valid TOML ({type(e).__name__}); settings ignored",
-              file=sys.stderr)
+        textio.Output.stderr(f'rco: {CONFIG_FILE}: not valid TOML ({type(e).__name__}); settings ignored')
         return Config(top=top)
     backend = doc.get("backend", "sqlite")
     if not isinstance(backend, str) or not backend.strip():
@@ -157,7 +157,7 @@ def _tests_section(doc: dict) -> str:
         return "tests"
     if "tests" in doc:
         raise UsageError(f"{CONFIG_FILE}: [affected] and [tests] both set; keep [tests]")
-    print(f"rco: {CONFIG_FILE}: [affected] is now [tests]; rename the section", file=sys.stderr)
+    textio.Output.stderr(f'rco: {CONFIG_FILE}: [affected] is now [tests]; rename the section')
     return "affected"
 
 
@@ -167,8 +167,8 @@ def load(repo: Path) -> Config:
     if not f.is_file():
         return Config(top=top)
     try:
-        text = f.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as e:
+        text = textio.decode_outside(textio.read_outside(f))
+    except OSError as e:
         raise UsageError(f"{CONFIG_FILE}: unreadable: {e}") from None
     return parse(text, top)
 

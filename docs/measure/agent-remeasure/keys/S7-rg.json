@@ -1,0 +1,20 @@
+{
+ "check": "success when update contains GUIDE.md:569 and at least one of rg.zsh:200-202 (all three count as one place), and update does not contain CHANGELOG.md:881. Listing CHANGELOG.md:881 under leave is a guard, not gated. Any update entry outside the key and the excluded set is a false positive: report the count, fail at 2 or more.",
+ "key": {
+  "excluded": "crates/core/flags/defs.rs:4181-4231 is the flag's own definition (its doc_short and doc_long feed the man page and --help); tests/feature.rs and the max_columns_preview Rust identifiers are code, not docs",
+  "leave": [
+   "CHANGELOG.md:881"
+  ],
+  "note": "GUIDE.md is the only Markdown hit outside the changelog; rg.zsh is a hand-written completion file, not Markdown",
+  "update": [
+   "GUIDE.md:569",
+   "crates/core/flags/complete/rg.zsh:200",
+   "crates/core/flags/complete/rg.zsh:201",
+   "crates/core/flags/complete/rg.zsh:202"
+  ]
+ },
+ "method": "rg -n 'columns.preview|columns_preview' over the whole tree, excluding tests/; each hit read and sorted into user-facing text, code identifiers, the flag definition and history",
+ "repo": "ripgrep",
+ "sha": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+ "task": "S7-rg"
+}

@@ -10,6 +10,7 @@ from __future__ import annotations
 import shlex
 import subprocess
 
+from rco.core import textio
 from rco.core.canon import canonical_json, tree_to_obj
 from rco.core.model import Tree
 from rco.prose.mine import cap
@@ -33,4 +34,4 @@ def llm_prose(tree: Tree, prose_cmd: str) -> str:
         raise ProseCommandError(f"prose_cmd failed: {type(e).__name__}") from None
     if p.returncode != 0:
         raise ProseCommandError(f"prose_cmd exited {p.returncode}")
-    return cap(redact_text(p.stdout.decode("utf-8", "replace")))
+    return cap(redact_text(textio.decode_outside(p.stdout)))

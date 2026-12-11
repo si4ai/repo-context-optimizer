@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from rco.core import textio
+
 # generated file suffix (after the .proto stem) -> the generator; longest first
 PROTO_SUFFIXES: tuple[str, ...] = tuple(sorted((
     "_pb2.py", "_pb2_grpc.py", "_pb2.pyi", "_pb2_grpc.pyi",  # protoc --python_out, grpcio-tools, mypy-protobuf
@@ -46,16 +48,16 @@ def refs(path: str, data: bytes) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     if b"_pb" in data or b".pb." in data or b"_connect" in data:
         for rx in _STEM_REFS:
-            out += [("stem", m.decode()) for m in rx.findall(data)]
+            out += [("stem", textio.decode_outside(m)) for m in rx.findall(data)]
     ext = path.rsplit(".", 1)[-1]
     if ext == "go":
-        out += [("go", m.decode()) for m in _GO_STRING.findall(data)]
+        out += [("go", textio.decode_outside(m)) for m in _GO_STRING.findall(data)]
     elif ext in ("java", "kt", "kts", "scala"):
         for m in _JVM_IMPORT.findall(data):
-            parts = m.decode().split(".")
+            parts = textio.decode_outside(m).split(".")
             out += [("java", ".".join(parts[:k])) for k in range(1, len(parts))]
     elif ext == "cs":
-        out += [("cs", m.decode()) for m in _CS_USING.findall(data)]
+        out += [("cs", textio.decode_outside(m)) for m in _CS_USING.findall(data)]
     elif ext == "rs":
-        out += [("rs", (a or b).decode()) for a, b in _RS_PACKAGE.findall(data)]
+        out += [("rs", textio.decode_outside(a or b)) for a, b in _RS_PACKAGE.findall(data)]
     return out

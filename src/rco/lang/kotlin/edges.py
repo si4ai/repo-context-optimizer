@@ -5,6 +5,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
 from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick
@@ -92,7 +93,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     kt_names: dict[str, dict[str, list[str]]] = {}
     for p in sorted(paths):
         if p.endswith(".kt") and p in sources:
-            pk, names, _imports = _kt_file_facts(sources[p].decode("utf-8-sig", "replace"))
+            pk, names, _imports = _kt_file_facts(textio.decode_outside(sources[p], strip_bom=True))
             kt_pkg[p] = pk
             for nm in names:
                 if nm.startswith("@facade:"):  # the JVM class of the file's top-level functions

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+from rco.core import textio
 from rco.core.output import UsageError
 
 LFS_MAGIC = b"version https://git-lfs.github.com/spec/v1"
@@ -41,7 +42,7 @@ def _git(repo: Path, *args: str, stdin: bytes | None = None,
     cmd = ["git", "-C", str(repo), "-c", "core.quotepath=off", *args]
     p = subprocess.run(cmd, input=stdin, capture_output=True, env={**_env(), **(env or {})})
     if p.returncode != 0:
-        err = p.stderr.decode("utf-8", "replace").strip().splitlines()
+        err = textio.decode_outside(p.stderr).strip().splitlines()
         raise UsageError(f"git {args[0]} failed: {err[0] if err else p.returncode}")
     return p.stdout
 
@@ -60,7 +61,7 @@ def resolve(repo: Path, rev: str) -> str:
         out = _git(repo, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
     except UsageError:
         raise UsageError(f"not a commit: {rev}") from None
-    return out.decode().strip()
+    return textio.decode_outside(out).strip()
 
 
 def ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
@@ -77,8 +78,8 @@ def _ls_tree(repo: Path, sha: str) -> tuple[Entry, ...]:
         if not rec:
             continue
         meta, path = rec.split(b"\t", 1)
-        mode, _typ, oid = meta.decode().split(" ")
-        entries.append(Entry(path=path.decode("utf-8", "surrogateescape"), mode=mode, blob=oid))
+        mode, _typ, oid = textio.decode_outside(meta).split(" ")
+        entries.append(Entry(path=textio.decode_outside(path), mode=mode, blob=oid))
     return tuple(sorted(entries, key=lambda e: e.path))
 
 
@@ -106,12 +107,12 @@ def read_blobs(repo: Path, blobs: Iterable[str]) -> dict[str, bytes]:
 
 
 def _read_blobs(repo: Path, want: list[str]) -> dict[str, bytes]:
-    out = _git(repo, "cat-file", "--batch", stdin=("\n".join(want) + "\n").encode())
+    out = _git(repo, "cat-file", "--batch", stdin=textio.key_bytes("\n".join(want) + "\n"))
     got: dict[str, bytes] = {}
     i = 0
     for oid in want:
         nl = out.index(b"\n", i)
-        header = out[i:nl].decode().split(" ")
+        header = textio.decode_outside(out[i:nl]).split(" ")
         if len(header) != 3:
             raise UsageError(f"missing blob {oid}")
         size = int(header[2])
@@ -143,23 +144,23 @@ def snapshot(repo: Path, which: str) -> str:
     except UsageError:
         parent = []
     if which == "staged":
-        tree = _git(repo, "write-tree").decode().strip()
+        tree = textio.decode_outside(_git(repo, "write-tree")).strip()
     else:
-        index = Path(_git(repo, "rev-parse", "--path-format=absolute", "--git-path", "index")
-                     .decode().strip())
+        index = Path(textio.decode_outside(
+            _git(repo, "rev-parse", "--path-format=absolute", "--git-path", "index")).strip())
         with tempfile.TemporaryDirectory(prefix="rco-index-") as tmp:
             tmp_index = Path(tmp) / "index"
             if index.exists():
                 shutil.copyfile(index, tmp_index)
             env = {"GIT_INDEX_FILE": str(tmp_index)}
             _git(repo, "add", "-A", "--", ".", env=env)
-            tree = _git(repo, "write-tree", env=env).decode().strip()
-    msg = f"rco {which} snapshot\n".encode()
-    return _git(repo, "commit-tree", tree, *parent, stdin=msg, env=_SNAP_ENV).decode().strip()
+            tree = textio.decode_outside(_git(repo, "write-tree", env=env)).strip()
+    msg = textio.key_bytes(f"rco {which} snapshot\n")
+    return textio.decode_outside(_git(repo, "commit-tree", tree, *parent, stdin=msg, env=_SNAP_ENV)).strip()
 
 
 def merge_base(repo: Path, a: str, b: str) -> str:
-    return _git(repo, "merge-base", a, b).decode().strip()
+    return textio.decode_outside(_git(repo, "merge-base", a, b)).strip()
 
 
 def merge_conflicts(repo: Path, ours: str, theirs: str) -> tuple[str, ...]:
@@ -172,15 +173,15 @@ def merge_conflicts(repo: Path, ours: str, theirs: str) -> tuple[str, ...]:
     if p.returncode == 0:
         return ()
     if p.returncode != 1:
-        err = p.stderr.decode("utf-8", "replace").strip().splitlines()
+        err = textio.decode_outside(p.stderr).strip().splitlines()
         raise UsageError(f"git merge-tree failed: {err[0] if err else p.returncode}")
     names = p.stdout.split(b"\0")[1:]
-    return tuple(sorted({n.decode("utf-8", "surrogateescape") for n in names if n}))
+    return tuple(sorted({textio.decode_outside(n) for n in names if n}))
 
 
 def default_branch(repo: Path) -> str:
     try:
-        ref = _git(repo, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").decode().strip()
+        ref = textio.decode_outside(_git(repo, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")).strip()
         return ref.removeprefix("refs/remotes/")
     except UsageError:
         pass
@@ -207,7 +208,7 @@ def worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
 def _worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
     out = _git(repo, "diff", "--name-only", "-z", "--no-renames", sha)
     new = _git(repo, "ls-files", "-z", "--others", "--exclude-standard")
-    return tuple(sorted({p.decode("utf-8", "surrogateescape")
+    return tuple(sorted({textio.decode_outside(p)
                          for p in (*out.split(b"\0"), *new.split(b"\0")) if p}))
 
 
@@ -219,8 +220,7 @@ def diff_lines(repo: Path, base: str, head: str) -> dict[str, tuple[tuple[int, .
 
     One `git diff -U0` with no renames, so a moved file is a removal plus an addition. A
     binary file has no entry. Reads git objects only (card 1466)."""
-    out = _git(repo, "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff",
-               "--src-prefix=a/", "--dst-prefix=b/", base, head).decode("utf-8", "replace")
+    out = textio.decode_outside(_git(repo, 'diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, head))
     got: dict[str, tuple[list[int], list[tuple[int, str]]]] = {}
     cur: tuple[list[int], list[tuple[int, str]]] | None = None
     header = False
@@ -251,4 +251,4 @@ def commits_behind(repo: Path, sha: str, head: str) -> int | None:
     from rco.core.update import is_ancestor
     if not is_ancestor(repo, sha, head):
         return None
-    return int(_git(repo, "rev-list", "--count", f"{sha}..{head}").decode().strip())
+    return int(textio.decode_outside(_git(repo, "rev-list", "--count", f"{sha}..{head}")).strip())

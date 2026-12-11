@@ -1,0 +1,25 @@
+{
+ "check": "success when source_groups equals the 3 key groups, retry_decision names RequestInterceptor.swift (RequestRetrier) and RetryPolicy.swift, and session_acts names Session.swift with a line in 1323-1380 or Request.swift with a line in 543-560. OfflineRetrier.swift and AuthenticationInterceptor.swift are allowed extras.",
+ "key": {
+  "retry_decision": {
+   "Source/Features/RequestInterceptor.swift": [
+    "RequestRetrier (101)",
+    "Interceptor",
+    "RetryResult"
+   ],
+   "Source/Features/RetryPolicy.swift": [
+    "RetryPolicy (retry 308, shouldRetry 326)"
+   ]
+  },
+  "session_acts": "Source/Core/Session.swift:1349 (retryResult), with retryRequest at 1365; called from Source/Core/Request.swift:543 (retryOrFinish)",
+  "source_groups": [
+   "Source/Core",
+   "Source/Extensions",
+   "Source/Features"
+  ]
+ },
+ "method": "ls Source/, rg for RequestRetrier, retry( and retryResult in Source/",
+ "repo": "Alamofire",
+ "sha": "d0c82bba2866cf4e62da6e7f49c2b7f0f050c9ca",
+ "task": "S2-alamo"
+}

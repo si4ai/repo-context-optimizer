@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from rco.core import textio
 from rco.ci.check import Finding
 from rco.lang.sql.extract import SqlExtractor
 from rco.core.model import Kind, Map, Node, SourceFile
@@ -84,7 +85,7 @@ def _match(name: str, other: dict[str, tuple]) -> str | None:
 
 
 def compare_schema(m: Map, dump: str, label: str = "schema") -> list[Finding]:
-    live_nodes = SqlExtractor().extract(SourceFile(f"{label}.sql", "", dump.encode("utf-8")))
+    live_nodes = SqlExtractor().extract(SourceFile(f"{label}.sql", "", textio.encode_outside(dump)))
     live = _tables(_walk(live_nodes))
     if not live:
         raise UsageError(f"{label}: no CREATE TABLE or CREATE VIEW found in the schema dump")
@@ -197,8 +198,8 @@ class VerifyReport:
 
 def _read(path: str) -> str:
     try:
-        return Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as e:
+        return textio.decode_outside(textio.read_outside(path))
+    except OSError as e:
         raise UsageError(f"unreadable {path}: {e}") from None
 
 

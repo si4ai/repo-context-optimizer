@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] trainer_utils: never report a negative runtime
+
+---
+ src/transformers/trainer_utils.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/transformers/trainer_utils.py b/src/transformers/trainer_utils.py
+index 9dca98b..09f80f4 100644
+--- a/src/transformers/trainer_utils.py
++++ b/src/transformers/trainer_utils.py
+@@ -542,7 +542,7 @@ def speed_metrics(split, start_time, num_samples=None, num_steps=None, num_token
+     - num_steps: number of steps processed
+     - num_tokens: number of tokens processed
+     """
+-    runtime = time.time() - start_time
++    runtime = max(time.time() - start_time, 0.0)
+     result = {f"{split}_runtime": round(runtime, 4)}
+     if runtime == 0:
+         return result

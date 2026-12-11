@@ -30,6 +30,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
+
 Run = Callable[[Sequence[str]], "bytes | None"]
 
 # in-tree virtual environments, relative to the working tree top
@@ -350,10 +352,10 @@ def probe(top: Path, run: Run) -> bytes | None:
         first, label = run(["python3", "-c", SCRIPT]), "python3"
     if first is None:
         return None
-    parts = [b"PATH " + label.encode() + b"\n" + first]
+    parts = [b"PATH " + textio.key_bytes(label) + b"\n" + first]
     for rel in interpreters(top):
         out = run([str(top / rel), "-c", SCRIPT])
         if out is None:
             return None
-        parts.append(rel.encode() + b"\n" + out)
+        parts.append(textio.key_bytes(rel) + b"\n" + out)
     return b"\1".join(parts)

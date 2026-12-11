@@ -20,6 +20,8 @@ import os
 from pathlib import Path
 from typing import Callable, Sequence
 
+from rco.core import textio
+
 Run = Callable[[list[str]], "bytes | None"]
 
 # a tool's version is read when the tree has one of its files
@@ -39,16 +41,16 @@ def runtime(top: Path, run: Run) -> bytes | None:
     tree that uses one of them that is on PATH reads `node=absent` and stays
     detected (card 1440); otherwise the runtime is not detected (None)."""
     node = run(["node", "--version"])
-    lines = ["node=" + ("absent" if node is None else node.decode("utf-8", "replace"))]
+    lines = ["node=" + ("absent" if node is None else textio.decode_outside(node))]
     present = False
     for tool, files in TOOLS.items():
         if any((top / f).is_file() for f in files):
             out = run([tool, "--version"])
             present = present or out is not None
-            lines.append(f"{tool}=" + ("absent" if out is None else out.decode("utf-8", "replace")))
+            lines.append(f"{tool}=" + ("absent" if out is None else textio.decode_outside(out)))
     if node is None and not present:
         return None
-    return "\n".join(lines).encode()
+    return textio.key_bytes("\n".join(lines))
 
 
 def installed(top: Path, run: Run, paths: Sequence[str] = ()) -> bytes:
@@ -67,7 +69,7 @@ def installed(top: Path, run: Run, paths: Sequence[str] = ()) -> bytes:
         for path in sorted({top_s, os.path.realpath(top)}, key=len, reverse=True):
             data = data.replace(os.fsencode(path), b"<top>")
         lines.append(f"{name} {hashlib.sha256(data).hexdigest()}")
-    return "\n".join(sorted(set(lines))).encode("utf-8", "surrogateescape")
+    return textio.encode_outside('\n'.join(sorted(set(lines))))
 
 
 def _node_modules(top: Path) -> list[Path]:
@@ -109,7 +111,7 @@ def _packages(directory: Path, top: Path, top_s: str, out: list[str]) -> None:
 
 def _identity(manifest: Path) -> str:
     try:
-        data = json.loads(manifest.read_text(encoding="utf-8", errors="replace"))
+        data = json.loads(textio.decode_outside(textio.read_outside(manifest)))
         return f"{data.get('name', '')} {data.get('version', '')}"
     except (OSError, ValueError, AttributeError):
         return "unreadable"
@@ -131,5 +133,5 @@ def _tree_hash(root: str) -> str:
                 st = os.stat(p)
             except OSError:
                 continue
-            h.update(f"{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+            h.update(textio.encode_outside(f'{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n'))
     return h.hexdigest()

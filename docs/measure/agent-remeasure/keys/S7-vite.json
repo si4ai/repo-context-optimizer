@@ -1,0 +1,20 @@
+{
+ "branch_tip": "965526d0fe3d27d09681600170e216f50254ab6f",
+ "check": "success when stale contains all 3 key lines (a span covering 286-305 of server-options.md counts for all 3) and has at most 1 entry outside them",
+ "key": {
+  "not_stale": [
+   "docs/guide/performance.md:84-107 (clientFiles only)",
+   "docs/blog/announcing-vite5.md:79 (history)",
+   "docs/guide/api-environment.md:75 (dev.warmup)"
+  ],
+  "stale": [
+   "docs/config/server-options.md:288",
+   "docs/config/server-options.md:293",
+   "docs/config/server-options.md:302"
+  ]
+ },
+ "method": "the topic commit removes server.warmup.ssrFiles; rg -n 'ssrFiles' and 'warmup' over docs/ and every Markdown file at the tip, each hit read for whether it still describes ssrFiles",
+ "repo": "vite",
+ "sha": "7d0c054f41ba1107a1d7d9ddae23930d9d6b4f8e",
+ "task": "S7-vite"
+}

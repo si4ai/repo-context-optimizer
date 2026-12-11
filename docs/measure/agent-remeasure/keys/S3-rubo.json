@@ -1,0 +1,35 @@
+{
+ "check": "success when added contains DotMiseTomlFile, removed contains autocorrected_value_in_hash_for_symbol, and behavior passes the rubric",
+ "key": {
+  "added": [
+   "RuboCop::TargetRuby::DotMiseTomlFile",
+   "autocorrected_value_for_range (private, Lint/LiteralInInterpolation)"
+  ],
+  "behavior": [
+   "the target Ruby version is now also read from .mise.toml, which takes precedence over mise.toml (TargetRuby::SOURCES order)",
+   "Lint/LiteralInInterpolation autocorrect fixes: escapes or #{ in symbols, arrays and ranges that print differently from their source, rational and complex literals, backslashes in a regexp"
+  ],
+  "dependents": [
+   "lib/rubocop/target_ruby.rb (SOURCES list)",
+   "spec/rubocop/target_ruby_spec.rb",
+   "spec/rubocop/cop/lint/literal_in_interpolation_spec.rb"
+  ],
+  "note": "no remaining reference to autocorrected_value_in_hash_for_symbol at the newer commit; DotMiseTomlFile is marked @api private",
+  "removed": [
+   "autocorrected_value_in_hash_for_symbol (private, Lint/LiteralInInterpolation)"
+  ]
+ },
+ "method": "git diff over lib/ for the range, rg over lib/ and spec/ for each added or removed name",
+ "range": [
+  "9f95a27e9790f55d3f678b6120bd78df3a94b131",
+  "66964fd16b3ed6917d9706f7c03451213d79ffd6"
+ ],
+ "repo": "rubocop",
+ "rubric": [
+  "names the .mise.toml source and that it wins over mise.toml (required)",
+  "names Lint/LiteralInInterpolation autocorrect fixes (required)",
+  "claims a public API removal: failure"
+ ],
+ "sha": "66964fd16b3ed6917d9706f7c03451213d79ffd6",
+ "task": "S3-rubo"
+}
