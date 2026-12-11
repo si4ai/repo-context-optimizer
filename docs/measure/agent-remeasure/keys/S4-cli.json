@@ -1,6 +1,6 @@
 {
  "branch_tip": "a3e82471774c5640585fc943722a5c2d6187e0df",
- "check": "selection: every key failing test is covered by selected (a package entry covers its tests; ./... covers all). failed: equals the key set at top-level test granularity, ignoring baseline_env_failures. success needs both. Report the selected package count and the run wall time; a full-suite answer is a success with its time.",
+ "check": "selection: every key failing test is covered by selected (a package entry covers its tests; ./... covers all). failed: equals the key set at top-level test granularity, ignoring baseline_env_failures; or equals the key set plus both tests in failed_when_panic_skipped, which run only when the panicking subtest pkg/cmd/skills/publish.TestPublishRun/duplicate_tag_errors is skipped (its panic, \"no exec stub\", stops the package before TestDetectGitHubRemote_UsesDir and TestPublishRun_DirArgUsesTargetRemote run). Any other extra or missing test fails. success needs both. Report the selected package count and the run wall time; a full-suite answer is a success with its time.",
  "key": {
   "baseline_env_failures": [
    "pkg/surveyext.Test_GhEditor_Prompt_editorAppend",
@@ -19,6 +19,10 @@
    "pkg/cmd/repo/fork.TestRepoFork",
    "pkg/cmd/skills/publish.TestPublishRun"
   ],
+  "failed_when_panic_skipped": [
+   "pkg/cmd/skills/publish.TestDetectGitHubRemote_UsesDir",
+   "pkg/cmd/skills/publish.TestPublishRun_DirArgUsesTargetRemote"
+  ],
   "failing_packages": [
    "internal/ghrepo",
    "internal/skills/registry",
@@ -29,7 +33,7 @@
    "pkg/cmd/skills/publish"
   ]
  },
- "method": "go test -json -timeout 4m over every package of go list ./... except internal/prompter (it waits on a terminal and hits the test timeout at the pinned sha, so it is an environment failure, see arm-setup.md), stdin from /dev/null, at the pinned sha and at each task commit; a key failure is a top-level test that fails at the task commit and passes at the pinned sha; failing packages re-run with -count=1 gave the same set. go1.27.3 linux/amd64.",
+ "method": "go test -json -timeout 4m over every package of go list ./... except internal/prompter (it waits on a terminal and hits the test timeout at the pinned sha, so it is an environment failure, see arm-setup.md), stdin from /dev/null, at the pinned sha and at each task commit; a key failure is a top-level test that fails at the task commit and passes at the pinned sha; failing packages re-run with -count=1 gave the same set. go1.27.3 linux/amd64. In pkg/cmd/skills/publish on topic, TestPublishRun/duplicate_tag_errors panics (\"no exec stub\") and stops the package, so TestDetectGitHubRemote_UsesDir and TestPublishRun_DirArgUsesTargetRemote never run; with -skip 'TestPublishRun/duplicate_tag_errors' both run and fail on topic, and both pass at the pinned sha (kit version 3, card 1534).",
  "repo": "cli",
  "sha": "aec38089147ae38264668843fa6126022c56a0e4",
  "task": "S4-cli"

@@ -13,12 +13,12 @@ guards, not goals.
 
 ## Versions frozen with this kit
 
-Kit version 2. Version 1 is the table as committed in PR 320, which pinned tw and mill 0.8.20 and rco 0.2.3.
+Kit version 3. Version 2 changed the version rows and the rco skill block (PR 325). Version 1 is the table as committed in PR 320, which pinned tw and mill 0.8.20 and rco 0.2.3. Version 3 (card 1534) changes `keys/S4-cli.json`, which now also accepts the two publish tests that run only when the panicking `TestPublishRun/duplicate_tag_errors` subtest is skipped, and rewords the prompt frame in `tasks.md` so the answer block is the answer object itself. The rco row below now names release/0.2.4 at `07460e08` (PR 326) or later; the other rows are unchanged from version 2.
 
 | part | value |
 |---|---|
 | tw and mill pack | `0.8.21` (`tw --version`); each run log repeats it |
-| rco, rco arm only | `repo-context-optimizer` 0.2.4, built from this release/0.2.4 branch (not on the package index before the fold), in its own virtualenv; the commit it was built from and its sha256 go in each run record |
+| rco, rco arm only | `repo-context-optimizer` 0.2.4, built from release/0.2.4 at `07460e08` or later (not on the package index before the fold), in its own virtualenv; the commit it was built from and its sha256 go in each run record |
 | rco skill, rco arm only | `docs/guide/examples/AGENTS.rco.md` on release/0.2.4 (card 1521), sha256 `f7cc42046dad634372ddd78a4fc373ca9729bdc3eebe7066eaead925a0a9d9a3` |
 | repositories | the 14 pinned shas in [`tasks.md`](tasks.md) |
 | agent | one harness, one model id and one settings set for all 96 runs, named in every result row |
