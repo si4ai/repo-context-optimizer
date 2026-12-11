@@ -250,4 +250,4 @@ def test_exit_1_says_findings_not_error(tmp_path, capsys):
         cli.main(["diff", "--help"])
     except SystemExit:
         pass
-    assert "exit codes: 0 ok; 1 exit 1 means contract changes" in capsys.readouterr().out
+    assert "exit codes: 0 ok; exit 1 means contract changes" in capsys.readouterr().out

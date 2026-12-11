@@ -43,7 +43,7 @@ def make_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     for name, spec in ROUTES.items():
         sub.add_parser(name, help=spec.help, parents=[spec.parser()],
-                       epilog=(f"exit codes: 0 ok; 1 {spec.exit_note}; 2 usage error; "
+                       epilog=(f"exit codes: 0 ok; {spec.exit_note}; 2 usage error; "
                                "3 internal error") if spec.exit_note else None)
     return p
 
