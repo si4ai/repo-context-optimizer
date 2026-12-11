@@ -23,6 +23,21 @@ def test_guide_embeds_the_block():
     assert "rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps" in block
 
 
+def test_block_names_each_user_facing_command():
+    # Card 1521: a cold agent finds a command only through the block.
+    for cmd in ("rco map --for", "rco map --get", "rco tree --for", "rco forest",
+                "rco diff BASE HEAD", "--stale-docs", "rco tests BASE HEAD --list",
+                "rco merge-check BRANCH --onto TARGET", "--order", "rco map --doc-refs",
+                "rco suspects"):
+        assert cmd in AGENT_BLOCK, cmd
+
+
+def test_block_measured_line_only_for_pr_tasks():
+    # Card 1521: the pilot pasted "rco: map 0 tok vs 0 (0 files)" on a task with no PR.
+    assert "- Only when the task opens or updates a PR, paste one measured line" in AGENT_BLOCK
+    assert "when the line would count 0 files, paste nothing" in AGENT_BLOCK
+
+
 def test_block_size():
     # 1024 was enough before the record-line bullet; the warning cap is 16 KiB.
     n = len(agent_block(AGENT_BLOCK).encode())
@@ -43,7 +58,7 @@ def test_example_json():
 def test_guide_rco_commands_exist():
     sub = next(a for a in cli.make_parser()._actions if hasattr(a, "choices") and a.choices)
     names = set(sub.choices)
-    used = set(re.findall(r"(?:`|&& |^)rco ([a-z]+)", GUIDE.read_text(encoding="utf-8"), re.M))
+    used = set(re.findall(r"(?:`|&& |^)rco ([a-z]+(?:-[a-z]+)*)", GUIDE.read_text(encoding="utf-8"), re.M))
     assert "map" in used and "update" not in used and "pack" not in used
     assert used <= names, used - names
     assert "agents" in sub.choices["init"].format_help()

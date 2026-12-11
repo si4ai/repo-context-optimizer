@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from pathlib import PurePosixPath
 from typing import Mapping
 
 from rco.core import textio
@@ -64,7 +63,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     js: dict[str, str] = {}
     mains: dict[str, str] = {}
     for p in sorted(paths):
-        if PurePosixPath(p).name != "package.json" or p not in sources:
+        if p.rsplit("/", 1)[-1] != "package.json" or p not in sources:
             continue
         d = dir_of(p)
         try:

@@ -191,3 +191,43 @@ def test_doc_refs_finds_dead_flags_and_subcommands(tmp_path, capsys):
     assert got["undocumented"] == [{"kind": "command", "name": "tool", "path": "tool/cli.py"}]
     assert got["coverage"] == {"contracts": {"python": {"linked": 7, "total": 8}},
                                "sections": {"linked": 4, "total": 5}}
+
+
+TS_OPTS = (b"export interface ServerOptions {\n"
+           b"  /** Warm-up files. */\n"
+           b"  warmup?: {\n"
+           b"    clientFiles?: string[]\n"
+           b"    ssrFiles?: string[]\n"
+           b"  }\n"
+           b"}\n")
+TS_DOC = (b"# Server\n\n## server.warmup\n\n- **Type:** `{ clientFiles?: string[], ssrFiles?: string[] }`\n\n"
+          b"`clientFiles` are client only, while `ssrFiles` are used in SSR only.\n")
+
+
+def test_stale_docs_names_a_removed_member_of_an_inline_object_type(tmp_path, capsys):
+    """Card 1537: a TS option inside an inline object type is a field; removing it is a
+    contract change, and the docs that name it are stale (vite server.warmup.ssrFiles)."""
+    root, base = fixture.make_repo(tmp_path / "r", {"src/server.ts": TS_OPTS, "docs/server.md": TS_DOC})
+    head = fixture.commit(root, {"src/server.ts": TS_OPTS.replace(b"    ssrFiles?: string[]\n", b"")})
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    assert [c["key"] for c in got["changes"]] == ["field:src/server.ts:ServerOptions.warmup.ssrFiles"]
+    stale = {s["key"]: [(d["path"], d["start"]) for d in s["docs"]] for s in got["stale_docs"]}
+    assert stale == {"field:src/server.ts:ServerOptions.warmup.ssrFiles": [
+        ("docs/server.md", 5), ("docs/server.md", 7)]}
+
+
+TS_DOC_FENCED = (TS_DOC + b"\n```js\nexport default defineConfig({\n  server: {\n    warmup: {\n"
+                 b"      ssrFiles: ['./src/server/*.js'],\n    },\n  },\n})\n```\n")
+SH_DOC_FENCED = TS_DOC + b"\n```sh\nssrFiles --list\n```\n"
+
+
+def test_stale_docs_links_a_name_in_a_fenced_code_example(tmp_path, capsys):
+    """Card 1553: a removed option named inside a fenced js example is stale too; a bare word
+    in a shell block still is not a code name."""
+    for doc, spans in ((TS_DOC_FENCED, [("docs/server.md", 5), ("docs/server.md", 7), ("docs/server.md", 9)]),
+                       (SH_DOC_FENCED, [("docs/server.md", 5), ("docs/server.md", 7)])):
+        root, base = fixture.make_repo(tmp_path / f"r{len(doc)}", {"src/server.ts": TS_OPTS, "docs/server.md": doc})
+        head = fixture.commit(root, {"src/server.ts": TS_OPTS.replace(b"    ssrFiles?: string[]\n", b"")})
+        got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+        found = [(d["path"], d["start"]) for s in got["stale_docs"] for d in s["docs"]]
+        assert found == spans

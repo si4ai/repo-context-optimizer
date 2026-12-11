@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Write the README "Contract parity" table from src/rco/lang/contracts.py (card 1459).
+"""Write the "Contract parity" table (moved from README.md to docs/languages.md) from src/rco/lang/contracts.py (card 1459).
 
-  python3 tools/contracts_matrix.py          rewrite the table in README.md
-  python3 tools/contracts_matrix.py --check  exit 1 when README.md is stale
+  python3 tools/contracts_matrix.py          rewrite the table in docs/languages.md
+  python3 tools/contracts_matrix.py --check  exit 1 when docs/languages.md is stale
 
 The table sits between the BEGIN and END marker comments. Edit the contracts
 file, never the table.
@@ -52,7 +52,7 @@ def render(readme: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="write the README contract parity table")
     p.add_argument("--check", action="store_true", help="exit 1 when README.md is stale")
-    p.add_argument("--readme", type=Path, default=ROOT / "README.md")
+    p.add_argument("--readme", type=Path, default=ROOT / "docs" / "languages.md")
     a = p.parse_args(argv)
     text = a.readme.read_text(encoding="utf-8")
     new = render(text)

@@ -23,7 +23,9 @@ class MapCommand(Command):
         k.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
         k.add_argument("--preload", action="store_true",
                        help="publish the commit to the store and move the pointer "
-                            "(creates the store)")
+                            "(creates the store); prints a Markdown summary of counts "
+                            "by default, and --format json prints the full rco.update/1 "
+                            "report with the extracted and queued module lists")
         k.add_argument("--clear", action="store_true",
                        help="empty the store for this repo: Trees, index, prose and the "
                             "pointer (all pointers without --name); with --preload, clear first")
@@ -57,7 +59,7 @@ class MapCommand(Command):
         if args.preload or args.clear or args.name is not None:
             return emit(update.map_store(repo, args.sha, args.preload, args.clear, args.name,
                                          lookup=q is not None or bool(args.for_paths)),
-                        args.format, args.out)
+                        update.store_format(args.format, args.format_given, args.preload), args.out)
         sha = resolve_sha(repo, args.sha)
         if sha is None:
             p = pack.empty_pack()

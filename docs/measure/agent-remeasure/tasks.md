@@ -50,7 +50,8 @@ frame line.
 > You are in a checkout of REPO. HEAD is detached at the pinned commit. Use the shell, git,
 > grep, reading files and running tests as you see fit. Do not use the network. Do not edit
 > files unless the task says so. When you are done, end your reply with one fenced `json` block
-> named ANSWER in the shape the task gives.
+> whose top-level object is the answer itself, in the shape shown after `ANSWER:` below. Do not
+> wrap it in an outer object such as `{"ANSWER": ...}`.
 
 - normal-tools arm, last line: none.
 - rco arm, last line: "rco is installed and its skill is available."

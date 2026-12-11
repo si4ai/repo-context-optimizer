@@ -40,13 +40,11 @@ def test_every_supported_language_is_in_the_support_matrix():
         assert NAME[lang] in first, f"{NAME[lang]} has no row in docs/support-matrix.md"
 
 
-def _readme_rows() -> list[str]:
-    readme = Path(__file__).resolve().parents[1] / "README.md"
-    return [ln for ln in readme.read_text(encoding="utf-8").splitlines() if ln.startswith("| ")]
-
-
-def test_readme_dropped_row_uses_the_taxonomy_fields():
-    row = next(r for r in _readme_rows() if r.startswith("| ⚪ fallback, dropped"))
+def test_dropped_language_rule_uses_the_taxonomy_fields():
+    """The dropped-language rule lives in the support matrix (the README section that repeated
+    it was removed, card 1554)."""
+    row = next(ln for ln in MATRIX.read_text(encoding="utf-8").splitlines()
+               if ln.startswith("None. A dropped language is a deliberate decision"))
     taxonomy = (DOCS / "baseline" / "concepts.md").read_text(encoding="utf-8")
     for field in ("dropped_reason", "evidence", "dropped_on", "revisit_when"):
         assert field in taxonomy and field in row, field

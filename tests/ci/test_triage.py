@@ -234,3 +234,29 @@ def test_merge_check_json_has_one_clean_verdict_and_no_old_names(tmp_path, capsy
               "--format", "json"])
     order = capsysbinary.readouterr().out.decode()
     assert json.loads(order)["schema"] == "rco.merge-check.order/1" and "rco.plan/" not in order
+
+
+def _conflict_repo(tmp_path):
+    repo, base = fixture.make_repo(tmp_path / "r", {"a.py": "X = 1\n"})
+    fixture.git(repo, "switch", "-q", "-c", "side")
+    fixture.commit(repo, {"a.py": "X = 2\n"})
+    fixture.git(repo, "switch", "-q", "main")
+    fixture.commit(repo, {"a.py": "X = 3\n"})
+    return repo
+
+
+def test_conflict_exit_1_says_not_an_error(tmp_path, capsys):
+    """Card 1540: a text conflict exits 1 and stderr says it is a result, not a tool failure."""
+    repo = _conflict_repo(tmp_path)
+    assert cli.main(["merge-check", "side", "--onto", "main", "--repo", str(repo)]) == Exit.FINDINGS
+    assert "were found, not an error" in capsys.readouterr().err
+
+
+def test_detached_head_without_default_branch_names_onto(tmp_path, capsys):
+    """Card 1542: no origin/HEAD, main or master: the usage error names --onto."""
+    repo = _conflict_repo(tmp_path)
+    fixture.git(repo, "checkout", "-q", "--detach", "main")
+    fixture.git(repo, "branch", "-q", "-m", "main", "unstable")
+    assert cli.main(["merge-check", "side", "--repo", str(repo)]) == Exit.USAGE
+    assert "pass --onto TARGET" in capsys.readouterr().err
+    assert cli.main(["merge-check", "side", "--onto", "HEAD", "--repo", str(repo)]) == Exit.FINDINGS
