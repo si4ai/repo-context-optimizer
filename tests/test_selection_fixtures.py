@@ -1,6 +1,6 @@
 """Every shipped language with test selection has a selection fixture with zero misses (card 1425).
 
-The shipped list is the README language table: each row whose `rco tests`
+The shipped list is the language table (moved from README.md to docs/languages.md): each row whose `rco tests`
 column describes test files or selection, not a row that starts with
 "no test file pattern". Each such language needs
 tests/fixtures/select/LANG/ (tools/select_truth.py says what is in one). Its
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from tests.test_readme_languages import NAME  # noqa: E402
 from tools import select_truth  # noqa: E402
 
-README = ROOT / "README.md"
+README = ROOT / "docs" / "languages.md"
 
 
 def _shipped() -> list[str]:
