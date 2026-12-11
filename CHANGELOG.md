@@ -2,6 +2,10 @@
 
 ## 0.2.4 - 2026-12-10
 
+### added
+
+- README: a short Examples section after the 30-second start, with five tasks (before editing a file, looking up a name, reviewing a change, testing a change, planning merges), each with the command, a trimmed excerpt of its real output and the measured comparison from the same run.
+
 ### fixed
 
 - The agent remeasure kit is kit version 3 (card 1534): the S4-cli key also accepts the two `pkg/cmd/skills/publish` tests that fail on topic only when the panicking `TestPublishRun/duplicate_tag_errors` subtest is skipped, and the prompt frame asks for a fenced json block whose top-level object is the answer itself.

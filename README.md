@@ -98,6 +98,83 @@ rco init --agents               # point AGENTS.md and similar files at `rco map`
 
 **CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (197 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
 
+## Examples
+Five tasks, each with the command, a trimmed excerpt of its real output, and the measured comparison from the same run. `rco` writes the measured line to stderr. Exit 1 on `diff` and `merge-check` means findings, not an error.
+
+### 1. Before editing a file: `rco map --for` instead of reading it
+Task: see what `src/rco/ci/plan.py` defines before changing it. This repo at `2d68c71`.
+```
+rco map --for src/rco/ci/plan.py --format markdown
+```
+```
+## Own files (`parts`: the --for files' nodes; look these up instead of reading the file)
+  class Plan
+    def exit_code(self) -> Exit
+    def to_markdown(self) -> str
+    order: tuple[tuple[str, ...], ...]
+  def plan(repo: Path, branches: Sequence[str], base: str | None=None, ...) -> Plan
+```
+stderr: `rco: map 1.1k tok vs 5.2k (1 files)`
+Why: the outline of the file's own definitions is 1.1k tokens, against 5.2k tokens for reading the file. The whole printed report is larger (33,880 bytes, versus 20,172 bytes for the file) because it also outlines the files this one imports; the JSON `parts` field holds the file's own nodes.
+
+### 2. Looking up a name: `rco map --get` instead of grep
+Task: find where `merge_check` is defined and what it takes. This repo at `2d68c71`.
+```
+rco map --get merge_check --format markdown
+```
+```
+- function merge_check (repo: Path, branches: Sequence[str], onto: str | None=None, base: str | None=None, head: str | None=None, progress: str='rco merge-check') -> MergeCheckReport  (src/rco/ci/triage.py)
+```
+Why: one line, 207 bytes, with the signature and the file. `git grep -n "def merge_check\b"` finds the definition too but not its full signature (103 bytes for the one line). `git grep -n "merge_check" -- '*.py'` returns 103 matching lines, 2,514 bytes, most of them calls and tests.
+
+### 3. Reviewing a change: `rco diff`
+Task: see what the commit `c616d21` changed that other code can see. This repo, `da5d7b2..c616d21`.
+```
+rco diff da5d7b2 c616d21 --format markdown
+```
+```
+4 contract change(s), 0 doc-only; 1 of the contract changes are test symbols
+
+## src/rco/ci/plan.py
+- ADDED constant `CAP`
+  - after: `[value=10]`
+  - callers: src/rco/ci/plan.py:112, src/rco/ci/plan.py:115, src/rco/ci/plan.py:120, src/rco/ci/plan.py:199
+- ADDED field `Plan.detail`
+## src/rco/commands/reports.py
+- ADDED flag `rco merge-check --detail`
+```
+Why: the report lists the 4 public changes with their callers in 706 bytes. `git diff` of the same commits is 13,699 bytes across 5 files, and a reader has to pick out which lines are public changes.
+
+### 4. Testing a change: `rco tests --list`, and `--passed` in CI
+Task: pick the tests to run for commit `c616d21`. This repo, `da5d7b2..c616d21`.
+```
+rco tests da5d7b2 c616d21 --list
+```
+```
+tests/ci/test_affected.py::test_a_file_base_and_head_share_is_read_and_parsed_once
+tests/ci/test_affected.py::test_a_name_two_files_share_needs_the_directory_too
+...
+```
+stderr: `rco: tests 77/267`
+Why: 77 of the 267 test files are selected (437 pytest node IDs), so a change does not run the whole suite. In CI, `rco tests --record --full` prints a record of a tree that passed. Given that record for the same tree, `rco tests HEAD --passed RECORD --list` selects nothing: `rco: tests 0/267`.
+
+### 5. Planning merges: `rco merge-check --order`
+Task: four open branches `pr-a` to `pr-d` on redis at `15d1944` (remeasure task S6-redis): which pairs conflict, and in what order to merge.
+```
+rco merge-check --order pr-a pr-b pr-c pr-d --onto HEAD --format markdown
+```
+```
+## Merge order
+1. `pr-c`, `pr-d`, `pr-a`, `pr-b`
+
+... these need a rebase after the branches before them merge: `pr-b`.
+## Summary
+4 branches, 12 ordered pairs, 2 pairs with text conflicts.
+- `pr-b` against `pr-a`: 1 conflicting file
+- `pr-a` against `pr-b`: 1 conflicting file
+```
+Why: one command (exit 1, the findings code) gives the order, the branch that needs a rebase, and the conflicting pair. Without it, `git merge-tree` has to be run once per pair: 6 calls for 4 branches, and it reports text conflicts only, not an order.
+
 ## Commands
 
 Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping).
