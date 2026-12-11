@@ -234,7 +234,8 @@ def preload_edges(repo: Path, store: Store, sha: str) -> bool:
     m = _map_from_store(store, sha)
     if m is None:
         return False
-    stored_edges(store, m, forest.read_sources(repo, sha))
+    if store.get_node(NodeKind.EDGES, _edges_key(m)) is None:  # stored: no source read (card 1574)
+        stored_edges(store, m, forest.read_sources(repo, sha))
     return True
 
 
