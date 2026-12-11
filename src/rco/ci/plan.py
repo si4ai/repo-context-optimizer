@@ -50,6 +50,8 @@ from rco.core.forest import compute_forest, layers, map_modules
 from rco.core.output import Exit, UsageError, counted
 
 SCHEMA_PLAN = "rco.merge-check.order/1"
+CAP = 10   # entries of one list shown without --detail
+
 LIMITS = (
     "a function body changed under an unchanged contract is not a finding; "
     "it shows only through the shared tests",
@@ -104,6 +106,18 @@ class Plan:
     order: tuple[tuple[str, ...], ...]   # merge layers, first layer first
     notes: tuple[str, ...]
     rebase: tuple[str, ...] = ()         # in this order, branches that conflict with one merged before
+    detail: bool = True                  # False (the CLI default): each long list is cut to CAP entries
+
+    def _cut(self, items: Sequence) -> list:
+        return list(items) if self.detail else list(items[:CAP])
+
+    def _more(self, items: Sequence) -> list[str]:
+        n = len(items) - CAP
+        return [] if self.detail or n <= 0 else [f"- ... and {n} more (--detail lists all)"]
+
+    def _capped(self, p: "Pair") -> dict[str, int]:
+        lists = {"overlap": p.overlap, "uses": p.uses, "module_deps": p.module_deps, "tests": p.tests}
+        return {k: len(v) for k, v in lists.items() if not self.detail and len(v) > CAP}
 
     def to_obj(self) -> dict:
         return {
@@ -116,10 +130,12 @@ class Plan:
                          for s in self.sides],
             "pairs": [{"first": p.first, "then": p.then, "base": p.base,
                        "clean": p.clean, "contains": p.contains,
-                       "overlap": list(p.overlap), "conflicts": list(p.conflicts),
-                       "uses": [{"symbol": q, "at": at} for q, at in p.uses],
-                       "module_deps": [{"module": b, "depends_on": a} for b, a in p.module_deps],
-                       "tests": list(p.tests)}
+                       "overlap": self._cut(p.overlap), "conflicts": list(p.conflicts),
+                       "uses": [{"symbol": q, "at": at} for q, at in self._cut(p.uses)],
+                       "module_deps": [{"module": b, "depends_on": a}
+                                       for b, a in self._cut(p.module_deps)],
+                       "tests": self._cut(p.tests),
+                       **({"cut_from": self._capped(p)} if self._capped(p) else {})}
                       for p in self.pairs],
             "order": [list(layer) for layer in self.order],
             "needs_rebase": list(self.rebase),
@@ -133,6 +149,7 @@ class Plan:
         out += [f"{i + 1}. {', '.join(f'`{b}`' for b in layer)}" for i, layer in enumerate(self.order)]
         out += [f"- {n}" for n in self.notes]
         out += ["", _rebase_line(self.rebase)]
+        out += ["", "## Summary", ""] + self._summary()
         for s in self.sides:
             out += ["", f"## {s.branch} ({s.sha[:12]})",
                     f"{counted(len(s.changed), 'changed file')}, "
@@ -156,19 +173,31 @@ class Plan:
             if p.conflicts:
                 out += ["", "text conflicts (git merge-tree):"] + [f"- `{f}`" for f in p.conflicts]
             if p.overlap:
-                out += ["", "files changed on both:"] + [f"- `{f}`" for f in p.overlap]
+                out += (["", "files changed on both:"] + [f"- `{f}`" for f in self._cut(p.overlap)]
+                        + self._more(p.overlap))
             if p.uses:
                 out += ["", f"`{p.then}` uses what `{p.first}` changed:"]
-                out += [f"- `{q}` at `{at}`" for q, at in p.uses]
+                out += [f"- `{q}` at `{at}`" for q, at in self._cut(p.uses)] + self._more(p.uses)
             if p.module_deps:
                 out += ["", f"modules `{p.then}` changed that depend on a Tree `{p.first}` changed:"]
-                out += [f"- `{b}` -> `{a}`" for b, a in p.module_deps]
+                out += ([f"- `{b}` -> `{a}`" for b, a in self._cut(p.module_deps)]
+                        + self._more(p.module_deps))
             if p.tests and two not in shown:
                 shown.add(two)
                 out += ["", "tests that see both sides (run on the merged result):"]
-                out += [f"- `{t}`" for t in p.tests]
+                out += [f"- `{t}`" for t in self._cut(p.tests)] + self._more(p.tests)
         out += ["", "## Cannot prove", ""] + [f"- {x}" for x in LIMITS]
         return "\n".join(out) + "\n"
+
+    def _summary(self) -> list[str]:
+        bad = [p for p in self.pairs if not p.clean]
+        out = [f"{len(self.sides)} branches, {counted(len(self.pairs), 'ordered pair')}, "
+               f"{counted(len(bad), 'pair')} with text conflicts."]
+        out += [f"- `{p.then}` against `{p.first}`: {counted(len(p.conflicts), 'conflicting file')}"
+                for p in bad]
+        if any(self._capped(p) for p in self.pairs):
+            out += ["", f"Lists are cut to {CAP} entries; pass --detail for all of them."]
+        return out
 
     def exit_code(self) -> Exit:
         return Exit.OK if all(p.clean for p in self.pairs) else Exit.FINDINGS
