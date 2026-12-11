@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from pathlib import PurePosixPath
 from typing import Mapping
 
 from rco.core import textio
@@ -173,7 +172,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     """composer.json psr-4 prefixes, and the classes and functions each .php file declares."""
     psr4: list[tuple[str, str]] = []
     for p in sorted(paths):
-        if PurePosixPath(p).name == "composer.json" and p in sources:
+        if p.rsplit("/", 1)[-1] == "composer.json" and p in sources:
             psr4 += _composer_psr4(dir_of(p), textio.decode_outside(sources[p], strip_bom=True))
     decls: dict[str, list[str]] = {}
     for p in sorted(paths):

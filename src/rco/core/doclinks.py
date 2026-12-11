@@ -61,6 +61,7 @@ class Mention:
     python: bool = False           # a Python fence or a docstring
     alone: bool = False            # the only token of its code chunk
     near: tuple[str, ...] = ()     # plain words of the earlier code chunks in the same span
+    code: bool = False             # a fence in a programming language: bare names are code names
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,10 +115,14 @@ _TOKEN = re.compile(r"(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|ANY)\s+/[^\s`'\"
                     r"|/[A-Za-z{<:][^\s`'\"),]*"
                     r"|[A-Za-z_][\w./-]*")
 _PY_FENCES = frozenset({"python", "py", "pycon", "python3"})
+_TEXT_FENCES = frozenset({  # a fence tagged one of these is output or a command line, not code
+    "sh", "bash", "shell", "zsh", "fish", "console", "terminal", "powershell", "ps1", "cmd", "bat",
+    "text", "txt", "plain", "diff", "log", "output", "http", "mermaid"})
 
 
 def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: bool,
-                    python: bool, near: tuple[str, ...] = ()) -> Iterator[Mention]:
+                    python: bool, near: tuple[str, ...] = (),
+                    code: bool = False) -> Iterator[Mention]:
     words: list[str] = []
     found = list(_TOKEN.finditer(text))
     for m in found:
@@ -125,7 +130,7 @@ def _chunk_mentions(text: str, span: Span, heading: tuple[str, ...], fenced: boo
         after = text[m.end():m.end() + 1]
         if after == "(" and not tok.startswith("-"):
             tok += "()"
-        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1, near)
+        yield Mention(tok, span, tuple(words), heading, fenced, python, len(found) == 1, near, code)
         if not tok.startswith(("-", "/")) and not tok.endswith("()"):
             words.append(_word(tok))
 
@@ -186,7 +191,8 @@ def markdown_mentions(path: str, text: str) -> list[Mention]:
             end = min(j, len(lines) - 1)
             span = Span(path, i + 1, end + 1)
             for body in lines[i + 1:end if j < len(lines) else end + 1]:
-                out.extend(_chunk_mentions(body, span, heading, True, lang in _PY_FENCES))
+                out.extend(_chunk_mentions(body, span, heading, True, lang in _PY_FENCES, (),
+                                           bool(lang) and lang not in _TEXT_FENCES))
             i = end + 1
             continue
         if _HEAD.match(ln):
@@ -275,10 +281,10 @@ class Index:
 
     @classmethod
     def build(cls, contracts: Iterable[Contract], modules: Mapping[str, str] | None = None,
-              strict: bool = False) -> "Index":
+              strict: bool = False, kinds: frozenset[str] = _LINKED_KINDS) -> "Index":
         ix = cls(strict=strict)
         for c in contracts:
-            if c.kind not in _LINKED_KINDS:
+            if c.kind not in kinds:
                 continue
             ix.contracts.append(c)
             if c.kind == "command":
@@ -352,7 +358,7 @@ class Index:
 
     def _name(self, m: Mention) -> list[Contract]:
         tok = m.raw[:-2] if m.raw.endswith("()") else m.raw
-        if m.fenced and not m.python and not m.raw.endswith("()") and "." not in tok:
+        if m.fenced and not m.python and not (m.code and self.strict) and not m.raw.endswith("()") and "." not in tok:
             return []  # a bare word in a shell block is not a code name
         if "." in tok and not tok.endswith(_PY):
             parts = tok.split(".")
@@ -580,6 +586,9 @@ def map_docs(report, q, repo: Path, sha: str | None, text: bool) -> DocsReport:
 # ------------------------------------------------------------ rco diff --stale-docs
 
 _STALE_OPS = ("removed", "changed")
+# a removed or changed field (a TS option such as ServerOptions.warmup.ssrFiles) makes its docs
+# stale too (card 1537); fields are not linked in rco map --docs
+_STALE_KINDS = _LINKED_KINDS | {"field"}
 
 
 def contract_of_key(key: str) -> Contract:
@@ -619,11 +628,11 @@ def stale_docs(repo: Path, base: str, head: str, changes) -> tuple[tuple[Stale, 
 
     Docs are read at HEAD; a span is touched when HEAD added a line inside it."""
     from rco.core import gitread
-    want = [c for c in changes if c.op in _STALE_OPS and c.kind in _LINKED_KINDS]
+    want = [c for c in changes if c.op in _STALE_OPS and c.kind in _STALE_KINDS]
     if not want:
         return (), {}
     cs = [contract_of_key(c.key) for c in want]
-    ix = Index.build(cs + _implied_commands(cs), strict=True)
+    ix = Index.build(cs + _implied_commands(cs), strict=True, kinds=_STALE_KINDS)
     files = doc_files(repo, head)
     by = spans_by_contract(ix.links(doc_mentions(files)))
     added = gitread.diff_lines(repo, base, head)

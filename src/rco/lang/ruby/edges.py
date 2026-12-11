@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import posixpath
 import re
-from pathlib import PurePosixPath
 from typing import Mapping
 
 from rco.core import textio
@@ -234,7 +233,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
         return {}
     dirs: set[str] = {"lib"}
     for p in sorted(paths):
-        name = PurePosixPath(p).name
+        name = p.rsplit("/", 1)[-1]
         if name in MANIFESTS or name.endswith(MANIFEST_SUFFIXES):
             d = dir_of(p)
             base = "" if d == "." else d

@@ -1606,7 +1606,7 @@ def _cut(tree: ast.Module) -> list[tuple[str, ast.AST]]:
 def _modules(tree: ast.Module, paths: Iterable[str]) -> dict[str, str]:
     """`__file__:<alias>` -> repo path of each top-level import of an in-repo module
     (`Path(pkg.__file__).parent`); paths: the repo's files."""
-    have = set(paths)
+    have = paths if isinstance(paths, (set, frozenset, Mapping)) else set(paths)
     out: dict[str, str] = {}
     for stmt in tree.body:
         pairs: list[tuple[str, str]] = []

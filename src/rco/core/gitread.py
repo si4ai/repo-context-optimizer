@@ -179,7 +179,11 @@ def merge_conflicts(repo: Path, ours: str, theirs: str) -> tuple[str, ...]:
     return tuple(sorted({textio.decode_outside(n) for n in names if n}))
 
 
-def default_branch(repo: Path) -> str:
+ONTO_HINT = "; pass --onto TARGET, for example --onto HEAD to check against the checked-out commit"
+
+
+def default_branch(repo: Path, hint: str = "") -> str:
+    """origin/HEAD, main or master; else a usage error ending in hint (card 1542: --onto)."""
     try:
         ref = textio.decode_outside(_git(repo, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")).strip()
         return ref.removeprefix("refs/remotes/")
@@ -191,7 +195,7 @@ def default_branch(repo: Path) -> str:
             return name
         except UsageError:
             continue
-    raise UsageError("no default branch: no origin/HEAD, main or master")
+    raise UsageError("no default branch: no origin/HEAD, main or master" + hint)
 
 
 def worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
