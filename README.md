@@ -100,7 +100,7 @@ rco init --agents               # point AGENTS.md and similar files at `rco map`
 
 ## Commands
 
-Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping).
+Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping).
 
 ```mermaid
 flowchart LR

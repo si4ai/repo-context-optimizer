@@ -49,7 +49,7 @@ flowchart LR
 ### The cache: lazy fill, `--preload` and `--clear` (card 1403)
 
 - Plain `rco map` fills the cache as it reads: when the store lacks a commit's Trees, it builds them from git, saves the missing ones (content-addressed, so a rerun writes nothing new) and indexes the commit. It never moves a pointer.
-- `--preload [--name NAME]` does the same work ahead of time for `SHA` (default `HEAD`), moves the named pointer (default `main`) to it and drains the queue of mined prose. It replaces the old update command. Twice is the same as once. It prints the preload report in the map's format (JSON by default). The post-merge hook from `rco init --hooks` and the CI job from `rco init` run it.
+- `--preload [--name NAME]` does the same work ahead of time for `SHA` (default `HEAD`), moves the named pointer (default `main`) to it and drains the queue of mined prose. It replaces the old update command. Twice is the same as once. By default it prints a short Markdown summary with the pointer, the old and new commit, whether the pointer moved, and the counts of extracted and queued modules, so a cold preload on a large repo stays small. `--format json` prints the full `rco.update/1` report, with the `extracted` and `queued` module lists. The post-merge hook from `rco init --hooks` and the CI job from `rco init` run it.
 - `--clear [--name NAME]` empties this repo's cache: Trees, prose and the named pointer, or every pointer without `--name`. It never touches git or source files. The next `rco map` refills lazily, `--preload` actively. `--clear --preload` clears, then preloads.
 
 ## `rco tree [SHA] [--for PATHS]`

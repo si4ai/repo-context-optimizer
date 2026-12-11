@@ -306,6 +306,14 @@ def _close(store: Store) -> None:
         close()
 
 
+def store_format(fmt: str, given: bool, preload: bool) -> str:
+    """Output format of `rco map --preload`/`--clear`: as asked, else a Markdown summary
+    of counts for a preload (a cold one listed every module in JSON) and JSON for --clear."""
+    if given:
+        return fmt
+    return "markdown" if preload else "json"
+
+
 def map_store(repo: Path, sha: str, preload: bool, clear: bool, name: str | None,
               lookup: bool = False):
     """`rco map --clear` and/or `--preload` (card 1403): clear first, then publish
