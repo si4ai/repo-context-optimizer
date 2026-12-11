@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Iterator
 
 from rco.core.canon import canonical_json, node_from_obj, node_to_obj
+from rco.core import textio
 from rco.core.model import Node
 from rco.store import StoreConflict
 
@@ -93,7 +94,7 @@ def _mkdirs_private(d: Path) -> None:
 
 
 def _extractors_key(extractors: tuple[tuple[str, str], ...]) -> str:
-    return canonical_json([[a, b] for a, b in extractors]).decode("utf-8")
+    return textio.decode_outside(canonical_json([[a, b] for a, b in extractors]))
 
 
 class FactsStore:
@@ -115,7 +116,7 @@ class FactsStore:
         self._db: sqlite3.Connection | None = None
         try:
             _mkdirs_private(self.path.parent)
-            self._db = sqlite3.connect(str(self.path), timeout=timeout, isolation_level=None,
+            self._db = textio.sqlite_connect(str(self.path), timeout=timeout, isolation_level=None,
                                        check_same_thread=False)
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
@@ -339,7 +340,7 @@ def cached_facts(kind: str, text: str, compute):
     if store is None:
         return compute()
     from rco import extract
-    key = layer_key("file_facts", kind, hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest(),
+    key = layer_key("file_facts", kind, hashlib.sha256(textio.key_bytes(text)).hexdigest(),
                     [list(p) for p in extract.versions()])
     hit = store.get_layer(kind, key)
     if hit is not None:

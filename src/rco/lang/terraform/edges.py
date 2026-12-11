@@ -5,6 +5,7 @@ import posixpath
 import re
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.facts import RepoFacts
 from rco.lang.resolve_path import join_dir
@@ -40,7 +41,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     for p in sorted(sources):
         if is_tf(p):
             d = decls.setdefault(dir_of(p), {})
-            for a in _addresses(sources[p].decode("utf-8-sig", errors="replace")):
+            for a in _addresses(textio.decode_outside(sources[p], strip_bom=True)):
                 d.setdefault(a, set()).add(p)
     if not decls:
         return {}

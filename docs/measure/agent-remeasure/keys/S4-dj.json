@@ -1,0 +1,18 @@
+{
+ "branch_tip": "082f040e3170671f08a28b27b5473dca67a82b90",
+ "check": "selection: every key failing test is covered by selected (a label covers the tests under it; an empty label list, the whole suite, covers all). failed: equals the key set, ignoring baseline_env_failures. success needs both. Report the number of tests the selection ran and the run wall time; a full-suite answer is a success with its time.",
+ "key": {
+  "baseline_env_failures": [
+   "migrations.test_commands.SquashMigrationsTests.test_double_replaced_migrations_are_checked_correctly",
+   "utils_tests.test_html.TestUtilsHtml.test_strip_tags"
+  ],
+  "failed": [
+   "utils_tests.test_text.TestUtilsText.test_slugify"
+  ],
+  "note": "three subtests of test_slugify fail (underscores kept at the ends); the template filter tests for slugify still pass"
+ },
+ "method": "tests/runtests.py --parallel 4 (the whole suite, 20091 tests, SQLite, Python 3.13.5, the clone's own django first on PYTHONPATH, tblib installed for parallel error reports) at the pinned sha and at each task commit; a key failure is a test id (module.Class.method, subtests folded into their test) that fails or errors at the task commit and passes at the pinned sha; the failing test modules re-run alone gave the same set",
+ "repo": "django",
+ "sha": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+ "task": "S4-dj"
+}

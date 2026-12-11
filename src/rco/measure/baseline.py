@@ -26,7 +26,7 @@ from urllib.parse import urlparse
 
 from rco import __version__
 from rco.ci.affected import is_code
-from rco.core import canon, gitread, memo
+from rco.core import canon, gitread, memo, textio
 from rco.core.diff import changed_paths
 from rco.core.forest_model import pack_to_obj
 from rco.core.output import Exit, UsageError, timed
@@ -117,7 +117,7 @@ def _code_commits(repo: Path, last: int | None, since: str | None = None,
         args.append(tip)
     out = gitread._git(repo, *args)
     found: list[tuple[str, str | None]] = []
-    for line in out.decode().splitlines():
+    for line in textio.decode_outside(out).splitlines():
         if last is not None and len(found) >= last:
             break
         parts = line.split()
@@ -127,7 +127,7 @@ def _code_commits(repo: Path, last: int | None, since: str | None = None,
         else:
             files = gitread._git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r",
                                  "-z", "--no-renames", parent, sha).split(b"\0")
-        if any(is_code(f.decode("utf-8", "surrogateescape")) for f in files if f):
+        if any(is_code(textio.decode_outside(f)) for f in files if f):
             found.append((sha, parent))
     return found
 
@@ -143,7 +143,7 @@ def _parts_text(repo: Path, sha: str, parent: str, changed: list[str]) -> str:
     from rco.core.pack import pack
     p = pack(repo, sha, changed, fit_to_imports=False, as_if_head=True, base=parent)
     parts = pack_to_obj(p)["parts"]
-    return (canon.canonical_json(parts) + b"\n").decode("utf-8")
+    return textio.decode_outside(canon.canonical_json(parts) + b"\n")
 
 
 def _ctags_bin() -> str:
@@ -170,14 +170,13 @@ def _grep_text(repo: Path, sha: str, changed: list[str]) -> str:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(raw[tree[p]])
             paths.append(p)
-        cx = subprocess.run([ctags, "-x", *paths], cwd=root,
-                            capture_output=True, text=True, errors="replace")
+        cx = textio.run_outside([ctags, "-x", *paths], cwd=root)
         if cx.returncode != 0 and not cx.stdout:
-            err = (cx.stderr or "").strip() or f"ctags exited {cx.returncode}"
+            err = textio.decode_outside(cx.stderr or b"").strip() or f"ctags exited {cx.returncode}"
             raise UsageError(f"ctags -x failed: {err}")
         names: list[str] = []
         seen: set[str] = set()
-        for line in cx.stdout.splitlines():
+        for line in textio.decode_outside(cx.stdout).splitlines():
             name = line.split(None, 1)[0] if line.strip() else ""
             if name and name not in seen:
                 seen.add(name)
@@ -185,17 +184,17 @@ def _grep_text(repo: Path, sha: str, changed: list[str]) -> str:
         grep_out = ""
         if names:
             tags = root / ".rco-tag-names"
-            tags.write_text("\n".join(names) + "\n", encoding="utf-8")
-            gx = subprocess.run(
+            textio.Output.write_file(tags, "\n".join(names) + "\n")
+            gx = textio.run_outside(
                 ["grep", "-n", "-H", "-F", "-f", str(tags), "--", *paths],
-                cwd=root, capture_output=True, text=True, errors="replace",
+                cwd=root,
             )
             # grep exits 1 when there are no matches; that is not an error
             if gx.returncode not in (0, 1):
-                err = (gx.stderr or "").strip() or f"grep exited {gx.returncode}"
+                err = textio.decode_outside(gx.stderr or b"").strip() or f"grep exited {gx.returncode}"
                 raise UsageError(f"grep failed: {err}")
-            grep_out = gx.stdout
-        return cx.stdout + grep_out
+            grep_out = textio.decode_outside(gx.stdout)
+        return textio.decode_outside(cx.stdout) + grep_out
 
 
 def _one(repo: Path, sha: str, parent: str, method: str,
@@ -230,7 +229,7 @@ def _github_slug(repo: Path) -> str | None:
     if env and re.fullmatch(r"[^/]+/[^/]+", env.strip()):
         return env.strip()
     try:
-        raw = gitread._git(repo, "remote", "get-url", "origin").decode().strip()
+        raw = textio.decode_outside(gitread._git(repo, "remote", "get-url", "origin")).strip()
     except Exception:
         return None
     return _slug_from_url(raw)
@@ -262,9 +261,8 @@ def _pr_from_gh(pr: int) -> tuple[str, str] | None:
     from shutil import which
     if not which("gh"):
         return None
-    proc = subprocess.run(
+    proc = textio.run_outside(
         ["gh", "pr", "view", str(pr), "--json", "baseRefOid,headRefOid"],
-        capture_output=True, text=True, errors="replace",
     )
     if proc.returncode != 0:
         return None
@@ -316,7 +314,7 @@ def _ensure_sha(repo: Path, sha: str, label: str) -> str:
 
 def _merge_base(repo: Path, base: str, head: str) -> str:
     try:
-        return gitread._git(repo, "merge-base", base, head).decode().strip()
+        return textio.decode_outside(gitread._git(repo, "merge-base", base, head)).strip()
     except Exception:
         raise UsageError(f"no merge-base for {base[:7]} and {head[:7]}") from None
 

@@ -782,6 +782,7 @@ lark
 last
 later
 layer
+layers
 layout
 lazy
 lead
@@ -1830,3 +1831,22 @@ coverage
 dead
 stale
 undocumented
+# words from upstream code and git format-patch headers in docs/measure/agent-remeasure/setup and keys
+backward
+dec
+errorf
+hostname
+jobs
+lint
+mon
+sep
+thu
+listing
+normal
+uptake
+so
+examples
+looking
+planning
+reviewing
+ids

@@ -45,11 +45,13 @@ from pathlib import Path
 from typing import Mapping, Sequence
 
 from rco.ci import affected
-from rco.core import build, canon, diff, gitread, imports, refs
+from rco.core import textio, build, canon, diff, gitread, imports, refs
 from rco.core.forest import compute_forest, layers, map_modules
 from rco.core.output import Exit, UsageError, counted
 
 SCHEMA_PLAN = "rco.merge-check.order/1"
+CAP = 10   # entries of one list shown without --detail
+
 LIMITS = (
     "a function body changed under an unchanged contract is not a finding; "
     "it shows only through the shared tests",
@@ -71,6 +73,7 @@ class Side:
     touched: tuple[str, ...]           # modules owning a changed file
     breaking: tuple[str, ...]          # modules owning a changed or removed contract
     unseen: tuple[str, ...]            # changed files the import graph cannot see readers of
+    why: tuple[str, ...] = ()          # per unseen file, the reason rco tests runs every test
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +105,19 @@ class Plan:
     pairs: tuple[Pair, ...]
     order: tuple[tuple[str, ...], ...]   # merge layers, first layer first
     notes: tuple[str, ...]
+    rebase: tuple[str, ...] = ()         # in this order, branches that conflict with one merged before
+    detail: bool = True                  # False (the CLI default): each long list is cut to CAP entries
+
+    def _cut(self, items: Sequence) -> list:
+        return list(items) if self.detail else list(items[:CAP])
+
+    def _more(self, items: Sequence) -> list[str]:
+        n = len(items) - CAP
+        return [] if self.detail or n <= 0 else [f"- ... and {n} more (--detail lists all)"]
+
+    def _capped(self, p: "Pair") -> dict[str, int]:
+        lists = {"overlap": p.overlap, "uses": p.uses, "module_deps": p.module_deps, "tests": p.tests}
+        return {k: len(v) for k, v in lists.items() if not self.detail and len(v) > CAP}
 
     def to_obj(self) -> dict:
         return {
@@ -114,12 +130,15 @@ class Plan:
                          for s in self.sides],
             "pairs": [{"first": p.first, "then": p.then, "base": p.base,
                        "clean": p.clean, "contains": p.contains,
-                       "overlap": list(p.overlap), "conflicts": list(p.conflicts),
-                       "uses": [{"symbol": q, "at": at} for q, at in p.uses],
-                       "module_deps": [{"module": b, "depends_on": a} for b, a in p.module_deps],
-                       "tests": list(p.tests)}
+                       "overlap": self._cut(p.overlap), "conflicts": list(p.conflicts),
+                       "uses": [{"symbol": q, "at": at} for q, at in self._cut(p.uses)],
+                       "module_deps": [{"module": b, "depends_on": a}
+                                       for b, a in self._cut(p.module_deps)],
+                       "tests": self._cut(p.tests),
+                       **({"cut_from": self._capped(p)} if self._capped(p) else {})}
                       for p in self.pairs],
             "order": [list(layer) for layer in self.order],
+            "needs_rebase": list(self.rebase),
             "notes": list(self.notes), "limits": list(LIMITS),
         }
 
@@ -129,14 +148,18 @@ class Plan:
         out += ["## Merge order", ""]
         out += [f"{i + 1}. {', '.join(f'`{b}`' for b in layer)}" for i, layer in enumerate(self.order)]
         out += [f"- {n}" for n in self.notes]
+        out += ["", _rebase_line(self.rebase)]
+        out += ["", "## Summary", ""] + self._summary()
         for s in self.sides:
             out += ["", f"## {s.branch} ({s.sha[:12]})",
                     f"{counted(len(s.changed), 'changed file')}, "
                     f"{counted(len(s.changes), 'contract change')}, "
                     f"Tree changed in: {', '.join(f'`{m}`' for m in s.modules) or 'none'}"]
             if s.unseen:
-                out += ["", "not code, so who reads them is unknown (run all tests on a merge "
-                        "with this branch if one matters):"] + [f"- `{u}`" for u in s.unseen]
+                out += ["", "rco cannot see who reads these files (run all tests on a merge "
+                        "with this branch if one matters):"]
+                out += [f"- `{u}`" + (f": {w}" if w else "")
+                        for u, w in zip(s.unseen, s.why or ("",) * len(s.unseen))]
         shown: set[frozenset[str]] = set()  # tests are listed once per unordered pair
         for p in self.pairs:
             two = frozenset((p.first, p.then))
@@ -150,19 +173,31 @@ class Plan:
             if p.conflicts:
                 out += ["", "text conflicts (git merge-tree):"] + [f"- `{f}`" for f in p.conflicts]
             if p.overlap:
-                out += ["", "files changed on both:"] + [f"- `{f}`" for f in p.overlap]
+                out += (["", "files changed on both:"] + [f"- `{f}`" for f in self._cut(p.overlap)]
+                        + self._more(p.overlap))
             if p.uses:
                 out += ["", f"`{p.then}` uses what `{p.first}` changed:"]
-                out += [f"- `{q}` at `{at}`" for q, at in p.uses]
+                out += [f"- `{q}` at `{at}`" for q, at in self._cut(p.uses)] + self._more(p.uses)
             if p.module_deps:
                 out += ["", f"modules `{p.then}` changed that depend on a Tree `{p.first}` changed:"]
-                out += [f"- `{b}` -> `{a}`" for b, a in p.module_deps]
+                out += ([f"- `{b}` -> `{a}`" for b, a in self._cut(p.module_deps)]
+                        + self._more(p.module_deps))
             if p.tests and two not in shown:
                 shown.add(two)
                 out += ["", "tests that see both sides (run on the merged result):"]
-                out += [f"- `{t}`" for t in p.tests]
+                out += [f"- `{t}`" for t in self._cut(p.tests)] + self._more(p.tests)
         out += ["", "## Cannot prove", ""] + [f"- {x}" for x in LIMITS]
         return "\n".join(out) + "\n"
+
+    def _summary(self) -> list[str]:
+        bad = [p for p in self.pairs if not p.clean]
+        out = [f"{len(self.sides)} branches, {counted(len(self.pairs), 'ordered pair')}, "
+               f"{counted(len(bad), 'pair')} with text conflicts."]
+        out += [f"- `{p.then}` against `{p.first}`: {counted(len(p.conflicts), 'conflicting file')}"
+                for p in bad]
+        if any(self._capped(p) for p in self.pairs):
+            out += ["", f"Lists are cut to {CAP} entries; pass --detail for all of them."]
+        return out
 
     def exit_code(self) -> Exit:
         return Exit.OK if all(p.clean for p in self.pairs) else Exit.FINDINGS
@@ -213,7 +248,9 @@ def _side(repo: Path, branch: str, base: str, base_entries, progress: str = "rco
     _, _, _, reasons = affected.select(list(changed), [e.path for e in entries], (), (),
                                        [sources], affected.ci_text(repo, entries))
     unseen = tuple(r.split(": ", 1)[0] for r in reasons)
-    side = Side(branch, sha, changed, changes, modules, tuple(sorted(touched)), breaking, unseen)
+    why = tuple(r.split(": ", 1)[1] if ": " in r else "" for r in reasons)
+    side = Side(branch, sha, changed, changes, modules, tuple(sorted(touched)), breaking, unseen,
+                why)
     return _Head(side, entries, sources, owner, deps, _graph(repo, entries))
 
 
@@ -243,6 +280,33 @@ def _pair(repo: Path, a: _Head, b: _Head, base_graph, head_paths_ab, base: str,
                 module_deps, tests, contains, conflicts)
 
 
+def _fewest_rebases(names: Sequence[str], layer: Mapping[str, int],
+                    text: Mapping[frozenset[int], tuple[str, ...]]) -> tuple[tuple[str, ...], ...]:
+    """Layers in Forest order; inside a layer, the branch with the fewest text conflicts first,
+    so the one that conflicts with the most merges last and alone needs a rebase (card 1541)."""
+    def partners(n: str) -> int:
+        i = names.index(n)
+        return sum(1 for k, files in text.items() if files and i in k)
+    return tuple(tuple(sorted((n for n in names if layer[n] == i), key=lambda n: (partners(n), n)))
+                 for i in range(max(layer.values()) + 1))
+
+
+def _needs_rebase(names: Sequence[str], order: tuple[tuple[str, ...], ...],
+                  text: Mapping[frozenset[int], tuple[str, ...]]) -> tuple[str, ...]:
+    """Branches that, merged in this order, text-conflict with a branch merged before them."""
+    flat = [n for step in order for n in step]
+    return tuple(n for k, n in enumerate(flat)
+                 if any(text.get(frozenset((names.index(n), names.index(m)))) for m in flat[:k]))
+
+
+def _rebase_line(rebase: tuple[str, ...]) -> str:
+    if not rebase:
+        return "In this order no branch needs a rebase for a text conflict."
+    return ("In this order (top to bottom, left to right) these need a rebase after the branches "
+            "before them merge: " + ", ".join(f"`{b}`" for b in rebase) + ". Branches in one step "
+            "do not use each other; the one with the most text conflicts merges last.")
+
+
 def _loc_key(u: tuple[str, str]) -> tuple[str, str, int]:
     f, _, line = u[1].rpartition(":")
     return (u[0], f, int(line))
@@ -253,6 +317,25 @@ _PY = frozenset(k.value for k in diff._PY_KINDS)
 
 def plan(repo: Path, branches: Sequence[str], base: str | None = None,
          progress: str = "rco merge-check", onto: str | None = None) -> Plan:
+    """The merge plan. One memo scope and one facts store for the run, so a blob read, a tree
+    listing or a file's nodes is made once however many branches and pairs ask for it."""
+    from rco.core import memo
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if not memo.active():
+        with memo.scope():
+            return plan(repo, branches, base, progress, onto)
+    if facts_active() is None:
+        with facts_scope():
+            return plan(repo, branches, base, progress, onto)
+    facts = facts_active()
+    if not facts.in_batch():
+        with facts.batch():
+            return plan(repo, branches, base, progress, onto)
+    return _plan(repo, branches, base, progress, onto)
+
+
+def _plan(repo: Path, branches: Sequence[str], base: str | None, progress: str,
+          onto: str | None) -> Plan:
     if len(branches) < 2 or len(set(branches)) != len(branches):
         raise UsageError("plan needs two or more distinct BRANCHes")
     t0 = time.perf_counter()
@@ -262,7 +345,7 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None,
         for s in shas[1:]:
             common = gitread.merge_base(repo, common, s)
         forced = None
-        target = gitread.resolve(repo, onto or gitread.default_branch(repo))
+        target = gitread.resolve(repo, onto or gitread.default_branch(repo, gitread.ONTO_HINT))
         bases = [gitread.merge_base(repo, target, s) for s in shas]
     else:
         common = gitread.resolve(repo, base)
@@ -306,13 +389,11 @@ def plan(repo: Path, branches: Sequence[str], base: str | None = None,
     names = [h.side.branch for h in heads]
     edges = {n: tuple(sorted({p.first for p in pairs if p.then == n and p.depends})) for n in names}
     layer, cycles = layers(names, edges)
-    order = tuple(tuple(sorted(n for n in names if layer[n] == i))
-                  for i in range(max(layer.values()) + 1))
+    order = _fewest_rebases(names, layer, text)
     notes = tuple(c.replace("cycle:", "cycle (each uses the other; merge together or split):")
                   for c in cycles)
-    print(f"{progress}: {len(names)} branches, "
-          f"{sum(not p.clean for p in pairs)} pairs with findings "
-          f"in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+    textio.Output.stderr(f'{progress}: {len(names)} branches, {sum((not p.clean for p in pairs))} pairs with findings in {time.perf_counter() - t0:.3f}s')
     from rco.core.record import note_merge_check, overlap_paths
     note_merge_check(overlap_paths(*(p.overlap for p in pairs)))
-    return Plan(common, target, tuple(h.side for h in heads), tuple(pairs), order, notes)
+    return Plan(common, target, tuple(h.side for h in heads), tuple(pairs), order, notes,
+                _needs_rebase(names, order, text))

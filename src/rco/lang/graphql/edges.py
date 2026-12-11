@@ -5,6 +5,7 @@ import posixpath
 import re
 from typing import Mapping
 
+from rco.core import textio
 from rco.core.modules import dir_of
 from rco.lang.facts import RepoFacts, _norm
 from rco.lang.graphql.extract import GRAPHQL_EXT
@@ -81,6 +82,6 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     out: dict[str, set[str]] = {}
     for p in sorted(paths):
         if p.rsplit("/", 1)[-1] in CODEGEN_NAMES and p in sources:
-            for o, ins in generated(p, sources[p].decode("utf-8-sig", "replace"), paths).items():
+            for o, ins in generated(p, textio.decode_outside(sources[p], strip_bom=True), paths).items():
                 out.setdefault(o, set()).update(ins)
     return {"gql_generated": {o: tuple(sorted(v)) for o, v in sorted(out.items())}}

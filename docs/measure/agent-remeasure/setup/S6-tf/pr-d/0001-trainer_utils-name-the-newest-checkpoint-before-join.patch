@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] trainer_utils: name the newest checkpoint before joining the
+ path
+
+---
+ src/transformers/trainer_utils.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/transformers/trainer_utils.py b/src/transformers/trainer_utils.py
+index 9dca98b..5e70d1d 100644
+--- a/src/transformers/trainer_utils.py
++++ b/src/transformers/trainer_utils.py
+@@ -276,7 +276,8 @@ def get_last_checkpoint(folder):
+     ]
+     if len(checkpoints) == 0:
+         return
+-    return os.path.join(folder, max(checkpoints, key=lambda x: int(_re_checkpoint.search(x).groups()[0])))
++    newest = max(checkpoints, key=lambda x: int(_re_checkpoint.search(x).groups()[0]))
++    return os.path.join(folder, newest)
+ 
+ 
+ def sort_checkpoints(

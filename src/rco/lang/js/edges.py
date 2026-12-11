@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
 from rco.core.modules import dir_of
@@ -63,11 +63,11 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     js: dict[str, str] = {}
     mains: dict[str, str] = {}
     for p in sorted(paths):
-        if PurePosixPath(p).name != "package.json" or p not in sources:
+        if p.rsplit("/", 1)[-1] != "package.json" or p not in sources:
             continue
         d = dir_of(p)
         try:
-            obj = json.loads(sources[p].decode("utf-8-sig", "replace"))
+            obj = json.loads(textio.decode_outside(sources[p], strip_bom=True))
         except ValueError:
             continue
         if isinstance(obj, dict) and isinstance(obj.get("name"), str):

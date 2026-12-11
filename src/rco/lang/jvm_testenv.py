@@ -33,6 +33,8 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Callable, Sequence
 
+from rco.core import textio
+
 Run = Callable[[Sequence[str]], "bytes | None"]
 
 GRADLE_BUILD = ("build.gradle", "build.gradle.kts")
@@ -47,7 +49,7 @@ _JAVA_HOME_KEY = re.compile(r"^[ \t]*org\.gradle\.java\.home[ \t]*[=:][ \t]*(.*?
 def java_home_property(props: Path) -> str:
     """The `org.gradle.java.home` of a gradle.properties file ('' when it has none)."""
     try:
-        lines = props.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = textio.decode_outside(textio.read_outside(props)).splitlines()
     except OSError:
         return ""
     value = ""
@@ -76,10 +78,10 @@ def probe(top: Path, run: Run) -> bytes | None:
             v = run([os.path.join(named, "bin", "java"), "-version"])
             if v is None:
                 return None  # a JDK gradle.properties names that rco cannot run: not detected
-            out.append(f"{where} org.gradle.java.home java -version\n".encode() + v)
+            out.append(textio.key_bytes(f"{where} org.gradle.java.home java -version\n") + v)
     for f in [gh / "gradle.properties", *sorted((gh / "init.d").glob("*"))]:
         try:
-            out.append(f"{f.relative_to(gh).as_posix()}\n".encode() + f.read_bytes())
+            out.append(textio.key_bytes(f"{f.relative_to(gh).as_posix()}\n") + f.read_bytes())
         except (OSError, ValueError):
             continue
     return b"\1".join(out)

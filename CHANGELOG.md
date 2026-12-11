@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.4 - 2026-12-10
+
+### changed
+
+- The package description (the PyPI one-liner) is now "Gives coding agents a token-dense map of any repo: signatures, what a change touches, and which tests to run. No model or keys needed." The README opens with the same sentence, and its install block says Python 3.12 or newer.
+
+### added
+
+- README: a short Examples section after the 30-second start, with five tasks (before editing a file, looking up a name, reviewing a change, testing a change, planning merges), each with the command, a trimmed excerpt of its real output and the measured comparison from the same run. The README is also reordered top-down: install, languages, the agent block, Examples, output format (JSON by default, Markdown for the whole context), then the command tables and the other sections; content is moved, not dropped. Final order: the one-liner, install (Python 3.12 or newer), languages, Examples, output format, Using rco with an agent, CI savings, 30-second start, the command tables with the moved test-environment paragraph, then Work in progress, the remeasure and the proof.
+
+### fixed
+
+- The agent remeasure kit is kit version 3 (card 1534): the S4-cli key also accepts the two `pkg/cmd/skills/publish` tests that fail on topic only when the panicking `TestPublishRun/duplicate_tag_errors` subtest is skipped, and the prompt frame asks for a fenced json block whose top-level object is the answer itself.
+
+- `rco map --preload` on a cold checkout printed the whole `rco.update/1` JSON, listing every extracted and queued module (168,719 bytes on django at c896b3e). By default it now prints a short Markdown summary with counts; `--format json` still prints the full `rco.update/1` report, unchanged.
+
+- The agent block that `rco init --agents` writes now says when to use each user-facing command (`map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `map --doc-refs`, `suspects`), and asks for the measured line in the PR body only when the task opens or updates a PR, never a line that counts 0 files (card 1521). The remeasure kit's version table is kit version 2: tw and mill 0.8.21, rco 0.2.4, and the new block.
+
+- Outside text no longer crashes rco with an encoding error (PR 318). File names, file bodies, commit messages, author names, and Python string literals such as `"\udcff"` are decoded, displayed, written and stored through one boundary, `rco.core.textio`. A lone surrogate is shown as the ASCII escape `\udcxx`, and JSON uses the JSON escape only when a surrogate is present, so output for valid text is unchanged.
+
+- `rco merge-check --order` is about 3x faster on a C repo and 2.2x on a Python one, with the same output (card 1557). The plan ran outside the per-run memo and facts scope, so every branch and pair read the same blobs again: 27,870 blob reads for 1,956 distinct blobs on redis, and 105,633 for 6,311 on transformers. Each blob and tree is now read once per run, the facts store is opened once, and three per-path costs (language lookup, file-name scans, tree scans) are kept for the run. On redis (4 branches, warm cache) it takes about 3.0 s instead of 9.2 s; on transformers about 21 s instead of 46 s. Not changed: a warm run still reads every code blob from git once, to build import edges.
+
+
 ## 0.2.3 - 2026-12-05
 
 ### added

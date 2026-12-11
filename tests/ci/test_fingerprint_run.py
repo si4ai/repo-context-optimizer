@@ -67,6 +67,31 @@ def test_corpus_is_each_file_then_its_string_constants_then_the_generated_texts(
     assert all(set(t) <= {"x", "y"} and 1 <= len(t) <= 4 for t in got[-3:])
 
 
+@pytest.mark.parametrize("ending", [b"\r\n", b"\r"])
+def test_crlf_or_cr_corpus_files_give_the_lf_corpus_and_the_lf_fingerprint(tmp_path, monkeypatch, ending):
+    """Corpus files read as a text-mode read did (universal newlines), so a checkout that
+    writes CRLF (Windows) gets the same corpus and the same hash as one that writes LF."""
+    _fresh(monkeypatch)
+    lf = {
+        "src/lib/__init__.py": b"",
+        "src/lib/engine.py": LIB.encode(),
+        "tests/data.txt": b"Hello World\nline2\n",
+        "tests/test_a.py": b'def test_a():\n    S = """x\ny"""\n',
+    }
+    for name, data in lf.items():
+        p = tmp_path / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data.replace(b"\n", ending) if name.startswith("tests/") else data)
+    assert (tmp_path / "tests/data.txt").read_bytes().count(ending) == 2  # the bytes are really there
+    got = run.texts(tmp_path, "tests", True, 0, 0, ["a"], 1)
+    assert got == ["Hello World\nline2\n", 'def test_a():\n    S = """x\ny"""\n', "x\ny"]
+    crlf_fp = run.fingerprint(_cfg(dir="tests", py_strings=True), tmp_path)
+    for name, data in lf.items():
+        (tmp_path / name).write_bytes(data)
+    _fresh(monkeypatch)
+    assert crlf_fp == run.fingerprint(_cfg(dir="tests", py_strings=True), tmp_path)
+
+
 def test_each_key_hashes_the_function_output_over_the_corpus(tmp_path, monkeypatch):
     _fresh(monkeypatch)
     _tree(tmp_path)

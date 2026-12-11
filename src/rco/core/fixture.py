@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 from typing import Iterator, Mapping
 
+from rco.core import textio
+
 FIXED_DATE = "2026-01-01T00:00:00+0000"
 
 DRIFT_FILES: dict[str, str] = {
@@ -54,7 +56,7 @@ def _env() -> dict[str, str]:
 def git(repo: Path, *args: str, env: Mapping[str, str] | None = None) -> str:
     p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True,
                        env={**_env(), **(env or {})}, check=True)
-    return p.stdout.decode().strip()
+    return textio.decode_outside(p.stdout).strip()
 
 
 def write_files(repo: Path, files: Mapping[str, str | bytes]) -> None:
@@ -64,7 +66,7 @@ def write_files(repo: Path, files: Mapping[str, str | bytes]) -> None:
         if isinstance(body, bytes):
             f.write_bytes(body)
         else:
-            f.write_bytes(body.encode("utf-8"))  # text mode would write CRLF on Windows and change the SHA
+            f.write_bytes(textio.encode_outside(body))  # text mode would write CRLF on Windows and change the SHA
 
 
 def commit(repo: Path, files: Mapping[str, str | bytes], message: str = "fixture",

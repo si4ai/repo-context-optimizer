@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
 
+from rco.core import textio
 from rco.core.config import Fingerprint
 from rco.core.modules import glob_regex
 from rco.core.output import Exit, UsageError
@@ -86,12 +87,10 @@ def hashes(repo: Path, sha: str, command: Sequence[str]) -> dict[str, str] | Non
             p = subprocess.run(_argv(command), cwd=tmp, capture_output=True, timeout=TIMEOUT,
                                env=_env(command))
     except (OSError, subprocess.SubprocessError, tarfile.TarError) as e:
-        print(f"rco tests: fingerprint {shlex.join(command)} at {sha[:12]} failed "
-              f"({type(e).__name__}); not narrowing", file=sys.stderr)
+        textio.Output.stderr(f'rco tests: fingerprint {shlex.join(command)} at {sha[:12]} failed ({type(e).__name__}); not narrowing')
         return None
     if p.returncode != 0:
-        print(f"rco tests: fingerprint {shlex.join(command)} at {sha[:12]} exited "
-              f"{p.returncode}; not narrowing", file=sys.stderr)
+        textio.Output.stderr(f'rco tests: fingerprint {shlex.join(command)} at {sha[:12]} exited {p.returncode}; not narrowing')
         return None
     try:
         out = json.loads(p.stdout)
@@ -99,8 +98,7 @@ def hashes(repo: Path, sha: str, command: Sequence[str]) -> dict[str, str] | Non
         out = None
     if not isinstance(out, dict) or not out or not all(
             isinstance(k, str) and k and isinstance(v, str) for k, v in out.items()):
-        print(f"rco tests: fingerprint {shlex.join(command)} at {sha[:12]} did not print a "
-              "JSON object of keys to hashes; not narrowing", file=sys.stderr)
+        textio.Output.stderr(f'rco tests: fingerprint {shlex.join(command)} at {sha[:12]} did not print a JSON object of keys to hashes; not narrowing')
         return None
     return out
 
@@ -179,7 +177,7 @@ def narrow(res: Result, nodes: Sequence[str], texts: Mapping[str, bytes]) -> tup
         elif not res.changed:
             keep[f] = False
         else:
-            text = f + "\n" + texts.get(f, b"").decode("utf-8", "replace")
+            text = f + "\n" + textio.decode_outside(texts.get(f, b''))
             keep[f] = key_hits(res.changed, text) or not key_hits(res.keys, text)
     return tuple(n for n in nodes if keep[n.split("::", 1)[0]])
 

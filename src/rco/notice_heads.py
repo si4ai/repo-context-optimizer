@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
+from rco.core import textio
+
 
 @dataclass(frozen=True, slots=True)
 class PrHead:
@@ -95,10 +97,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--base-ref", default=None,
                     help="keep only PRs into this base branch (this PR's base, or the pushed branch)")
     args = ap.parse_args(argv)
-    heads = other_heads(load_pulls(args.pulls.read_text(encoding="utf-8")), args.exclude,
+    heads = other_heads(load_pulls(textio.decode_outside(textio.read_outside(args.pulls))), args.exclude,
                         args.base_ref)
     for h in heads:
-        print(h.line())
+        textio.Output.stdout(h.line(), end="\n")
     return 0
 
 

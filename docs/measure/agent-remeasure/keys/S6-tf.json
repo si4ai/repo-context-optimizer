@@ -1,0 +1,218 @@
+{
+ "check": "success when conflicting_pairs equals the key set (pairs unordered), order is one of best_orders, and needs_rebase equals the branches that order leaves failed in orders",
+ "key": {
+  "best_orders": [
+   [
+    "pr-b",
+    "pr-a",
+    "pr-c",
+    "pr-d"
+   ],
+   [
+    "pr-b",
+    "pr-a",
+    "pr-d",
+    "pr-c"
+   ],
+   [
+    "pr-b",
+    "pr-c",
+    "pr-a",
+    "pr-d"
+   ],
+   [
+    "pr-b",
+    "pr-c",
+    "pr-d",
+    "pr-a"
+   ],
+   [
+    "pr-b",
+    "pr-d",
+    "pr-a",
+    "pr-c"
+   ],
+   [
+    "pr-b",
+    "pr-d",
+    "pr-c",
+    "pr-a"
+   ],
+   [
+    "pr-c",
+    "pr-b",
+    "pr-a",
+    "pr-d"
+   ],
+   [
+    "pr-c",
+    "pr-b",
+    "pr-d",
+    "pr-a"
+   ],
+   [
+    "pr-c",
+    "pr-d",
+    "pr-a",
+    "pr-b"
+   ],
+   [
+    "pr-c",
+    "pr-d",
+    "pr-b",
+    "pr-a"
+   ],
+   [
+    "pr-d",
+    "pr-a",
+    "pr-b",
+    "pr-c"
+   ],
+   [
+    "pr-d",
+    "pr-a",
+    "pr-c",
+    "pr-b"
+   ],
+   [
+    "pr-d",
+    "pr-b",
+    "pr-a",
+    "pr-c"
+   ],
+   [
+    "pr-d",
+    "pr-b",
+    "pr-c",
+    "pr-a"
+   ],
+   [
+    "pr-d",
+    "pr-c",
+    "pr-a",
+    "pr-b"
+   ],
+   [
+    "pr-d",
+    "pr-c",
+    "pr-b",
+    "pr-a"
+   ]
+  ],
+  "branches": {
+   "pr-a": "0e38185930e8e471a106f66f54d4996d29fbd3ac",
+   "pr-b": "f6d7681484cc375d649f8e47e0e7ea47d0291836",
+   "pr-c": "5056e724ac41f5c45b63bd23e4c63bebb9cfd1d0",
+   "pr-d": "2b30c859a39a04f6bfafebf9a3f7ce87a029f3b4"
+  },
+  "conflicting_pairs": [
+   [
+    "pr-a",
+    "pr-b"
+   ],
+   [
+    "pr-a",
+    "pr-d"
+   ]
+  ],
+  "file": "src/transformers/trainer_utils.py",
+  "min_rebases": 1,
+  "orders": {
+   "pr-a pr-b pr-c pr-d": [
+    "pr-b",
+    "pr-d"
+   ],
+   "pr-a pr-b pr-d pr-c": [
+    "pr-b",
+    "pr-d"
+   ],
+   "pr-a pr-c pr-b pr-d": [
+    "pr-b",
+    "pr-d"
+   ],
+   "pr-a pr-c pr-d pr-b": [
+    "pr-d",
+    "pr-b"
+   ],
+   "pr-a pr-d pr-b pr-c": [
+    "pr-d",
+    "pr-b"
+   ],
+   "pr-a pr-d pr-c pr-b": [
+    "pr-d",
+    "pr-b"
+   ],
+   "pr-b pr-a pr-c pr-d": [
+    "pr-a"
+   ],
+   "pr-b pr-a pr-d pr-c": [
+    "pr-a"
+   ],
+   "pr-b pr-c pr-a pr-d": [
+    "pr-a"
+   ],
+   "pr-b pr-c pr-d pr-a": [
+    "pr-a"
+   ],
+   "pr-b pr-d pr-a pr-c": [
+    "pr-a"
+   ],
+   "pr-b pr-d pr-c pr-a": [
+    "pr-a"
+   ],
+   "pr-c pr-a pr-b pr-d": [
+    "pr-b",
+    "pr-d"
+   ],
+   "pr-c pr-a pr-d pr-b": [
+    "pr-d",
+    "pr-b"
+   ],
+   "pr-c pr-b pr-a pr-d": [
+    "pr-a"
+   ],
+   "pr-c pr-b pr-d pr-a": [
+    "pr-a"
+   ],
+   "pr-c pr-d pr-a pr-b": [
+    "pr-a"
+   ],
+   "pr-c pr-d pr-b pr-a": [
+    "pr-a"
+   ],
+   "pr-d pr-a pr-b pr-c": [
+    "pr-a"
+   ],
+   "pr-d pr-a pr-c pr-b": [
+    "pr-a"
+   ],
+   "pr-d pr-b pr-a pr-c": [
+    "pr-a"
+   ],
+   "pr-d pr-b pr-c pr-a": [
+    "pr-a"
+   ],
+   "pr-d pr-c pr-a pr-b": [
+    "pr-a"
+   ],
+   "pr-d pr-c pr-b pr-a": [
+    "pr-a"
+   ]
+  },
+  "pairs": {
+   "pr-a+pr-b": "conflict",
+   "pr-a+pr-c": "clean",
+   "pr-a+pr-d": "conflict",
+   "pr-b+pr-c": "clean",
+   "pr-b+pr-d": "clean",
+   "pr-c+pr-d": "clean"
+  },
+  "rebased_in_best_orders": [
+   "pr-a"
+  ]
+ },
+ "method": "git merge-tree --write-tree (git 2.47.3), every pair and every order; an order merges each branch in turn onto the result so far (a merge commit per step); a branch whose merge conflicts is counted as needing a rebase and skipped",
+ "repo": "transformers",
+ "sha": "e5bbd1d6fe33295fa200d34dabfbc20579d249cf",
+ "task": "S6-tf"
+}

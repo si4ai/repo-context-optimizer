@@ -98,10 +98,14 @@ def _js_class_members(s: Scan, o: int, close: int, ts: bool) -> list[Node]:
                 attrs.append(("static", "1"))
             if "protected" in mods:
                 attrs.append(("vis", "protected"))
-            kids.append(Node(Kind.FIELD, name,
-                             sig=norm(s.nc[f.start("type"):f.end("type")]) if f.group("type") else "",
-                             doc=doc_before(s, k),
-                             attrs=tuple(sorted(attrs))))
+            sig = norm(s.nc[f.start("type"):f.end("type")]) if f.group("type") else ""
+            inner: list[Node] = []
+            if sig.endswith("{") and ts:  # inline object type: its members are fields too (card 1537)
+                o2 = s.code.rfind("{", f.start("type"), f.end("type"))
+                inner = _js_class_members(s, o2, match_brace(s.code, o2), ts)
+                sig = sig[:-1] + "{...}"
+            kids.append(Node(Kind.FIELD, name, sig=sig, doc=doc_before(s, k),
+                             attrs=tuple(sorted(attrs)), children=tuple(inner)))
     return kids
 
 
@@ -222,7 +226,7 @@ _JS_MODULE = re.compile(r"^\s*(?:import\s*[\w{*'\"(]|export\b)", re.M)
 
 class JsExtractor:
     name: ClassVar[str] = "js"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JS_EXT) and not path.endswith(".d.ts.map")

@@ -27,6 +27,15 @@ class Spec:
     help: str
     parser: Callable[[], argparse.ArgumentParser]
     run: _Run
+    exit_note: str = ""  # what exit 1 means; shown in --help and on stderr after an exit 1
+
+
+class _GivenFormat(argparse.Action):
+    """The shared --format action, plus format_given=True once the flag is on the command line."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        namespace.format_given = True
 
 
 class Command:
@@ -41,6 +50,7 @@ class Command:
     help: str = ""
     shared: bool = True  # --repo, --format, --out
     default_format: str = "json"  # every command defaults to JSON (card 1394)
+    exit_note: str = ""  # what exit 1 means when it is a result, not an error (cards 1539, 1540)
 
     def add_arguments(self, p: argparse.ArgumentParser) -> None:
         """A subclass adds its own flags, before the shared ones so help order stays the same."""
@@ -50,8 +60,10 @@ class Command:
         if not self.shared:
             return
         p.add_argument("--repo", default=".", help="git repository (default: .)")
-        p.add_argument("--format", choices=("markdown", "json"), default=self.default_format,
+        p.add_argument("--format", action=_GivenFormat, choices=("markdown", "json"),
+                       default=self.default_format,
                        help=f"output format (default: {self.default_format})")
+        p.set_defaults(format_given=False)
         p.add_argument("--out", type=Path, default=None, help="write the report to FILE")
 
     def parser(self) -> argparse.ArgumentParser:
@@ -64,7 +76,7 @@ class Command:
         raise NotImplementedError
 
     def spec(self) -> Spec:
-        return Spec(self.name, self.help, self.parser, self.run)
+        return Spec(self.name, self.help, self.parser, self.run, self.exit_note)
 
 
 class ReportCommand(Command):
@@ -74,7 +86,14 @@ class ReportCommand(Command):
         raise NotImplementedError
 
     def run(self, args: argparse.Namespace) -> Exit:
-        return emit(self.report(args), args.format, args.out)
+        return self.emit(self.report(args), args.format, args.out)
+
+    def emit(self, report: object, fmt, out: Path | None) -> Exit:
+        """Emit the report; after an exit 1, say on stderr what it means (exit_note)."""
+        code = emit(report, fmt, out)
+        if code == Exit.FINDINGS and self.exit_note:
+            note(f"{self.name}: {self.exit_note}")
+        return code
 
 
 def repo_of(args: argparse.Namespace) -> Path:

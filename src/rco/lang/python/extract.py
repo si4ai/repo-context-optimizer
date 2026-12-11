@@ -14,6 +14,7 @@ import json
 from pathlib import PurePosixPath
 from typing import ClassVar
 
+from rco.core import textio
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import is_public
 from rco.core.module_name import file_module, leading_comment, module_name, stamp_module
@@ -202,7 +203,7 @@ class PythonExtractor:
         return path.endswith(".py")
 
     def extract(self, src: SourceFile) -> list[Node]:
-        text = src.data.decode("utf-8-sig", errors="replace")
+        text = textio.decode_outside(src.data, strip_bom=True)
         begin, end = _text_span(text)
         mod = file_module(src.path, leading_comment(text))
         try:

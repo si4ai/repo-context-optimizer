@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
+from rco.core import textio
 from rco.lang.engine import match_paren, scan
 from rco.core.model import Kind, Node, SourceFile
 
@@ -67,7 +68,7 @@ class JsHttpExtractor:
                                                        b"delete", b"head", b"options", b"all")):
             return []
         try:
-            s = scan(src.data.decode("utf-8", errors="replace"), "js")
+            s = scan(textio.decode_outside(src.data), "js")
             return [Node(n.kind, n.name, src.path, doc=n.doc, attrs=n.attrs, children=n.children)
                     for n in _routes(s)]
         except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)

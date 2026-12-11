@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] trainer_utils: return None when no checkpoint is found
+
+---
+ src/transformers/trainer_utils.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/transformers/trainer_utils.py b/src/transformers/trainer_utils.py
+index 9dca98b..e769bba 100644
+--- a/src/transformers/trainer_utils.py
++++ b/src/transformers/trainer_utils.py
+@@ -274,8 +274,8 @@ def get_last_checkpoint(folder):
+         for path in content
+         if _re_checkpoint.search(path) is not None and os.path.isdir(os.path.join(folder, path))
+     ]
+-    if len(checkpoints) == 0:
+-        return
++    if not checkpoints:
++        return None
+     return os.path.join(folder, max(checkpoints, key=lambda x: int(_re_checkpoint.search(x).groups()[0])))
+ 
+ 

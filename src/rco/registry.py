@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import fnmatch
 import re
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping, Sequence
 
@@ -408,6 +409,7 @@ NOCASE_EXTS: tuple[str, ...] = tuple(e for lang in LANGUAGES for e in lang.nocas
 SIDE_FILES: frozenset[str] = frozenset(f for lang in LANGUAGES for f in lang.side_files)
 
 
+@lru_cache(maxsize=None)  # pure in path; a plan asks about the same few thousand paths 100k times
 def lang_of(path: str) -> str:
     """The language id of a path by its file name, then its suffix; "" for a file rco reads no code in."""
     name = path.rsplit("/", 1)[-1]

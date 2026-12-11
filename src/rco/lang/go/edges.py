@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import functools
 import re
-from pathlib import PurePosixPath
 from typing import Mapping
 
+from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
 from rco.core.modules import dir_of
@@ -55,9 +55,9 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     """go.mod module paths with their directories."""
     go: list[tuple[str, str]] = []
     for p in sorted(paths):
-        if PurePosixPath(p).name != "go.mod" or p not in sources:
+        if p.rsplit("/", 1)[-1] != "go.mod" or p not in sources:
             continue
-        m = re.search(r"^\s*module\s+(\S+)", sources[p].decode("utf-8-sig", "replace"), re.M)
+        m = re.search(r"^\s*module\s+(\S+)", textio.decode_outside(sources[p], strip_bom=True), re.M)
         if m:
             go.append((m.group(1).strip('"'), dir_of(p)))
     # longest module path first; same path prefers the shallower tree (card 1350)

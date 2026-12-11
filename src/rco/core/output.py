@@ -20,6 +20,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Iterator, Literal, Protocol
 
+from rco.core import textio
 from rco.core.canon import canonical_json
 
 FORMATS = ("markdown", "json")
@@ -51,7 +52,12 @@ class Report(Protocol):
 
 def note(msg: str) -> None:
     """One line on stderr: progress, timings and notes never go to stdout."""
-    print(f"rco: {msg}", file=sys.stderr, flush=True)
+    stderr(f"rco: {msg}")
+
+
+def stderr(text: str) -> None:
+    """One line on stderr, as given (the CLI's usage and internal-error lines)."""
+    textio.Output.stderr(text)
 
 
 @contextlib.contextmanager
@@ -70,7 +76,7 @@ def render(report: Report, fmt: Literal["markdown", "json"]) -> bytes:
         return canonical_json(report.to_obj()) + b"\n"
     if fmt == "markdown":
         md = report.to_markdown()
-        return (md if md.endswith("\n") else md + "\n").encode("utf-8")
+        return textio.display_bytes(md if md.endswith("\n") else md + "\n")
     raise UsageError(f"unknown format {fmt!r} (use markdown or json)")
 
 
@@ -104,8 +110,7 @@ def emit(report: Report, fmt: Literal["markdown", "json"], out: Path | None) -> 
     code = Exit(report.exit_code())
     data = render(report, fmt)
     if out is None:
-        sys.stdout.buffer.write(data)
-        sys.stdout.buffer.flush()
+        textio.Output.stdout(data)
     else:
         write_atomic(Path(out), data)
         note(f"wrote {out} ({len(data)} bytes)")

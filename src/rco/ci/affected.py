@@ -73,6 +73,7 @@ or a `*Tests` target folder; Terraform and OpenTofu `*.tftest.hcl` and
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 import time
@@ -82,7 +83,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 
 from rco.ci.nodes import Nodes, code_text, reads_repo, scanned, select_nodes, tree_scans
-from rco.core import gitread, imports
+from rco.core import gitread, imports, textio
 from rco.ci import fingerprint
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
@@ -155,7 +156,7 @@ def is_ci(path: str) -> bool:
 @lru_cache(maxsize=None)
 def _ci_rx(lang: str) -> "re.Pattern[bytes] | None":
     rx = pick(lang).ci_infra
-    return re.compile(rx.encode()) if rx else None
+    return re.compile(textio.encode_outside(rx)) if rx else None
 
 
 def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
@@ -166,10 +167,10 @@ def ci_infra(path: str, ci: bytes, head: Mapping[str, bytes]) -> str:
         return ""
     m = rx.search(ci)
     if m:
-        return f"the CI config or Makefile uses {m.group(0).decode()}"
+        return f"the CI config or Makefile uses {textio.decode_outside(m.group(0))}"
     for t in sorted(head):
         if is_test(t) and (m := rx.search(head[t])):
-            return f"{t} uses {m.group(0).decode()}"
+            return f"{t} uses {textio.decode_outside(m.group(0))}"
     return ""
 
 
@@ -202,6 +203,13 @@ def is_doc(path: str) -> bool:
             or bool(dirs & _DOC_DIRS))
 
 
+def _named(alt: bytes, rx: "re.Pattern[bytes]", text: bytes) -> list[bytes]:
+    """rx.findall(text), once per run for the same names and text (branches of one plan
+    scan the same files for the same changed names)."""
+    from rco.core import memo
+    return memo.cached("readers_named", (alt, text), lambda: rx.findall(text))
+
+
 def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes]],
                     paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
     """Changed path -> code files whose text names its file name (not the file itself).
@@ -220,7 +228,7 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
             names.setdefault(name, []).append(p)
     if not names:
         return {}
-    alt = b"|".join(re.escape(n.encode()) for n in sorted(names, key=len, reverse=True))
+    alt = b"|".join(re.escape(textio.encode_outside(n)) for n in sorted(names, key=len, reverse=True))
     # bounded so `a.sh` does not match `data.sh` or `a.sh.bak`; a trailing `.` ends a sentence
     rx = re.compile(rb"(?<![\w.-])(" + alt + rb")(?!\.?[\w-])")
     count: dict[str, int] = {}
@@ -228,8 +236,8 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
         n = q.rsplit("/", 1)[-1]
         if n in names:
             count[n] = count.get(n, 0) + 1
-    in_dir = {p: re.compile(rb"(?<![\w.-])" + re.escape(p.rsplit("/", 2)[-2].encode())
-                            + rb"[^\w\n]{1,8}" + re.escape(p.rsplit("/", 1)[-1].encode()) + rb"(?![\w-])")
+    in_dir = {p: re.compile(rb"(?<![\w.-])" + re.escape(textio.encode_outside(p.rsplit("/", 2)[-2]))
+                            + rb"[^\w\n]{1,8}" + re.escape(textio.encode_outside(p.rsplit("/", 1)[-1])) + rb"(?![\w-])")
               for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     found: dict[str, set[str]] = {}
     seen: set[tuple[str, bytes]] = set()  # base and head share most files: scan each once
@@ -243,8 +251,8 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
                 # inside the repo, a dict key (a fixture tree) or a name joined onto a
                 # parameter (`tmp_path / "README.md"`) is a file it writes (card 1410)
                 text = code_text(text, written=not reads_repo(path, text)) or text
-            for m in set(rx.findall(text)):
-                for p in names[m.decode()]:
+            for m in set(_named(alt, rx, text)):
+                for p in names[textio.decode_outside(m)]:
                     if p != path and (p not in in_dir or in_dir[p].search(text)):
                         found.setdefault(p, set()).add(path)
     return {p: tuple(sorted(r)) for p, r in sorted(found.items())}
@@ -256,8 +264,13 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     A test that scans the tree (`SRC.rglob("*.py")`) reads a new module it never
     names or imports; see rco.ci.nodes.tree_scans.
     """
+    from rco.core import memo
+    # a file's scans depend on its text and on which repo paths its imports name (`pkg.__file__`),
+    # so the branches of one plan, whose path sets mostly agree, share one answer per file
+    fp = hashlib.sha1(textio.key_bytes("\0".join(sorted(sources)))).digest()
     scans = {path: s for path, text in sources.items() if path.endswith(".py")
-             and (s := tree_scans(path, text, sources))}
+             and (s := memo.cached("tree_scans", (path, text, fp),
+                                   lambda path=path, text=text: tree_scans(path, text, sources)))}
     found: dict[str, tuple[str, ...]] = {}
     for p in changed:
         rs = tuple(sorted(f for f, s in scans.items() if f != p and scanned(p, s)))
@@ -487,13 +500,9 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         sorted({t for t in s.tests if t in picked} | (picked & set(all_tests))))
     why = () if s.run_all else tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
     if s.run_all:
-        print(f"rco tests: {counted(len(changed), 'changed file')}, "
-              f"{counted(len(all_tests), 'test')} (run all) in {time.perf_counter() - t0:.3f}s",
-              file=sys.stderr)
+        textio.Output.stderr(f"rco tests: {counted(len(changed), 'changed file')}, {counted(len(all_tests), 'test')} (run all) in {time.perf_counter() - t0:.3f}s")
     else:
-        print(f"rco tests: {counted(len(changed), 'changed file')}, "
-              f"{counted(len(tests), 'test')}, {counted(len(sel.nodes), 'node')}"
-              f" in {time.perf_counter() - t0:.3f}s", file=sys.stderr)
+        textio.Output.stderr(f"rco tests: {counted(len(changed), 'changed file')}, {counted(len(tests), 'test')}, {counted(len(sel.nodes), 'node')} in {time.perf_counter() - t0:.3f}s")
     from rco.core.record import note_tests
     note_tests(len(tests) if not s.run_all else len(all_tests), len(all_tests),
                s.run_all, s.reasons[0] if s.run_all and s.reasons else None)

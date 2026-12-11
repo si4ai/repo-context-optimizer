@@ -1,0 +1,15 @@
+{
+ "check": "success when throws_at names JsonReader.cs with a line in 337-361, and default_from contains JsonReader.cs:332 or JsonSerializerSettings.cs:70. serializer_hookup is a guard: credit JsonSerializer.cs 918-970.",
+ "key": {
+  "default_from": [
+   "Src/Newtonsoft.Json/JsonReader.cs:332",
+   "Src/Newtonsoft.Json/JsonSerializerSettings.cs:70"
+  ],
+  "serializer_hookup": "Src/Newtonsoft.Json/JsonSerializer.cs:960 (SetupReader copies MaxDepth to the reader)",
+  "throws_at": "Src/Newtonsoft.Json/JsonReader.cs:359 (in Push, 337; the check is at 356)"
+ },
+ "method": "rg for MaxDepth and _maxDepth in Src/Newtonsoft.Json, then reading JsonReader.Push and JsonSerializer.SetupReader",
+ "repo": "Newtonsoft.Json",
+ "sha": "52fa3aef1f2cadcd3a3f874251eddc98d3efbbaa",
+ "task": "S1-nj"
+}

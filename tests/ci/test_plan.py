@@ -6,7 +6,7 @@ import pytest
 
 from rco import cli
 from rco.ci import plan
-from rco.core import fixture
+from rco.core import fixture, gitread
 from rco.core.output import Exit, UsageError
 
 BASE = {
@@ -263,3 +263,69 @@ def test_plan_reads_the_head_tests_so_a_test_that_uses_containers_counts(tmp_pat
         CI_DOCKER: "jobs:\n  t:\n    steps:\n      - run: pytest -q\n",
         "tests/test_main.py": DOCKER_BASE["tests/test_main.py"] + "\nimport testcontainers\n"})
     assert side.unseen == ("Dockerfile",)
+
+
+def test_order_merges_the_most_conflicted_branch_last_and_names_the_rebase(tmp_path):
+    """Card 1541 (transformers S6-tf shape): a conflicts with b and d; c is clean. In one step
+    the order is c, b, d, a, so only a needs a rebase, and the report says so."""
+    def u(a: int, b: int) -> str:
+        return f"A = {a}\n" + "".join(f"P{i} = 0\n" for i in range(6)) + f"B = {b}\n"
+    repo, base = fixture.make_repo(tmp_path / "r", {"u.py": u(1, 1), "v.py": "X = 1\n"})
+    for name, files in (("pr-a", {"u.py": u(2, 2)}), ("pr-b", {"u.py": u(3, 1)}),
+                        ("pr-c", {"v.py": "X = 2\n"}), ("pr-d", {"u.py": u(1, 4)})):
+        fixture.git(repo, "switch", "-q", "-c", name, base)
+        fixture.commit(repo, files)
+    fixture.git(repo, "switch", "-q", "main")
+    p = plan.plan(repo, ["pr-a", "pr-b", "pr-c", "pr-d"], onto="main")
+    assert p.order == (("pr-c", "pr-b", "pr-d", "pr-a"),)
+    assert p.rebase == ("pr-a",) and p.to_obj()["needs_rebase"] == ["pr-a"]
+    assert "need a rebase after the branches before them merge: `pr-a`" in p.to_markdown()
+
+
+def test_plan_reads_each_blob_and_tree_once(tmp_path, monkeypatch):
+    """Nothing is read twice in a run: every blob goes to git cat-file once and every
+    commit's tree is listed once, however many branches and pairs ask for it."""
+    repo, _ = _setup(tmp_path)
+    blobs, trees = [], []
+    real_blobs, real_tree = gitread._read_blobs, gitread._ls_tree
+
+    def read_blobs(r, want):
+        blobs.extend(want)
+        return real_blobs(r, want)
+
+    def ls_tree(r, sha):
+        trees.append(sha)
+        return real_tree(r, sha)
+
+    monkeypatch.setattr(gitread, "_read_blobs", read_blobs)
+    monkeypatch.setattr(gitread, "_ls_tree", ls_tree)
+    plan.plan(repo, ["sig", "uses", "dep", "lone"])
+    assert blobs and trees
+    assert len(blobs) == len(set(blobs)), "a blob was read twice"
+    assert len(trees) == len(set(trees)), "a tree was listed twice"
+
+
+def test_order_report_cuts_each_long_list_unless_detail(tmp_path, capsysbinary):
+    """Card 1565: a many-test pair kept merge-check --order unreadable (387 KB on a 4-branch plan)."""
+    import dataclasses
+    repo, _ = _setup(tmp_path)
+    p = plan.plan(repo, ["sig", "uses", "dep", "lone"])
+    many = tuple(f"tests/test_{i:03d}.py" for i in range(25))
+    pairs = tuple(dataclasses.replace(q, tests=many) if (q.first, q.then) == ("sig", "uses") else q
+                  for q in p.pairs)
+    full = dataclasses.replace(p, pairs=pairs)
+    short = dataclasses.replace(full, detail=False)
+    md = short.to_markdown()
+    assert md.index("## Merge order") < md.index("## Summary") < md.index("## sig ")
+    assert "`tests/test_009.py`" in md and "`tests/test_010.py`" not in md
+    assert "- ... and 15 more (--detail lists all)" in md and "pass --detail for all" in md
+    assert "`tests/test_024.py`" in full.to_markdown() and "pass --detail" not in full.to_markdown()
+    assert short.order == full.order and short.exit_code() == full.exit_code()
+    obj = short.to_obj()
+    cut = next(q for q in obj["pairs"] if (q["first"], q["then"]) == ("sig", "uses"))
+    assert len(cut["tests"]) == 10 and cut["cut_from"] == {"tests": 25}
+    assert all("cut_from" not in q for q in full.to_obj()["pairs"])
+    assert "conflicts" in cut and cut["uses"]
+    rc = cli.main(["merge-check", "--order", "sig", "uses", "--repo", str(repo), "--detail",
+                   "--format", "json"])
+    assert rc == Exit.FINDINGS and json.loads(capsysbinary.readouterr().out)["schema"]

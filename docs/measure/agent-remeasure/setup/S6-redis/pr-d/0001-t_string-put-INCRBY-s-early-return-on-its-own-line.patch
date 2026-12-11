@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kit <kit@example.invalid>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH] t_string: put INCRBY's early return on its own line
+
+---
+ src/t_string.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/t_string.c b/src/t_string.c
+index b71ce73..8a764d5 100644
+--- a/src/t_string.c
++++ b/src/t_string.c
+@@ -956,7 +956,8 @@ void decrCommand(client *c) {
+ void incrbyCommand(client *c) {
+     long long incr;
+ 
+-    if (getLongLongFromObjectOrReply(c, c->argv[2], &incr, NULL) != C_OK) return;
++    if (getLongLongFromObjectOrReply(c, c->argv[2], &incr, NULL) != C_OK)
++        return;
+     incrDecrCommand(c,incr);
+ }
+ 
