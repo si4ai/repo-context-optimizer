@@ -3,7 +3,7 @@
 # into main; validator_checks (readme_ledger, pytest_full, config_tamper)
 # are this repo's own fold jobs.
 always = ["hygiene", "hygiene_report", "role_trailer_report", "codeql", "pack", "actionlint"]
-flagged = ["pytest", "package", "hidden_code_report", "copy_matches_shared"]
+flagged = ["pytest", "package", "hidden_code_report"]
 into_main = ["pytest_windows", "validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
 tag = ["pytest", "pytest_windows", "package", "hidden_code_report", "validator_checks"]

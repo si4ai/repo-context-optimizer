@@ -29,7 +29,6 @@ KNOWN_JOBS = (
     "hidden_code_report",
     "notice_report",
     "diff_affected_report",
-    "copy_matches_shared",
 )
 
 ZERO_SHA = "0" * 40
