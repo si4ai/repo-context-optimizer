@@ -13,7 +13,7 @@ guards, not goals.
 
 ## Versions frozen with this kit
 
-Kit version 2. Version 1 is the table as committed in PR 320, which pinned tw and mill 0.8.20 and rco 0.2.3.
+Kit version 3. Version 2 changed the version rows and the rco skill block (PR 325). Version 1 is the table as committed in PR 320, which pinned tw and mill 0.8.20 and rco 0.2.3. Version 3 (card 1534) changes `keys/S4-cli.json`, which now also accepts the two publish tests that run only when the panicking `TestPublishRun/duplicate_tag_errors` subtest is skipped, and rewords the prompt frame in `tasks.md` so the answer block is the answer object itself. The version rows below are unchanged from version 2.
 
 | part | value |
 |---|---|
