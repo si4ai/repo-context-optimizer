@@ -10,7 +10,9 @@ METHOD (constructors are `constructor`), FIELD, CONSTANT.
 Public means: a top-level type that is `public`; a member that is `public`
 or `protected`; every member of an interface or annotation that is not
 `private`; every enum constant. Package-private and private names are not
-shown. Overloads keep one node each, told apart by their signature.
+shown, but the file's `hidden_types` attribute names its package-private top-level types, so a
+removed or added file says which types it held. Overloads keep one node each, told apart by their
+signature.
 """
 from __future__ import annotations
 
@@ -209,6 +211,8 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
                 nodes.append(Node(Kind.CLASS, m.group("name"), sig=_clean(s, m.end(), o),
                                   doc=doc_before(s, start), attrs=_attrs(kind, mods),
                                   children=tuple(kids)))
+            elif owner == "top":  # a package-private type: name it on the file (card 1563)
+                info.setdefault("hidden", []).append(m.group("name"))
             p = close
             continue
         if owner == "top":  # stray top-level text (module-info, broken files): skip a statement
@@ -220,7 +224,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
 
 class JavaExtractor:
     name: ClassVar[str] = "java"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JAVA_EXT)
@@ -231,4 +235,6 @@ class JavaExtractor:
         info: dict = {}
         _scope(s, 0, len(s.code), "top", "", nodes, info)
         attrs = [("package", info["package"])] if info.get("package") else []
+        if info.get("hidden"):
+            attrs.append(("hidden_types", ",".join(sorted(info["hidden"]))))
         return _container(src, "java", s, nodes, attrs)

@@ -70,7 +70,7 @@ def test_signatures_follow_the_public_contract():
     flat, nodes = _flat(SAMPLE)
     top = nodes[0]
     assert top.kind is Kind.SRCMODULE
-    assert dict(top.attrs) == {"lang": "java", "package": "a.b"}
+    assert dict(top.attrs) == {"lang": "java", "package": "a.b", "hidden_types": "Hidden"}  # card 1563
     k = flat["K"]
     assert k.sig == "<T> implements Runnable" and k.doc == "Doc line."
     assert dict(k.attrs) == {"kind": "class", "final": "1"}
@@ -157,3 +157,19 @@ def test_measure_counts_a_signature_change_on_a_java_signature_change(tmp_path):
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
     assert doc["without_rco"]["importer_files"] == 1
     assert doc["without_rco"]["tokens"] > 0
+
+
+def test_removed_java_file_names_its_package_private_types(tmp_path):
+    """Card 1563: a removed file whose types are package-private still says which types it held."""
+    from rco.core import diff
+    files = {"p/Hidden.java": "package p;\n\nfinal class Hidden {\n}\n\nclass Other {\n}\n",
+             "p/Api.java": "package p;\n\npublic class Api {\n}\n"}
+    repo, a = fixture.make_repo(tmp_path / "r", files)
+    fixture.git(repo, "rm", "-q", "p/Hidden.java")
+    fixture.git(repo, "commit", "-q", "-m", "drop Hidden")
+    rep = diff.diff(repo, a, "HEAD")
+    gone = [c for c in rep.changes if c.op == "removed" and c.kind == "srcmodule"]
+    assert [c.path for c in gone] == ["p/Hidden.java"]
+    assert "\"hidden_types\":\"Hidden,Other\"" in gone[0].before
+    api = [c for c in rep.changes if c.path == "p/Api.java"]
+    assert api == []
