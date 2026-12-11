@@ -73,6 +73,7 @@ or a `*Tests` target folder; Terraform and OpenTofu `*.tftest.hcl` and
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 import time
@@ -202,6 +203,13 @@ def is_doc(path: str) -> bool:
             or bool(dirs & _DOC_DIRS))
 
 
+def _named(alt: bytes, rx: "re.Pattern[bytes]", text: bytes) -> list[bytes]:
+    """rx.findall(text), once per run for the same names and text (branches of one plan
+    scan the same files for the same changed names)."""
+    from rco.core import memo
+    return memo.cached("readers_named", (alt, text), lambda: rx.findall(text))
+
+
 def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes]],
                     paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
     """Changed path -> code files whose text names its file name (not the file itself).
@@ -243,7 +251,7 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
                 # inside the repo, a dict key (a fixture tree) or a name joined onto a
                 # parameter (`tmp_path / "README.md"`) is a file it writes (card 1410)
                 text = code_text(text, written=not reads_repo(path, text)) or text
-            for m in set(rx.findall(text)):
+            for m in set(_named(alt, rx, text)):
                 for p in names[textio.decode_outside(m)]:
                     if p != path and (p not in in_dir or in_dir[p].search(text)):
                         found.setdefault(p, set()).add(path)
@@ -256,8 +264,13 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     A test that scans the tree (`SRC.rglob("*.py")`) reads a new module it never
     names or imports; see rco.ci.nodes.tree_scans.
     """
+    from rco.core import memo
+    # a file's scans depend on its text and on which repo paths its imports name (`pkg.__file__`),
+    # so the branches of one plan, whose path sets mostly agree, share one answer per file
+    fp = hashlib.sha1(textio.key_bytes("\0".join(sorted(sources)))).digest()
     scans = {path: s for path, text in sources.items() if path.endswith(".py")
-             and (s := tree_scans(path, text, sources))}
+             and (s := memo.cached("tree_scans", (path, text, fp),
+                                   lambda path=path, text=text: tree_scans(path, text, sources)))}
     found: dict[str, tuple[str, ...]] = {}
     for p in changed:
         rs = tuple(sorted(f for f, s in scans.items() if f != p and scanned(p, s)))

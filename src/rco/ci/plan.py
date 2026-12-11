@@ -288,6 +288,25 @@ _PY = frozenset(k.value for k in diff._PY_KINDS)
 
 def plan(repo: Path, branches: Sequence[str], base: str | None = None,
          progress: str = "rco merge-check", onto: str | None = None) -> Plan:
+    """The merge plan. One memo scope and one facts store for the run, so a blob read, a tree
+    listing or a file's nodes is made once however many branches and pairs ask for it."""
+    from rco.core import memo
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if not memo.active():
+        with memo.scope():
+            return plan(repo, branches, base, progress, onto)
+    if facts_active() is None:
+        with facts_scope():
+            return plan(repo, branches, base, progress, onto)
+    facts = facts_active()
+    if not facts.in_batch():
+        with facts.batch():
+            return plan(repo, branches, base, progress, onto)
+    return _plan(repo, branches, base, progress, onto)
+
+
+def _plan(repo: Path, branches: Sequence[str], base: str | None, progress: str,
+          onto: str | None) -> Plan:
     if len(branches) < 2 or len(set(branches)) != len(branches):
         raise UsageError("plan needs two or more distinct BRANCHes")
     t0 = time.perf_counter()

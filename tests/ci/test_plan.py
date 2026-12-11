@@ -6,7 +6,7 @@ import pytest
 
 from rco import cli
 from rco.ci import plan
-from rco.core import fixture
+from rco.core import fixture, gitread
 from rco.core.output import Exit, UsageError
 
 BASE = {
@@ -280,3 +280,26 @@ def test_order_merges_the_most_conflicted_branch_last_and_names_the_rebase(tmp_p
     assert p.order == (("pr-c", "pr-b", "pr-d", "pr-a"),)
     assert p.rebase == ("pr-a",) and p.to_obj()["needs_rebase"] == ["pr-a"]
     assert "need a rebase after the branches before them merge: `pr-a`" in p.to_markdown()
+
+
+def test_plan_reads_each_blob_and_tree_once(tmp_path, monkeypatch):
+    """Nothing is read twice in a run: every blob goes to git cat-file once and every
+    commit's tree is listed once, however many branches and pairs ask for it."""
+    repo, _ = _setup(tmp_path)
+    blobs, trees = [], []
+    real_blobs, real_tree = gitread._read_blobs, gitread._ls_tree
+
+    def read_blobs(r, want):
+        blobs.extend(want)
+        return real_blobs(r, want)
+
+    def ls_tree(r, sha):
+        trees.append(sha)
+        return real_tree(r, sha)
+
+    monkeypatch.setattr(gitread, "_read_blobs", read_blobs)
+    monkeypatch.setattr(gitread, "_ls_tree", ls_tree)
+    plan.plan(repo, ["sig", "uses", "dep", "lone"])
+    assert blobs and trees
+    assert len(blobs) == len(set(blobs)), "a blob was read twice"
+    assert len(trees) == len(set(trees)), "a tree was listed twice"

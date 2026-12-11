@@ -143,7 +143,7 @@ def _roots(paths: frozenset[str], sources: Mapping[str, bytes]
     auto: list[str] = []
     src_dirs: list[str] = []
     for p in sorted(paths):
-        if PurePosixPath(p).name != "Cargo.toml" or p not in sources:
+        if p.rsplit("/", 1)[-1] != "Cargo.toml" or p not in sources:
             continue
         d = dir_of(p)
         try:

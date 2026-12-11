@@ -12,6 +12,8 @@
 
 - Outside text no longer crashes rco with an encoding error (PR 318). File names, file bodies, commit messages, author names, and Python string literals such as `"\udcff"` are decoded, displayed, written and stored through one boundary, `rco.core.textio`. A lone surrogate is shown as the ASCII escape `\udcxx`, and JSON uses the JSON escape only when a surrogate is present, so output for valid text is unchanged.
 
+- `rco merge-check --order` is about 3x faster on a C repo and 2.2x on a Python one, with the same output (card 1557). The plan ran outside the per-run memo and facts scope, so every branch and pair read the same blobs again: 27,870 blob reads for 1,956 distinct blobs on redis, and 105,633 for 6,311 on transformers. Each blob and tree is now read once per run, the facts store is opened once, and three per-path costs (language lookup, file-name scans, tree scans) are kept for the run. On redis (4 branches, warm cache) it takes about 3.0 s instead of 9.2 s; on transformers about 21 s instead of 46 s. Not changed: a warm run still reads every code blob from git once, to build import edges.
+
 
 ## 0.2.3 - 2026-12-05
 
