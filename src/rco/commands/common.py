@@ -29,6 +29,14 @@ class Spec:
     run: _Run
 
 
+class _GivenFormat(argparse.Action):
+    """The shared --format action, plus format_given=True once the flag is on the command line."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        namespace.format_given = True
+
+
 class Command:
     """A command: subclasses add or override flags; --repo, --format and --out come from here.
 
@@ -50,8 +58,10 @@ class Command:
         if not self.shared:
             return
         p.add_argument("--repo", default=".", help="git repository (default: .)")
-        p.add_argument("--format", choices=("markdown", "json"), default=self.default_format,
+        p.add_argument("--format", action=_GivenFormat, choices=("markdown", "json"),
+                       default=self.default_format,
                        help=f"output format (default: {self.default_format})")
+        p.set_defaults(format_given=False)
         p.add_argument("--out", type=Path, default=None, help="write the report to FILE")
 
     def parser(self) -> argparse.ArgumentParser:

@@ -115,7 +115,7 @@ def test_cli_preload_clear_and_lazy_map(hist, capsys):
     repo, shas = hist
     r = str(repo)
     db = repo / ".rco" / "rco.db"
-    code, out = _cli(capsys, "map", "--repo", r, "--preload", shas[0])
+    code, out = _cli(capsys, "map", "--repo", r, "--preload", shas[0], "--format", "json")
     assert code == Exit.OK and json.loads(out)["swapped"] is True and db.is_file()
     once = SqliteStore(db).dump()
     assert _cli(capsys, "map", "--repo", r, "--preload", shas[0])[0] == Exit.OK
@@ -205,3 +205,30 @@ def test_map_after_preload_reads_unchanged_files_from_the_store(hist, capsys, mo
     code, out = _cli(capsys, "map", "--repo", r, shas[2])  # C changes util/helpers.py only
     assert code in (Exit.OK, Exit.FINDINGS) and json.loads(out)["built"]["behind"] == 2
     assert extracted == ["util/helpers.py"]
+
+
+def test_cli_preload_default_prints_counts_and_json_keeps_the_lists(hist, capsys):
+    """A cold `rco map --preload` listed every extracted and queued module in JSON,
+    too large for a cold agent to read; by default it prints counts, and
+    --format json keeps the full rco.update/1 lists."""
+    repo, shas = hist
+    r = str(repo)
+    code, out = _cli(capsys, "map", "--repo", r, "--preload", shas[0])
+    assert code == Exit.OK
+    assert out.startswith("# rco map --preload  (main: - -> ") and ", published)" in out
+    assert "- extracted: 4 module(s)" in out and "- queued for prose: 4 module(s)" in out
+    assert "pkg" not in out and len(out.encode()) < 1024
+    code, warm = _cli(capsys, "map", "--repo", r, "--preload", shas[0])
+    assert code == Exit.OK and "- extracted: 0 module(s)" in warm
+    assert "- note: already published" in warm and len(warm.encode()) < 1024
+    code, js = _cli(capsys, "map", "--repo", r, "--clear", "--preload", shas[0], "--format", "json")
+    obj = json.loads(js)
+    assert code == Exit.OK and obj["schema"] == "rco.update/1"
+    assert len(obj["extracted"]) == 4 and {"pkg", "util", "db"} <= set(obj["extracted"])
+    assert len(obj["queued"]) == 4 and obj["notes"] == ["cleared first"]
+    code, md = _cli(capsys, "map", "--repo", r, "--clear", "--preload", shas[0])
+    assert code == Exit.OK and "- note: cleared first" in md and "- extracted: 4 module(s)" in md
+    code, cleared = _cli(capsys, "map", "--repo", r, "--clear")
+    assert code == Exit.OK and json.loads(cleared)["schema"] == "rco.map-clear/1"
+    code, plain = _cli(capsys, "map", "--repo", r)
+    assert json.loads(plain)["schema"].startswith("rco.")  # a plain map still defaults to JSON
