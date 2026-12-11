@@ -42,7 +42,7 @@ class Sources(Mapping[str, bytes]):
             self._track.remove(got)
 
     def __getitem__(self, path: str) -> bytes:
-        if self._track:
+        if self._track and path in self._blobs:  # an absent path is told by the path set
             self._note((path,))
         got = self._data.get(path)
         if got is None:
@@ -60,7 +60,7 @@ class Sources(Mapping[str, bytes]):
         return path in self._blobs  # a membership test reads nothing
 
     def blob(self, path: str) -> str:
-        if self._track:
+        if self._track and path in self._blobs:
             self._note((path,))
         return self._blobs[path]
 
@@ -202,3 +202,22 @@ def cached_by_reads(kind: str, parts: Sequence[object], sources: Sources,
     except StoreConflict:
         pass
     return value
+
+
+def per_blob(kind: str, sources: Sources, paths: Iterable[str],
+             parts: Callable[[str], Sequence[object]], compute: Callable[[str, bytes], object],
+             code: Sequence[str] = ()) -> dict[str, object]:
+    """path -> compute(path, bytes) for paths, each kept by its own blob id (card 1592).
+
+    parts(path) must hold the path's blob id plus anything else the value depends on, never
+    file text. Values the store holds read nothing; the bytes of every miss are read in one
+    git call, so after a one-file change only the changed blob is read."""
+    from rco.store.facts import active, scope
+    if active() is None:
+        with scope():
+            return per_blob(kind, sources, paths, parts, compute, code)
+    paths = list(paths)
+    keys = {p: list(parts(p)) for p in paths}
+    sources.fetch([p for p in paths if not stored_by_blobs(kind, keys[p], code)])
+    return {p: cached_by_blobs(kind, keys[p], lambda p=p: compute(p, sources[p]), code)
+            for p in paths}
