@@ -423,7 +423,6 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
     for t in trees:
         for path, qns in _defs(t).items():
             defs.setdefault(path, set()).update(qns)
-    keep = None
     if focus is not None:
         fdefs: dict[str, set[str]] = {}
         for t in focus:
@@ -431,9 +430,15 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
                 fdefs.setdefault(path, set()).update(qns)
         names = sorted({q.rsplit(".", 1)[-1] for qs in fdefs.values() for q in qs})
         rx = re.compile(b"|".join(re.escape(textio.encode_outside(n)) for n in names)) if names else None
-        keep = {p for p in sources
+
+    def keep_set() -> set[str] | None:
+        if focus is None:
+            return None
+        return {p for p in sources
                 if p in fdefs or (rx is not None and rx.search(sources[p]) is not None)}
+
     def build() -> dict:
+        keep = keep_set()
         index = dotted_index(list(sources))
         # non-Python bare names resolve to the same file first, else to a unique definer
         by_name: dict[str, set[Sym]] = {}
@@ -483,10 +488,17 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         with facts_scope():
             return call_index(trees, sources, focus)
     import hashlib
-    files = sorted(keep) if keep is not None else sorted(sources)
+    from rco.core.sources import Sources
+    if isinstance(sources, Sources):
+        # blob ids of every file, the focus names and the defs: a stored index reads no file (card 1582)
+        files_part: object = [sources.key(), None if focus is None else names]
+    else:
+        keep = keep_set()
+        files = sorted(keep) if keep is not None else sorted(sources)
+        files_part = [(p, hashlib.sha256(sources[p]).hexdigest()) for p in files if p in sources]
     key = layer_key(
         "call_index",
-        [(p, hashlib.sha256(sources[p]).hexdigest()) for p in files if p in sources],
+        files_part,
         [(p, sorted(q)) for p, q in sorted(defs.items())],
         [list(pair) for pair in extract.versions()],
     )

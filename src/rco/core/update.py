@@ -30,7 +30,7 @@ from typing import Callable
 from rco import extract
 from rco.core import build, canon, gitread, modules, textio
 from rco.core.forest_model import DEFAULT_POINTER, SCHEMA_UPDATE, UpdateResult
-from rco.core.model import Module, SourceFile
+from rco.core.model import Module
 from rco.core.output import Exit
 from rco.store import IndexRow, NodeKind, Store
 
@@ -77,9 +77,8 @@ def _plan(repo: Path, sha: str) -> _Plan:
 def _extract(repo: Path, plan: _Plan, mod: Module):
     ents = [plan.entries[p] for p in mod.files]
     links = frozenset(e.path for e in ents if e.mode == gitread.MODE_SYMLINK)
-    data = gitread.read_blobs(repo, [e.blob for e in ents if e.path not in links])
-    srcs = [SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob]) for e in ents]
-    return build.build_tree(mod, srcs, links)
+    srcs = build.read_sources(repo, ents, links)
+    return build.build_tree(mod, [srcs[e.path] for e in ents], links)
 
 
 def _complete(store: Store, sha: str) -> bool:
@@ -95,10 +94,7 @@ def _prefetch(repo: Path, plan: _Plan, mods: list[Module]) -> None:
     only build Trees from the kept nodes."""
     ents = [plan.entries[p] for m in mods for p in m.files]
     links = frozenset(e.path for e in ents if e.mode == gitread.MODE_SYMLINK)
-    data = gitread.read_blobs(repo, [e.blob for e in ents if e.path not in links])
-    srcs = {e.path: SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob])
-            for e in ents}
-    build.fill_file_nodes(srcs, links)
+    build.fill_file_nodes(build.read_sources(repo, ents, links), links)
 
 
 def _store_trees(repo: Path, store: Store, plan: _Plan, order, hit: Hook,

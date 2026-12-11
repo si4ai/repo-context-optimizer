@@ -7,3 +7,5 @@ __pycache__/
 .rco/
 
 *.egg-info/
+.si4ai-github/
+.si4ai-tools/

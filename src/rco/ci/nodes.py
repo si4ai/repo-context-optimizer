@@ -808,12 +808,15 @@ def _regrow(expanded: set[str], tainted: set[str], dropped: set[str], added: set
 
 
 def _unit_reach(u: Unit, poly: frozenset[str], cautious: bool = True,
-                attrs: frozenset[str] = frozenset()) -> set[str]:
+                attrs: frozenset[str] = frozenset(), helper: bool = False) -> set[str]:
     """What a tainted unit taints: its binds, but a method of a polymorphic name taints
-    its class instead (see polymorphic)."""
+    its class instead (see polymorphic). In the direct set so does a method of a private
+    class, or of a class in a test file (helper): code reaches such an instance only
+    through the code that names the class, and the bare `.name` would match every
+    `x.name` in the repo (card 1518: `World.need` matched `args.need`)."""
     if u.key.startswith("def:") and "." in u.key:
         cls, name = u.key.removeprefix("def:").split(".", 1)
-        if "." + name in poly or (not cautious and _private_class(cls)):
+        if "." + name in poly or (not cautious and (helper or _private_class(cls))):
             return _reach((u.binds - {"." + name}) | {cls})
     return _reach_direct(u.binds, cautious, attrs)
 
@@ -847,12 +850,30 @@ def _qualified(u: Unit, dotted: Sequence[str | None], i: int) -> set[str]:
     """`a.b:NAME` for each module-level NAME u binds in module a.b (see taint), and
     `b:NAME`: the module may be imported from below its root (`app.models` for
     backend/app/models.py)."""
+    return _qualified_names(u.binds, dotted, i)
+
+
+def _qualified_names(binds: Iterable[str], dotted: Sequence[str | None], i: int) -> set[str]:
     d = dotted[i] if i < len(dotted) else None
     if not d:
         return set()
     parts = d.split(".")
-    return {f"{'.'.join(parts[j:])}:{b}" for b in u.binds if not b.startswith(".")
+    return {f"{'.'.join(parts[j:])}:{b}" for b in binds if not b.startswith((".", "?"))
             for j in range(len(parts))}
+
+
+def _units(modules: Sequence[Module], poly: frozenset[str], cautious: bool, attrs: frozenset[str],
+           dotted: Sequence[str | None], helpers: frozenset[int]) -> list[tuple[int, Unit, set[str]]]:
+    """(module index, unit, what it taints) for taint and keyed_taint. A method that
+    taints its class (see _unit_reach) also taints `a.b:Class`, so a test file that
+    imports the class from its module still sees it."""
+    out = []
+    for i, m in enumerate(modules):
+        for u in m.units.values():
+            if u.binds and not _collected_only(u):
+                r = _unit_reach(u, poly, cautious, attrs, i in helpers)
+                out.append((i, u, r | _qualified(u, dotted, i) | _qualified_names(r - u.binds, dotted, i)))
+    return out
 
 
 def _own(m: Module, cautious: bool = True) -> set[str]:
@@ -875,11 +896,17 @@ def _imported(m: Module) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+def _asks(i: int, askers: frozenset[int] | None) -> bool:
+    return askers is None or i in askers
+
+
 def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | None = None,
           poly: frozenset[str] = frozenset(), cautious: bool = True,
           dotted: Sequence[str | None] = (),
           seed_from: Mapping[str, Iterable[str]] = {},
-          attrs: frozenset[str] = frozenset(), closed: bool = False) -> set[str]:
+          attrs: frozenset[str] = frozenset(), closed: bool = False,
+          helpers: frozenset[int] = frozenset(),
+          askers: frozenset[int] | None = None) -> set[str]:
     """Every name whose unit reaches a seed name, to a fixed point: through what it
     uses, or a fixture it asks for by argument name (fixtures: every fixture name;
     default, the fixtures defined in modules). poly: see polymorphic.
@@ -897,17 +924,25 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
 
     closed: seed is a set the caller owns that _reach_direct already expanded; it is
     the taint set itself (grown in place and returned), not copied or expanded again.
-    The cost then follows the modules given, not the size of the seed."""
+    The cost then follows the modules given, not the size of the seed.
+
+    helpers: indexes of the modules that are test files (see _unit_reach).
+    askers: indexes of the modules where pytest fills arguments with fixtures (test
+    files, conftests, modules that define a fixture); None is every module. A
+    function elsewhere with a parameter named like a fixture (`desk`) does not ask
+    for it (card 1518)."""
     tainted = cast(set, seed) if closed else _reach_direct(seed, cautious, attrs)
     modules = list(modules)
     fx = fixture_names(modules) if fixtures is None else fixtures
     owns = [_own(m, cautious) for m in modules]
     imported = [{} if cautious else _imported(m) for m in modules]
+    # names a module binds by import, relative ones too: how another module's private
+    # name can be this module's (card 1518)
+    bound = [set() if cautious else {b for k, u in m.units.items() if k.startswith("import:") for b in u.binds}
+             for m in modules]
     origin: dict[str, set[int]] = {  # a private name tainted by a module's own definition
         n: {i for i, d in enumerate(dotted) if d in set(mods)} for n, mods in seed_from.items()}
-    units = [(i, u, _unit_reach(u, poly, cautious, attrs) | _qualified(u, dotted, i))
-             for i, m in enumerate(modules) for u in m.units.values()
-             if u.binds and not _collected_only(u)]
+    units = _units(modules, poly, cautious, attrs, dotted, helpers)
     grew = True
     while grew:
         grew = False
@@ -918,7 +953,7 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
             if reach <= tainted and not any(i not in origin.get(r, ()) for r in reach & owns[i]):
                 continue
             if u.entries:
-                hit = bool(u.shell & tainted) or bool(u.requests & asked) or (
+                hit = bool(u.shell & tainted) or bool(u.requests & asked and _asks(i, askers)) or (
                     cautious and any(e & tainted and not k for e, k in u.entries))
             else:
                 used = (u.uses if cautious else u.uses - u.weak) & tainted
@@ -933,7 +968,11 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
                     used = {n for n in used if f"{u.module}:{n}" in tainted}
                 if used & owns[i]:  # namesakes tainted elsewhere are not this module's
                     used = {n for n in used if n not in owns[i] or i in origin.get(n, {i})}
-                hit = bool(used or u.requests & asked)
+                if not cautious:  # another module's private name, neither defined nor imported
+                    # here (a nested `def _run` of this module's own): not that module's
+                    used = {n for n in used if not (_private_class(n) and n in origin
+                                                    and n not in owns[i] and n not in bound[i])}
+                hit = bool(used or u.requests & asked and _asks(i, askers))
             if hit:
                 for r in reach & owns[i]:
                     if i not in origin.setdefault(r, set()):
@@ -948,7 +987,9 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
 def keyed_taint(tainted: set[str], modules: Iterable[Module], fixtures: set[str],
                 poly: frozenset[str] = frozenset(),
                 dotted: Sequence[str | None] = (), cautious: bool = False,
-                attrs: frozenset[str] = frozenset()) -> dict[str, frozenset[str]]:
+                attrs: frozenset[str] = frozenset(),
+                helpers: frozenset[int] = frozenset(),
+                askers: frozenset[int] | None = None) -> dict[str, frozenset[str]]:
     """Names reached through a plugin table entry, each with the keys (strings only
     that entry names: its id, its suffixes) an input must name to pick the entry.
     A name already in tainted is not here."""
@@ -956,9 +997,7 @@ def keyed_taint(tainted: set[str], modules: Iterable[Module], fixtures: set[str]
     modules = list(modules)
     owns = [_own(m, cautious) for m in modules]
     origin: dict[str, set[int]] = {}
-    units = [(i, u, _unit_reach(u, poly, cautious, attrs) | _qualified(u, dotted, i))
-             for i, m in enumerate(modules) for u in m.units.values()
-             if u.binds and not _collected_only(u)]
+    units = _units(modules, poly, cautious, attrs, dotted, helpers)
     grew = True
     while grew:
         grew = False
@@ -973,7 +1012,7 @@ def keyed_taint(tainted: set[str], modules: Iterable[Module], fixtures: set[str]
             for n in u.uses & keyed.keys():
                 if n not in owns[i] or i in origin.get(n, {i}):
                     ks |= keyed[n]
-            for n in u.requests & asked.keys() & fixtures:
+            for n in (u.requests & asked.keys() & fixtures) if _asks(i, askers) else ():
                 ks |= asked[n]
             if not ks:
                 continue
@@ -1288,8 +1327,11 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     poly = polymorphic(every_src)
     attrs = attribute_names(every_src)
     names = seed_names(names, methods, poly, cautious) | qualified
-    tainted = taint(names, every, fx, poly, cautious, dotted, seed_from, attrs)
-    keyed = keyed_taint(tainted, every, fx, poly, dotted, cautious, attrs)
+    helpers = frozenset(i for i, (p, _) in enumerate(mod_paths) if is_test(p))
+    askers = helpers | frozenset(range(len(mod_paths), len(every))) | frozenset(
+        i for i, (_, m) in enumerate(mod_paths) if fixture_names([m]))
+    tainted = taint(names, every, fx, poly, cautious, dotted, seed_from, attrs, helpers=helpers, askers=askers)
+    keyed = keyed_taint(tainted, every, fx, poly, dotted, cautious, attrs, helpers, askers)
     data = [q for q in paths if set(q.split("/")[:-1]) & _FIXTURE_DIRS] if cautious else []
     hits: dict[tuple[str, frozenset[str]], bool] = {}
 

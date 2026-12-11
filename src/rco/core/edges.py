@@ -120,6 +120,75 @@ def file_edges_many(items: Sequence[tuple[str, bytes]], f: RepoFacts, local: boo
     return {p: out[p] for p, _ in items}
 
 
+def lazy_facts(paths, sources):
+    """(facts(), digest()) for sources. facts() reads what the language indexes read, on the
+    first call. For a Sources, digest() is kept by the blob ids of only the files the indexes
+    read (card 1582), so a change to a file no index reads keeps it and reads nothing more."""
+    from rco.core.sources import Sources, cached_by_reads, paths_key
+    box: list[tuple[RepoFacts, frozenset[str]]] = []
+
+    def facts() -> RepoFacts:
+        if not box:
+            if isinstance(sources, Sources):
+                with sources.tracking() as read:
+                    f = repo_facts(frozenset(paths), sources)
+                box.append((f, frozenset(read)))
+            else:
+                box.append((repo_facts(frozenset(paths), sources), frozenset()))
+        return box[0][0]
+
+    def digest() -> str:
+        if isinstance(sources, Sources):
+            def compute():
+                dg = facts_digest(facts())
+                return dg, box[0][1]
+            return cached_by_reads("repo_facts_digest", [paths_key(paths)], sources, compute)
+        return facts_digest(facts())
+
+    return facts, digest
+
+
+def file_edges_blobs(names: Sequence[str], sources, facts, digest, local: bool = False
+                     ) -> dict[str, tuple[str, ...]]:
+    """file_edges for each path of a Sources, kept by blob id, path, local flag and the repo
+    facts digest (card 1582): a file with its edges stored is not read, and facts() (which
+    reads manifests) is called only when some file is missing."""
+    import json
+    from rco.core.canon import canonical_json
+    from rco.core.sources import SCHEMA
+    from rco.store import StoreConflict
+    from rco.store.facts import active as facts_active, layer_key
+    store = facts_active()
+    if store is None:
+        sources.fetch(names)
+        return file_edges_many([(p, sources[p]) for p in names], facts(), local)
+    dg = digest()
+    vers = [list(v) for v in edges_versions()]
+    out: dict[str, tuple[str, ...]] = {}
+    keys: dict[str, str] = {}
+    missing: list[str] = []
+    for p in names:
+        if not lang_of(p):
+            out[p] = ()
+            continue
+        keys[p] = layer_key("file_edges_blob", SCHEMA, p, sources.blob(p), int(local), dg, vers)
+        hit = store.get_layer("file_edges_blob", keys[p])
+        if hit is None:
+            missing.append(p)
+        else:
+            out[p] = tuple(json.loads(bytes(hit)))
+    if missing:
+        sources.fetch(missing)
+        got = file_edges_many([(p, sources[p]) for p in missing], facts(), local, digest=dg)
+        for p in missing:
+            out[p] = got[p]
+            try:
+                store.put_layer("file_edges_blob", keys[p], canonical_json(list(got[p])))
+            except StoreConflict:
+                pass
+    return out
+
+
 def edges_versions() -> tuple[tuple[str, str], ...]:
     """Sorted (name, version) of every extractor the edge rules sit beside."""
     from rco import extract

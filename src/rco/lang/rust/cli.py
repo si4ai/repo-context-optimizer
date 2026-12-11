@@ -8,6 +8,10 @@ enum type). `#[arg(short, long)]` fields and tuple-variant `Args` structs
 are FLAG children. `Command::new("shop")` with `.arg(Arg::new(...))` and
 `.subcommand(Command::new(...))` is the same shape. A file that names none
 of clap, Parser, Subcommand or Command::new gives no nodes.
+A flag declared by its own trait, `impl Flag for Name` with
+`fn name_long(&self) -> &'static str { "long-name" }` (ripgrep's shape), is a
+FLAG node named `--long-name`, with `negated` when `name_negated` returns
+`Some("...")` (card 1544).
 """
 from __future__ import annotations
 
@@ -471,8 +475,44 @@ def _builder_commands(s) -> list[Node]:
     return out
 
 
+_IMPL_FLAG = re.compile(r"\bimpl\s+(?:\w+::)*Flag\s+for\s+\w+[^{;]*\{")
+_NAME_LONG = re.compile(r"\bfn\s+name_long\s*\([^)]*\)[^{;]*\{\s*\"([A-Za-z0-9][A-Za-z0-9_.-]*)\"")
+_NAME_NEG = re.compile(r"\bfn\s+name_negated\s*\([^)]*\)[^{;]*\{\s*Some\(\s*\"([A-Za-z0-9][A-Za-z0-9_.-]*)\"")
+
+
+def trait_flags(s) -> list[Node]:
+    """FLAG nodes for flags declared by `impl Flag for ...` with a literal `name_long` (card 1544)."""
+    code = s.code
+    out: list[Node] = []
+    seen: set[str] = set()
+    for m in _IMPL_FLAG.finditer(code):
+        open_b = m.end() - 1
+        close = match_brace(code, open_b)
+        body_code = code[open_b:close]
+        body_text = s.text[open_b:close]
+        # the literal is a string, blanked in code: find the fn in code, read the literal in text
+        fn = re.search(r"\bfn\s+name_long\b", body_code)
+        if not fn:
+            continue
+        lit = _NAME_LONG.search(body_text, fn.start())
+        if not lit or lit.start() != fn.start():
+            continue  # name_long without a literal body (the trait declaration)
+        name = "--" + lit.group(1)
+        if name in seen:
+            continue
+        seen.add(name)
+        attrs: tuple[tuple[str, str], ...] = (("decl", "name_long"),)
+        neg = _NAME_NEG.search(body_text)
+        if neg:
+            attrs += (("negated", "--" + neg.group(1)),)
+        start = s.text.count("\n", 0, m.start()) + 1
+        end = s.text.count("\n", 0, close) + 1
+        out.append(Node(Kind.FLAG, name, sig="", attrs=attrs, line_begin=start, line_end=end))
+    return out
+
+
 def commands(s) -> list[Node]:
-    out = _derive_commands(s) + _builder_commands(s)
+    out = _derive_commands(s) + _builder_commands(s) + trait_flags(s)
     seen: set[str] = set()
     uniq = []
     for n in out:
@@ -484,18 +524,20 @@ def commands(s) -> list[Node]:
 
 class RustCliExtractor:
     name: ClassVar[str] = "rustcli"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".rs")
 
     def extract(self, src: SourceFile) -> list[Node]:
         data = src.data
-        if not any(k in data for k in (b"clap", b"Parser", b"Subcommand", b"Command::new")):
+        if not any(k in data for k in (b"clap", b"Parser", b"Subcommand", b"Command::new",
+                                       b"name_long")):
             return []
         try:
             s = scan(textio.decode_outside(src.data), "rust")
-            return [Node(n.kind, n.name, src.path, doc=n.doc, attrs=n.attrs, children=n.children)
+            return [Node(n.kind, n.name, src.path, doc=n.doc, attrs=n.attrs, children=n.children,
+                         line_begin=n.line_begin, line_end=n.line_end)
                     for n in commands(s)]
         except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)
             return []
