@@ -71,6 +71,7 @@ class Contract:
     path: str
     qn: str
     lines: tuple[int, int] | None = None
+    attrs: tuple[tuple[str, str], ...] = ()
 
     @property
     def name(self) -> str:
@@ -443,7 +444,9 @@ def contracts_of_map(map_obj: Mapping) -> Iterator[tuple[dict, Contract]]:
             else:
                 qn = f"{prefix}.{name}" if prefix and pkind not in ("command",) else name
             lines = n.get("lines")
-            c = Contract(kind, here, qn, tuple(lines) if lines else None)
+            attrs = n.get("attrs") or {}
+            c = Contract(kind, here, qn, tuple(lines) if lines else None,
+                         tuple(sorted((str(k), str(v)) for k, v in attrs.items())))
             yield n, c
             nxt = qn if kind not in ("file", "pymodule", "srcmodule") else ""
             yield from go(n.get("children") or (), here, nxt, kind)
@@ -463,12 +466,16 @@ def modules_of_map(map_obj: Mapping) -> dict[str, str]:
     return out
 
 
-def doc_files(repo: Path, sha: str) -> dict[str, bytes]:
-    """path -> bytes of every doc file and Python file at sha (paths from the work-tree root)."""
+def doc_files(repo: Path, sha: str, flag_text: bool = False) -> dict[str, bytes]:
+    """path -> bytes of every doc file and Python file at sha (paths from the work-tree root).
+
+    With flag_text, the Markdown, shell completion and man page files too (card 1544),
+    in the same read, so no blob is read twice."""
     from rco.core import gitread
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (is_doc_path(e.path) or e.path.endswith(_PY))]
+            and (is_doc_path(e.path) or e.path.endswith(_PY)
+                 or (flag_text and is_flag_text_path(e.path)))]
     data = gitread.read_blobs(repo, [e.blob for e in ents])
     return {e.path: data[e.blob] for e in ents}
 
@@ -561,7 +568,9 @@ def answer(report, q, repo: Path, sha: str | None, args):
     from rco.core import maplookup
     docs, text = args.docs, args.doc_text
     if args.doc_refs:
-        return doc_refs(report.to_obj(), doc_files(repo, sha) if sha else {}, sha or "")
+        files = doc_files(repo, sha, flag_text=True) if sha else {}
+        return doc_refs(report.to_obj(), files, sha or "",
+                        {p: b for p, b in files.items() if is_flag_text_path(p)})
     if not (docs or text):
         return maplookup.answer(report, q)
     return map_docs(report, q, repo, sha, text)
@@ -730,12 +739,16 @@ class RefsReport:
     undocumented: tuple
     contracts: dict
     sections: dict
+    flag_mentions: tuple = ()
 
     def to_obj(self) -> dict:
         return {"schema": "rco.docrefs/1", "sha": self.sha,
                 "dead": [{"name": n, "command": c, "at": s.to_obj()} for n, c, s in self.dead],
                 "undocumented": [{"kind": c.kind, "name": c.qn, "path": c.path}
                                  for c in self.undocumented],
+                "flag_mentions": [{"name": c.qn, "path": c.path,
+                                   "mentions": [m.to_obj() for m in ms]}
+                                  for c, ms in self.flag_mentions],
                 "coverage": {"contracts": self.contracts, "sections": self.sections}}
 
     def to_markdown(self) -> str:
@@ -744,6 +757,11 @@ class RefsReport:
         out += [f"- `{n}` under `{c}`: {s.label()}" for n, c, s in self.dead] or ["none"]
         out += ["", f"## Undocumented commands and flags ({len(self.undocumented)})", ""]
         out += [f"- {c.kind} `{c.qn}` ({c.path})" for c in self.undocumented] or ["none"]
+        fm = self.flag_mentions
+        out += ["", f"## Flag mentions ({len(fm)})", ""]
+        out += [f"- flag `{c.qn}` ({c.path}): "
+                + (", ".join(f"{m.path}:{m.start}" for m in ms) if ms else "no mention outside its definition")
+                for c, ms in fm] or ["none"]
         out += ["", "## Coverage", "", "| language | public contracts | with an exact doc link |",
                 "|---|---|---|"]
         out += [f"| {lang} | {v['total']} | {v['linked']} |" for lang, v in self.contracts.items()]
@@ -756,7 +774,55 @@ class RefsReport:
         return Exit.OK
 
 
-def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
+_FLAG_TEXT_SUFFIX = (".md", ".markdown", ".zsh", ".bash", ".fish", ".sh", ".ps1", ".1")
+_COMPLETION_SUFFIX = (".zsh", ".bash", ".fish", ".sh", ".ps1")
+
+
+def is_flag_text_path(path: str) -> bool:
+    """A file that can tell a user about a flag: Markdown, a shell completion file, a man page."""
+    base = path.rsplit("/", 1)[-1].lower()
+    return base.endswith(_FLAG_TEXT_SUFFIX) and not _fixture(path)
+
+
+def _flag_spellings(c: Contract) -> list[tuple[str, bool]]:
+    """(spelling, dashed) a user-facing file can write this flag as: `--long`, its negation,
+    and in completion files the bare long name (`'(long-name)'` in a zsh completion)."""
+    names = [c.name]
+    neg = dict(c.attrs).get("negated")
+    if neg:
+        names.append(neg)
+    out = [(n if n.startswith("-") else "--" + n, True) for n in names]
+    out += [(n.lstrip("-"), False) for n in names if len(n.lstrip("-")) > 1]
+    return out
+
+
+def flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list[tuple[Contract, tuple[Span, ...]]]:
+    """Each flag contract with the lines outside its own file and the tests that write it
+    (card 1544). A dashed spelling matches as a whole flag; a bare name only in a completion
+    file, as a whole word."""
+    texts = {p: textio.decode_outside(b).split("\n") for p, b in sorted(files.items())}
+    out = []
+    for c in sorted(set(flags), key=lambda c: (c.path, c.qn)):
+        hits: set[Span] = set()
+        for spelling, dashed in _flag_spellings(c):
+            if dashed:
+                rx = re.compile(r"(?<![\w-])" + re.escape(spelling) + r"(?![\w-])")
+            else:
+                rx = re.compile(r"(?<![\w-])" + re.escape(spelling) + r"(?![\w-])")
+            for p, lines in texts.items():
+                if p == c.path:
+                    continue  # the flag's own definition
+                if not dashed and not p.rsplit("/", 1)[-1].lower().endswith(_COMPLETION_SUFFIX):
+                    continue
+                for i, ln in enumerate(lines):
+                    if rx.search(ln):
+                        hits.add(Span(p, i + 1, i + 1))
+        out.append((c, tuple(sorted(hits))))
+    return out
+
+
+def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
+             flag_files: Mapping[str, bytes] | None = None) -> RefsReport:
     from rco.registry import lang_of
     pairs = list(contracts_of_map(map_obj))
     cs = [c for _, c in pairs if c.kind in _LINKED_KINDS]
@@ -765,7 +831,11 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
     links = ix.links(ms)
     by = spans_by_contract(links)
     pub = sorted({c for c in cs if _public(c)}, key=lambda c: (c.path, c.kind, c.qn))
-    undoc = tuple(c for c in pub if c.kind in ("command", "flag") and c not in by)
+    fl = [c for c in cs if c.kind == "flag" and not _fixture(c.path)]
+    fm = tuple(flag_mentions(fl, flag_files or {}))
+    # a trait-declared flag is documented when a user-facing file mentions it (card 1544)
+    named = {c for c, hits in fm if hits and dict(c.attrs).get("decl") == "name_long"}
+    undoc = tuple(c for c in pub if c.kind in ("command", "flag") and c not in by and c not in named)
     cov: dict[str, dict[str, int]] = {}
     for c in pub:
         row = cov.setdefault(lang_of(c.path) or "other", {"total": 0, "linked": 0})
@@ -780,4 +850,4 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
                                      for t in linked_at.get(s.path, ())))
     dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))
     return RefsReport(sha, dead, undoc, dict(sorted(cov.items())),
-                      {"total": len(secs), "linked": hit})
+                      {"total": len(secs), "linked": hit}, fm)
