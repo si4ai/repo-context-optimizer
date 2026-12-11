@@ -610,3 +610,45 @@ def test_a_method_of_a_private_class_reaches_through_the_code_that_builds_it():
             b"def test_iter():\n    assert next(iter([1])) == 1\n    class It:\n        def next(self):\n            return 1\n"
             b"    assert It().next()\n")
     assert _edit(lib, test, b"return 1\n\n\ndef parse", b"return 2\n\n\ndef parse") == ("tests/test_t.py::test_parse",)
+
+
+def test_a_method_of_a_test_files_helper_class_reaches_through_its_class():
+    # card 1518: a helper class in one test file (`World.run` calls the changed code) and
+    # another test file that imports it. The method's name (`.need`) is not followed to
+    # every `x.need` (an `args.need` read): on the-mill that pulled 530 of 738 test files into a 1-file change.
+    lib = b"def cli():\n    return 1\n\n\ndef other(args):\n    return args.need\n"
+    world = (b"import lib\n\n\nclass World:\n    def run(self):\n        return lib.cli()\n\n"
+             b"    def need(self):\n        return self.run()\n\n\n"
+             b"def test_world():\n    assert World().need()\n")
+    user = b"from tests.test_a import World\n\n\ndef test_user():\n    assert World().need()\n"
+    bystander = (b"import types\nimport lib\n\n\ndef test_other():\n"
+                 b"    assert lib.other(types.SimpleNamespace(need=1))\n")
+    base = {"lib.py": lib, "tests/test_a.py": world, "tests/test_b.py": user, "tests/test_c.py": bystander}
+    head = {**base, "lib.py": lib.replace(b"return 1", b"return 3")}
+    tests = ["tests/test_a.py", "tests/test_b.py", "tests/test_c.py"]
+    rev = {"lib.py": {"tests/test_a.py", "tests/test_c.py"}, "tests/test_a.py": {"tests/test_b.py"}}
+
+    def nodes(cautious):
+        return select_nodes(["lib.py"], tests, ["lib.py", *tests], base, head, rev, cautious=cautious).nodes
+
+    assert nodes(False) == ("tests/test_a.py::test_world", "tests/test_b.py::test_user")
+    assert "tests/test_c.py::test_other" in nodes(True)
+
+
+def test_a_code_parameter_named_like_a_fixture_does_not_ask_for_it():
+    # card 1518: pytest fills fixtures only in tests, conftests and fixture modules. A
+    # library function with a parameter `desk` is not reached by a tainted fixture `desk`.
+    lib = b"def cli():\n    return 1\n\n\ndef path_for(desk):\n    return desk\n"
+    test = (b"import pytest\nimport lib\n\n\n@pytest.fixture\ndef desk():\n    return lib.cli()\n\n\n"
+            b"def test_desk(desk):\n    assert desk\n\n\n"
+            b"def test_path():\n    assert lib.path_for('a')\n")
+    assert _edit(lib, test, b"return 1", b"return 2") == ("tests/test_t.py::test_desk",)
+
+
+def test_another_modules_private_name_is_not_a_nested_helper_here():
+    # card 1518: a test helper `_run` reaches the change; a library function with its own
+    # nested `def _run` does not call that helper.
+    lib = b"def cli():\n    return 1\n\n\ndef apply():\n    def _run(x):\n        return x\n    return _run(2)\n"
+    test = (b"import lib\n\n\ndef _run():\n    return lib.cli()\n\n\n"
+            b"def test_run():\n    assert _run()\n\n\ndef test_apply():\n    assert lib.apply()\n")
+    assert _edit(lib, test, b"return 1", b"return 2") == ("tests/test_t.py::test_run",)
