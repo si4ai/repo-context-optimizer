@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import posixpath
 import re
-from pathlib import PurePosixPath
 from typing import Mapping
 
 from rco.core import textio
@@ -129,7 +128,7 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     """Types per namespace, global usings, and .csproj visibility."""
     csproj: dict[str, str] = {}
     for p in sorted(paths):
-        if PurePosixPath(p).name.endswith(".csproj") and p in sources:
+        if p.rsplit("/", 1)[-1].endswith(".csproj") and p in sources:
             csproj[p] = textio.decode_outside(sources[p], strip_bom=True)
     cs_types, cs_global = _cs_index(paths, sources)
     cs_projects, cs_visible = _cs_projects(csproj)

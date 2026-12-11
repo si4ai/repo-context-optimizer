@@ -162,7 +162,7 @@ def _is_root(name: str, raw: bytes) -> bool:
 def manifest_paths(paths: Iterable[str]) -> list[str]:
     """Paths whose bytes layout_from needs: the override file and every manifest."""
     return sorted(p for p in paths
-                  if p == OVERRIDE_FILE or PurePosixPath(p).name in _manifests())
+                  if p == OVERRIDE_FILE or p.rsplit("/", 1)[-1] in _manifests())
 
 
 def layout_from(files: Mapping[str, bytes]) -> Layout:

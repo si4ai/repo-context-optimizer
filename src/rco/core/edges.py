@@ -11,7 +11,6 @@ what its rule reads.
 from __future__ import annotations
 
 from dataclasses import asdict
-from pathlib import PurePosixPath
 from typing import Mapping, Sequence
 
 from rco.lang.facts import RepoFacts
@@ -23,7 +22,7 @@ MANIFEST_SUFFIXES = tuple(s for lang in LANGUAGES for s in lang.manifest_suffixe
 
 def is_manifest(path: str) -> bool:
     """A manifest the edge rules read: a named file, or one with a project suffix (.csproj)."""
-    name = PurePosixPath(path).name
+    name = path.rsplit("/", 1)[-1]
     return name in MANIFEST_NAMES or name.endswith(MANIFEST_SUFFIXES)
 
 
