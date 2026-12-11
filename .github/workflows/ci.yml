@@ -461,6 +461,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
     permissions:
       contents: read
+      pull-requests: read
     uses: si4ai/.github/.github/workflows/hygiene.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
     with:
       strict: true
