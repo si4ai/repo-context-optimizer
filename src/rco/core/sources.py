@@ -14,7 +14,7 @@ from typing import Callable, Iterable, Iterator, Mapping, Sequence
 from rco.core import gitread, textio
 
 # bump when the shape or meaning of a blob-keyed layer value changes
-SCHEMA = "b1"
+SCHEMA = "b2"
 
 
 class Sources(Mapping[str, bytes]):

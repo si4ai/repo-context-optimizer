@@ -493,7 +493,8 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
         return b"\n".join(data[e.blob] for e in ents).hex()
 
     # kept by the CI files' blob ids (card 1582): a warm run reads none of them
-    return bytes.fromhex(cached_by_blobs("ci_text", [[[e.path, e.blob] for e in ents]], compute))
+    return bytes.fromhex(cached_by_blobs("ci_text", [[[e.path, e.blob] for e in ents]], compute,
+                                           code=(__name__,)))
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
