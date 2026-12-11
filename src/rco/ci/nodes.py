@@ -585,6 +585,31 @@ def _parse_cached(text: bytes, roots: frozenset[str] | None) -> Module | None:
     return _parse_from(cached_layer("py_parse", key, lambda: _parse_obj(text, roots)))
 
 
+def _blob_parse_parts(src, p: str, roots: frozenset[str] | None) -> list:
+    import sys
+    return [src.blob(p), _PARSE_VERSION, list(sys.version_info[:2]), None if roots is None else sorted(roots)]
+
+
+def parse_in(src: Mapping[str, bytes], p: str, roots: frozenset[str] | None = None) -> Module | None:
+    """parse(src[p], roots), kept by p's blob id when src is a Sources (card 1592): a file
+    whose cut the facts store holds is not read."""
+    from rco.core.sources import Sources, cached_by_blobs
+    if not isinstance(src, Sources):
+        return parse(src[p], roots)
+    from rco.core import memo
+    parts = _blob_parse_parts(src, p, roots)
+    return memo.cached("py_parse_blob", (parts[0], roots), lambda: _parse_from(
+        cached_by_blobs("py_parse_blob", parts, lambda: _parse_obj(src[p], roots))))
+
+
+def prefetch_parse(src: Mapping[str, bytes], paths: Iterable[str], roots: frozenset[str] | None = None) -> None:
+    """Read, in one git call, the files of paths whose cut the facts store lacks."""
+    from rco.core.sources import Sources, stored_by_blobs
+    if isinstance(src, Sources):
+        src.fetch([p for p in paths if p in src
+                   and not stored_by_blobs("py_parse_blob", _blob_parse_parts(src, p, roots))])
+
+
 def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
     try:
         tree = ast.parse(text)
@@ -1241,8 +1266,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         kept = c.names - {n for n in c.reexports
                           if not any(_takes(src[i], p, n) for i in rev.get(p, ())
                                      for src in (base_src, head_src) if i in src)}
-        if p in tests_set and p in head_src and (m := parse(head_src[p])) is not None:
-            local[p] = taint(kept, [parse(head_src[p], roots) or m])
+        if p in tests_set and p in head_src and (m := parse_in(head_src, p)) is not None:
+            local[p] = taint(kept, [parse_in(head_src, p, roots) or m])
             own_classes[p] = c.classes
             if "pytestmark" in c.names:
                 marked.add(p)
@@ -1269,7 +1294,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     for p in changed:
         name = p.rsplit("/", 1)[-1]
         for r in by_path.get(p, ()):
-            m = parse(head_src[r], roots) if r.endswith(".py") and r in head_src else None
+            m = parse_in(head_src, r, roots) if r.endswith(".py") and r in head_src else None
             if m is None:
                 readers.add(r)
                 continue
@@ -1292,7 +1317,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             if r not in head_src:
                 continue
             keys = {s.key for s in scanned(p, tree_scans(r, head_src[r], head_src))}
-            m = parse(head_src[r], roots)
+            m = parse_in(head_src, r, roots)
             binds = {n for k in keys if m is not None and k in m.units for n in m.units[k].binds}
             if m is None or "module" in keys:
                 if r in tests_set:
@@ -1307,13 +1332,13 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     start = (opaque - read) | readers | {i for p in read for i in rev.get(p, ())}
     blind = _closure(start, rev)
     mod_paths = [(p, m) for p in files if p.endswith(".py") and p in head_src
-                 and (m := parse(head_src[p], roots)) is not None]
+                 and (m := parse_in(head_src, p, roots)) is not None]
     modules = [m for _, m in mod_paths]
-    confs = {c: parse(head_src[c], roots) for t in tests for c in _ancestor_conftests(t)
+    confs = {c: parse_in(head_src, c, roots) for t in tests for c in _ancestor_conftests(t)
              if c in head_src}
     fx = fixture_names([*modules, *(m for m in confs.values() if m is not None)])
     for p in local:
-        m = parse(head_src[p], roots)
+        m = parse_in(head_src, p, roots)
         local[p] = taint(local[p], [m], fx | fixture_names([m])) if m is not None else local[p]
     every = [*modules, *(m for m in confs.values() if m is not None)]
     dotted = [_import_path(p, roots) for p, _ in mod_paths]
@@ -1322,8 +1347,9 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
              for d, (_, m) in zip(dotted, mod_paths) if d}
     # over every Python file, not only the importers: the other classes that define a
     # method are what make a call to it polymorphic, and they do not import the change
-    every_src = [m for p, src in head_src.items() if p.endswith(".py") and p not in tests_set
-                 and (m := parse(src, roots)) is not None]
+    every_py = [p for p in head_src if p.endswith(".py") and p not in tests_set]
+    prefetch_parse(head_src, every_py, roots)
+    every_src = [m for p in every_py if (m := parse_in(head_src, p, roots)) is not None]
     poly = polymorphic(every_src)
     attrs = attribute_names(every_src)
     names = seed_names(names, methods, poly, cautious) | qualified
@@ -1338,7 +1364,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     def _named(t: str) -> str:
         """The text a test names keys in: its path, its strings and (cautious) the paths
         of the test data its strings name."""
-        m = parse(head_src[t], roots) if t in head_src else None
+        m = parse_in(head_src, t, roots) if t in head_src else None
         strs = [x for u in (m.units.values() if m is not None else ()) for x in u.strs]
         out = [t, *strs]
         if data:
@@ -1357,7 +1383,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     reach_memo: dict[str, frozenset[str]] = {}
 
     def _effective(t: str) -> set[str]:
-        m = parse(head_src[t], roots)
+        m = parse_in(head_src, t, roots)
         # a private name the test file defines itself is its own, not a tainted
         # namesake from another module (its own changes come in through local)
         own = {b for u in (m.units.values() if m is not None else ()) for b in u.binds
@@ -1437,7 +1463,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
             for c in _ancestor_conftests(t) + [t]:
                 if c != t and c not in head_src:
                     continue
-                m = conftest_mods.setdefault(c, parse(head_src[c], roots))
+                m = conftest_mods.setdefault(c, parse_in(head_src, c, roots))
                 # the unit's own reach, not its name: every conftest has a pytest_configure
                 if m is not None and any((u.fixture or "pytestmark" in u.binds)
                                          and ((u.uses if cautious else _code_uses(u)) & eff

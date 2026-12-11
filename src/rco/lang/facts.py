@@ -79,3 +79,48 @@ def _token_overlap(a: str, b: str) -> float:
     """How many of the words (split at / - _ .) two source roots have in common, 0 to 1."""
     x, y = set(re.split(r"[/\-_.]", a)), set(re.split(r"[/\-_.]", b))
     return len(x & y) / len(x | y) if x | y else 0.0
+
+
+def _enc(v: object, t: object) -> object:
+    import collections.abc
+    import typing
+    o, args = typing.get_origin(t), typing.get_args(t)
+    if o in (collections.abc.Mapping, dict):
+        return [[_enc(k, args[0]), _enc(x, args[1])] for k, x in v.items()]  # keeps the order
+    if o is tuple:
+        if len(args) == 2 and args[1] is Ellipsis:
+            return [_enc(x, args[0]) for x in v]
+        return [_enc(x, a) for x, a in zip(v, args)]
+    if o is frozenset:
+        return sorted((_enc(x, args[0]) for x in v), key=repr)
+    return v
+
+
+def _dec(v: object, t: object) -> object:
+    import collections.abc
+    import typing
+    o, args = typing.get_origin(t), typing.get_args(t)
+    if o in (collections.abc.Mapping, dict):
+        return {_dec(k, args[0]): _dec(x, args[1]) for k, x in v}
+    if o is tuple:
+        if len(args) == 2 and args[1] is Ellipsis:
+            return tuple(_dec(x, args[0]) for x in v)
+        return tuple(_dec(x, a) for x, a in zip(v, args))
+    if o is frozenset:
+        return frozenset(_dec(x, args[0]) for x in v)
+    return v
+
+
+def facts_to_json(f: RepoFacts) -> dict:
+    """f as plain JSON, by its field types, so the facts store can keep it (card 1590)."""
+    import dataclasses
+    import typing
+    hints = typing.get_type_hints(RepoFacts)
+    return {x.name: _enc(getattr(f, x.name), hints[x.name]) for x in dataclasses.fields(RepoFacts)}
+
+
+def facts_from_json(obj: dict) -> RepoFacts:
+    """The RepoFacts facts_to_json made: equal to it, with the same order in every mapping."""
+    import typing
+    hints = typing.get_type_hints(RepoFacts)
+    return RepoFacts(**{k: _dec(v, hints[k]) for k, v in obj.items()})
