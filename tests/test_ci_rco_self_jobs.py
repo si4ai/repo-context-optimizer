@@ -68,11 +68,8 @@ def test_update_store_stays_out_of_the_select_map():
 
 
 def _gate_plan(flags, event):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("gate_plan", CI.parents[2] / "ci/gate_plan.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.plan(flags, {"EVENT_NAME": event})
+    from tests.shared_gate import plan
+    return plan(flags, {"EVENT_NAME": event})
 
 
 def test_diff_affected_report_is_advisory_and_skipped_in_the_queue():
@@ -80,7 +77,7 @@ def test_diff_affected_report_is_advisory_and_skipped_in_the_queue():
     jobs = _jobs(text)
     assert "diff_affected_report" in jobs
     body = jobs["diff_affected_report"]
-    # the event rule lives in ci/gate_plan.py: pull requests only
+    # the event rule lives in ci/gate.toml: pull requests only
     assert "'diff_affected_report')" in body
     assert "diff_affected_report" not in _gate_plan({"diff_affected_report": "true"}, "merge_group")
     assert "diff_affected_report" in _gate_plan({"diff_affected_report": "true"}, "pull_request")

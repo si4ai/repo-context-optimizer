@@ -43,7 +43,7 @@ paths = [
   "ci/run_selected_tests.py",
   "ci/check_dist.py",
   "ci/wheel_smoke.sh",
-  "ci/gate_plan.py",
+  "ci/gate.toml",
   ".github/workflows/ci.yml",
   ".github/workflows/validator.yml",
   ".github/workflows/release.yml",
