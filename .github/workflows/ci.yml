@@ -132,6 +132,7 @@ jobs:
                     --jq '.[].head.sha' 2>/dev/null || true)" ;;
           esac
           records=""
+          # shellcheck disable=SC2086 # heads is a space-separated sha list
           for h in $(printf '%s\n' $heads | sort -u); do
             git fetch -q --no-tags origin "$h" 2>/dev/null || true
             ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$h&status=success&per_page=5" \
