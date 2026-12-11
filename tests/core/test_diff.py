@@ -237,3 +237,17 @@ def test_body_only_note_skips_a_file_whose_contract_changed(tmp_path):
     rep = diff.diff(repo, a, b)
     assert rep.body_only == ("pkg/use.py",)
     assert rep.to_markdown().count("changed code file") == 1
+
+
+def test_exit_1_says_findings_not_error(tmp_path, capsys):
+    """Card 1539: exit 1 is a result; stderr and --help say so, exit 0 prints no such line."""
+    repo, a, b = _two(tmp_path, {"pkg/core.py": HEAD_CORE})
+    assert cli.main(["diff", a, b, "--repo", str(repo)]) == Exit.FINDINGS
+    assert "exit 1 means contract changes were found, not an error" in capsys.readouterr().err
+    assert cli.main(["diff", a, a, "--repo", str(repo)]) == Exit.OK
+    assert "exit 1 means" not in capsys.readouterr().err
+    try:
+        cli.main(["diff", "--help"])
+    except SystemExit:
+        pass
+    assert "exit codes: 0 ok; exit 1 means contract changes" in capsys.readouterr().out

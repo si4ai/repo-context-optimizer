@@ -244,7 +244,7 @@ def planned(repo: Path, branches: Sequence[str], planned_src: str | None, card: 
         raise UsageError("--card and --others need --planned")
     if order or base or head:
         raise UsageError("--planned takes no --order, --base or --head")
-    target = gitread.resolve(repo, onto or gitread.default_branch(repo))
+    target = gitread.resolve(repo, onto or gitread.default_branch(repo, gitread.ONTO_HINT))
     tree_paths = [e.path for e in gitread.ls_tree(repo, target)]
     mine, notes = resolve(parse_planned(_read(planned_src)), tree_paths)
     if not mine:
