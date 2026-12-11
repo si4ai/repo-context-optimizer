@@ -19,7 +19,8 @@ def test_hygiene_job_is_strict_and_hygiene_report_stays_report_only():
     assert jobs["hygiene"]["uses"] == HYGIENE
     assert jobs["hygiene"]["with"] == {"strict": True}
     assert jobs["hygiene_report"]["uses"] == HYGIENE
-    assert "with" not in jobs["hygiene_report"]
+    # the report call also runs the rco contract reports with this tree's rco
+    assert jobs["hygiene_report"]["with"] == {"rco_reports": True}
 
 
 def test_every_shared_call_uses_one_pin():

@@ -3,9 +3,8 @@
 # A file that matches no rule runs no path-selected job.
 # Jobs that verify pull-request text or commit trailers (hygiene,
 # pr_text, role_trailer) are not in this map: they stay always-on.
-# spin and readme_ledger are not in this map: they run only during
-# Validator's Pass (workflow_dispatch on validator.yml), not on
-# card pull requests.
+# spin and readme_ledger are not in this map: they run only on a fold
+# (the gate plan in ci/gate.toml), not on card pull requests.
 #
 # Schema:
 #   [[rule]]
@@ -43,7 +42,6 @@ paths = [
   "ci/wheel_smoke.sh",
   "ci/gate.toml",
   ".github/workflows/ci.yml",
-  ".github/workflows/validator.yml",
   ".github/workflows/release.yml",
 ]
 jobs = ["pytest"]
@@ -67,7 +65,6 @@ paths = [
   "ci/hidden-code.toml",
   "ci/test-select.toml",
   ".github/workflows/ci.yml",
-  ".github/workflows/validator.yml",
   "tools/check_hidden_code.py",
   "verify/validator/config_tamper.py",
 ]
@@ -85,15 +82,5 @@ paths = [
 ]
 jobs = ["hidden_code_report"]
 
-[[rule]]
-paths = [
-  "src/**",
-]
-jobs = ["notice_report", "diff_affected_report"]
 
-[[rule]]
-paths = [
-  "tests/**/*.py",
-]
-jobs = ["diff_affected_report"]
 

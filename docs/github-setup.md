@@ -153,7 +153,7 @@ Shape your `ci.yml` like this repository's:
 - Pin actions to a 40-hex SHA, with the version in a comment. Prefer `persist-credentials: false`. Restrict allowed actions in the repo settings and turn on SHA pinning when the plan allows it.
 - Add `codeql.yml` and `.github/dependabot.yml` when you are ready. Dependabot should be the one author allowed to change a lock file without a matching manifest change (the hidden-code scanner already exempts it).
 
-Do not copy this repository's `validator.yml`; its jobs (`readme_ledger`, `config_tamper`) check rco itself. If you later add a job that checks a Validator app status, give it a configurable app login and run it on `pull_request` and `merge_group`.
+Do not copy this repository's validator jobs (`readme_ledger`, `pytest_full`, `config_tamper` in `ci.yml`); its jobs (`readme_ledger`, `config_tamper`) check rco itself. If you later add a job that checks a Validator app status, give it a configurable app login and run it on `pull_request` and `merge_group`.
 
 ## Test selection
 

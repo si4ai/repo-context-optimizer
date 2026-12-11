@@ -87,8 +87,6 @@ def test_real_map_src_change_selects_code_jobs():
         "pytest",
         "package",
         "hidden_code_report",
-        "notice_report",
-        "diff_affected_report",
     }
     assert "pytest_windows" not in chosen
 
