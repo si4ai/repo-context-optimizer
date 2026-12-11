@@ -14,6 +14,15 @@ name: CI
     branches:
       - main
   merge_group:
+  # release.yml calls this file at the tag, so the full suites (ci/gate.toml
+  # tag list) run again before publishing. pack_artifact keeps the pack's
+  # dist apart from release.yml's own build.
+  workflow_call:
+    inputs:
+      pack_artifact:
+        type: string
+        required: false
+        default: "dist"
 
 permissions:
   contents: read
@@ -58,6 +67,15 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.event.after }}
         run: python ci/test_select.py --from-env
+      # si4ai/.github at the pin the workflow calls: the shared planner
+      # and judge (tools/gate_plan.py) read this repo's ci/gate.toml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
       - name: Plan the gate
         id: plan
         env:
@@ -65,7 +83,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: python ci/gate_plan.py plan
+          MQ_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          PUSH_REF: ${{ github.ref }}
+        run: python .si4ai-github/tools/gate_plan.py plan
 
   # Never reruns tests on a tree that already passed: the same lookup and
   # record steps `rco init --ci-tests` writes (docs/guide/adopting-rco.md),
@@ -112,6 +132,7 @@ jobs:
                     --jq '.[].head.sha' 2>/dev/null || true)" ;;
           esac
           records=""
+          # shellcheck disable=SC2086 # heads is a space-separated sha list
           for h in $(printf '%s\n' $heads | sort -u); do
             git fetch -q --no-tags origin "$h" 2>/dev/null || true
             ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$h&status=success&per_page=5" \
@@ -273,7 +294,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    uses: si4ai/.github/.github/workflows/hygiene.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
 
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
@@ -444,7 +465,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    uses: si4ai/.github/.github/workflows/hygiene.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
     with:
       strict: true
 
@@ -492,7 +513,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    uses: si4ai/.github/.github/workflows/pr_text.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
 
   # Validator's orthogonal checks: config_tamper when a watched file
   # changed, readme_ledger and pytest_full on a fold into main.
@@ -505,8 +526,66 @@ jobs:
     with:
       config_tamper: ${{ needs.select.outputs.config_tamper == 'true' }}
 
+  # CodeQL (python and actions), the shared workflow.
+  codeql:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'codeql')
+    permissions:
+      contents: read
+      security-events: write
+    uses: si4ai/.github/.github/workflows/codeql.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+
+  # Shared build_pack, check_pack and cli_smoke. check_pack is report
+  # only (strict: false) until this repo's findings are cleaned up.
+  pack:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
+    permissions:
+      contents: read
+    uses: si4ai/.github/.github/workflows/pack.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    with:
+      dist_name: repo-context-optimizer
+      cli: rco
+      packages: rco
+      src: src
+      strict: false
+      artifact: ${{ inputs.pack_artifact || 'dist' }}
+
+  # The shared validator pass check, planned only into main (into_main).
+  validator:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator')
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    uses: si4ai/.github/.github/workflows/validator.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+
+  # Lint every workflow file (pinned actionlint, checked by sha256).
+  actionlint:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'actionlint')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint (pinned version and checksum)
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" actionlint
+      - run: ./actionlint -color
+
   # The required check. Red unless select succeeded, every planned job
-  # is success and every other job is skipped (ci/gate_plan.py judge).
+  # is success and every other job is skipped (si4ai/.github tools/gate_plan.py judge).
   # Runs on cancel too, so a cancelled run never leaves a stale green.
   ci_gate:
     needs:
@@ -524,6 +603,10 @@ jobs:
       - copy_matches_shared
       - pr_text
       - validator_checks
+      - codeql
+      - pack
+      - validator
+      - actionlint
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -531,8 +614,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
       - name: Judge the plan
         env:
           NEEDS: ${{ toJSON(needs) }}
           PLAN: ${{ needs.select.outputs.plan }}
-        run: python3 ci/gate_plan.py judge
+        run: python3 .si4ai-github/tools/gate_plan.py judge

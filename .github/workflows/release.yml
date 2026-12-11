@@ -18,7 +18,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The whole ci.yml at this ref first: on a v* tag the gate plans the full
+  # suites (ci/gate.toml tag list) and the shared pack jobs; ci_gate must be
+  # green before anything is built for PyPI.
+  ci:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      statuses: read
+      security-events: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      pack_artifact: ci-dist
+
   build:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
