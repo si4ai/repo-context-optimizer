@@ -84,8 +84,16 @@ def _cj(obj) -> str:
 
 
 def _blob(repo: Path, rev: str, path: str) -> str | None:
-    rc, out = _git(repo, "show", f"{rev}:{path}")
-    return out if rc == 0 else None
+    """The text of path at rev, None when rev has no such file. Read through gitread, so
+    the run reads each blob once however often a task asks (card 1574)."""
+    try:
+        ents = {e.path: e for e in gitread.ls_tree(repo, gitread.resolve(repo, rev))}
+    except UsageError:
+        return None
+    e = ents.get(path)
+    if e is None or e.mode == gitread.MODE_SUBMODULE:
+        return None
+    return textio.decode_outside(gitread.read_blobs(repo, [e.blob])[e.blob])
 
 
 @dataclass(frozen=True)

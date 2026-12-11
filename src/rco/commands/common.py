@@ -76,7 +76,14 @@ class Command:
         raise NotImplementedError
 
     def spec(self) -> Spec:
-        return Spec(self.name, self.help, self.parser, self.run, self.exit_note)
+        return Spec(self.name, self.help, self.parser, self._run_once, self.exit_note)
+
+    def _run_once(self, args: argparse.Namespace) -> Exit:
+        """run inside one memo.scope(), so gitread reads each blob from git at most once
+        per run, whichever module asks for it (card 1574)."""
+        from rco.core import memo
+        with memo.scope():
+            return self.run(args)
 
 
 class ReportCommand(Command):

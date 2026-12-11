@@ -75,6 +75,43 @@ def _extract_job_pooled(arg: tuple[str, str, bytes, bool]
     return path, blob, link, nodes, scans
 
 
+def _nodes_key(src: SourceFile, link: bool) -> tuple[str, object, bool]:
+    """The memo key of a file's nodes: its blob id, or its bytes when it has no blob."""
+    return (src.path, src.blob or src.data, link)
+
+
+def read_sources(repo: Path, ents: Sequence[gitread.Entry],
+                 links: frozenset[str]) -> dict[str, SourceFile]:
+    """path -> SourceFile for ents, reading from git only the blobs whose nodes are not known.
+
+    Inside a memo.scope(), a file whose nodes this run already holds, or the facts store
+    holds for its blob, path, extractor versions and link flag (card 1373), is not read:
+    its nodes go into the memo and its SourceFile has empty data. Use the result only to
+    build Trees (build_tree, fill_file_nodes). Outside a scope every blob is read (card 1574).
+    """
+    from rco.core import memo
+    from rco.store.facts import active as facts_active
+    store = facts_active() if memo.active() else None
+    vers = extract.versions()
+    known: set[str] = set()
+    for e in ents:
+        if e.path in links or not memo.active():
+            continue
+        src = SourceFile(e.path, e.blob, b"")
+        if memo.has("file_nodes", _nodes_key(src, False)):
+            known.add(e.path)
+        elif store is not None and e.blob:
+            hit = store.get(e.blob, e.path, vers, False)
+            if hit is not None:
+                memo.store("file_nodes", _nodes_key(src, False), hit)
+                known.add(e.path)
+    data = gitread.read_blobs(repo, [e.blob for e in ents
+                                     if e.path not in links and e.path not in known])
+    return {e.path: SourceFile(e.path, e.blob,
+                               b"" if e.path in links or e.path in known else data[e.blob])
+            for e in ents}
+
+
 def _compute_file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
     return tuple(_sorted(redact.redact_node(n)) for n in nodes_for(src, link))
 
@@ -110,7 +147,7 @@ def _file_nodes(src: SourceFile, link: bool) -> tuple[Node, ...]:
                 raise
         return value
 
-    return memo.cached("file_nodes", (src.path, src.data, link), load_or_compute)
+    return memo.cached("file_nodes", _nodes_key(src, link), load_or_compute)
 
 
 def build_tree(module: Module, files: Sequence[SourceFile],
@@ -131,7 +168,11 @@ def build_tree(module: Module, files: Sequence[SourceFile],
 
 def build_map(repo: Path, sha: str, only: Sequence[str] | None = None) -> Map:
     """Map of every module at sha, or of the modules that own the paths in only."""
+    from rco.core import memo
     from rco.store.facts import active as facts_active, scope as facts_scope
+    if not memo.active():
+        with memo.scope():
+            return build_map(repo, sha, only)
     if facts_active() is None:
         with facts_scope():
             return build_map(repo, sha, only)
@@ -151,9 +192,7 @@ def build_map(repo: Path, sha: str, only: Sequence[str] | None = None) -> Map:
     keep = {p for m in mods for p in m.files}
     entries = [e for e in entries if e.path in keep]
     links = frozenset(e.path for e in entries if e.mode == gitread.MODE_SYMLINK)
-    data = gitread.read_blobs(repo, [e.blob for e in entries if e.path not in links])
-    srcs = {e.path: SourceFile(e.path, e.blob, b"" if e.path in links else data[e.blob])
-            for e in entries}
+    srcs = read_sources(repo, entries, links)
     fill_file_nodes(srcs, links)
     trees = tuple(build_tree(m, [srcs[p] for p in m.files], links) for m in mods)
     return Map(sha=sha, trees=trees, notes=tuple(sorted(notes)))
@@ -172,12 +211,12 @@ def fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None:
     for path in sorted(srcs):
         src = srcs[path]
         link = path in links
-        if memo.has("file_nodes", (src.path, src.data, link)):
+        if memo.has("file_nodes", _nodes_key(src, link)):
             continue
         if store is not None and src.blob:
             hit = store.get(src.blob, src.path, vers, link)
             if hit is not None:
-                memo.store("file_nodes", (src.path, src.data, link), hit)
+                memo.store("file_nodes", _nodes_key(src, link), hit)
                 continue
         jobs.append((src.path, src.blob, src.data, link))
     workers = coord.worker_count(len(jobs))
@@ -194,11 +233,11 @@ def fill_file_nodes(srcs: dict[str, SourceFile], links: frozenset[str]) -> None:
     with writer:
         for path, blob, link, nodes in results:
             src = srcs[path]
-            memo.store("file_nodes", (src.path, src.data, link), nodes)
+            memo.store("file_nodes", _nodes_key(src, link), nodes)
             if store is not None and blob:
                 try:
                     store.put(blob, path, vers, link, nodes)
                 except StoreConflict:
                     hit = store.get(blob, path, vers, link)
                     if hit is not None:
-                        memo.store("file_nodes", (src.path, src.data, link), hit)
+                        memo.store("file_nodes", _nodes_key(src, link), hit)
