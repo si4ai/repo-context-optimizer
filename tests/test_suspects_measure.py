@@ -18,17 +18,17 @@ sys.path.insert(0, str(ROOT))
 from tools import suspects_corpus as K  # noqa: E402
 from tools import suspects_measure as M  # noqa: E402
 
-README = (ROOT / "docs" / "readme-commands.md").read_text(encoding="utf-8")
+COMMANDS_DOC = (ROOT / "docs" / "readme-commands.md").read_text(encoding="utf-8")
 
 
 def _block(level: str) -> str:
-    m = re.search(rf"<!-- suspects-table:{level} -->\n(.*?)\n<!-- /suspects-table -->", README, re.S)
-    assert m, f"README has no suspects-table:{level} block"
+    m = re.search(rf"<!-- suspects-table:{level} -->\n(.*?)\n<!-- /suspects-table -->", COMMANDS_DOC, re.S)
+    assert m, f"docs/readme-commands.md has no suspects-table:{level} block"
     return m.group(1)
 
 
 @pytest.mark.parametrize("level", ["medium", "low"])
-def test_the_readme_table_is_what_the_measure_tool_prints(level):
+def test_the_commands_doc_table_is_what_the_measure_tool_prints(level):
     assert _block(level).strip() == M.table(M.measure("all", level)).strip()
 
 
@@ -54,13 +54,13 @@ def test_each_set_has_benign_look_alikes_not_only_plants():
     assert sum(1 for c in K.DIFF if not c.expect) >= 5
 
 
-def test_the_held_out_first_run_is_in_the_readme_and_names_the_frozen_commit():
-    assert "frozen at commit `76d98f0`" in README
-    assert "first run is the honest estimate" in README
+def test_the_held_out_first_run_is_in_the_commands_doc_and_names_the_frozen_commit():
+    assert "frozen at commit `76d98f0`" in COMMANDS_DOC
+    assert "first run is the honest estimate" in COMMANDS_DOC
 
 
-def test_the_readme_says_what_it_cannot_do():
-    flat = " ".join(README.split())
+def test_the_commands_doc_says_what_it_cannot_do():
+    flat = " ".join(COMMANDS_DOC.split())
     assert "It cannot prove that code is safe" in flat
     assert "well-hidden backdoor" in flat and "malicious dependency" in flat
 

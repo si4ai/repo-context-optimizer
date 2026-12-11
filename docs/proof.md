@@ -11,7 +11,7 @@ What the measure found, and where each stands:
 
 - Fixed after it, in 0.2.4: `rco diff --stale-docs` now links a name inside a fenced code example (vite `server-options.md:302`, card 1553); `rco diff` names the package-private types of a removed Java file (card 1563); `rco merge-check --order` prints a summary first and cuts each long list to 10 entries, with `--detail` for all of them (387,167 bytes to 5,852 on a four-branch Terraform plan, card 1565); `merge-check --order` reads each blob once per run and is about 3 times faster on redis and 2.2 times on transformers.
 - Not a bug: `rco tests --list` on Go selects 367 to 380 of 471 test files for the one-line `ghrepo` change. Checked against `go list -test -deps`, 237 packages have an affected test and rco selects all 237 plus one extra. 0.1.9 selected 125 of the 237 and missed 112; the selection since 0.2.1 is correct recall, not over-selection.
-- Still open: the gaps listed under Work in progress above.
+- Still open: the gaps listed under [Work in progress](../README.md#work-in-progress) in the README.
 
 ## The proof: tokens to finish a task
 
