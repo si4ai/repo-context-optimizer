@@ -221,6 +221,20 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
     directory next to the name (`docs/README.md`, `"docs" / "README.md"`), so
     code that names the root README does not read the one under docs/ (card 1410).
     """
+    from rco.core.sources import Sources, cached_by_blobs, paths_key
+    srcs = list(sources)
+    if srcs and all(isinstance(x, Sources) for x in srcs):  # kept by blob ids (card 1582)
+        paths = list(paths)
+        got = cached_by_blobs("readers_by_path",
+                              [paths_key(changed), [x.key() for x in srcs], paths_key(paths)],
+                              lambda: {p: list(r) for p, r in _readers_by_path(changed, srcs, paths).items()},
+                              code=(__name__, "rco.ci.nodes"))
+        return {p: tuple(r) for p, r in got.items()}
+    return _readers_by_path(changed, srcs, paths)
+
+
+def _readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes]],
+                     paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
     names: dict[str, list[str]] = {}
     for p in changed:
         name = p.rsplit("/", 1)[-1]
@@ -264,6 +278,16 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     A test that scans the tree (`SRC.rglob("*.py")`) reads a new module it never
     names or imports; see rco.ci.nodes.tree_scans.
     """
+    from rco.core.sources import Sources, cached_by_blobs, paths_key
+    if isinstance(sources, Sources):  # kept by blob ids (card 1582)
+        got = cached_by_blobs("scanners", [paths_key(changed), sources.key()],
+                              lambda: {p: list(r) for p, r in _scanners(changed, sources).items()},
+                              code=(__name__, "rco.ci.nodes"))
+        return {p: tuple(r) for p, r in got.items()}
+    return _scanners(changed, sources)
+
+
+def _scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, tuple[str, ...]]:
     from rco.core import memo
     # a file's scans depend on its text and on which repo paths its imports name (`pkg.__file__`),
     # so the branches of one plan, whose path sets mostly agree, share one answer per file
@@ -422,12 +446,37 @@ def select(changed: Sequence[str], head_paths: Sequence[str],
     return s.files, s.tests, s.run_all, s.reasons
 
 
-def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> tuple[list[str], dict[str, bytes]]:
+def _select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans, head_paths, cautious):
+    """select_nodes, kept by the blob ids of both source sets and every input that is not text
+    (card 1582): a warm run of the same change reads no file."""
+    import hashlib
+    from rco.core.sources import Sources, cached_by_blobs, paths_key
+    if not (isinstance(base_src, Sources) and isinstance(head_src, Sources)):
+        return select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
+                            head_paths, cautious)
+    rest = hashlib.sha256(repr([sorted(kept), list(tests), list(files),
+                                sorted((k, sorted(v)) for k, v in rev.items()),
+                                sorted(by_path.items()), sorted(scans.items()),
+                                cautious]).encode("utf-8", "surrogateescape")).hexdigest()
+
+    def compute() -> dict:
+        n = select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
+                         head_paths, cautious)
+        return {"nodes": list(n.nodes), "whole": [list(w) for w in n.whole],
+                "why": [list(w) for w in n.why]}
+
+    got = cached_by_blobs("select_nodes", [rest, base_src.key(), head_src.key(), paths_key(head_paths)],
+                          compute, code=(__name__, "rco.ci.nodes"))
+    return Nodes(tuple(got["nodes"]), tuple(tuple(w) for w in got["whole"]),
+                 tuple(tuple(w) for w in got["why"]))
+
+
+def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]):
     from rco.core.edges import is_manifest
+    from rco.core.sources import Sources
     ents = [e for e in entries if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and (is_code(e.path) or is_manifest(e.path))]
-    data = gitread.read_blobs(repo, [e.blob for e in ents])
-    return [e.path for e in entries], {e.path: data[e.blob] for e in ents}
+    return [e.path for e in entries], Sources(repo, ents)  # read on first use (card 1582)
 
 
 def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
@@ -435,8 +484,17 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
     HEAD text each language's ci_infra rule reads."""
     ents = [e for e in entries if is_ci(e.path)
             and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
-    data = gitread.read_blobs(repo, [e.blob for e in ents]) if ents else {}
-    return b"\n".join(data[e.blob] for e in ents)
+    if not ents:
+        return b""
+    from rco.core.sources import cached_by_blobs
+    import base64
+
+    def compute() -> str:
+        data = gitread.read_blobs(repo, [e.blob for e in ents])
+        return base64.b64encode(b"\n".join(data[e.blob] for e in ents)).decode("ascii")
+
+    # kept by the CI files' blob ids (card 1582): a warm run reads none of them
+    return base64.b64decode(cached_by_blobs("ci_text", [[[e.path, e.blob] for e in ents]], compute))
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
@@ -484,8 +542,8 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     else:
         pats = [glob_regex(g) for g in ignore]
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
-        sel = select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
-                           dict(s.by_path), dict(s.scans), head_paths, cautious)
+        sel = _select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
+                            dict(s.by_path), dict(s.scans), head_paths, cautious)
         if cautious:
             sel = _cover_tests(sel, s.tests)
         elif fingerprints:

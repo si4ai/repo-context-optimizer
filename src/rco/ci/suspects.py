@@ -630,16 +630,57 @@ def _head(repo: Path) -> str:
     return gitread.resolve(repo, "HEAD")
 
 
+def _rules_version() -> str:
+    """A hash of the scanner and its rules: a stored scan is used only by the code that made it."""
+    import hashlib
+    from pathlib import Path as _P
+    h = hashlib.sha256()
+    for mod in (sys.modules[__name__], R):
+        h.update(_P(mod.__file__).read_bytes())
+    return h.hexdigest()
+
+
 def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[Finding], int, int]:
+    """Findings of every readable file at sha. Each file's findings are kept by its blob id,
+    path and the scanner's own hash (card 1582): a file with a stored scan is not read."""
+    from rco.core.sources import SCHEMA
+    from rco.store.facts import active as facts_active, layer_key, scope as facts_scope
+    if facts_active() is None:
+        with facts_scope():
+            return scan_tree(repo, sha, skip)
     ents = [e for e in readable(gitread.ls_tree(repo, sha)) if not matches(e.path, skip)]
-    blobs = gitread.read_blobs(repo, [e.blob for e in ents])
+    store = facts_active()
+    ver = _rules_version() if store is not None else ""
+    keys = {e.path: layer_key("suspect_scan", SCHEMA, e.path, e.blob, ver) for e in ents} if store else {}
+    done: dict[str, dict] = {}
+    missing = []
+    for e in ents:
+        hit = store.get_layer("suspect_scan", keys[e.path]) if store is not None else None
+        if hit is None:
+            missing.append(e)
+        else:
+            import json
+            done[e.path] = json.loads(bytes(hit))
+    blobs = gitread.read_blobs(repo, [e.blob for e in missing]) if missing else {}
+    for e in missing:
+        text = text_of(blobs[e.blob])
+        found = [] if text is None else findings_of(e.path, scan_text(e.path, text))
+        done[e.path] = {"scanned": text is not None,
+                        "found": [[f.line, f.sign, f.rule, f.confidence, f.why, f.text] for f in found]}
+        if store is not None:
+            from rco.core.canon import canonical_json
+            from rco.store import StoreConflict
+            try:
+                store.put_layer("suspect_scan", keys[e.path], canonical_json(done[e.path]))
+            except StoreConflict:
+                pass
     out: list[Finding] = []
     scanned = skipped = 0
     for e in ents:
-        text = text_of(blobs[e.blob])
-        if text is None:
+        d = done[e.path]
+        if not d["scanned"]:
             skipped += 1
             continue
         scanned += 1
-        out += findings_of(e.path, scan_text(e.path, text))
+        out += [Finding(e.path, *f) for f in d["found"]]
     return out, scanned, skipped

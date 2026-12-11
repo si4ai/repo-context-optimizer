@@ -20,7 +20,8 @@ def file_graph(paths: Sequence[str], sources: Mapping[str, bytes],
     only limits the keys to those files (their imports still resolve repo-wide).
     """
     from contextlib import nullcontext
-    from rco.core.edges import file_edges_many, repo_facts
+    from rco.core.edges import file_edges_blobs, file_edges_many, lazy_facts, repo_facts
+    from rco.core.sources import Sources
     from rco.registry import lang_of
     from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:
@@ -31,10 +32,13 @@ def file_graph(paths: Sequence[str], sources: Mapping[str, bytes],
     writer = store.batch() if store is not None else nullcontext()
     out: dict[str, tuple[str, ...]] = {}
     with writer:  # the per-file index facts are put in the same one commit
-        facts = repo_facts(frozenset(paths), sources)
-        digest = facts_digest(facts)
         names = [p for p in sorted(sources if only is None else set(only) & set(sources))
                  if lang_of(p)]
+        if isinstance(sources, Sources):  # kept by blob id: a stored file is not read (card 1582)
+            facts, digest = lazy_facts(paths, sources)
+            return dict(file_edges_blobs(names, sources, facts, digest, local))
+        facts = repo_facts(frozenset(paths), sources)
+        digest = facts_digest(facts)
         found = file_edges_many([(p, sources[p]) for p in names], facts, local, digest=digest)
         for p in names:
             out[p] = found[p]
@@ -49,7 +53,8 @@ def module_edges(modules: Sequence[Module], sources: Mapping[str, bytes]
     in modules gets a key, with () when it imports nothing in the repo.
     """
     from contextlib import nullcontext
-    from rco.core.edges import file_edges_many, repo_facts
+    from rco.core.edges import file_edges_blobs, file_edges_many, lazy_facts, repo_facts
+    from rco.core.sources import Sources
     from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:
         with facts_scope():
@@ -60,10 +65,14 @@ def module_edges(modules: Sequence[Module], sources: Mapping[str, bytes]
     writer = store.batch() if store is not None else nullcontext()
     out: dict[str, set[str]] = {m.id: set() for m in modules}
     with writer:  # the per-file index facts are put in the same one commit
-        facts = repo_facts(frozenset(owner), sources)
-        digest = facts_digest(facts)
         wanted = sorted({p for m in modules for p in m.files if p in sources})
-        edges = file_edges_many([(p, sources[p]) for p in wanted], facts, digest=digest)
+        if isinstance(sources, Sources):  # kept by blob id: a stored file is not read (card 1582)
+            facts, digest = lazy_facts(owner, sources)
+            edges = file_edges_blobs(wanted, sources, facts, digest)
+        else:
+            facts = repo_facts(frozenset(owner), sources)
+            digest = facts_digest(facts)
+            edges = file_edges_many([(p, sources[p]) for p in wanted], facts, digest=digest)
         for m in modules:
             for p in m.files:
                 if p not in sources:

@@ -63,19 +63,30 @@ def test_each_command_reads_each_blob_at_most_once(repo, reads, argv, capsys):
     assert not twice, f"rco {' '.join(argv)} read a blob more than once: {twice}"
 
 
-@pytest.mark.parametrize("argv", [["map", "--preload"], ["tree"]], ids=" ".join)
-def test_a_warm_facts_store_reads_no_stored_blob(repo, reads, argv, capsys):
-    """A second run, with the facts store holding every file's nodes, reads from git only
-    the blobs that are not source facts: the manifests that decide the module layout.
-    map, forest and map --doc-refs still read the files their import edges and doc links
-    come from: the store keys those facts by text, not by blob (card 1574 note)."""
+@pytest.mark.parametrize("argv", COMMANDS, ids=" ".join)
+def test_a_warm_facts_store_reads_no_blob(repo, reads, argv, capsys):
+    """Card 1582: a second run of the same command, with the facts store filled by the first,
+    reads no blob from git: every fact a command takes from a file is kept by blob id."""
     root, _ = repo
-    assert cli.main([*argv, "--repo", str(root)]) == 0
-    first = set(reads)
+    code = cli.main([*argv, "--repo", str(root)])
+    assert code in (0, 1)
+    assert reads, "the cold run read nothing; the test proves nothing"
+    cold = capsys.readouterr().out
     reads.clear()
-    assert cli.main([*argv, "--repo", str(root)]) == 0
-    capsys.readouterr()
-    pyproject = {e.blob for e in gitread.ls_tree(root, gitread.resolve(root, "HEAD"))
-                 if e.path == "pyproject.toml"}
-    assert first, "the cold run read nothing; the test proves nothing"
-    assert set(reads) <= pyproject, f"warm rco {' '.join(argv)} read stored blobs again"
+    assert cli.main([*argv, "--repo", str(root)]) == code
+    if argv != ["map", "--preload"]:  # its report says what it did: published, then not moved
+        assert capsys.readouterr().out == cold, "the warm run printed something else"
+    assert not reads, f"warm rco {' '.join(argv)} read {len(reads)} blob(s) the store holds"
+
+
+def test_a_changed_file_is_read_and_its_stored_facts_are_not_reused(repo, reads, capsys):
+    """The keys hold blob ids: after a commit changes one file, the next map reads only
+    that file (and the manifests are kept by their own blob ids)."""
+    root, _ = repo
+    assert cli.main(["map", "--repo", str(root)]) == 0
+    fixture.commit(root, {"pkg/core.py": FILES["pkg/core.py"] + "\n\ndef sub(a, b):\n    return a - b\n"})
+    reads.clear()
+    assert cli.main(["map", "--repo", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "sub" in out
+    assert len(reads) <= 2, reads
