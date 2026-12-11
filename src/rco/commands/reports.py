@@ -219,12 +219,6 @@ class MergeCheckCmd(ReportCommand):
     def report(self, args: argparse.Namespace):
         from rco.ci import overlap, plan, triage
         repo = repo_of(args)
-        if args.onto is None:
-            try:
-                gitread.default_branch(repo)
-            except UsageError as e:  # a detached checkout with no main or master (card 1542)
-                raise UsageError(f"{e}; pass --onto TARGET, for example --onto HEAD "
-                                 f"to check against the checked-out commit") from None
         if args.planned is not None or args.card or args.others:
             rep = overlap.planned(repo, args.branches, args.planned, args.card, args.others,
                                   args.onto, args.order, args.base, args.head)

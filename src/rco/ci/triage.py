@@ -158,7 +158,7 @@ def _need(branches: Sequence[str], cmd: str) -> None:
 def triage(repo: Path, branches: Sequence[str], onto: str | None = None,
            progress: str = "rco merge-check") -> TriageReport:
     _need(branches, "merge-check")
-    target = gitread.resolve(repo, onto or gitread.default_branch(repo))
+    target = gitread.resolve(repo, onto or gitread.default_branch(repo, gitread.ONTO_HINT))
     hints = []
     for br in branches:
         sha = gitread.resolve(repo, br)
