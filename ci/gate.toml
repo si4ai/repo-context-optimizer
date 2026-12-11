@@ -2,9 +2,11 @@
 # (checked out at the workflow pin) reads this. pytest_windows runs only
 # into main; validator_checks (readme_ledger, pytest_full, config_tamper)
 # are this repo's own fold jobs.
-always = ["hygiene", "hygiene_report", "role_trailer_report", "codeql", "pack"]
+always = ["hygiene", "hygiene_report", "role_trailer_report", "codeql", "pack", "actionlint"]
 flagged = ["pytest", "package", "hidden_code_report", "copy_matches_shared"]
-into_main = ["pytest_windows"]
+into_main = ["pytest_windows", "validator"]
+# a v* tag push (release.yml calls ci.yml): the full suites again
+tag = ["pytest", "pytest_windows", "package", "hidden_code_report", "validator_checks"]
 event_jobs.pull_request = ["pr_text"]
 event_jobs.push = ["update_store"]
 flag_events.notice_report.not = ["merge_group"]

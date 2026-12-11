@@ -14,6 +14,15 @@ name: CI
     branches:
       - main
   merge_group:
+  # release.yml calls this file at the tag, so the full suites (ci/gate.toml
+  # tag list) run again before publishing. pack_artifact keeps the pack's
+  # dist apart from release.yml's own build.
+  workflow_call:
+    inputs:
+      pack_artifact:
+        type: string
+        required: false
+        default: "dist"
 
 permissions:
   contents: read
@@ -63,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -284,7 +293,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+    uses: si4ai/.github/.github/workflows/hygiene.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
 
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
@@ -455,7 +464,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+    uses: si4ai/.github/.github/workflows/hygiene.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
     with:
       strict: true
 
@@ -503,7 +512,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+    uses: si4ai/.github/.github/workflows/pr_text.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
 
   # Validator's orthogonal checks: config_tamper when a watched file
   # changed, readme_ledger and pytest_full on a fold into main.
@@ -523,7 +532,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+    uses: si4ai/.github/.github/workflows/codeql.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
 
   # Shared build_pack, check_pack and cli_smoke. check_pack is report
   # only (strict: false) until this repo's findings are cleaned up.
@@ -532,13 +541,47 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pack.yml@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+    uses: si4ai/.github/.github/workflows/pack.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
     with:
       dist_name: repo-context-optimizer
       cli: rco
       packages: rco
       src: src
       strict: false
+      artifact: ${{ inputs.pack_artifact || 'dist' }}
+
+  # The shared validator pass check, planned only into main (into_main).
+  validator:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator')
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    uses: si4ai/.github/.github/workflows/validator.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+
+  # Lint every workflow file (pinned actionlint, checked by sha256).
+  actionlint:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'actionlint')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint (pinned version and checksum)
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" actionlint
+      - run: ./actionlint -color
 
   # The required check. Red unless select succeeded, every planned job
   # is success and every other job is skipped (si4ai/.github tools/gate_plan.py judge).
@@ -561,6 +604,8 @@ jobs:
       - validator_checks
       - codeql
       - pack
+      - validator
+      - actionlint
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -571,7 +616,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
