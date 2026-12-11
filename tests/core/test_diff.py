@@ -102,7 +102,7 @@ def test_body_and_file_only_changes_are_clean(tmp_path):
     assert rep.body_only == ("pkg/core.py",)
     md = rep.to_markdown()
     assert "no contract changes\n\n1 changed code file with no contract change" in md
-    assert md.endswith("inside bodies): `pkg/core.py`\n") and md.count("\n\n1 changed") == 1
+    assert md.endswith("git diff these files): `pkg/core.py`\n") and md.count("\n\n1 changed") == 1
 
 
 def test_same_sha_no_changes(tmp_path):
