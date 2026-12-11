@@ -19,22 +19,6 @@ Needs Python 3.12 or newer.
 
 Works on Python, JS/TS, Go, Java, C#, Kotlin, PHP, Ruby, Swift, CSS, SQL, shell, PowerShell, Docker (Dockerfiles and Compose files), C and C++, COBOL, Terraform and OpenTofu, Protocol Buffers, GraphQL, Python stub files, Vue, Svelte and Astro components, and Rust. You install it with pip, but it reads any repo.
 
-### If you are an agent
-
-## rco: look up the map before the code
-- Run `rco map --preload` once per checkout.
-- Find or explain code: `rco map --for FILE... --format markdown` before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
-- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly.
-- Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for how the repo fits together.
-- Review a change: `rco diff BASE HEAD` for contract changes between two commits; `--stale-docs` lists docs naming a changed contract.
-- Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree` for uncommitted edits).
-  By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
-- Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
-- Check doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
-- Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
-- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files.
-- Only when the task opens or updates a PR, paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`. With no PR, or when the line would count 0 files, paste nothing.
-
 ## Examples
 Five tasks, each with the command, a trimmed excerpt of its real output, and the measured comparison from the same run. `rco` writes the measured line to stderr. Exit 1 on `diff` and `merge-check` means findings, not an error.
 
@@ -121,6 +105,38 @@ Two things set rco apart from grep, ctags and other search tools:
 - **Token density: the agent reads only the fields it needs.** rco answers with a JSON object, so an agent takes `parts`, a signature or a line range and skips the rest. The map may hold more than a task needs, which is safer than holding too little and scanning again. grep and similar tools print lines, and an agent reads that output top to bottom, then often searches again.
 - **The measure is tokens to finish a task, not the size of one command's output.** A short grep output that leads to rereading files and more searches can cost more in the end. rco is judged by the tokens an agent spends to complete a task with it and without it: [the proof](#the-proof-tokens-to-finish-a-task).
 
+## Using rco with an agent
+
+Paste this block into the agent's instructions (AGENTS.md and similar files), or run `rco init --agents` to write it. More on setup: [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md).
+
+```
+- Test a change: pytest $(rco tests BASE HEAD --list) instead of the full suite.
+- Review a change: rco diff BASE HEAD before a raw git diff.
+- Before opening a file: rco map --for FILE --format markdown.
+```
+
+### If you are an agent
+
+## rco: look up the map before the code
+- Run `rco map --preload` once per checkout.
+- Find or explain code: `rco map --for FILE... --format markdown` before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
+- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly.
+- Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for how the repo fits together.
+- Review a change: `rco diff BASE HEAD` for contract changes between two commits; `--stale-docs` lists docs naming a changed contract.
+- Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree` for uncommitted edits).
+  By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
+- Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
+- Check doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
+- Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
+- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files.
+- Only when the task opens or updates a PR, paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`. With no PR, or when the line would count 0 files, paste nothing.
+
+## CI savings
+
+`rco tests --passed RECORD` skips tests that already passed on the same tree: given the record of a tree that passed, it selects nothing when HEAD's tree is that tree, and otherwise only the tests for what changed since the nearest recorded tree. `rco init --ci-tests` writes the workflow (`.github/workflows/rco-tests.yml`). The measured example is below.
+
+**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (197 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
+
 ## 30-second start
 
 ```
@@ -131,32 +147,6 @@ rco baseline --grep             # the same commits, estimated for grep plus ctag
 rco map --for src/cli.py        # what an agent looks up before editing src/cli.py
 rco init --agents               # point AGENTS.md and similar files at `rco map`
 ```
-
-**CI runs only the tests that matter, and never reruns tests that already passed on the same code.** `rco tests` picks the tests a change can reach; with `--passed` it picks nothing when the tree under test already passed, and only the tests for what changed since when it did not. It keys on the git tree, so squash, rebase and merge commits, a merge queue, and the push after a merge all get it. On this repo, PR #190's merge-queue run ran 934 tests in 4m45s after its pull request had passed them; its base had moved 6 files since, and with the pull request's record `rco tests --passed` selects 48 test files (197 test IDs) for that run. `rco init --ci-tests` writes the workflow. Setting rco up for a team repo: [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), then [GitHub setup](docs/github-setup.md).
-
-## The proof: tokens to finish a task
-
-An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
-
-Five tasks on rco's own history at release/0.2.1 `c082ebd1d7a1`, tiktoken `o200k_base`, printed by `rco baseline --tasks`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task reads plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task reads is a judgement fixed in the code. Truth answers come from git or ctags, never from rco. The run, its inputs and limits: [docs/baseline/rel021-tasks-c082ebd.md](docs/baseline/rel021-tasks-c082ebd.md). Run it on your repo with `rco baseline --tasks`.
-
-| task | tokens rco | tokens grep / git | right? |
-|---|---|---|---|
-| T1 find a definition and open it | 330 | 432 | both; reading the definition (303) is most of each |
-| T2 which tests to run for a commit | 408 | 3,325 | both include the test the commit changed; rco lists 57 test files, grep 75 |
-| T3 can a branch merge onto another | 9 | 23 | both; the git side is the truth |
-| T4 contract changes of a commit | 392 | 314 | both cover the 7 public definitions that changed |
-| T5 merge order of two branches | 66 | 83 | both; the git side is three merge-tree calls |
-
-On this one commit and branch pair rco cost less on T1, T2, T3 and T5 and more on T4. What rco prints is often much more than what the task reads (T5: 66 used of 12,128 printed): the map offers more, and the modeled agent reads the fields it needs. `rco baseline --grep` is not that measurement: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files, with no callers, field-selective reads, follow-up reads or multi-step tasks. The earlier modeled run at 0.1.9 is kept in [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
-
-Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
-
-- **Saved 45% to 65% of tokens on our own repos** since 1 Nov 2026 (win/tie/loss): md2xarticle `e0eee6f` 45.2% (18 commits, 13/5/0), this repo 62.5% (149, 121/20/8), the-mill `f6daf98` 64.8% (298, 205/88/5). **rco lost on 13 commits**, all after the same-folder import change, where the map followed those imports and cost more than reading the files.
-- **grep and ctags saved more on the same commits.** Where rco sent a map, % saved for rco / aider's map at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0, the-mill (210) 71.1 / 71.2 / 71.5 / 73.5. ctags and grep there borrowed rco's import graph and changed-name list, so a compact outline, not rco alone, is what saves the tokens.
-- **Not measured: a live agent's tokens to finish a task, and whether it does the task better.** The task table above is a model of an agent.
-
-What each command prints next to the grep, git or ctags sequence it replaces, with right-or-wrong checks and timings, is an appendix: [output size per command, not task cost](docs/baseline/rel019-c58e371-task-cost.md#appendix-output-size-not-task-cost). Grep often prints less per command; that is not what a task costs.
 
 ## Commands
 
@@ -308,8 +298,6 @@ Every language in the registry has at least one seeded case, and a test fails wh
 
 Each row below says what the map holds, which imports become Forest edges, which files `rco tests` takes for tests, what a `--passed` record tells apart, and what was measured. Everything is read from `src/rco/lang`, `src/rco/registry.py`, the [test environments guide](docs/guide/test-environments.md) and the [support matrix](docs/support-matrix.md).
 
-**What `--passed` always keys on.** 0.1.9 keyed a record on the git tree only. Since 0.2.0 a record also carries a digest of the test environment: os, arch, libc, os version, container image (`none` outside a container; inside one rco needs `RCO_CONTAINER_IMAGE` or podman's image id, else every test runs), the CI matrix leg, `TZ`, `LC_ALL` and `LANG`, plus the per-language parts in the table. A record from another environment, an old record with no digest, or an environment rco cannot read gives the usual selection and skips nothing. Python, Go, JS/TS and Rust narrow to test functions (`path::name`) when a test names a changed function, measured on the selection fixtures at `3ff9844` (2026-12-05, America/Los_Angeles; the same at `f48a51e`); Java narrows in a probe but no fixture mutation reaches it. Every other language selects whole test files.
-
 | Language | Map: what is extracted | Imports and edges | `rco tests`: test files, and what the pass record also tells apart | Measured savings |
 |---|---|---|---|---|
 | Python | Public classes, functions, methods with signatures, type hints and first docstring line; `UPPER_CASE` constants; annotated fields; `__all__`; argparse commands and flags; HTTP routes | `import` and `from ... import`, relative too, by longest in-repo dotted name; stdlib and third party ignored | `test_*.py`, `*_test.py`; test-function selection.<br>Record: `python` (or `python3`) and in-tree `.venv`, `venv`, `.tox/*`, `.nox/*`: version, flags, the declared dependency closure as installed, `.pth` and editable sources; `PYTHONHASHSEED`, `PYTHONOPTIMIZE`, `PYTHONPATH`, `PYTEST_ADDOPTS` | django 3.3% total, -0.1% median, 4/0/6; transformers 36.4% total, 28.5% median, 10/0/0 (last 10, `3ff9844`, 2026-12-05 America/Los_Angeles, `rco map` JSON plus changed files; `f48a51e` gives the same figures; 0.2.1 `b1a9eb1d` same method: django 3.4%, transformers 36.5%). Older pack figure, not comparable: django 57.3%, transformers 86.3% at `8730f35` |
@@ -337,6 +325,8 @@ Each row below says what the map holds, which imports become Forest edges, which
 | any other language | the file shows by path | none | none | not measured |
 
 Token density per language (node kinds, `sig`, `doc`, `lines`, and what each command supports) is in [Commands by language](#commands-by-language). How the digest is built: [test environments](docs/guide/test-environments.md). Each sha and source: [support matrix](docs/support-matrix.md).
+
+**What `--passed` always keys on.** 0.1.9 keyed a record on the git tree only. Since 0.2.0 a record also carries a digest of the test environment: os, arch, libc, os version, container image (`none` outside a container; inside one rco needs `RCO_CONTAINER_IMAGE` or podman's image id, else every test runs), the CI matrix leg, `TZ`, `LC_ALL` and `LANG`, plus the per-language parts in the table. A record from another environment, an old record with no digest, or an environment rco cannot read gives the usual selection and skips nothing. Python, Go, JS/TS and Rust narrow to test functions (`path::name`) when a test names a changed function, measured on the selection fixtures at `3ff9844` (2026-12-05, America/Los_Angeles; the same at `f48a51e`); Java narrows in a probe but no fixture mutation reaches it. Every other language selects whole test files.
 
 ## Commands by language
 
@@ -431,6 +421,30 @@ What the measure found, and where each stands:
 - Fixed after it, in 0.2.4: `rco diff --stale-docs` now links a name inside a fenced code example (vite `server-options.md:302`, card 1553); `rco diff` names the package-private types of a removed Java file (card 1563); `rco merge-check --order` prints a summary first and cuts each long list to 10 entries, with `--detail` for all of them (387,167 bytes to 5,852 on a four-branch Terraform plan, card 1565); `merge-check --order` reads each blob once per run and is about 3 times faster on redis and 2.2 times on transformers.
 - Not a bug: `rco tests --list` on Go selects 367 to 380 of 471 test files for the one-line `ghrepo` change. Checked against `go list -test -deps`, 237 packages have an affected test and rco selects all 237 plus one extra. 0.1.9 selected 125 of the 237 and missed 112; the selection since 0.2.1 is correct recall, not over-selection.
 - Still open: the gaps listed under Work in progress above.
+
+## The proof: tokens to finish a task
+
+An agent that has to change a file usually greps for names, then reads whole files to see the signatures around them; most of those tokens go to finding its way, not editing. So rco is measured by the tokens an agent spends to complete a task with rco and without it (grep, ctags and reading files), counting rereads and repeated searches, and whether the answer is right.
+
+Five tasks on rco's own history at release/0.2.1 `c082ebd1d7a1`, tiktoken `o200k_base`, printed by `rco baseline --tasks`. This is a **modeled agent, not a live agent run**: rco is charged only for the JSON fields the task reads plus any follow-up file slices; grep or git for its full stdout plus re-scans and follow-up slices. Which fields a task reads is a judgement fixed in the code. Truth answers come from git or ctags, never from rco. The run, its inputs and limits: [docs/baseline/rel021-tasks-c082ebd.md](docs/baseline/rel021-tasks-c082ebd.md). Run it on your repo with `rco baseline --tasks`.
+
+| task | tokens rco | tokens grep / git | right? |
+|---|---|---|---|
+| T1 find a definition and open it | 330 | 432 | both; reading the definition (303) is most of each |
+| T2 which tests to run for a commit | 408 | 3,325 | both include the test the commit changed; rco lists 57 test files, grep 75 |
+| T3 can a branch merge onto another | 9 | 23 | both; the git side is the truth |
+| T4 contract changes of a commit | 392 | 314 | both cover the 7 public definitions that changed |
+| T5 merge order of two branches | 66 | 83 | both; the git side is three merge-tree calls |
+
+On this one commit and branch pair rco cost less on T1, T2, T3 and T5 and more on T4. What rco prints is often much more than what the task reads (T5: 66 used of 12,128 printed): the map offers more, and the modeled agent reads the fields it needs. `rco baseline --grep` is not that measurement: it estimates, per commit, the outlined parts of the files that commit changed against `ctags -x` plus a grep of those files, with no callers, field-selective reads, follow-up reads or multi-step tasks. The earlier modeled run at 0.1.9 is kept in [docs/baseline/rel019-c58e371-task-cost.md](docs/baseline/rel019-c58e371-task-cost.md).
+
+Earlier estimates, from the replay definition at rco `8730f35` (changed files plus their one-hop imports, budget 12000, tiktoken `o200k_base`): what an agent would read per commit with and without rco, not a run of an agent on a task. They have not been remeasured with `rco baseline`. Source: [the `8730f35` comparison](docs/baseline/main-8730f35-compare.md).
+
+- **Saved 45% to 65% of tokens on our own repos** since 1 Nov 2026 (win/tie/loss): md2xarticle `e0eee6f` 45.2% (18 commits, 13/5/0), this repo 62.5% (149, 121/20/8), the-mill `f6daf98` 64.8% (298, 205/88/5). **rco lost on 13 commits**, all after the same-folder import change, where the map followed those imports and cost more than reading the files.
+- **grep and ctags saved more on the same commits.** Where rco sent a map, % saved for rco / aider's map at rco's size / ctags / grep of changed names: this repo (129 commits) 63.7 / 63.7 / 67.8 / 71.0, the-mill (210) 71.1 / 71.2 / 71.5 / 73.5. ctags and grep there borrowed rco's import graph and changed-name list, so a compact outline, not rco alone, is what saves the tokens.
+- **Not measured: a live agent's tokens to finish a task, and whether it does the task better.** The task table above is a model of an agent.
+
+What each command prints next to the grep, git or ctags sequence it replaces, with right-or-wrong checks and timings, is an appendix: [output size per command, not task cost](docs/baseline/rel019-c58e371-task-cost.md#appendix-output-size-not-task-cost). Grep often prints less per command; that is not what a task costs.
 
 ## How rco is built
 
