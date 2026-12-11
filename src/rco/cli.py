@@ -57,11 +57,7 @@ def route(args: argparse.Namespace) -> Spec:
 
 
 def run(args: argparse.Namespace) -> Exit:
-    """One command run. The whole run is one memo.scope(), so gitread reads each blob from
-    git at most once per run, whichever modules ask for it (card 1574)."""
-    from rco.core import memo
-    with memo.scope():
-        return route(args).run(args)
+    return route(args).run(args)
 
 
 def _event_cmd(args: object | None) -> str | None:
