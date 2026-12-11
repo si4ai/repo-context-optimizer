@@ -4,7 +4,7 @@
 
 ### added
 
-- README: a short Examples section after the 30-second start, with five tasks (before editing a file, looking up a name, reviewing a change, testing a change, planning merges), each with the command, a trimmed excerpt of its real output and the measured comparison from the same run.
+- README: a short Examples section after the 30-second start, with five tasks (before editing a file, looking up a name, reviewing a change, testing a change, planning merges), each with the command, a trimmed excerpt of its real output and the measured comparison from the same run. The README is also reordered top-down: install, languages, the agent block, Examples, output format (JSON by default, Markdown for the whole context), then the command tables and the other sections; content is moved, not dropped.
 
 ### fixed
 
