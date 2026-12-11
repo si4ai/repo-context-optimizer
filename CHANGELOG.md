@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### fixed
+
+- Each rco run reads each git blob at most once (card 1574). The whole command is one per-run memo scope, so no module can read a blob again: on RCO itself, `merge-check` read 2,695 blobs for 739 distinct, `forest` 1,596 for 974, `map --doc-refs` 1,544 for 974, `diff` 750 for 636 and a cold `map --preload` 2,658 for 974; each now reads each distinct blob once. With a warm facts store, `rco map --preload` reads no blob (was 619) and `rco tree` reads only the 3 manifests that decide the module layout (was 977). Not changed: `map`, `forest`, `map --doc-refs`, `diff`, `tests`, `merge-check`, `suspects` and `baseline` still read the code text their import edges, entry points, doc links and checks come from once per run, because the facts store keys those facts by text, not by blob.
+
 ## 0.2.4 - 2026-12-10
 
 ### changed
