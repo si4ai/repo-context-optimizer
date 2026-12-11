@@ -32,6 +32,8 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("ci/fingerprint_run.py", ".py"): (1, "rco fingerprint reads the string constants of the Python files in its corpus, a Python callable is what it calls"),
     ("core/doclinks.py", ".py"): (1, "doc links read Python docstrings with ast, and a script command `ci/x.py` is written `x.py` in docs (card 1488)"),
     ("core/doclinks.py", "python"): (1, "a ```python fence holds code names, a shell fence holds commands (card 1488)"),
+    ("core/doclinks.py", "sh"): (1, "a fence tagged sh holds a command line, so a bare word in it is not a code name (card 1553)"),
+    ("core/doclinks.py", "powershell"): (1, "a fence tagged powershell holds a command line, as sh does (card 1553)"),
     ("ci/affected.py", ".py"): (2, "rco tests reads Python readers and tree walks with ast, pytest only (card 1410)"),
 }
 

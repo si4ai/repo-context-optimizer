@@ -214,3 +214,20 @@ def test_stale_docs_names_a_removed_member_of_an_inline_object_type(tmp_path, ca
     stale = {s["key"]: [(d["path"], d["start"]) for d in s["docs"]] for s in got["stale_docs"]}
     assert stale == {"field:src/server.ts:ServerOptions.warmup.ssrFiles": [
         ("docs/server.md", 5), ("docs/server.md", 7)]}
+
+
+TS_DOC_FENCED = (TS_DOC + b"\n```js\nexport default defineConfig({\n  server: {\n    warmup: {\n"
+                 b"      ssrFiles: ['./src/server/*.js'],\n    },\n  },\n})\n```\n")
+SH_DOC_FENCED = TS_DOC + b"\n```sh\nssrFiles --list\n```\n"
+
+
+def test_stale_docs_links_a_name_in_a_fenced_code_example(tmp_path, capsys):
+    """Card 1553: a removed option named inside a fenced js example is stale too; a bare word
+    in a shell block still is not a code name."""
+    for doc, spans in ((TS_DOC_FENCED, [("docs/server.md", 5), ("docs/server.md", 7), ("docs/server.md", 9)]),
+                       (SH_DOC_FENCED, [("docs/server.md", 5), ("docs/server.md", 7)])):
+        root, base = fixture.make_repo(tmp_path / f"r{len(doc)}", {"src/server.ts": TS_OPTS, "docs/server.md": doc})
+        head = fixture.commit(root, {"src/server.ts": TS_OPTS.replace(b"    ssrFiles?: string[]\n", b"")})
+        got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+        found = [(d["path"], d["start"]) for s in got["stale_docs"] for d in s["docs"]]
+        assert found == spans
