@@ -6,6 +6,7 @@
 - [Guides](guide/adopting-rco.md): adopting rco, and running it with cloud agents.
 - [GitHub setup](github-setup.md): optional repository process, including selective pytest, job-level path selection, fold-only slow checks, and auto-merge.
 - [Design](design/): the spec. Concepts, fingerprints, the incremental update, the output contract and events log, secrets, storage backends, metrics, verification, the roadmap, open questions, merge planning, prior art and process.
+- [Suspects coverage matrix](design/suspects-coverage.md): the rows `rco suspects` covers and leaves to GitHub, and the pattern level of each (card 1498).
 - [Baselines](baseline/): measurements and per-language replays, including the [`8730f35` comparison](baseline/main-8730f35-compare.md) and the previous [0.1.8 comparison](baseline/v0.1.8-compare.md).
 - [Agent remeasure kit](measure/agent-remeasure/): the frozen tasks, answer keys and arm setup for the cold-agent remeasure of every command against normal tools (card 1497).
 
