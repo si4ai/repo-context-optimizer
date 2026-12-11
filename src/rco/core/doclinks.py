@@ -279,11 +279,13 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
 
     For a Sources, each file's mentions are kept by its blob id (card 1582), so a file
     with stored mentions is not read."""
-    from rco.core.sources import Sources, cached_by_blobs
+    from rco.core.sources import Sources, cached_by_blobs, stored_by_blobs
     out: list[Mention] = []
-    for path in sorted(files):
-        if not (is_doc_path(path) or path.endswith(_PY)):
-            continue
+    want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY)]
+    if isinstance(files, Sources):  # the files with no stored mentions, in one git call
+        files.fetch([p for p in want
+                     if not stored_by_blobs("doc_mentions", [p, files.blob(p)], code=(__name__,))])
+    for path in want:
         if isinstance(files, Sources):
             objs = cached_by_blobs("doc_mentions", [path, files.blob(path)],
                                    lambda p=path: [_mention_obj(m) for m in _mentions_of(p, files[p])],
@@ -851,25 +853,33 @@ def flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list
 
 
 def _flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list[tuple[Contract, tuple[Span, ...]]]:
-    texts = {p: textio.decode_outside(b).split("\n") for p, b in sorted(files.items())}
-    out = []
-    for c in sorted(set(flags), key=lambda c: (c.path, c.qn)):
-        hits: set[Span] = set()
-        for spelling, dashed in _flag_spellings(c):
-            if dashed:
-                rx = re.compile(r"(?<![\w-])" + re.escape(spelling) + r"(?![\w-])")
-            else:
-                rx = re.compile(r"(?<![\w-])" + re.escape(spelling) + r"(?![\w-])")
-            for p, lines in texts.items():
-                if p == c.path:
-                    continue  # the flag's own definition
-                if not dashed and not _completion_path(p):
-                    continue
-                for i, ln in enumerate(lines):
-                    if rx.search(ln):
-                        hits.add(Span(p, i + 1, i + 1))
-        out.append((c, tuple(sorted(hits))))
-    return out
+    import bisect
+    fl = sorted(set(flags), key=lambda c: (c.path, c.qn))
+    dashed: dict[str, list[int]] = {}
+    bare: dict[str, list[int]] = {}
+    for i, c in enumerate(fl):
+        for spelling, d in _flag_spellings(c):
+            (dashed if d else bare).setdefault(spelling, []).append(i)
+
+    def whole(names: Iterable[str]):
+        alt = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+        return re.compile(r"(?<![\w-])(" + alt + r")(?![\w-])") if alt else None
+
+    # one pass over each file for all flags: a token is matched once, by its whole spelling
+    rx_dashed, rx_bare = whole(dashed), whole(bare)
+    hits: list[set[Span]] = [set() for _ in fl]
+    for p, b in sorted(files.items()):
+        text = textio.decode_outside(b)
+        starts = [0] + [m.end() for m in re.finditer("\n", text)]
+        for rx, by in ((rx_dashed, dashed), (rx_bare, bare if _completion_path(p) else None)):
+            if rx is None or by is None:
+                continue
+            for m in rx.finditer(text):
+                line = bisect.bisect_right(starts, m.start())
+                for i in by[m.group(1)]:
+                    if fl[i].path != p:  # the flag's own definition
+                        hits[i].add(Span(p, line, line))
+    return [(c, tuple(sorted(h))) for c, h in zip(fl, hits)]
 
 
 def _sections_of(files: Mapping[str, bytes], p: str) -> list[Span]:
