@@ -303,3 +303,29 @@ def test_plan_reads_each_blob_and_tree_once(tmp_path, monkeypatch):
     assert blobs and trees
     assert len(blobs) == len(set(blobs)), "a blob was read twice"
     assert len(trees) == len(set(trees)), "a tree was listed twice"
+
+
+def test_order_report_cuts_each_long_list_unless_detail(tmp_path, capsysbinary):
+    """Card 1565: a many-test pair kept merge-check --order unreadable (387 KB on a 4-branch plan)."""
+    import dataclasses
+    repo, _ = _setup(tmp_path)
+    p = plan.plan(repo, ["sig", "uses", "dep", "lone"])
+    many = tuple(f"tests/test_{i:03d}.py" for i in range(25))
+    pairs = tuple(dataclasses.replace(q, tests=many) if (q.first, q.then) == ("sig", "uses") else q
+                  for q in p.pairs)
+    full = dataclasses.replace(p, pairs=pairs)
+    short = dataclasses.replace(full, detail=False)
+    md = short.to_markdown()
+    assert md.index("## Merge order") < md.index("## Summary") < md.index("## sig ")
+    assert "`tests/test_009.py`" in md and "`tests/test_010.py`" not in md
+    assert "- ... and 15 more (--detail lists all)" in md and "pass --detail for all" in md
+    assert "`tests/test_024.py`" in full.to_markdown() and "pass --detail" not in full.to_markdown()
+    assert short.order == full.order and short.exit_code() == full.exit_code()
+    obj = short.to_obj()
+    cut = next(q for q in obj["pairs"] if (q["first"], q["then"]) == ("sig", "uses"))
+    assert len(cut["tests"]) == 10 and cut["cut_from"] == {"tests": 25}
+    assert all("cut_from" not in q for q in full.to_obj()["pairs"])
+    assert "conflicts" in cut and cut["uses"]
+    rc = cli.main(["merge-check", "--order", "sig", "uses", "--repo", str(repo), "--detail",
+                   "--format", "json"])
+    assert rc == Exit.FINDINGS and json.loads(capsysbinary.readouterr().out)["schema"]

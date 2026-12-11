@@ -8,6 +8,7 @@ rco.measure or rco.init. A command with logic of its own has its own file
 from __future__ import annotations
 
 import argparse
+import dataclasses
 from pathlib import Path
 
 from rco.commands.common import Command, ReportCommand, repo_of, resolve_sha, set_event
@@ -201,6 +202,9 @@ class MergeCheckCmd(ReportCommand):
                        help="branch to check (at least one; two or more with --order)")
         r.add_argument("--order", action="store_true",
                        help="report a safe merge order for the branches (needs two or more)")
+        r.add_argument("--detail", action="store_true",
+                       help="with --order, list every file, use and test of each pair "
+                            "(default: the first 10 of each, with the count)")
         r.add_argument("--onto", default=None,
                        help="target ref (default: the default branch: origin/HEAD, main or "
                             "master; pass --onto HEAD on a detached checkout)")
@@ -227,8 +231,9 @@ class MergeCheckCmd(ReportCommand):
         if args.order:
             if len(args.branches) < 2:
                 raise UsageError("merge-check --order needs two or more BRANCH")
-            return plan.plan(repo, args.branches, args.base, progress="rco merge-check",
-                             onto=args.onto)
+            return dataclasses.replace(
+                plan.plan(repo, args.branches, args.base, progress="rco merge-check",
+                          onto=args.onto), detail=args.detail)
         return triage.merge_check(repo, args.branches, args.onto, args.base, args.head,
                                   progress="rco merge-check")
 
