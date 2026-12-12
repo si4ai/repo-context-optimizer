@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -204,7 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -235,7 +235,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -264,7 +264,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -345,8 +345,8 @@ jobs:
   # only: strict is left false. a crash or git failure fails the job. kept
   # out of ci/test-select.toml on purpose: it verifies the PR text and the
   # diff, including documentation, so it stays always-on.
-  # the shared org workflow runs the same check_hygiene.py, byte for byte;
-  # tools/check_hygiene.py stays here for the pre-commit hook.
+  # the shared org workflow runs si4ai/.github tools/check_hygiene.py at the
+  # pin; this repo keeps no copy (the pre-commit hook fetches the shared one).
   hygiene_report:
     needs: select
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
@@ -355,7 +355,7 @@ jobs:
       pull-requests: read
     # rco_reports: the contract notice and the contract diff / affected-test
     # reports, run with this tree's rco (shared workflow, opt-in input).
-    uses: si4ai/.github/.github/workflows/hygiene.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
     with:
       rco_reports: true
 
@@ -378,7 +378,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -462,7 +462,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
     with:
       strict: true
 
@@ -476,7 +476,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/pr_text.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
 
   # RCO-only fold checks (verify/validator/README.md), part of Validator's
   # Pass. readme_ledger runs SPIN first (~7 min) and then the README claims;
@@ -533,7 +533,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -605,7 +605,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/codeql.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
 
   # Shared build_pack, check_pack and cli_smoke. check_pack is report
   # only (strict: false) until this repo's findings are cleaned up.
@@ -614,7 +614,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pack.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/pack.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
     with:
       dist_name: repo-context-optimizer
       cli: rco
@@ -631,7 +631,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/validator.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
 
   # Lint every workflow file (pinned actionlint, checked by sha256).
   actionlint:
@@ -689,7 +689,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
