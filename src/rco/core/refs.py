@@ -336,6 +336,7 @@ def references(targets: Iterable[Target], m: Map, sources: Mapping[str, bytes],
     import hashlib
     from rco import extract
     from rco.core.edges import edges_versions
+    from rco.core.sources import Sources
     from rco.store.facts import cached_layer, layer_key
     files = sorted(set(in_files) if in_files is not None else set(sources))
 
@@ -347,7 +348,8 @@ def references(targets: Iterable[Target], m: Map, sources: Mapping[str, bytes],
         "refs",
         sorted((t.path, t.qn) for t in want),
         m.sha,
-        [(p, hashlib.sha256(sources[p]).hexdigest()) for p in sorted(sources)],
+        sources.key() if isinstance(sources, Sources)  # blob ids: a stored answer reads no file (card 1582)
+        else [(p, hashlib.sha256(sources[p]).hexdigest()) for p in sorted(sources)],
         files,
         None if graph is None else [(k, list(v)) for k, v in sorted(graph.items())],
         [list(pair) for pair in extract.versions()],

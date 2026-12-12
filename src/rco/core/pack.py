@@ -33,7 +33,7 @@ from rco.core import build, canon, forest, gitread, imports, memo, modules, text
 from rco.core.contract import call_sites, changed_names, first_use
 from rco.core.forest_model import (BuiltFrom, CallSite, FilePart, ForestEntry, Pack, ProseSource,
                                    estimate_tokens, is_stale, pack_to_obj)
-from rco.core.model import Kind, Map, Node, SourceFile, Tree
+from rco.core.model import Kind, Map, Node, Tree
 from rco.core.output import Exit
 from rco.prose import derived_prose
 from rco.prose.derive import call_index, with_derived_docs
@@ -185,13 +185,14 @@ def call_line(c: CallSite) -> str:
     return f"- {c.path}:{c.line}: {text}"
 
 
-def _code_sources(repo: Path, sha: str) -> dict[str, bytes]:
-    """Bytes of every registry-language file at sha, for the call index."""
+def _code_sources(repo: Path, sha: str):
+    """Bytes of every registry-language file at sha, for the call index: a Sources, so a
+    file is read only when the index or the parts ask for it (card 1582)."""
+    from rco.core.sources import Sources
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and lang_of(e.path)]
-    data = gitread.read_blobs(repo, [e.blob for e in ents])
-    return {e.path: data[e.blob] for e in ents}
+    return Sources(repo, ents)
 
 
 def _edges_key(m: Map) -> str:
@@ -234,7 +235,8 @@ def preload_edges(repo: Path, store: Store, sha: str) -> bool:
     m = _map_from_store(store, sha)
     if m is None:
         return False
-    stored_edges(store, m, forest.read_sources(repo, sha))
+    if store.get_node(NodeKind.EDGES, _edges_key(m)) is None:  # stored: no source read (card 1574)
+        stored_edges(store, m, forest.read_sources(repo, sha))
     return True
 
 
@@ -283,7 +285,22 @@ def _live_sha(repo: Path, sha: str) -> str:
 
 
 def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
-                sources: dict[str, bytes]) -> list[CallSite]:
+                sources) -> list[CallSite]:
+    """_call_sites_of, kept by blob ids (card 1582): the --for files at base and every code
+    file at the pack's SHA are named by blob, so a stored answer reads no file."""
+    from rco.core.sources import Sources, cached_by_blobs, code_hash, paths_key
+    if not isinstance(sources, Sources):
+        return _call_sites_of(repo, base, fps, paths, sources)
+    base_blobs = {e.path: e.blob for e in gitread.ls_tree(repo, base) if e.path in set(fps)}
+    got = cached_by_blobs(
+        "call_sites", [sorted(fps), sorted(base_blobs.items()), paths_key(paths), sources.key()],
+        lambda: [[c.path, c.line, c.name, c.text] for c in _call_sites_of(repo, base, fps, paths, sources)],
+        code=(__name__, "rco.core.contract"))
+    return [CallSite(*c) for c in got]
+
+
+def _call_sites_of(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
+                   sources: dict[str, bytes]) -> list[CallSite]:
     """Call sites of the --for files' changed public names.
 
     A changed name is one whose public contract differs between base and the
@@ -359,7 +376,6 @@ def _parts(repo: Path, base: str | None, fps: Sequence[str], m: Map,
         base_ents = {e.path: e.blob for e in gitread.ls_tree(repo, base)
                      if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
     have = [p for p in fps if p in base_ents]
-    raw = gitread.read_blobs(repo, [base_ents[p] for p in have]) if have else {}
     out: list[FilePart] = []
     for p in fps:
         if p not in stored and p not in code:
@@ -368,9 +384,9 @@ def _parts(repo: Path, base: str | None, fps: Sequence[str], m: Map,
         if base is None:
             out.append(FilePart(p, None, nodes))
             continue
-        now = _node_table(build._file_nodes(SourceFile(p, "", code[p]), False)) if p in code else {}
-        then = (_node_table(build._file_nodes(SourceFile(p, base_ents[p], raw[base_ents[p]]), False))
-                if p in base_ents else {})
+        # the nodes of a file come from the facts store by blob id when it holds them: no read (card 1582)
+        now = (_node_table(build.nodes_of_blob(repo, p, code.blob(p), code)) if p in code else {})
+        then = (_node_table(build.nodes_of_blob(repo, p, base_ents[p])) if p in base_ents else {})
         changed = tuple(k for k in now if then.get(k) != now[k])
         removed = tuple(k for k in then if k not in now)
         out.append(FilePart(p, base, nodes, changed, removed))

@@ -234,14 +234,14 @@ def compare(base: Map, head: Map) -> tuple[tuple[str, Op, _Entry, _Entry | None]
 
 # ------------------------------------------------------------ callers
 
-def code_sources(repo: Path, entries: tuple[gitread.Entry, ...]) -> dict[str, bytes]:
+def code_sources(repo: Path, entries: tuple[gitread.Entry, ...]):
     """path -> bytes of every code file (every registry language) plus manifests."""
     from rco.core.edges import is_manifest
     from rco.registry import lang_of
+    from rco.core.sources import Sources
     ents = [e for e in entries if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and (lang_of(e.path) or is_manifest(e.path))]
-    data = gitread.read_blobs(repo, [e.blob for e in ents])
-    return {e.path: data[e.blob] for e in ents}
+    return Sources(repo, ents)  # read on first use (card 1582)
 
 
 def callers_of(changes: Iterable[tuple[str, _Entry]], head: Map, sources: Mapping[str, bytes],

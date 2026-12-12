@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from rco.core import build, canon, gitread, imports
+from rco.core import build, canon, gitread, imports, textio
 from rco.ci.check import Finding
 from rco.registry import entry_points
 from rco.core.forest_model import Forest, ForestEntry, Owns, forest_to_obj
@@ -105,7 +105,7 @@ def compute_forest(m: Map, edges: Mapping[str, tuple[str, ...]],
     layer, notes = layers(ids, deps)
     paths = [p for t in m.trees for p in _tree_paths(t)]
     owner = {p: t.module for t in m.trees for p in _tree_paths(t)}
-    scripts = entry_points(paths, sources, owner)
+    scripts = _entry_points(paths, sources, owner)
     entries = []
     for t in sorted(m.trees, key=lambda t: t.module):
         owns, top_cmds = _owns(t)
@@ -117,6 +117,24 @@ def compute_forest(m: Map, edges: Mapping[str, tuple[str, ...]],
     return Forest(m.sha, tuple(entries), tuple(notes))
 
 
+def _entry_points(paths: list[str], sources: Mapping[str, bytes],
+                  owner: Mapping[str, str]) -> dict[str, set[str]]:
+    """registry.entry_points, kept by the blob ids of sources and the module of each path
+    (card 1582), so a warm run reads none of the files the rules look at."""
+    from rco.core.sources import Sources, cached_by_reads, paths_key
+    if not isinstance(sources, Sources):
+        return entry_points(paths, sources, owner)
+    import hashlib
+    ok = hashlib.sha256(textio.key_bytes(repr(sorted(owner.items())))).hexdigest()
+
+    def compute():  # kept by the blob ids of only the files the rules read (card 1590)
+        with sources.tracking() as read:
+            got = {m: sorted(n) for m, n in entry_points(paths, sources, owner).items()}
+        return got, read
+    got = cached_by_reads("entry_points", [paths_key(paths), ok], sources, compute)
+    return {m: set(n) for m, n in got.items()}
+
+
 def owns_of(t: Tree) -> Owns:
     """The commands, tables and routes a module's Tree owns."""
     return _owns(t)[0]
@@ -126,20 +144,26 @@ def _tree_paths(t: Tree) -> list[str]:
     return sorted({n.path for n in t.nodes if n.path})
 
 
-def read_sources(repo: Path, sha: str) -> dict[str, bytes]:
+def read_sources(repo: Path, sha: str):
     """Code the edge rules read at sha: every registry language's files, the side files its
-    entry point rule reads, and the manifests its index reads; no symlinks, no submodules."""
+    entry point rule reads, and the manifests its index reads; no symlinks, no submodules.
+
+    A Sources: a path is read from git only when a rule asks for its bytes (card 1582)."""
+    from rco.core.sources import Sources
     from rco.core.edges import is_manifest
     from rco.registry import lang_of, side_file
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and (lang_of(e.path) or side_file(e.path) or is_manifest(e.path))]
-    data = gitread.read_blobs(repo, [e.blob for e in ents])
-    return {e.path: data[e.blob] for e in ents}
+    return Sources(repo, ents)
 
 
 def build_forest(repo: Path, sha: str) -> Forest:
     """Forest of a commit, computed on the fly from git (no store)."""
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:  # one facts store for the whole build (card 1582)
+        with facts_scope():
+            return build_forest(repo, sha)
     m = build.build_map(repo, sha)
     sources = read_sources(repo, sha)
     return compute_forest(m, imports.module_edges(map_modules(m), sources), sources)

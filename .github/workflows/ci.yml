@@ -14,6 +14,15 @@ name: CI
     branches:
       - main
   merge_group:
+  # release.yml calls this file at the tag, so the full suites (ci/gate.toml
+  # tag list) run again before publishing. pack_artifact keeps the pack's
+  # dist apart from release.yml's own build.
+  workflow_call:
+    inputs:
+      pack_artifact:
+        type: string
+        required: false
+        default: "dist"
 
 permissions:
   contents: read
@@ -32,10 +41,7 @@ jobs:
       pytest_windows: ${{ steps.select.outputs.pytest_windows }}
       package: ${{ steps.select.outputs.package }}
       hidden_code_report: ${{ steps.select.outputs.hidden_code_report }}
-      notice_report: ${{ steps.select.outputs.notice_report }}
-      diff_affected_report: ${{ steps.select.outputs.diff_affected_report }}
       config_tamper: ${{ steps.select.outputs.config_tamper }}
-      copy_matches_shared: ${{ steps.select.outputs.copy_matches_shared }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +64,15 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.event.after }}
         run: python ci/test_select.py --from-env
+      # si4ai/.github at the pin the workflow calls: the shared planner
+      # and judge (tools/gate_plan.py) read this repo's ci/gate.toml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
       - name: Plan the gate
         id: plan
         env:
@@ -65,7 +80,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: python ci/gate_plan.py plan
+          MQ_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          PUSH_REF: ${{ github.ref }}
+        run: python .si4ai-github/tools/gate_plan.py plan
 
   # Never reruns tests on a tree that already passed: the same lookup and
   # record steps `rco init --ci-tests` writes (docs/guide/adopting-rco.md),
@@ -83,6 +100,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene scanner
+      # that ci/check_dist.py and its tests load (no copy kept here).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -112,6 +139,7 @@ jobs:
                     --jq '.[].head.sha' 2>/dev/null || true)" ;;
           esac
           records=""
+          # shellcheck disable=SC2086 # heads is a space-separated sha list
           for h in $(printf '%s\n' $heads | sort -u); do
             git fetch -q --no-tags origin "$h" 2>/dev/null || true
             ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$h&status=success&per_page=5" \
@@ -171,12 +199,53 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene scanner
+      # that ci/check_dist.py and its tests load (no copy kept here).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest==9.2.0 pyyaml==6.0.3
       - name: Run the full Windows suite
+        run: pytest
+
+  # macOS: the full suite on every merge into main only.
+  pytest_macos:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_macos')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene scanner
+      # that ci/check_dist.py and its tests load (no copy kept here).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest==9.2.0 pyyaml==6.0.3
+      - name: Run the full macOS suite
         run: pytest
 
   # Build the sdist and wheel and run the installed wheel, so a v* tag
@@ -190,6 +259,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene and
+      # role-trailer scanners (no copy kept in this repo).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -266,14 +345,19 @@ jobs:
   # only: strict is left false. a crash or git failure fails the job. kept
   # out of ci/test-select.toml on purpose: it verifies the PR text and the
   # diff, including documentation, so it stays always-on.
-  # the shared org workflow runs the same check_hygiene.py, byte for byte;
-  # tools/check_hygiene.py stays here for the pre-commit hook.
+  # the shared org workflow runs si4ai/.github tools/check_hygiene.py at the
+  # pin; this repo keeps no copy (the pre-commit hook fetches the shared one).
   hygiene_report:
     needs: select
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+      pull-requests: read
+    # rco_reports: the contract notice and the contract diff / affected-test
+    # reports, run with this tree's rco (shared workflow, opt-in input).
+    uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+    with:
+      rco_reports: true
 
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
@@ -289,6 +373,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene and
+      # role-trailer scanners (no copy kept in this repo).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -322,84 +416,7 @@ jobs:
             echo "root commit, nothing to compare: no role-trailer report."
             exit 0
           fi
-          python3 tools/check_role_trailer.py --base "$base" --head "$head"
-
-  # cross-PR contract notice (README roadmap, Phase 5): lists other
-  # open PR heads and reports which of them use a contract this head
-  # changes. a visible hint, never a block: the notice library call
-  # always exits 0 (`rco notice` is gone). a usage error or crash (2/3)
-  # fails the job. skipped in the merge queue. path-selected: runs when
-  # src/ changes.
-  notice_report:
-    needs: select
-    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'notice_report')
-    permissions:
-      contents: read
-      pull-requests: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: List other open PR heads and write the notice
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_SHA: ${{ github.sha }}
-          PUSH_REF_NAME: ${{ github.ref_name }}
-        # the tree under test, not the published wheel (rco init runs the wheel)
-        run: PYTHONPATH=src python -m rco.notice_report
-
-  # contract diff and affected-test report: public contract changes
-  # and which tests rco would select, written to the job summary. a
-  # visible hint, never a block: exit 1 (findings) passes the job; a
-  # usage error or crash (2/3) fails it. pull requests only, so it is
-  # skipped in the merge queue and on push. path-selected: runs when
-  # src/ or tests change. runs the tree under test, like
-  # notice_report, not a published wheel.
-  diff_affected_report:
-    needs: select
-    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'diff_affected_report')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Contract diff and affected tests
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -u
-          base=$(git merge-base "$PR_BASE" "$PR_HEAD")
-          worst=0
-          run() {
-            out=$1
-            shift
-            code=0
-            PYTHONPATH=src python -m rco "$@" > "$out" || code=$?
-            cat "$out"
-            cat "$out" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$code" -ge 2 ]; then worst=$code; fi
-          }
-          run diff.md diff "$base" "$PR_HEAD" --format markdown
-          run affected.md tests "$base" "$PR_HEAD" --format markdown
-          exit "$worst"
+          python3 .si4ai-tools/check_role_trailer.py --root . --base "$base" --head "$head"
 
   # after a push to main, refresh the cached rco store. skipped on
   # pull requests and in the merge queue. kept out of
@@ -444,43 +461,10 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/hygiene.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+      pull-requests: read
+    uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
     with:
       strict: true
-
-  # tools/check_hygiene.py here is the pre-commit copy of the shared
-  # check the hygiene job runs. Fail when it drifts from the shared file
-  # at the same pin. Path-selected.
-  copy_matches_shared:
-    needs: select
-    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'copy_matches_shared')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: pin
-        run: |
-          pin=$(sed -n '/^  hygiene:$/,/strict: true/p' .github/workflows/ci.yml | grep -oE 'si4ai/\.github/\.github/workflows/hygiene\.yml@[0-9a-f]{40}' | head -1 | cut -d@ -f2)
-          test -n "$pin"
-          echo "sha=$pin" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: si4ai/.github
-          ref: ${{ steps.pin.outputs.sha }}
-          path: .si4ai-github
-          persist-credentials: false
-      - run: |
-          here=$(sha256sum tools/check_hygiene.py | cut -d' ' -f1)
-          shared=$(sha256sum .si4ai-github/tools/check_hygiene.py | cut -d' ' -f1)
-          echo "tools/check_hygiene.py $here; shared at ${{ steps.pin.outputs.sha }} $shared"
-          if [ "$here" != "$shared" ]; then
-            echo "::error::tools/check_hygiene.py differs from si4ai/.github tools/check_hygiene.py at the pinned sha; copy the shared file here"
-            exit 1
-          fi
 
   # PR title and body text on pull requests (opened, synchronize,
   # reopened, edited). The issue, comment and daily sweeps stay in
@@ -492,38 +476,209 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    uses: si4ai/.github/.github/workflows/pr_text.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
 
-  # Validator's orthogonal checks: config_tamper when a watched file
-  # changed, readme_ledger and pytest_full on a fold into main.
-  validator_checks:
+  # RCO-only fold checks (verify/validator/README.md), part of Validator's
+  # Pass. readme_ledger runs SPIN first (~7 min) and then the README claims;
+  # it and the full test suite run once per fold (a pull request from
+  # release/** into main). Only a false claim or a real mismatch is red:
+  # the ledger runs with --red-on FAIL, so UNTESTABLE and STALE claims are
+  # reported in the job summary and stay green. A crash or bad arguments
+  # exits 2 and fails the job. config_tamper is path-selected.
+  # check 2 then check 1: the ledger's SPIN claims read this job's SPIN
+  # run for the same commit, so both run in one job, in this order.
+  # Fold-only: a PR from release/** into main, or a manual dispatch.
+  readme_ledger:
     needs: select
-    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator_checks')
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'readme_ledger')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML and Spin
+        run: |
+          set -euo pipefail
+          pip install pyyaml==6.0.3
+          sudo apt-get update && sudo apt-get install -y spin
+      - name: SPIN gate (check 2)
+        run: |
+          set -euo pipefail
+          python3 verify/validator/spin_gate.py --ref HEAD --out "$RUNNER_TEMP/validator"
+      - name: README ledger (check 1)
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 verify/validator/readme_ledger.py --ref HEAD --out "$RUNNER_TEMP/validator" --red-on FAIL \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Full pytest suite, once per fold, as part of Validator's Pass.
+  # Card pull requests use the path-selected pytest job and rco tests.
+  pytest_full:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_full')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # si4ai/.github tools at the workflow pin: the shared hygiene scanner
+      # that ci/check_dist.py and its tests load (no copy kept here).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest==9.2.0 pyyaml==6.0.3
+      - name: Run the full pytest suite
+        run: pytest
+
+  # check 3: does the change's own hidden-code config hide findings? The
+  # self-test and the base vs head compare run only when a watched
+  # config file (or this check) changed. base vs head runs on pull
+  # requests and the merge queue only.
+  config_tamper:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'config_tamper')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Self-test (rebuilds the RCO #3 hole)
+        run: python3 verify/validator/config_tamper.py --selftest
+      - name: Base vs head
+        if: github.event_name != 'push'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          base=""
+          head="$HEAD_SHA"
+          case "$EVENT_NAME" in
+            pull_request)
+              head="$PR_HEAD"
+              base=$(git merge-base "$PR_BASE" "$PR_HEAD" 2>/dev/null || echo "$PR_BASE")
+              ;;
+            merge_group)
+              base="$MQ_BASE"
+              head="$MQ_HEAD"
+              ;;
+          esac
+          if ! git cat-file -e "${base:-missing}^{commit}" 2>/dev/null; then
+            base=$(git rev-parse --verify --quiet "$head^1" || true)
+            echo "no usable base for this event; comparing the last commit with its first parent."
+          fi
+          if [ -z "$base" ]; then
+            echo "root commit, nothing to compare."
+            exit 0
+          fi
+          python3 verify/validator/config_tamper.py --base "$base" --head "$head"
+
+  # CodeQL (python and actions), the shared workflow.
+  codeql:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'codeql')
     permissions:
       contents: read
-    uses: ./.github/workflows/validator.yml
+      security-events: write
+    uses: si4ai/.github/.github/workflows/codeql.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+
+  # Shared build_pack, check_pack and cli_smoke. check_pack is report
+  # only (strict: false) until this repo's findings are cleaned up.
+  pack:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
+    permissions:
+      contents: read
+    uses: si4ai/.github/.github/workflows/pack.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
     with:
-      config_tamper: ${{ needs.select.outputs.config_tamper == 'true' }}
+      dist_name: repo-context-optimizer
+      cli: rco
+      packages: rco
+      src: src
+      strict: false
+      artifact: ${{ inputs.pack_artifact || 'dist' }}
+
+  # The shared validator pass check, planned only into main (into_main).
+  validator:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator')
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    uses: si4ai/.github/.github/workflows/validator.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+
+  # Lint every workflow file (pinned actionlint, checked by sha256).
+  actionlint:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'actionlint')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint (pinned version and checksum)
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" actionlint
+      - run: ./actionlint -color
 
   # The required check. Red unless select succeeded, every planned job
-  # is success and every other job is skipped (ci/gate_plan.py judge).
+  # is success and every other job is skipped (si4ai/.github tools/gate_plan.py judge).
   # Runs on cancel too, so a cancelled run never leaves a stale green.
   ci_gate:
     needs:
       - select
       - pytest
       - pytest_windows
+      - pytest_macos
       - package
       - hidden_code_report
       - hygiene_report
       - role_trailer_report
-      - notice_report
-      - diff_affected_report
       - update_store
       - hygiene
-      - copy_matches_shared
       - pr_text
-      - validator_checks
+      - readme_ledger
+      - pytest_full
+      - config_tamper
+      - codeql
+      - pack
+      - validator
+      - actionlint
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -531,8 +686,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
       - name: Judge the plan
         env:
           NEEDS: ${{ toJSON(needs) }}
           PLAN: ${{ needs.select.outputs.plan }}
-        run: python3 ci/gate_plan.py judge
+        run: python3 .si4ai-github/tools/gate_plan.py judge

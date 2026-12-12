@@ -71,6 +71,7 @@ class Contract:
     path: str
     qn: str
     lines: tuple[int, int] | None = None
+    attrs: tuple[tuple[str, str], ...] = ()
 
     @property
     def name(self) -> str:
@@ -255,14 +256,43 @@ def docstring_mentions(path: str, text: str) -> list[Mention]:
     return out
 
 
+def _mentions_of(path: str, data: bytes) -> list[Mention]:
+    if is_doc_path(path):
+        return markdown_mentions(path, textio.decode_outside(data))
+    if path.endswith(_PY):
+        return docstring_mentions(path, textio.decode_outside(data))
+    return []
+
+
+def _mention_obj(m: Mention) -> list:
+    return [m.raw, m.span.start, m.span.end, list(m.words), list(m.heading), m.fenced, m.python,
+            m.alone, list(m.near), m.code]
+
+
+def _mention_of(path: str, o: list) -> Mention:
+    return Mention(o[0], Span(path, o[1], o[2]), tuple(o[3]), tuple(o[4]), o[5], o[6], o[7],
+                   tuple(o[8]), o[9])
+
+
 def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
-    """Mentions in every doc file and Python docstring of files (path -> bytes)."""
+    """Mentions in every doc file and Python docstring of files (path -> bytes).
+
+    For a Sources, each file's mentions are kept by its blob id (card 1582), so a file
+    with stored mentions is not read."""
+    from rco.core.sources import Sources, cached_by_blobs, stored_by_blobs
     out: list[Mention] = []
-    for path in sorted(files):
-        if is_doc_path(path):
-            out.extend(markdown_mentions(path, textio.decode_outside(files[path])))
-        elif path.endswith(_PY):
-            out.extend(docstring_mentions(path, textio.decode_outside(files[path])))
+    want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY)]
+    if isinstance(files, Sources):  # the files with no stored mentions, in one git call
+        files.fetch([p for p in want
+                     if not stored_by_blobs("doc_mentions", [p, files.blob(p)], code=(__name__,))])
+    for path in want:
+        if isinstance(files, Sources):
+            objs = cached_by_blobs("doc_mentions", [path, files.blob(path)],
+                                   lambda p=path: [_mention_obj(m) for m in _mentions_of(p, files[p])],
+                                   code=(__name__,))
+            out.extend(_mention_of(path, o) for o in objs)
+        else:
+            out.extend(_mentions_of(path, files[path]))
     return out
 
 
@@ -443,7 +473,9 @@ def contracts_of_map(map_obj: Mapping) -> Iterator[tuple[dict, Contract]]:
             else:
                 qn = f"{prefix}.{name}" if prefix and pkind not in ("command",) else name
             lines = n.get("lines")
-            c = Contract(kind, here, qn, tuple(lines) if lines else None)
+            attrs = n.get("attrs") or {}
+            c = Contract(kind, here, qn, tuple(lines) if lines else None,
+                         tuple(sorted((str(k), str(v)) for k, v in attrs.items())))
             yield n, c
             nxt = qn if kind not in ("file", "pymodule", "srcmodule") else ""
             yield from go(n.get("children") or (), here, nxt, kind)
@@ -463,14 +495,18 @@ def modules_of_map(map_obj: Mapping) -> dict[str, str]:
     return out
 
 
-def doc_files(repo: Path, sha: str) -> dict[str, bytes]:
-    """path -> bytes of every doc file and Python file at sha (paths from the work-tree root)."""
+def doc_files(repo: Path, sha: str, flag_text: bool = False):
+    """path -> bytes of every doc file and Python file at sha (paths from the work-tree root).
+
+    With flag_text, the Markdown, shell completion and man page files too (card 1544).
+    A Sources: a file is read from git only when something asks for its text (card 1582)."""
     from rco.core import gitread
+    from rco.core.sources import Sources
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (is_doc_path(e.path) or e.path.endswith(_PY))]
-    data = gitread.read_blobs(repo, [e.blob for e in ents])
-    return {e.path: data[e.blob] for e in ents}
+            and (is_doc_path(e.path) or e.path.endswith(_PY)
+                 or (flag_text and is_flag_text_path(e.path)))]
+    return Sources(repo, ents)
 
 
 def annotate_map(map_obj: dict, files: Mapping[str, bytes]) -> dict[Contract, tuple[Span, ...]]:
@@ -561,7 +597,14 @@ def answer(report, q, repo: Path, sha: str | None, args):
     from rco.core import maplookup
     docs, text = args.docs, args.doc_text
     if args.doc_refs:
-        return doc_refs(report.to_obj(), doc_files(repo, sha) if sha else {}, sha or "")
+        from rco.store.facts import active as facts_active, scope as facts_scope
+        if sha and facts_active() is None:  # the doc facts are kept in the facts store (card 1582)
+            with facts_scope():
+                return answer(report, q, repo, sha, args)
+        files = doc_files(repo, sha, flag_text=True) if sha else {}
+        flag_files = (files.subset(is_flag_text_path) if sha
+                      else {p: b for p, b in files.items() if is_flag_text_path(p)})
+        return doc_refs(report.to_obj(), files, sha or "", flag_files)
     if not (docs or text):
         return maplookup.answer(report, q)
     return map_docs(report, q, repo, sha, text)
@@ -730,12 +773,16 @@ class RefsReport:
     undocumented: tuple
     contracts: dict
     sections: dict
+    flag_mentions: tuple = ()
 
     def to_obj(self) -> dict:
         return {"schema": "rco.docrefs/1", "sha": self.sha,
                 "dead": [{"name": n, "command": c, "at": s.to_obj()} for n, c, s in self.dead],
                 "undocumented": [{"kind": c.kind, "name": c.qn, "path": c.path}
                                  for c in self.undocumented],
+                "flag_mentions": [{"name": c.qn, "path": c.path,
+                                   "mentions": [m.to_obj() for m in ms]}
+                                  for c, ms in self.flag_mentions],
                 "coverage": {"contracts": self.contracts, "sections": self.sections}}
 
     def to_markdown(self) -> str:
@@ -744,6 +791,11 @@ class RefsReport:
         out += [f"- `{n}` under `{c}`: {s.label()}" for n, c, s in self.dead] or ["none"]
         out += ["", f"## Undocumented commands and flags ({len(self.undocumented)})", ""]
         out += [f"- {c.kind} `{c.qn}` ({c.path})" for c in self.undocumented] or ["none"]
+        fm = self.flag_mentions
+        out += ["", f"## Flag mentions ({len(fm)})", ""]
+        out += [f"- flag `{c.qn}` ({c.path}): "
+                + (", ".join(f"{m.path}:{m.start}" for m in ms) if ms else "no mention outside its definition")
+                for c, ms in fm] or ["none"]
         out += ["", "## Coverage", "", "| language | public contracts | with an exact doc link |",
                 "|---|---|---|"]
         out += [f"| {lang} | {v['total']} | {v['linked']} |" for lang, v in self.contracts.items()]
@@ -756,7 +808,92 @@ class RefsReport:
         return Exit.OK
 
 
-def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
+_FLAG_TEXT_SUFFIX = (".md", ".markdown", ".1")
+_COMPLETION_DIRS = frozenset({"complete", "completion", "completions"})
+
+
+def _completion_path(path: str) -> bool:
+    """A file in a completion directory (ripgrep's crates/core/flags/complete/rg.zsh)."""
+    return any(p.lower() in _COMPLETION_DIRS for p in path.split("/")[:-1])
+
+
+def is_flag_text_path(path: str) -> bool:
+    """A file that can tell a user about a flag: Markdown, a file in a completion directory,
+    a man page."""
+    base = path.rsplit("/", 1)[-1].lower()
+    return (base.endswith(_FLAG_TEXT_SUFFIX) or _completion_path(path)) and not _fixture(path)
+
+
+def _flag_spellings(c: Contract) -> list[tuple[str, bool]]:
+    """(spelling, dashed) a user-facing file can write this flag as: `--long`, its negation,
+    and in completion files the bare long name (`'(long-name)'` in a zsh completion)."""
+    names = [c.name]
+    neg = dict(c.attrs).get("negated")
+    if neg:
+        names.append(neg)
+    out = [(n if n.startswith("-") else "--" + n, True) for n in names]
+    out += [(n.lstrip("-"), False) for n in names if len(n.lstrip("-")) > 1]
+    return out
+
+
+def flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list[tuple[Contract, tuple[Span, ...]]]:
+    """Each flag contract with the lines outside its own file and the tests that write it
+    (card 1544). A dashed spelling matches as a whole flag; a bare name only in a completion
+    file, as a whole word."""
+    from rco.core.sources import Sources, cached_by_blobs
+    if isinstance(files, Sources):  # kept by the files' blob ids and the flags (card 1582)
+        fl = sorted(set(flags), key=lambda c: (c.path, c.qn))
+        got = cached_by_blobs("flag_mentions",
+                              [files.key(), [[c.path, c.qn, [list(a) for a in c.attrs]] for c in fl]],
+                              lambda: [[[s.path, s.start, s.end] for s in hits]
+                                       for _, hits in _flag_mentions(fl, files)],
+                              code=(__name__,))
+        return [(c, tuple(Span(*h) for h in hs)) for c, hs in zip(fl, got)]
+    return _flag_mentions(flags, files)
+
+
+def _flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list[tuple[Contract, tuple[Span, ...]]]:
+    import bisect
+    fl = sorted(set(flags), key=lambda c: (c.path, c.qn))
+    dashed: dict[str, list[int]] = {}
+    bare: dict[str, list[int]] = {}
+    for i, c in enumerate(fl):
+        for spelling, d in _flag_spellings(c):
+            (dashed if d else bare).setdefault(spelling, []).append(i)
+
+    def whole(names: Iterable[str]):
+        alt = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+        return re.compile(r"(?<![\w-])(" + alt + r")(?![\w-])") if alt else None
+
+    # one pass over each file for all flags: a token is matched once, by its whole spelling
+    rx_dashed, rx_bare = whole(dashed), whole(bare)
+    hits: list[set[Span]] = [set() for _ in fl]
+    for p, b in sorted(files.items()):
+        text = textio.decode_outside(b)
+        starts = [0] + [m.end() for m in re.finditer("\n", text)]
+        for rx, by in ((rx_dashed, dashed), (rx_bare, bare if _completion_path(p) else None)):
+            if rx is None or by is None:
+                continue
+            for m in rx.finditer(text):
+                line = bisect.bisect_right(starts, m.start())
+                for i in by[m.group(1)]:
+                    if fl[i].path != p:  # the flag's own definition
+                        hits[i].add(Span(p, line, line))
+    return [(c, tuple(sorted(h))) for c, h in zip(fl, hits)]
+
+
+def _sections_of(files: Mapping[str, bytes], p: str) -> list[Span]:
+    from rco.core.sources import Sources, cached_by_blobs
+    if not isinstance(files, Sources):
+        return sections(p, textio.decode_outside(files[p]))
+    got = cached_by_blobs("doc_sections", [p, files.blob(p)],
+                          lambda: [[s.start, s.end] for s in sections(p, textio.decode_outside(files[p]))],
+                          code=(__name__,))
+    return [Span(p, a, b) for a, b in got]
+
+
+def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
+             flag_files: Mapping[str, bytes] | None = None) -> RefsReport:
     from rco.registry import lang_of
     pairs = list(contracts_of_map(map_obj))
     cs = [c for _, c in pairs if c.kind in _LINKED_KINDS]
@@ -765,7 +902,11 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
     links = ix.links(ms)
     by = spans_by_contract(links)
     pub = sorted({c for c in cs if _public(c)}, key=lambda c: (c.path, c.kind, c.qn))
-    undoc = tuple(c for c in pub if c.kind in ("command", "flag") and c not in by)
+    fl = [c for c in cs if c.kind == "flag" and not _fixture(c.path)]
+    fm = tuple(flag_mentions(fl, flag_files or {}))
+    # a trait-declared flag is documented when a user-facing file mentions it (card 1544)
+    named = {c for c, hits in fm if hits and dict(c.attrs).get("decl") == "name_long"}
+    undoc = tuple(c for c in pub if c.kind in ("command", "flag") and c not in by and c not in named)
     cov: dict[str, dict[str, int]] = {}
     for c in pub:
         row = cov.setdefault(lang_of(c.path) or "other", {"total": 0, "linked": 0})
@@ -774,10 +915,9 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str) -> RefsReport:
     linked_at = defaultdict(list)
     for ln in links:
         linked_at[ln.mention.span.path].append(ln.mention.span)
-    secs = [s for p in sorted(files) if is_doc_path(p)
-            for s in sections(p, textio.decode_outside(files[p]))]
+    secs = [s for p in sorted(files) if is_doc_path(p) for s in _sections_of(files, p)]
     hit = sum(1 for s in secs if any(t.start <= s.end and s.start <= t.end
                                      for t in linked_at.get(s.path, ())))
     dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))
     return RefsReport(sha, dead, undoc, dict(sorted(cov.items())),
-                      {"total": len(secs), "linked": hit})
+                      {"total": len(secs), "linked": hit}, fm)

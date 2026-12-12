@@ -1239,6 +1239,7 @@ renamed
 render
 repeat
 replace
+repin
 replay
 replicated
 replication
@@ -1850,3 +1851,5 @@ looking
 planning
 reviewing
 ids
+ellipsis
+illegal

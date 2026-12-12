@@ -43,7 +43,7 @@ flowchart LR
 | `rco verify` | compares the map with real outputs you captured; exit 1 on a mismatch | proving the map matches the running system |
 | `--schema` / `--openapi` / `--help-text CMD=FILE` | A SQL schema dump, an OpenAPI document, or a saved `--help` (repeatable) | checking tables, routes or CLI flags |
 | `rco init` | writes `rco.toml` and a CI report job, keeping any file that exists | one-step setup |
-| `--agents` | writes the agent block above into `AGENTS.md` and similar files | pointing agents at the map |
+| `--agents` | writes the [agent block](../README.md#using-rco-with-an-agent) from the README into `AGENTS.md` and similar files | pointing agents at the map |
 | `--hooks` / `--remove-hooks` | adds or removes a post-merge hook that preloads the map | keeping the cache warm locally |
 | `--metrics` | adds a CI step that runs `baseline --pr` and uploads the report | tracking savings per pull request |
 | `--ci-tests` | writes `.github/workflows/rco-tests.yml`: pytest on what `rco tests` selects, records each green tree, reads earlier records back | CI that runs only the tests that matter, once per tree |

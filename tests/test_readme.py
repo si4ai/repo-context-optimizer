@@ -33,13 +33,13 @@ def test_every_rco_command_the_readme_names_exists(capsys):
     assert not missing, f"README names commands the CLI does not have: {missing}"
 
 
-def test_the_readme_command_table_lists_every_command(capsys):
+def test_the_readme_commands_doc_table_lists_every_command(capsys):
     # the command table moved from README.md to docs/readme-commands.md
     text = (ROOT / "docs" / "readme-commands.md").read_text(encoding="utf-8")
     table = text.split("## Commands", 1)[1].split("\n## ", 1)[0]
     listed = set(re.findall(r"^\| `rco ([a-z-]+)` \|", table, re.M))
     assert listed - _PENDING_NEW == _commands(capsys) - _PENDING_GONE, (
-        "the README command table and `rco --help` differ (beyond the cards 1393 runs ahead of)")
+        "the docs/readme-commands.md command table and `rco --help` differ (beyond the cards 1393 runs ahead of)")
 
 
 def _slug(heading: str) -> str:

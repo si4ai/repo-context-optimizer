@@ -200,6 +200,8 @@ def module_prose(tree: Tree, commands: Iterable[str] = (), tables: Iterable[str]
 # ------------------------------------------------------------ call index
 
 Sym = tuple[str, str]  # (path, qualname)
+_WORD = re.compile(r"\w+", re.ASCII)
+_WORDS = re.compile(rb"\w+")
 
 
 @dataclass
@@ -423,7 +425,6 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
     for t in trees:
         for path, qns in _defs(t).items():
             defs.setdefault(path, set()).update(qns)
-    keep = None
     if focus is not None:
         fdefs: dict[str, set[str]] = {}
         for t in focus:
@@ -431,9 +432,27 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
                 fdefs.setdefault(path, set()).update(qns)
         names = sorted({q.rsplit(".", 1)[-1] for qs in fdefs.values() for q in qs})
         rx = re.compile(b"|".join(re.escape(textio.encode_outside(n)) for n in names)) if names else None
-        keep = {p for p in sources
+
+    from rco.core.sources import Sources, per_blob
+    blobs = isinstance(sources, Sources)
+
+    def keep_set() -> set[str] | None:
+        if focus is None:
+            return None
+        if blobs and rx is not None and all(_WORD.fullmatch(n) for n in names):
+            # a name made of word bytes is in the text iff it is inside one of its word runs,
+            # so each file's distinct runs, kept by blob id, answer any focus (card 1591)
+            rest = [p for p in sources if p not in fdefs]
+            words = per_blob("word_runs", sources, rest, lambda p: [p, sources.blob(p)],
+                             lambda p, data: textio.decode_outside(b"\n".join(sorted(set(_WORDS.findall(data))))),
+                             code=(__name__,))
+            return set(fdefs) & set(sources) | {p for p in rest
+                                                if rx.search(textio.encode_outside(words[p])) is not None}
+        return {p for p in sources
                 if p in fdefs or (rx is not None and rx.search(sources[p]) is not None)}
+
     def build() -> dict:
+        keep = keep_set()
         index = dotted_index(list(sources))
         # non-Python bare names resolve to the same file first, else to a unique definer
         by_name: dict[str, set[Sym]] = {}
@@ -444,14 +463,33 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
                 if "." not in qn:
                     by_name.setdefault(qn, set()).add((path, qn))
         idx = CallIndex()
-        for path in sorted(sources):
-            if path not in defs or (keep is not None and path not in keep):
-                continue
-            data = sources[path]
-            if is_dotted(path):
-                per = _py_calls(path, data, defs, index)
+        todo = [p for p in sorted(sources) if p in defs and (keep is None or p in keep)]
+        if blobs:  # each file's calls kept by its blob id and what resolving them reads (card 1591)
+            import hashlib
+            from rco.core.canon import canonical_json
+            ctx = hashlib.sha256(canonical_json([[[p, sorted(q)] for p, q in sorted(defs.items())],
+                                                 sorted(index.items())])).hexdigest()
+
+            def one(p: str, data: bytes) -> list:
+                if is_dotted(p):
+                    return [[qn, sorted([list(c) for c in got])]
+                            for qn, got in sorted(_py_calls(p, data, defs, index).items())]
+                return [[qn, sorted(got)] for qn, got in sorted(_src_calls(p, data, list(defs[p])).items())]
+            stored = per_blob("file_calls", sources, todo,
+                              lambda p: [p, sources.blob(p), ctx if is_dotted(p) else sorted(defs[p])],
+                              one, code=(__name__,))
+        for path in todo:
+            if blobs:
+                got_calls = stored[path]
+                if is_dotted(path):
+                    per = {qn: {(c[0], c[1]) for c in cs} for qn, cs in got_calls}
+                else:
+                    raw = {qn: set(ns) for qn, ns in got_calls}
+            elif is_dotted(path):
+                per = _py_calls(path, sources[path], defs, index)
             else:
-                raw = _src_calls(path, data, [q for q in defs[path]])
+                raw = _src_calls(path, sources[path], [q for q in defs[path]])
+            if not is_dotted(path):
                 per = {}
                 for qn, names in raw.items():
                     got: set[Sym] = set()
@@ -483,10 +521,17 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         with facts_scope():
             return call_index(trees, sources, focus)
     import hashlib
-    files = sorted(keep) if keep is not None else sorted(sources)
+    from rco.core.sources import Sources
+    if isinstance(sources, Sources):
+        # blob ids of every file, the focus names and the defs: a stored index reads no file (card 1582)
+        files_part: object = [sources.key(), None if focus is None else names]
+    else:
+        keep = keep_set()
+        files = sorted(keep) if keep is not None else sorted(sources)
+        files_part = [(p, hashlib.sha256(sources[p]).hexdigest()) for p in files if p in sources]
     key = layer_key(
         "call_index",
-        [(p, hashlib.sha256(sources[p]).hexdigest()) for p in files if p in sources],
+        files_part,
         [(p, sorted(q)) for p, q in sorted(defs.items())],
         [list(pair) for pair in extract.versions()],
     )

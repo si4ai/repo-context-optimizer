@@ -189,7 +189,7 @@ def _select_outputs(t: Path):
     """All select-job outputs in every workflow that runs ci/test_select.py.
 
     ci.yml's select plans every map job, including config_tamper (run in
-    the called validator.yml) and copy_matches_shared.
+    the validator jobs in ci.yml).
     """
     out = set()
     for p in sorted((t / ".github/workflows").glob("*.yml")):
@@ -273,6 +273,12 @@ def hygiene_check_present(t: Path):
 
 
 def role_trailer_present(t: Path):
+    # The scanner is shared from si4ai/.github and checked out at CI time, so no
+    # tracked file name says "trailer" any more. The check is the
+    # role_trailer_report job in ci.yml, which runs that scanner.
+    job = (_ci(t).get("jobs") or {}).get("role_trailer_report")
+    if job and "check_role_trailer.py" in json.dumps(job):
+        return ("PASS", "role-trailer check present: ci.yml job role_trailer_report runs check_role_trailer.py")
     h = _find(r"trailer|role")
     return ("PASS", f"role-trailer check present: {h}") if h else ("FAIL", "not met yet: no role-trailer check in the repo (Auditor is porting it, card 1126)")
 

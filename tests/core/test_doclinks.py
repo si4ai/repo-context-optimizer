@@ -231,3 +231,52 @@ def test_stale_docs_links_a_name_in_a_fenced_code_example(tmp_path, capsys):
         got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
         found = [(d["path"], d["start"]) for s in got["stale_docs"] for d in s["docs"]]
         assert found == spans
+
+
+RG_DEFS = b'''impl Flag for MaxColumnsPreview {
+    fn name_long(&self) -> &'static str {
+        "max-columns-preview"
+    }
+    fn name_negated(&self) -> Option<&'static str> {
+        Some("no-max-columns-preview")
+    }
+}
+
+#[cfg(test)]
+fn test_max_columns_preview() {
+    let args = parse_low_raw(["--max-columns-preview"]).unwrap();
+}
+'''
+RG_GUIDE = b"""# Guide
+
+```
+$ cat $HOME/.ripgreprc
+--max-columns=150
+--max-columns-preview
+```
+"""
+RG_ZSH = b"""    + '(max-columns-preview)'
+    '--max-columns-preview[show preview for long lines (with -M)]'
+    $no"--no-max-columns-preview[don't show preview for long lines (with -M)]"
+"""
+
+
+def test_doc_refs_links_a_trait_declared_flag_to_its_mentions(tmp_path, capsys):
+    """Card 1544: `rco map --doc-refs` lists where a flag is mentioned, so a planned rename
+    finds the guide line and the completion lines (ripgrep --max-columns-preview)."""
+    root, _ = fixture.make_repo(tmp_path / "rg", {
+        "crates/core/flags/defs.rs": RG_DEFS,
+        "GUIDE.md": RG_GUIDE,
+        "CHANGELOG.md": b"# Changes\n\n  Add `--max-columns-preview` flag.\n",
+        "crates/core/flags/complete/rg.zsh": RG_ZSH,
+        "tests/feature.rs": b'fn t() { cmd.arg("--max-columns-preview"); }\n',
+        "src/other.rs": b'const F: &str = "--max-columns-preview";\n',
+    })
+    got = json.loads(_get(capsys, "map", "--repo", str(root), "--doc-refs"))
+    fm = {f["name"]: f for f in got["flag_mentions"]}
+    assert fm["--max-columns-preview"]["path"] == "crates/core/flags/defs.rs"
+    assert [(m["path"], m["start"]) for m in fm["--max-columns-preview"]["mentions"]] == [
+        ("CHANGELOG.md", 3), ("GUIDE.md", 6),
+        ("crates/core/flags/complete/rg.zsh", 1),
+        ("crates/core/flags/complete/rg.zsh", 2),
+        ("crates/core/flags/complete/rg.zsh", 3)]
