@@ -155,7 +155,7 @@ def read_sources(repo: Path, sha: str):
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and (lang_of(e.path) or side_file(e.path) or is_manifest(e.path))]
-    return Sources(repo, ents)
+    return Sources.git(repo, ents)
 
 
 def build_forest(repo: Path, sha: str) -> Forest:

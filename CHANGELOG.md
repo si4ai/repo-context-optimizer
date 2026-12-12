@@ -10,6 +10,8 @@
 
 - `rco map --doc-refs` is fast again on a cold run (card 1582): flag mentions are found with one pass per file instead of one regex per flag per line, and doc mentions are read in one git call. On RCO at 8e7d78c a cold run took 7.3 s before and 3.2 s after (0.2.4: 2.9 s).
 
+- `rco tests` and `rco tests --list` read only the changed blob after a one-file change (card 1592). Each Python test file's per-node name uses (what `pick_tests` derived from its text) are kept as JSON in the facts store by blob id, and `select_nodes` takes the tree scans from the store by blob id; the picks are unchanged. On RCO at 8e7d78c a one-file change read 70 blobs in 2.8 s and now reads 2 in 0.9 s; the cold run is unchanged. File content now comes from an `AbstractSource` (`GitSource`) through a `BaseReader` that reads through an `AbstractCache` (`SqliteCache`): `TestUsesReader` and `TreeReader` are the first views, keyed by source kind, content id, view name and version. `tests/test_read_funnel.py` lists every call that reads file content and fails when one sits outside a source (`rco.core.gitread`, `rco.core.reader`) and is not named there.
+
 ### changed
 
 - `rco tests` selects fewer tests for a small change (card 1518): three name leaks that fanned a change out to most tests are closed. On the-mill #619 (ee31869..f8cb664) the default selection is 467 test files, a subset of the 539 that 0.2.4 selected; `--cautious` selects 580, a superset of the old 539.

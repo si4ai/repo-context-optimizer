@@ -106,7 +106,13 @@ def read_blobs(repo: Path, blobs: Iterable[str]) -> dict[str, bytes]:
     return got
 
 
+# every blob id the process asked git for, in order: the reader count
+# (the one place that reads blob content; tests/test_read_funnel.py guards that)
+BLOB_READS: list[str] = []
+
+
 def _read_blobs(repo: Path, want: list[str]) -> dict[str, bytes]:
+    BLOB_READS.extend(want)
     out = _git(repo, "cat-file", "--batch", stdin=textio.key_bytes("\n".join(want) + "\n"))
     got: dict[str, bytes] = {}
     i = 0

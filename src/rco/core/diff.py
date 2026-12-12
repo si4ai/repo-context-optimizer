@@ -241,7 +241,7 @@ def code_sources(repo: Path, entries: tuple[gitread.Entry, ...]):
     from rco.core.sources import Sources
     ents = [e for e in entries if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and (lang_of(e.path) or is_manifest(e.path))]
-    return Sources(repo, ents)  # read on first use (card 1582)
+    return Sources.git(repo, ents)  # read on first use (card 1582)
 
 
 def callers_of(changes: Iterable[tuple[str, _Entry]], head: Map, sources: Mapping[str, bytes],

@@ -192,7 +192,7 @@ def _code_sources(repo: Path, sha: str):
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
             and lang_of(e.path)]
-    return Sources(repo, ents)
+    return Sources.git(repo, ents)
 
 
 def _edges_key(m: Map) -> str:
@@ -288,11 +288,11 @@ def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
                 sources) -> list[CallSite]:
     """_call_sites_of, kept by blob ids (card 1582): the --for files at base and every code
     file at the pack's SHA are named by blob, so a stored answer reads no file."""
-    from rco.core.sources import Sources, cached_by_blobs, code_hash, paths_key
+    from rco.core.sources import Sources, code_hash, paths_key
     if not isinstance(sources, Sources):
         return _call_sites_of(repo, base, fps, paths, sources)
     base_blobs = {e.path: e.blob for e in gitread.ls_tree(repo, base) if e.path in set(fps)}
-    got = cached_by_blobs(
+    got = sources.reader.cached(
         "call_sites", [sorted(fps), sorted(base_blobs.items()), paths_key(paths), sources.key()],
         lambda: [[c.path, c.line, c.name, c.text] for c in _call_sites_of(repo, base, fps, paths, sources)],
         code=(__name__, "rco.core.contract"))

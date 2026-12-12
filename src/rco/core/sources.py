@@ -1,10 +1,16 @@
-"""File text read from git on demand, with a key made of blob ids (card 1582).
+"""File text read from a content source on demand, with a key made of content ids (card 1582).
 
 A command that only needs a fact the facts store already holds must not read the
 file the fact came from. `Sources` is a read-only path -> bytes mapping whose bytes
-are read from git (through gitread.read_blobs, so once per run) only when somebody
+are read from the source (rco.core.reader, so once per run) only when somebody
 asks for them; knowing a path, its blob id or the key of the whole set costs no read.
 `cached_by_blobs` keeps one JSON value in the facts store under that key.
+
+A fact about a file (its parse, the names a test uses, the trees it walks) is asked for by
+content id through `blob_facts` / `per_blob`, the typed views of rco.core.reader.BaseReader: the
+cache answers, and only a miss reads the content (every miss of a set in one batch), runs the
+extractor and caches the derived fact, never the text. tests/test_read_funnel.py fails when
+code outside a content source reads file content directly.
 """
 from __future__ import annotations
 
@@ -13,19 +19,25 @@ from contextlib import contextmanager
 from typing import Callable, Iterable, Iterator, Mapping, Sequence
 
 from rco.core import gitread, textio
+from rco.core.reader import BaseReader, GitSource
 
 # bump when the shape or meaning of a blob-keyed layer value changes
-SCHEMA = "b2"
+SCHEMA = "b3"
 
 
 class Sources(Mapping[str, bytes]):
     """path -> bytes of some files of one commit, read from git on first use."""
 
-    def __init__(self, repo, ents: Iterable[gitread.Entry]) -> None:
-        self._repo = repo
+    def __init__(self, reader: BaseReader, ents: Iterable[gitread.Entry]) -> None:
+        self.reader = reader
         self._blobs = {e.path: e.blob for e in ents}
         self._data: dict[str, bytes] = {}
         self._track: list[set[str]] = []
+
+    @classmethod
+    def git(cls, repo, ents: Iterable[gitread.Entry]) -> "Sources":
+        """The files of one commit of a git repository."""
+        return cls(BaseReader(GitSource(repo)), ents)
 
     def _note(self, paths: Iterable[str]) -> None:
         for t in self._track:
@@ -47,7 +59,7 @@ class Sources(Mapping[str, bytes]):
         got = self._data.get(path)
         if got is None:
             blob = self._blobs[path]
-            got = self._data[path] = gitread.read_blobs(self._repo, [blob])[blob]
+            got = self._data[path] = self.reader.read([blob])[blob]
         return got
 
     def __iter__(self) -> Iterator[str]:
@@ -71,7 +83,7 @@ class Sources(Mapping[str, bytes]):
             self._note(paths)
         want = [p for p in paths if p not in self._data]
         if want:
-            got = gitread.read_blobs(self._repo, [self._blobs[p] for p in want])
+            got = self.reader.read([self._blobs[p] for p in want])
             for p in want:
                 self._data[p] = got[self._blobs[p]]
 
@@ -86,7 +98,7 @@ class Sources(Mapping[str, bytes]):
     def subset(self, keep: Callable[[str], bool]) -> "Sources":
         """The files of this Sources whose path passes keep; bytes already read are shared."""
         sub = Sources.__new__(Sources)
-        sub._repo = self._repo
+        sub.reader = self.reader
         sub._blobs = {p: b for p, b in self._blobs.items() if keep(p)}
         sub._data = self._data  # one cache: a blob is read once whichever view asks
         sub._track = self._track  # a read through a view counts for the whole set
@@ -95,7 +107,7 @@ class Sources(Mapping[str, bytes]):
     def key(self, paths: Iterable[str] | None = None) -> str:
         """A hash of (path, blob id) for paths (default: all); no read."""
         names = sorted(self._blobs if paths is None else (p for p in paths if p in self._blobs))
-        h = hashlib.sha256()
+        h = hashlib.sha256(textio.key_bytes(self.reader.kind + "\n"))
         for p in names:
             h.update(textio.key_bytes(f"{p}\0{self._blobs[p]}\n"))
         return h.hexdigest()
@@ -126,7 +138,7 @@ def code_hash(*modules: str) -> str:
 
 
 def cached_by_blobs(kind: str, parts: Sequence[object], compute: Callable[[], object],
-                    code: Sequence[str] = ()):
+                    code: Sequence[str] = (), backend: str = "git"):
     """compute() (a JSON value), or the value kept in the facts store for kind and parts.
 
     parts must hold blob ids or keys made of them, never file text, so a hit needs no
@@ -134,23 +146,23 @@ def cached_by_blobs(kind: str, parts: Sequence[object], compute: Callable[[], ob
     from rco.store.facts import active, cached_layer, scope
     if active() is None:  # a command that opened no store still keeps and reads these
         with scope():
-            return cached_by_blobs(kind, parts, compute, code)
-    return cached_layer(kind, _blobs_key(kind, parts, code), compute)
+            return cached_by_blobs(kind, parts, compute, code, backend)
+    return cached_layer(kind, _blobs_key(kind, parts, code, backend), compute)
 
 
-def _blobs_key(kind: str, parts: Sequence[object], code: Sequence[str]) -> str:
+def _blobs_key(kind: str, parts: Sequence[object], code: Sequence[str], backend: str = "git") -> str:
     from rco import extract
     from rco.store.facts import layer_key
-    return layer_key(kind, SCHEMA, list(parts), code_hash(*code) if code else "",
+    return layer_key(kind, SCHEMA, [backend, *parts], code_hash(*code) if code else "",
                      [list(p) for p in extract.versions()])
 
 
-def stored_by_blobs(kind: str, parts: Sequence[object], code: Sequence[str] = ()) -> bool:
+def stored_by_blobs(kind: str, parts: Sequence[object], code: Sequence[str] = (), backend: str = "git") -> bool:
     """Whether cached_by_blobs(kind, parts, ..., code) would be a hit (no read): a caller
     fetches the bytes of every miss in one git call before computing them one by one."""
     from rco.store.facts import active
     store = active()
-    return store is not None and store.get_layer(kind, _blobs_key(kind, parts, code)) is not None
+    return store is not None and store.get_layer(kind, _blobs_key(kind, parts, code, backend)) is not None
 
 
 # a value whose inputs read more than one set of files keeps at most this many read sets
@@ -176,7 +188,7 @@ def cached_by_reads(kind: str, parts: Sequence[object], sources: Sources,
     if store is None:
         with scope():
             return cached_by_reads(kind, parts, sources, compute, code)
-    base = layer_key(kind, SCHEMA, list(parts), paths_key(sources), code_hash(*code) if code else "",
+    base = layer_key(kind, SCHEMA, [sources.reader.kind, *parts], paths_key(sources), code_hash(*code) if code else "",
                      [list(p) for p in extract.versions()])
 
     def value_key(read: Sequence[str]) -> str:
@@ -212,12 +224,16 @@ def per_blob(kind: str, sources: Sources, paths: Iterable[str],
     parts(path) must hold the path's blob id plus anything else the value depends on, never
     file text. Values the store holds read nothing; the bytes of every miss are read in one
     git call, so after a one-file change only the changed blob is read."""
-    from rco.store.facts import active, scope
-    if active() is None:
-        with scope():
-            return per_blob(kind, sources, paths, parts, compute, code)
     paths = list(paths)
-    keys = {p: list(parts(p)) for p in paths}
-    sources.fetch([p for p in paths if not stored_by_blobs(kind, keys[p], code)])
-    return {p: cached_by_blobs(kind, keys[p], lambda p=p: compute(p, sources[p]), code)
-            for p in paths}
+    return sources.reader.views(kind, {p: parts(p) for p in paths}, lambda p: compute(p, sources[p]), code,
+                                 prefetch=sources.fetch)
+
+
+def blob_facts(kind: str, sources: Sources, paths: Iterable[str], compute: Callable[[str, bytes], object],
+               extra: Sequence[object] = (), code: Sequence[str] = ()) -> dict[str, object]:
+    """path -> the fact `kind` of the file at path, keyed by (blob id, kind, extra, extractor versions).
+
+    The one way to ask for a derived fact: the facts store first, then (misses only, in one
+    git call) the blob is read, compute(path, bytes) runs and its JSON value is stored.
+    extra: whatever else the fact depends on besides the file's bytes (never file text)."""
+    return per_blob(kind, sources, paths, lambda p: [sources.blob(p), *extra], compute, code)

@@ -57,10 +57,12 @@ import functools
 import hashlib
 import posixpath
 import re
+import sys
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator, Mapping, Sequence, cast
 
 from rco.core import textio
+from rco.core.reader import BaseReader
 from rco.ci.go_nodes import is_go_test, pick_go_tests, tainted_from as go_tainted
 from rco.ci.java_nodes import is_java_test, pick_java_tests, tainted_from as java_tainted
 from rco.ci.js_nodes import is_js_test, pick_js_tests, tainted_from as js_tainted
@@ -593,21 +595,21 @@ def _blob_parse_parts(src, p: str, roots: frozenset[str] | None) -> list:
 def parse_in(src: Mapping[str, bytes], p: str, roots: frozenset[str] | None = None) -> Module | None:
     """parse(src[p], roots), kept by p's blob id when src is a Sources (card 1592): a file
     whose cut the facts store holds is not read."""
-    from rco.core.sources import Sources, cached_by_blobs
+    from rco.core.sources import Sources
     if not isinstance(src, Sources):
         return parse(src[p], roots)
     from rco.core import memo
     parts = _blob_parse_parts(src, p, roots)
     return memo.cached("py_parse_blob", (parts[0], roots), lambda: _parse_from(
-        cached_by_blobs("py_parse_blob", parts, lambda: _parse_obj(src[p], roots))))
+        src.reader.cached("py_parse_blob", parts, lambda: _parse_obj(src[p], roots))))
 
 
 def prefetch_parse(src: Mapping[str, bytes], paths: Iterable[str], roots: frozenset[str] | None = None) -> None:
     """Read, in one git call, the files of paths whose cut the facts store lacks."""
-    from rco.core.sources import Sources, stored_by_blobs
+    from rco.core.sources import Sources
     if isinstance(src, Sources):
         src.fetch([p for p in paths if p in src
-                   and not stored_by_blobs("py_parse_blob", _blob_parse_parts(src, p, roots))])
+                   and not src.reader.stored("py_parse_blob", _blob_parse_parts(src, p, roots))])
 
 
 def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
@@ -848,7 +850,7 @@ def _unit_reach(u: Unit, poly: frozenset[str], cautious: bool = True,
 
 def _collected_only(u: Unit) -> bool:
     """A test function or Test class: pytest collects it and no code calls it, so its
-    name tainted would only pick a same-named test in another file (pick_tests
+    name tainted would only pick a same-named test in another file (pick_from_facts
     selects the test itself from the file's own units)."""
     return all(re.fullmatch(r"\.?(test_\w*|Test\w*)", b) for b in u.binds)
 
@@ -1127,16 +1129,61 @@ def _test_class(c: ast.ClassDef) -> bool:
     return any("TestCase" in _uses(b) for b in c.bases)
 
 
-def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] | None = None,
-               fixtures: set[str] | None = None, classes: Iterable[str] = (),
-               why: dict[str, str] | None = None,
-               cautious: bool = True) -> tuple[list[str], str | None]:
+def _name_sets(node: ast.AST, out_mods, aliases) -> list[list[str]]:
+    """[uses, weak uses, parameter names] of a node: what pick_from_facts needs of it, in JSON form."""
+    weak: set[str] = set()
+    got = _uses_in(node, out_mods, aliases, weak)
+    asked: set[str] = set()
+    for f in ast.walk(node):
+        if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            asked |= _requests(f)
+    return [sorted(got), sorted(weak), sorted(asked)]
+
+
+def file_facts(text: bytes, roots: frozenset[str] | None = None) -> dict:
+    """What pick_from_facts needs of one Python test file, as JSON and apart from the change.
+
+    The file's whole-file flags, the fixtures it defines, and per test function and test
+    class the names it uses, the names it would not use outside --cautious, and its
+    parameters. Which node a change picks is answered from this (pick_from_facts): the
+    tainted set, the repo's fixtures and --cautious are applied at lookup, so one file's
+    facts are kept by its blob id (card 1592)."""
+    out: dict = {"dynamic": bool(_DYNAMIC.search(text)), "indirect": bool(_INDIRECT.search(text)),
+                 "parses": True, "fixtures": [], "items": []}
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        out["parses"] = False
+        return out
+    out_mods = _outside(tree, roots)
+    aliases = _module_aliases(tree)
+    own = parse(text, roots)
+    out["fixtures"] = sorted(fixture_names([own])) if own is not None else []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if stmt.name.startswith("test"):
+                out["items"].append(["def", stmt.name, _name_sets(stmt, out_mods, aliases)])
+        elif isinstance(stmt, ast.ClassDef) and _test_class(stmt):
+            tests = [m for m in stmt.body
+                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
+            rest = [m for m in stmt.body if m not in tests]
+            own_cls = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, rest, stmt.decorator_list,
+                                   getattr(stmt, "type_params", []))
+            out["items"].append(["class", stmt.name, _name_sets(own_cls, out_mods, aliases),
+                                 sorted("." + m.name for m in rest if hasattr(m, "name")),
+                                 [[m.name, _name_sets(m, out_mods, aliases)] for m in tests]])
+    return out
+
+
+def pick_from_facts(path: str, facts: dict, tainted: set[str], fixtures: set[str] | None = None,
+                    classes: Iterable[str] = (), why: dict[str, str] | None = None,
+                    cautious: bool = True) -> tuple[list[str], str | None]:
     """(node IDs in one test file that use a tainted name, or a whole-file reason).
 
-    classes: test classes of this file whose own body changed outside their methods
-    (a class attribute, a class-level pytestmark): each runs as one node, path::Class
-    (card 1421). why, when given, gets each picked node's reason: the changed
-    names it uses (card 1414)."""
+    facts: file_facts of the file. classes: test classes of this file whose own body
+    changed outside their methods (a class attribute, a class-level pytestmark): each runs
+    as one node, path::Class (card 1421). why, when given, gets each picked node's reason:
+    the changed names it uses (card 1414)."""
     why = {} if why is None else why
     classes = set(classes)
 
@@ -1145,53 +1192,68 @@ def pick_tests(path: str, text: bytes, tainted: set[str], roots: frozenset[str] 
 
     # unsure: what it imports, or which fixture a parameter feeds; the direct set picks
     # by the names it can see, --cautious runs the file whole
-    if cautious and _DYNAMIC.search(text):
+    if cautious and facts["dynamic"]:
         return [path], "imports by a computed name"
-    if cautious and _INDIRECT.search(text):
+    if cautious and facts["indirect"]:
         return [path], "parametrize indirect="
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError):
+    if not facts["parses"]:
         return [path], "does not parse"
-    out_mods = _outside(tree, roots)
-    aliases = _module_aliases(tree)
-    own = parse(text, roots)
-    fx = (fixtures or set()) | (fixture_names([own]) if own is not None else set())
+    fx = (fixtures or set()) | set(facts["fixtures"])
 
-    def _uses(node: ast.AST) -> set[str]:
-        weak: set[str] = set()
-        got = _uses_in(node, out_mods, aliases, weak)
+    def _uses(sets: list[list[str]]) -> set[str]:
+        uses, weak, asked = sets
+        got = set(uses)
         if not cautious:
-            got -= weak  # a string or keyword is not a call
-        for f in ast.walk(node):
-            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                got |= _requests(f) & fx
-        return got
+            got -= set(weak)  # a string or keyword is not a call
+        return got | (set(asked) & fx)
     out: list[str] = []
-    for stmt in tree.body:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            hit = _uses(stmt) & tainted
-            if stmt.name.startswith("test") and (hit or stmt.name in tainted):
-                out.append(f"{path}::{stmt.name}")
+    for item in facts["items"]:
+        name = item[1]
+        if item[0] == "def":
+            hit = _uses(item[2]) & tainted
+            if hit or name in tainted:
+                out.append(f"{path}::{name}")
                 why[out[-1]] = _said(hit) if hit else "changed"
-        elif isinstance(stmt, ast.ClassDef) and _test_class(stmt):
-            tests = [m for m in stmt.body
-                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
-            rest = [m for m in stmt.body if m not in tests]
-            own = ast.ClassDef(stmt.name, stmt.bases, stmt.keywords, rest, stmt.decorator_list,
-                               getattr(stmt, "type_params", []))
-            hit = _uses(own) & tainted | {"." + m.name for m in rest if hasattr(m, "name")} & tainted
-            if stmt.name in classes or hit:
-                out.append(f"{path}::{stmt.name}")
-                why[out[-1]] = "its class body changed" if stmt.name in classes else (
-                    "its class body or a helper method " + _said(hit))
-                continue
-            for m in tests:
-                hit = _uses(m) & tainted
-                if hit or "." + m.name in tainted:
-                    out.append(f"{path}::{stmt.name}::{m.name}")
-                    why[out[-1]] = _said(hit) if hit else "changed"
+            continue
+        hit = _uses(item[2]) & tainted | set(item[3]) & tainted
+        if name in classes or hit:
+            out.append(f"{path}::{name}")
+            why[out[-1]] = "its class body changed" if name in classes else (
+                "its class body or a helper method " + _said(hit))
+            continue
+        for mname, sets in item[4]:
+            hit = _uses(sets) & tainted
+            if hit or "." + mname in tainted:
+                out.append(f"{path}::{name}::{mname}")
+                why[out[-1]] = _said(hit) if hit else "changed"
     return out, None
+
+
+class TestUsesReader(BaseReader):
+    """The view of a Python test file that pick_from_facts reads: file_facts(text, roots)."""
+
+    __test__ = False  # not a pytest class
+    name = "file_facts"
+    version = _PARSE_VERSION
+    code = (__name__,)
+
+    def parts(self, sources, path, roots=None):
+        return [sources.blob(path), self.version, list(sys.version_info[:2]),
+                None if roots is None else sorted(roots)]
+
+    def build(self, path, data, roots=None):
+        return file_facts(data, roots)
+
+
+def file_facts_in(src: Mapping[str, bytes], paths: Iterable[str],
+                  roots: frozenset[str] | None = None) -> dict[str, dict]:
+    """path -> file_facts of src[path], each kept by its blob id when src is a Sources (card
+    1592): a file whose facts the store holds is not read, and the misses are read in one batch."""
+    from rco.core.sources import Sources
+    paths = [p for p in paths if p in src]
+    if not isinstance(src, Sources):
+        return {p: file_facts(src[p], roots) for p in paths}
+    return cast("dict[str, dict]", src.reader.like(TestUsesReader).get(src, paths, roots=roots))
 
 
 def _root(path: str) -> str:
@@ -1316,7 +1378,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         for r in scans.get(p, ()):
             if r not in head_src:
                 continue
-            keys = {s.key for s in scanned(p, tree_scans(r, head_src[r], head_src))}
+            keys = {s.key for s in scanned(p, tree_scans_in(head_src, [r])[r])}
             m = parse_in(head_src, r, roots)
             binds = {n for k in keys if m is not None and k in m.units for n in m.units[k].binds}
             if m is None or "module" in keys:
@@ -1431,6 +1493,11 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     rust_names, rust_own = rust_tainted(list(changed), base_src, head_src)
     lang_names = go_names | js_names | java_names | rust_names
     lang_own = {**go_own, **js_own, **java_own, **rust_own}
+    # each test file's facts, by blob id: those the store holds are not read, the rest
+    # are read in one git call (the files the chain below runs whole need none)
+    tfacts = file_facts_in(head_src, [
+        t for t in tests if t.endswith(".py") and t not in scan_whole and t not in blind and t not in marked
+        and t not in fixture_files and not any(t.startswith(d) for d in conf_dirs)], roots)
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, Module | None] = {}
@@ -1477,8 +1544,10 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                     eff = eff | loc
                 else:
                     eff.update(loc)
-            picked, reason = pick_tests(t, head_src[t], eff, roots, fx,
-                                        own_classes.get(t, frozenset()), why, cautious)
+            if t not in tfacts:
+                tfacts.update(file_facts_in(head_src, [t], roots))
+            picked, reason = pick_from_facts(t, tfacts[t], eff, fx, own_classes.get(t, frozenset()),
+                                             why, cautious)
             if reason is None:
                 out += picked
                 continue
@@ -1690,6 +1759,30 @@ def _modules(tree: ast.Module, paths: Iterable[str]) -> dict[str, str]:
                     out["__file__:" + alias] = cand
                     break
     return out
+
+
+class TreeReader(BaseReader):
+    """The view of a Python file that is the directories it walks or globs: tree_scans as [key, root, pattern]."""
+
+    name = "tree_scans"
+    code = ("rco.ci.affected", __name__)
+
+    def parts(self, sources, path, fp="", src=None):
+        return [path, sources.blob(path), fp]
+
+    def build(self, path, data, fp="", src=None):  # src: the repo's paths, to resolve `pkg.__file__`
+        return [[x.key, x.root, x.pattern] for x in tree_scans(path, data, src or ())]
+
+
+def tree_scans_in(src: Mapping[str, bytes], paths: Iterable[str]) -> dict[str, list[Scan]]:
+    """path -> tree_scans(path, src[path], src), each kept by its blob id when src is a Sources
+    (card 1592), so a file the store holds is not read. rco.ci.affected.scanners shares the values."""
+    from rco.core.sources import Sources, paths_key
+    paths = list(paths)
+    if not isinstance(src, Sources):
+        return {p: tree_scans(p, src[p], src) for p in paths}
+    got = src.reader.like(TreeReader).get(src, paths, fp=paths_key(src), src=src)
+    return {p: [Scan(*x) for x in v] for p, v in cast("dict[str, list]", got).items()}
 
 
 def tree_scans(path: str, text: bytes, paths: Iterable[str] = ()) -> list[Scan]:

@@ -106,3 +106,53 @@ def test_stored_repo_facts_equal_the_built_ones(repo):
         assert type(a) is type(b) or isinstance(a, dict) and isinstance(b, dict), name
         if isinstance(a, dict):
             assert list(a) == list(b), name
+
+
+# --- the nodes `tests` picks in the candidate test files (card 1592) ---------------
+TEST_FILES = {
+    "pyproject.toml": FILES["pyproject.toml"],
+    "pkg/__init__.py": "",
+    "pkg/core.py": FILES["pkg/core.py"],
+    "pkg/use.py": "from pkg.core import add\n\n\ndef twice(x):\n    return add(x, x)\n\n\ndef thrice(x):\n    return add(x, add(x, x))\n",
+    "tests/test_twice.py": "from pkg.use import twice\n\n\ndef test_twice():\n    assert twice(1) == 2\n",
+    "tests/test_thrice.py": "from pkg.use import thrice\n\n\ndef test_thrice():\n    assert thrice(1) == 3\n",
+    "tests/test_both.py": "from pkg import use\n\n\nclass TestBoth:\n    def test_a(self):\n        assert use.twice(1) == 2\n\n"
+                          "    def test_b(self):\n        assert use.thrice(1) == 3\n",
+    "tests/test_walk.py": "from pathlib import Path\n\nROOT = Path(__file__).parent.parent\n\n\n"
+                          "def test_modules():\n    assert list((ROOT / 'pkg').rglob('*.py'))\n",
+}
+
+
+@pytest.fixture
+def cand(tmp_path):
+    root, base = fixture.make_repo(tmp_path / "c", TEST_FILES)
+    return root, base
+
+
+@pytest.mark.parametrize("flags", [[], ["--list"], ["--list", "--cautious"]])
+def test_tests_after_a_one_file_change_reads_only_the_changed_file(cand, reads, flags, capsys, tmp_path, monkeypatch):
+    """The test files the change reaches are candidates, not changes: their node facts are in the
+    store by blob id, so `tests` reads the changed file at both ends and nothing else."""
+    root, base = cand
+    use = TEST_FILES["pkg/use.py"]
+    x = fixture.commit(root, {"pkg/use.py": use.replace("add(x, x)\n", "add(x, 1) + x - 1\n", 1)})
+    _run(root, ["tests", *flags, base, x], capsys)  # the store learns the test files this kind of change reaches
+    c = fixture.commit(root, {"pkg/use.py": use.replace("add(x, x)\n", "add(x, 0) + x\n", 1)})
+    changed = {fixture.git(root, "rev-parse", f"{r}:pkg/use.py").strip() for r in (c, x)}
+    reads.clear()
+    got = _run(root, ["tests", *flags, x, c], capsys)
+    assert set(reads) <= changed and len(reads) <= 2, f"rco tests read {len(set(reads) - changed)} unchanged blob(s)"
+    assert "test_twice" in got[1]  # the change still reaches the test that calls it
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "fresh.db"))
+    shutil.rmtree(root / ".rco", ignore_errors=True)
+    assert _run(root, ["tests", *flags, x, c], capsys) == got
+
+
+def test_a_second_run_on_the_same_store_reads_nothing_more(cand, capsys):
+    root, base = cand
+    gitread.BLOB_READS.clear()
+    shutil.rmtree(root / ".rco", ignore_errors=True)
+    _run(root, ["tests", "--list", base, base], capsys)
+    first = len(gitread.BLOB_READS)
+    _run(root, ["tests", "--list", base, base], capsys)
+    assert len(gitread.BLOB_READS) == first  # a second run on the same store reads nothing more

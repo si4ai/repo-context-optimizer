@@ -26,7 +26,7 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
     ("prose/derive.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
-    ("ci/nodes.py", ".py"): (13, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
+    ("ci/nodes.py", ".py"): (14, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/fingerprint.py", ".py"): (3, "fingerprint entry reach reads Python with rco.ci.nodes, as rco tests narrows Python only"),
     ("ci/suspects.py", "python"): (1, "Poetry's own python key in a dependency table is the interpreter version, not a package (card 1466)"),
     ("ci/fingerprint_run.py", ".py"): (1, "rco fingerprint reads the string constants of the Python files in its corpus, a Python callable is what it calls"),
