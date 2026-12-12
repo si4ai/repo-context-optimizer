@@ -158,7 +158,9 @@ def odd_repo(tmp_path: Path) -> Path:
     # content from git objects, and the odd file body (latin.txt) is on disk
     # on every OS.
     for name in filter(None, _git(repo, "ls-files", "-z").split(b"\0")):
-        p = _git_raw(repo, b"checkout-index", b"-f", b"--", name)
+        # The name goes on stdin, not in argv: Windows decodes argv as UTF-8 and
+        # rejects the non-UTF-8 name before git runs.
+        p = _git_raw(repo, b"checkout-index", b"-f", b"-z", b"--stdin", stdin=name + bytes([0]))
         if p.returncode != 0:
             assert b"Illegal byte sequence" in p.stderr and not _fs_has(repo, name), p.stderr
     return repo
