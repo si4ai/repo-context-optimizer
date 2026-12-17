@@ -103,12 +103,20 @@ GIT_ENV = {
 }
 
 
-def _git(repo: Path, *args: bytes | str, stdin: bytes | None = None) -> bytes:
+def _git_raw(repo: Path, *args: bytes | str, stdin: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
     env = {**os.environ, **GIT_ENV}
-    p = subprocess.run([b"git", b"-C", os.fsencode(repo), *[a if isinstance(a, bytes) else a.encode() for a in args]],
-                       input=stdin, capture_output=True, env=env)
+    return subprocess.run([b"git", b"-C", os.fsencode(repo), *[a if isinstance(a, bytes) else a.encode() for a in args]],
+                          input=stdin, capture_output=True, env=env)
+
+
+def _git(repo: Path, *args: bytes | str, stdin: bytes | None = None) -> bytes:
+    p = _git_raw(repo, *args, stdin=stdin)
     assert p.returncode == 0, p.stderr
     return p.stdout.strip()
+
+
+def _fs_has(repo: Path, name: bytes) -> bool:
+    return os.path.lexists(os.fsencode(repo) + b"/" + name)
 
 
 def _blob(repo: Path, data: bytes) -> bytes:
@@ -144,7 +152,17 @@ def odd_repo(tmp_path: Path) -> Path:
     raw = raw.replace(b"odd bytes", b"odd \xff bytes")
     new = _git(repo, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", stdin=raw + b"\n")
     _git(repo, "update-ref", "HEAD", new)
-    _git(repo, "checkout-index", "-a", "-f")  # put the committed files on disk
+    # Put the committed files on disk. macOS file systems refuse a non-UTF-8
+    # file name ("Illegal byte sequence"), so check out one path at a time and
+    # leave such a path in the index and the commits only: rco reads tracked
+    # content from git objects, and the odd file body (latin.txt) is on disk
+    # on every OS.
+    for name in filter(None, _git(repo, "ls-files", "-z").split(b"\0")):
+        # The name goes on stdin, not in argv: Windows decodes argv as UTF-8 and
+        # rejects the non-UTF-8 name before git runs.
+        p = _git_raw(repo, b"checkout-index", b"-f", b"-z", b"--stdin", stdin=name + bytes([0]))
+        if p.returncode != 0:
+            assert b"Illegal byte sequence" in p.stderr and not _fs_has(repo, name), p.stderr
     return repo
 
 
