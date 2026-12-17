@@ -122,28 +122,33 @@ def file_edges_many(items: Sequence[tuple[str, bytes]], f: RepoFacts, local: boo
 
 def lazy_facts(paths, sources):
     """(facts(), digest()) for sources. facts() reads what the language indexes read, on the
-    first call. For a Sources, digest() is kept by the blob ids of only the files the indexes
-    read (card 1582), so a change to a file no index reads keeps it and reads nothing more."""
+    first call. For a Sources, the facts are kept by the blob ids of only the files the indexes
+    read (card 1590), so a change to a file no index reads keeps them and reads nothing more."""
     from rco.core.sources import Sources, cached_by_reads, paths_key
     box: list[tuple[RepoFacts, frozenset[str]]] = []
 
     def facts() -> RepoFacts:
         if not box:
             if isinstance(sources, Sources):
-                with sources.tracking() as read:
-                    f = repo_facts(frozenset(paths), sources)
-                box.append((f, frozenset(read)))
+                # kept by the blob ids of the files the indexes read (card 1590): a change to
+                # any other file reads none of them again
+                from rco.lang.facts import facts_from_json, facts_to_json
+                read: set[str] = set()
+
+                def compute():
+                    with sources.tracking() as got:
+                        obj = facts_to_json(repo_facts(frozenset(paths), sources))
+                    read.update(got)
+                    return obj, got
+                obj = cached_by_reads("repo_facts", [paths_key(paths)], sources, compute,
+                                      code=("rco.lang.facts",))
+                box.append((facts_from_json(obj), frozenset(read)))
             else:
                 box.append((repo_facts(frozenset(paths), sources), frozenset()))
         return box[0][0]
 
     def digest() -> str:
-        if isinstance(sources, Sources):
-            def compute():
-                dg = facts_digest(facts())
-                return dg, box[0][1]
-            return cached_by_reads("repo_facts_digest", [paths_key(paths)], sources, compute)
-        return facts_digest(facts())
+        return facts_digest(facts())  # facts() is kept by the files it read: no read on a hit
 
     return facts, digest
 
