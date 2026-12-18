@@ -5,8 +5,7 @@ rco.core.gitread); callers get views of it through rco.core.reader and rco.core.
 This test lists every call site in src/rco that reads file content (a blob, a work-tree or
 host file, git cat-file|show|archive|grep|diff) and fails when one sits outside a source
 module and is not named in EXEMPT. EXEMPT counts sites per file, so a new site in a listed
-file fails too. The "blob" entries are direct blob readers still to move onto the reader;
-the list may only shrink.
+file fails too. All direct blob readers have moved onto the reader; no "blob" exemptions remain.
 
 rco's own call index (rco.core.contract.call_sites) only says which files name a function
 (first use per file, no receiver, no arguments), so it cannot tell Path.read_bytes on a
@@ -24,11 +23,11 @@ BLOB_FUNCS = {"read_blobs", "_read_blobs"}
 FILE_FUNCS = {"read_bytes", "read_text", "read_outside"}
 GIT_RUNNERS = {"_git", "run", "check_output", "check_call", "Popen"}
 GIT_CONTENT = {"cat-file", "show", "archive", "grep", "diff", "blame"}
-KINDS = {"own", "named", "worktree", "git", "blob"}
+KINDS = {"own", "named", "worktree", "git"}
 
 # file -> (sites, kind, why). kinds: own (rco's config, store, hooks, source), named (a file
 # the user names on the command line), worktree (a work-tree or host file, not a commit),
-# git (a git call that returns no file content), blob (a direct blob reader, to move)
+# git (a git call that returns no file content)
 EXEMPT: dict[str, tuple[int, str, str]] = {
     "core/config.py": (1, "own", "rco.toml"),
     "core/sources.py": (1, "own", "rco's own source files, for the code hash of a cache key"),
@@ -53,7 +52,6 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "ci/passed.py": (1, "git", "cat-file -e: whether a tree exists"),
     "core/update.py": (1, "git", "diff --name-only: paths, no content"),
     "measure/tasks.py": (3, "git", "git grep and diff: the adapter's search and diff, until decided"),
-    "ci/fingerprint.py": (1, "blob", "git archive of the tree"),
 }
 
 
@@ -99,6 +97,11 @@ def read_sites(root: Path = SRC) -> dict[str, list[int]]:
                     or (name in GIT_RUNNERS and words & GIT_CONTENT):
                 out.setdefault(rel, []).append(n.lineno)
     return out
+
+
+def test_no_blob_exemptions_remain():
+    left = {f: why for f, (_, k, why) in EXEMPT.items() if k == "blob"}
+    assert not left, f"direct blob readers still exempt: {left}"
 
 
 def test_every_exemption_names_a_known_kind():

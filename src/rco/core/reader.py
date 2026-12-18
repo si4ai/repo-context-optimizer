@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Callable, Hashable, Iterable, Mapping, Sequence, TypeVar
 
-from rco.core import gitread
+from rco.core import gitread, textio
 
 Item = TypeVar("Item", bound=Hashable)
 ReaderT = TypeVar("ReaderT", bound="BaseReader")
@@ -76,6 +77,21 @@ class AbstractSource(ABC):
     @abstractmethod
     def read(self, ids: Sequence[str]) -> dict[str, bytes]:
         """id -> raw bytes for each content id (the one place that reads content)."""
+
+    def materialize(self, entries: Mapping[str, str], dest: Path,
+                    modes: Mapping[str, str] | None = None) -> None:
+        """Write each path -> content id into dest, reading through this source."""
+        data = self.read(list(entries.values()))
+        for rel, cid in entries.items():
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            mode = (modes or {}).get(rel, "")
+            if mode == gitread.MODE_SYMLINK:
+                os.symlink(textio.decode_outside(data[cid]), target)
+            else:
+                target.write_bytes(data[cid])
+                if mode == "100755":
+                    target.chmod(0o755)
 
 
 class GitSource(AbstractSource):

@@ -44,8 +44,7 @@ class ProseReader(BaseReader):
 
     def per_file(self, view, sources, paths, parts, compute, code=()):
         """path -> compute(path, bytes), each kept under view by parts(path) (the path and its
-        blob id, plus what else the value depends on): what sources.per_blob did, through the
-        reader. Stored paths are not read; the misses are read in one batch."""
+        blob id, plus what else the value depends on), through the reader. Stored paths are not read; the misses are read in one batch."""
         paths = list(paths)
         return self.views(view, {q: list(parts(q)) for q in paths},
                           lambda q: compute(q, sources[q]), code, prefetch=sources.fetch)
