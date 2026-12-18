@@ -283,18 +283,17 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
     from rco.core.views import DocReader
     out: list[Mention] = []
     want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY)]
-    if isinstance(files, Sources):  # the files with no stored mentions, in one git call
-        docs = files.reader.like(DocReader)
-        files.fetch([p for p in want
-                     if not docs.stored("doc_mentions", [p, files.blob(p)], code=(__name__,))])
+    if isinstance(files, Sources):  # every file's mentions in one cache batch (card 1599);
+        # the files with no stored mentions are read in one git call
+        got = files.reader.like(DocReader).views(
+            "doc_mentions", {p: [p, files.blob(p)] for p in want},
+            lambda p: [_mention_obj(m) for m in _mentions_of(p, files[p])],
+            code=(__name__,), prefetch=files.fetch)
+        for path in want:
+            out.extend(_mention_of(path, o) for o in got[path])
+        return out
     for path in want:
-        if isinstance(files, Sources):
-            objs = docs.cached("doc_mentions", [path, files.blob(path)],
-                                   lambda p=path: [_mention_obj(m) for m in _mentions_of(p, files[p])],
-                                   code=(__name__,))
-            out.extend(_mention_of(path, o) for o in objs)
-        else:
-            out.extend(_mentions_of(path, files[path]))
+        out.extend(_mentions_of(path, files[path]))
     return out
 
 
@@ -694,6 +693,10 @@ def with_stale(report, repo: Path, on: bool, text: bool):
     from dataclasses import replace as _replace
     if not (on or text):
         return report
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:  # one facts store for the doc facts (card 1599)
+        with facts_scope():
+            return with_stale(report, repo, on, text)
     found, files = stale_docs(repo, report.base, report.head, report.changes)
     body = render_spans(files, [s for st in found for s in st.docs]) if text else ""
     return _replace(report, stale=found, stale_text=body)
