@@ -121,7 +121,8 @@ def _entry_points(paths: list[str], sources: Mapping[str, bytes],
                   owner: Mapping[str, str]) -> dict[str, set[str]]:
     """registry.entry_points, kept by the blob ids of sources and the module of each path
     (card 1582), so a warm run reads none of the files the rules look at."""
-    from rco.core.sources import Sources, cached_by_reads, paths_key
+    from rco.core.sources import Sources, paths_key
+    from rco.core.views import LangReader
     if not isinstance(sources, Sources):
         return entry_points(paths, sources, owner)
     import hashlib
@@ -131,7 +132,7 @@ def _entry_points(paths: list[str], sources: Mapping[str, bytes],
         with sources.tracking() as read:
             got = {m: sorted(n) for m, n in entry_points(paths, sources, owner).items()}
         return got, read
-    got = cached_by_reads("entry_points", [paths_key(paths), ok], sources, compute)
+    got = sources.reader.like(LangReader).by_reads("entry_points", [paths_key(paths), ok], sources, compute)
     return {m: set(n) for m, n in got.items()}
 
 

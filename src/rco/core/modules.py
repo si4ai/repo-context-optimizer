@@ -189,15 +189,17 @@ def layout_at(repo, sha: str, entries=None) -> Layout:
     paths = manifest_paths(want)
 
     def compute() -> dict:
-        data = gitread.read_blobs(repo, [want[p].blob for p in paths])
+        data = reader.read([want[p].blob for p in paths])
         lay = layout_from({p: data[want[p].blob] for p in paths})
         return {"rules": [[r.id, list(r.globs)] for r in lay.rules],
                 "roots": [[d, list(ex), name] for d, ex, name in lay.roots],
                 "notes": list(lay.notes)}
 
-    from rco.core.sources import cached_by_blobs
+    from rco.core.reader import GitSource
+    from rco.core.views import LayoutReader
+    reader = LayoutReader(GitSource(repo))
     # kept by the manifests' blob ids (card 1582): a warm run reads no manifest
-    obj = cached_by_blobs("layout", [[[p, want[p].blob] for p in paths],
+    obj = reader.cached("layout", [[[p, want[p].blob] for p in paths],
                                      repr(sorted(_manifests().items()))], compute,
                            code=("rco.core.modules",))
     return Layout(tuple(Rule(i, tuple(g)) for i, g in obj["rules"]),

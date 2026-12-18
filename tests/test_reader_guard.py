@@ -52,8 +52,6 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "lang/terraform/env.py": (2, "worktree", "env probe: work-tree files"),
     "ci/passed.py": (1, "git", "cat-file -e: whether a tree exists"),
     "core/update.py": (1, "git", "diff --name-only: paths, no content"),
-    "core/modules.py": (1, "blob", "module facts"),
-    "core/record.py": (1, "blob", "token estimate of one blob"),
     "measure/tasks.py": (3, "git", "git grep and diff: the adapter's search and diff, until decided"),
     "ci/fingerprint.py": (1, "blob", "git archive of the tree"),
 }
