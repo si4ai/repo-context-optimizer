@@ -43,15 +43,17 @@ def _new_enough(hits: list[Hit], added: set[int], base_hits: list[Hit]) -> list[
     return kept
 
 
-def _removed_checks(path: str, removed: tuple[tuple[int, str], ...], added_text: list[str]) -> list[Finding]:
+def _removed_checks(path: str, removed: tuple[tuple[int, str], ...], added: set[int],
+                    head_auth: list[int], head_gate: list[int]) -> list[Finding]:
+    """head_auth, head_gate: the head lines that carry an auth or CI gate check (not comments)."""
     out: list[Finding] = []
-    for rx, rule, why, only in (
-            (_AUTH, "auth-removed", "an authentication or permission check was removed", None),
-            (_GATE, "gate-removed", "a test, check or gate step was removed from a CI file", _CI_FILE)):
+    for rx, rule, why, only, head_lines in (
+            (_AUTH, "auth-removed", "an authentication or permission check was removed", None, head_auth),
+            (_GATE, "gate-removed", "a test, check or gate step was removed from a CI file", _CI_FILE, head_gate)):
         if only is not None and not only.search(path):
             continue
         gone = [(n, t) for n, t in removed if rx.search(t) and not _COMMENTISH.match(t)]
-        back = sum(1 for t in added_text if rx.search(t) and not _COMMENTISH.match(t))
+        back = sum(1 for n in head_lines if n in added)
         for n, t in gone[:max(0, len(gone) - back)]:
             out.append(Finding(path, n, 10, rule, "medium", f"{why} (line {n} of the base)", " ".join(t.split())[:110]))
     return out
@@ -90,27 +92,34 @@ def scan_change(repo: Path, base: str, head: str, skip: list[re.Pattern[str]],
     old = {e.path: e for e in readable(be)}
     new = {e.path: e for e in readable(he)}
     paths = [p for p in core_diff.changed_paths(be, he) if not matches(p, skip) and (p in old or p in new)]
-    blobs = gitread.read_blobs(repo, [e.blob for p in paths for e in (old.get(p), new.get(p)) if e])
+    from rco.ci.suspects import SuspectDiffReader, hit_of
+    from rco.core.sources import Sources
+    old_src = Sources(repo, old.values())
+    new_src = Sources(repo, new.values())
+    reader = new_src.reader.like(SuspectDiffReader)
+    heads = reader.get(new_src, [p for p in paths if p in new])
+    bases = reader.like(SuspectDiffReader).get(old_src, [p for p in paths if p in old])
     lines = gitread.diff_lines(repo, base, head)
     out: list[Finding] = []
     scanned = skipped = 0
     for p in paths:
         added_nums, removed = lines.get(p, ((), ()))
         added = set(added_nums)
-        head_text = text_of(blobs[new[p].blob]) if p in new else None
-        base_text = text_of(blobs[old[p].blob]) if p in old else None
-        if p in new and head_text is None:
+        head_side = heads[p] if p in new else None
+        base_side = bases[p] if p in old else None
+        head_text = head_side is not None and head_side["text"]
+        base_text = base_side is not None and base_side["text"]
+        if p in new and not head_text:
             skipped += 1
-        if head_text is not None:
+        if head_text:
             scanned += 1
-            hits = scan_text(p, head_text, diff=True)
-            base_hits = scan_text(p, base_text, diff=True) if base_text is not None else []
+            hits = [hit_of(h) for h in head_side["hits"]]
+            base_hits = [hit_of(h) for h in base_side["hits"]] if base_text else []
             kept = _new_enough(hits, added, base_hits)
             out += findings_of(p, kept)
-            if base_text is not None and not R.TESTY_PATH.search(p) and not R.DOC_PATH.search(p):
+            if base_text and not R.TESTY_PATH.search(p) and not R.DOC_PATH.search(p):
                 out += _gained(p, base_hits, kept, hits)
-            hl = head_text.split("\n")
-            out += _removed_checks(p, removed, [hl[n - 1] for n in added_nums if n <= len(hl)])
+            out += _removed_checks(p, removed, added, head_side["auth"], head_side["gate"])
         elif p not in new and R.TESTY_PATH.search(p):
             out.append(Finding(p, 1, 10, "test-deleted", "low", "a test file was deleted", p.rsplit("/", 1)[-1]))
         if R.VENDOR_DIR.search(p):
