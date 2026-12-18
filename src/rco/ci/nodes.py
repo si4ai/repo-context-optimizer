@@ -1005,8 +1005,15 @@ def taint(seed: Iterable[str], modules: Iterable[Module], fixtures: set[str] | N
                     used = {n for n in used if n not in u.local
                             or any(f"{p}:{o}" in tainted for p, o in u.local[n])}
                 if not cautious and u.module and u.key.startswith("import:"):
-                    used = {n for n in used if f"{u.module}:{n}" in tainted}
-                if used & owns[i]:  # namesakes tainted elsewhere are not this module's
+                    # `from a.b import n as k`: the unit binds k and uses n, a.b's n, so k is
+                    # checked as a.b's n (card 1546: `import slugify as _slugify`)
+                    used = {n for n in used
+                            if (any(f"{p}:{o}" in tainted for p, o in imported[i][n]) if n in imported[i]
+                                else f"{u.module}:{n}" in tainted)}
+                # an import unit uses the names of the module it imports from (checked just
+                # above), never a namesake this module defines: `from django.utils.text import
+                # slugify as _slugify` beside this module's own `def slugify` (card 1546)
+                if used & owns[i] and not u.key.startswith("import:"):  # namesakes tainted elsewhere are not this module's
                     used = {n for n in used if n not in owns[i] or i in origin.get(n, {i})}
                 if not cautious:  # another module's private name, neither defined nor imported
                     # here (a nested `def _run` of this module's own): not that module's
@@ -1139,7 +1146,11 @@ def _bounded(k: str, text: str) -> bool:
 def _test_class(c: ast.ClassDef) -> bool:
     if c.name.startswith("Test"):
         return not any(isinstance(m, ast.FunctionDef) and m.name == "__init__" for m in c.body)
-    return any("TestCase" in _uses(b) for b in c.bases)
+    # `"TestCase" in _uses(b)` is set membership, so only a base named exactly TestCase
+    # counted: Django's `class SlugifyTests(SimpleTestCase)` was no test class and its
+    # tests could never be picked (card 1546). A base whose name holds Test or Case
+    # (SimpleTestCase, WidgetTest, OperationTestBase) is a test base too.
+    return any("Test" in n or n.endswith("Case") for b in c.bases for n in _uses(b))
 
 
 def _name_sets(node: ast.AST, out_mods, aliases) -> list[list[str]]:
@@ -1387,6 +1398,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     # A file that walks the directory a changed path lies in: the units that walk
     # it are changed in that file (its own tests only, when it is a test file).
     scan_whole: dict[str, str] = {}
+    scan_binds: set[str] = set()  # names the directory scans below add to `names`
     for p in changed:
         for r in scans.get(p, ()):
             if r not in head_src:
@@ -1403,6 +1415,7 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 local.setdefault(r, set()).update(binds)
             else:
                 names |= binds
+                scan_binds |= binds
     read = opaque & set(by_path)  # its importers still see it (a sourced script)
     start = (opaque - read) | readers | {i for p in read for i in rev.get(p, ())}
     blind = _closure(start, rev)
@@ -1428,6 +1441,14 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     poly = polymorphic(every_src)
     attrs = attribute_names(every_src)
     names = seed_names(names, methods, poly, cautious) | qualified
+    # A directory walk (`os.walk(".")` in Django's compilemessages) makes the walking
+    # unit changed. When that unit is a method, its bare method name (`.handle`, defined
+    # by every management command and by GEOSFunc) then matched every `x.handle` in the
+    # repo and fanned out to most tests (card 1546). In the direct set a method name
+    # that is polymorphic reaches code only through its class, as for a changed method
+    # (seed_names, _unit_reach), so it is dropped here.
+    if not cautious:
+        names -= {n for n in scan_binds if n.startswith(".") and n in poly}
     helpers = frozenset(i for i, (p, _) in enumerate(mod_paths) if is_test(p))
     askers = helpers | frozenset(range(len(mod_paths), len(every))) | frozenset(
         i for i, (_, m) in enumerate(mod_paths) if fixture_names([m]))

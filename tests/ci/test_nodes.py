@@ -653,3 +653,58 @@ def test_another_modules_private_name_is_not_a_nested_helper_here():
     test = (b"import lib\n\n\ndef _run():\n    return lib.cli()\n\n\n"
             b"def test_run():\n    assert _run()\n\n\ndef test_apply():\n    assert lib.apply()\n")
     assert _edit(lib, test, b"return 1", b"return 2") == ("tests/test_t.py::test_run",)
+
+
+# --- card 1546: Django S4-dj (a slugify change) missed the template filter tests and
+# --- selected unrelated management/staticfiles tests ------------------------------------
+
+def test_a_test_class_on_a_test_case_subclass_base_is_picked():
+    # `"TestCase" in bases` was set membership: only a base named exactly TestCase
+    # counted, so `class SlugifyTests(SimpleTestCase)` was no test class.
+    base = {"lib.py": b"def slug(x):\n    return x\n",
+            "tests/test_slug.py": (b"from lib import slug\n\n\nclass SimpleTestCase:\n    pass\n\n\n"
+                                   b"class SlugTests(SimpleTestCase):\n    def test_slug(self):\n"
+                                   b"        assert slug('a')\n")}
+    head = {**base, "lib.py": b"def slug(x):\n    return x.strip()\n"}
+    files = ["lib.py", "tests/test_slug.py"]
+    n = select_nodes(["lib.py"], ["tests/test_slug.py"], files, base, head,
+                     {"lib.py": {"tests/test_slug.py"}})
+    assert n.nodes == ("tests/test_slug.py::SlugTests::test_slug",)
+
+
+def test_an_aliased_import_beside_a_namesake_definition_carries_the_change():
+    # filters.py imports `slug as _slug` and defines its own `slug` wrapper. The import
+    # uses lib's slug, not the namesake defined here, and binds the alias `_slug`.
+    lib = b"def slug(x):\n    return x\n"
+    filters = (b"from lib import slug as _slug\n\n\ndef slug(value):\n    return _slug(value)\n")
+    test = (b"from filters import slug\n\n\nclass TestFilters:\n    def test_slug(self):\n"
+            b"        assert slug('a')\n")
+    other = b"from filters import slug\n\n\ndef test_other():\n    assert True\n"
+    base = {"lib.py": lib, "filters.py": filters, "tests/test_filters.py": test,
+            "tests/test_plain.py": other}
+    head = {**base, "lib.py": b"def slug(x):\n    return x.strip()\n"}
+    tests = ["tests/test_filters.py", "tests/test_plain.py"]
+    rev = {"lib.py": {"filters.py"}, "filters.py": set(tests)}
+    n = select_nodes(["lib.py"], tests, ["lib.py", "filters.py", *tests], base, head, rev)
+    assert n.nodes == ("tests/test_filters.py::TestFilters::test_slug",)
+
+
+def test_a_directory_walk_in_a_method_does_not_taint_that_method_name_everywhere():
+    # Django's compilemessages walks the repo in `Command.handle`; the bare `.handle`
+    # then matched every `x.handle` in the repo (GEOSFunc, other commands).
+    lib = b"def slug(x):\n    return x\n"
+    walker = (b"import os\n\n\nclass Command:\n    def handle(self):\n"
+              b"        for root, dirs, files in os.walk('.'):\n            pass\n")
+    unrelated = (b"class Engine:\n    def run(self, x):\n        return x.handle()\n\n\n"
+                 b"class OtherEngine:\n    def handle(self):\n        return 1\n")
+    bystander = (b"from engines import Engine\n\n\ndef test_engine():\n"
+                 b"    assert Engine().run(None) is None\n")
+    base = {"lib.py": lib, "walker.py": walker, "engines.py": unrelated,
+            "tests/test_engine.py": bystander}
+    head = {**base, "lib.py": b"def slug(x):\n    return x.strip()\n"}
+    tests = ["tests/test_engine.py"]
+    rev = {"engines.py": {"tests/test_engine.py"}}
+    scans = {"lib.py": ["walker.py"]}
+    files = [*base]
+    n = select_nodes(["lib.py"], tests, files, base, head, rev, {}, scans, list(base))
+    assert "tests/test_engine.py::test_engine" not in n.nodes
