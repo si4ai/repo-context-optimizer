@@ -24,19 +24,18 @@ hashes cover only the inputs the command reads.
 """
 from __future__ import annotations
 
-import io
 import json
 import os
 import shlex
 import subprocess
 import sys
-import tarfile
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
 
-from rco.core import textio
+from rco.core import gitread, textio
+from rco.core.reader import GitSource
 from rco.core.config import Fingerprint
 from rco.core.modules import glob_regex
 from rco.core.output import Exit, UsageError
@@ -79,14 +78,13 @@ def _env(command: Sequence[str]) -> dict[str, str] | None:
 def hashes(repo: Path, sha: str, command: Sequence[str]) -> dict[str, str] | None:
     """Run command in a copy of sha's tree; its JSON object of str to str, or None."""
     try:
-        tar = subprocess.run(["git", "-C", str(repo), "archive", "--format=tar", sha],
-                             capture_output=True, check=True).stdout
+        ents = [e for e in gitread.ls_tree(repo, sha) if e.mode != gitread.MODE_SUBMODULE]
         with tempfile.TemporaryDirectory(prefix="rco-fp-") as tmp:
-            with tarfile.open(fileobj=io.BytesIO(tar)) as t:
-                t.extractall(tmp, filter="data")
+            GitSource(repo).materialize({e.path: e.blob for e in ents}, Path(tmp),
+                                        {e.path: e.mode for e in ents})
             p = subprocess.run(_argv(command), cwd=tmp, capture_output=True, timeout=TIMEOUT,
                                env=_env(command))
-    except (OSError, subprocess.SubprocessError, tarfile.TarError) as e:
+    except (OSError, subprocess.SubprocessError, UsageError) as e:
         textio.Output.stderr(f'rco tests: fingerprint {shlex.join(command)} at {sha[:12]} failed ({type(e).__name__}); not narrowing')
         return None
     if p.returncode != 0:

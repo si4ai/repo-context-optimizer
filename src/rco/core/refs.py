@@ -63,6 +63,7 @@ def defs_of(m: Map) -> dict[str, dict[str, tuple[Kind, str]]]:
 
 
 _BARE_TYPE = re.compile(r"""^['"]?([A-Za-z_]\w*)['"]?(?:\s*\|\s*None)?$""")
+_IDENT = re.compile(r"[A-Za-z_]\w*")
 
 
 def _types(defs: Mapping[str, Mapping[str, tuple[Kind, str]]]) -> dict[Target, Target]:
@@ -371,20 +372,34 @@ def _references(want: set[Target], m: Map, sources: Mapping[str, bytes],
     hits: dict[Target, set[tuple[str, int]]] = defaultdict(set)
     py_t = {t for t in want if is_dotted(t.path)}
     src_t = {t for t in want if lang_of(t.path) and not is_dotted(t.path)}
+    from rco.core.sources import Sources
     if py_t:
         index = dotted_index(list(sources))
-        needles = {textio.encode_outside(t.qn.rsplit(".", 1)[-1]) for t in py_t}
-        for p in files:  # a file that never spells a target's name cannot reference it
-            if is_dotted(p) and p in sources and any(n in sources[p] for n in needles):
+        py_files = [p for p in files if is_dotted(p) and p in sources]
+        tails = {t.qn.rsplit(".", 1)[-1] for t in py_t}
+        if isinstance(sources, Sources) and py_files and all(_IDENT.fullmatch(n) for n in tails):
+            from rco.core.views import IdentReader
+            idents = sources.reader.like(IdentReader).get(sources, py_files)
+            candidates = [p for p in py_files if tails.intersection(idents[p])]
+            sources.fetch(candidates)
+            for p in candidates:
                 for t, lines in _py_refs(p, sources[p], defs, index, types, py_t).items():
                     hits[t].update((p, ln) for ln in lines)
+        else:
+            needles = {textio.encode_outside(n) for n in tails}
+            for p in py_files:  # a file that never spells a target's name cannot reference it
+                if any(n in sources[p] for n in needles):
+                    for t, lines in _py_refs(p, sources[p], defs, index, types, py_t).items():
+                        hits[t].update((p, ln) for ln in lines)
     if src_t:
-        lang_src = {p: d for p, d in sources.items() if not is_dotted(p)}
+        lang_src = (sources.subset(lambda p: not is_dotted(p)) if isinstance(sources, Sources)
+                    else {p: d for p, d in sources.items() if not is_dotted(p)})
         g = graph if graph is not None else file_graph(sorted(sources), lang_src)
         importers: dict[str, set[str]] = defaultdict(set)
         for src, tgts in g.items():
             for d in tgts:
                 importers[d].add(src)
+        todo: list[tuple[str, list[Target]]] = []
         for p in files:
             if not lang_of(p) or is_dotted(p) or p not in sources:
                 continue
@@ -392,6 +407,10 @@ def _references(want: set[Target], m: Map, sources: Mapping[str, bytes],
                     p == t.path or p in importers.get(t.path, ())
                     or (pick(lang_of(p)).package_scope and p.rpartition("/")[0] == t.path.rpartition("/")[0]))]
             if mine:
-                for t, lines in _src_refs(p, sources[p], mine).items():
-                    hits[t].update((p, ln) for ln in lines)
+                todo.append((p, mine))
+        if isinstance(sources, Sources) and todo:
+            sources.fetch([p for p, _ in todo])
+        for p, mine in todo:
+            for t, lines in _src_refs(p, sources[p], mine).items():
+                hits[t].update((p, ln) for ln in lines)
     return {t: tuple(f"{p}:{ln}" for p, ln in sorted(locs)) for t, locs in sorted(hits.items())}

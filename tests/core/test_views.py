@@ -11,13 +11,13 @@ import pytest
 from rco import cli
 from rco.core import fixture, gitread
 from rco.core.reader import BaseReader
-from rco.core.views import ContractReader, DocReader, LangReader, LayoutReader, TokenReader
+from rco.core.views import ContractReader, DocReader, IdentReader, LangReader, LayoutReader, TokenReader
 
 from tests.test_reread_per_file import CHANGE, FILES, repo  # noqa: F401  (the repo fixture)
 
 
 def test_every_step3_view_is_a_reader():
-    for cls in (LangReader, LayoutReader, TokenReader, DocReader, ContractReader):
+    for cls in (LangReader, LayoutReader, TokenReader, DocReader, ContractReader, IdentReader):
         assert issubclass(cls, BaseReader)
 
 
@@ -69,3 +69,22 @@ def test_a_one_file_change_reads_at_most_two_blobs(repo, case, capsys, monkeypat
     _run(root, [sub.get(a, a) for a in after], capsys)
     assert len(got) <= 2, f"rco {case} read {len(got)} blob(s) after a one-file change"
     assert set(got) <= changed, f"rco {case} read {len(set(got) - changed)} unchanged blob(s)"
+
+
+def test_diff_signature_change_reads_only_changed_and_mentioning_files(tmp_path, capsys, monkeypatch):
+    files = {
+        **FILES,
+        "pkg/unrelated.py": "def other():\n    return 42\n",
+    }
+    root, base = fixture.make_repo(tmp_path / "r", files)
+    # warm IdentReader on a first signature change to pkg/core.py
+    s1 = fixture.commit(root, {"pkg/core.py": files["pkg/core.py"].replace("def add(a, b):", "def add(a, b, c=0):")})
+    _run(root, ["diff", base, s1], capsys)
+    # second signature change on pkg/use.py (twice is NOT mentioned in pkg/unrelated.py)
+    s2 = fixture.commit(root, {"pkg/use.py": files["pkg/use.py"].replace("def twice(x):", "def twice(x, y=0):")})
+    unrelated_blob = fixture.git(root, "rev-parse", f"{s2}:pkg/unrelated.py").strip()
+    got: list[str] = []
+    real = gitread._read_blobs
+    monkeypatch.setattr(gitread, "_read_blobs", lambda r, want: got.extend(want) or real(r, want))
+    _run(root, ["diff", s1, s2], capsys)
+    assert unrelated_blob not in got, "unchanged file that does not mention changed symbol was read"

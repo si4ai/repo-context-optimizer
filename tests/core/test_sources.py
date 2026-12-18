@@ -1,7 +1,6 @@
 """rco.core.sources (card 1582): bytes read from git on first use, keys made of blob ids."""
 from rco.core import fixture, gitread
-from rco.core.sources import Sources, cached_by_blobs, paths_key
-from rco.store.facts import scope
+from rco.core.sources import Sources, paths_key
 
 
 def _make(tmp_path):
@@ -40,16 +39,3 @@ def test_the_key_follows_the_blob_ids_not_the_run(tmp_path):
     sha = fixture.commit(repo, {"a.py": "A = 3\n"})
     assert Sources(repo, gitread.ls_tree(repo, sha)).key() != one.key()
 
-
-def test_cached_by_blobs_computes_once_for_the_same_parts(tmp_path):
-    calls = []
-
-    def compute():
-        calls.append(1)
-        return {"x": [1]}
-
-    with scope():
-        assert cached_by_blobs("kind", ["blob1"], compute) == {"x": [1]}
-        assert cached_by_blobs("kind", ["blob1"], compute) == {"x": [1]}
-        assert cached_by_blobs("kind", ["blob2"], compute) == {"x": [1]}
-    assert len(calls) == 2

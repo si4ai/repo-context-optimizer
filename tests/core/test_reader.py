@@ -142,3 +142,12 @@ def test_the_sqlite_cache_is_the_default_and_keeps_rows(tmp_path, monkeypatch):
     assert got == {"a": {"n": 4, "path": "a"}} and len(src_obj.asked) == 1
     again = _sources(src_obj, {"a": "i"})
     assert again.reader.like(Size).get(again, ["a"]) == got and len(src_obj.asked) == 1
+
+
+def test_materialize_writes_files_through_the_source(tmp_path):
+    src = MemorySource("mem", {"1": b"hello\n", "2": b"#!/bin/sh\n"})
+    dest = tmp_path / "tree"
+    src.materialize({"a/b.txt": "1", "run.sh": "2"}, dest, {"run.sh": "100755"})
+    assert (dest / "a/b.txt").read_bytes() == b"hello\n"
+    assert (dest / "run.sh").read_bytes() == b"#!/bin/sh\n"
+    assert len(src.asked) == 1 and set(src.asked[0]) == {"1", "2"}
