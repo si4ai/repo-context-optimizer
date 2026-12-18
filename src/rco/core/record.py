@@ -15,7 +15,7 @@ paths in the report's overlap lists.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Sequence
+from typing import Sequence, cast
 
 from rco.core import textio
 from rco.core.canon import canonical_json
@@ -81,16 +81,23 @@ def file_tokens(repo: Path, sha: str, for_paths: Sequence[str] | None) -> tuple[
     from rco.core.reader import GitSource
     from rco.core.views import TokenReader
     reader = TokenReader(GitSource(repo))
-    tokens = 0
-    for p in have:
-        blob = ents[p].blob
+    blobs = {p: ents[p].blob for p in have}
+    data: dict[str, bytes] = {}
 
-        def count(blob: str = blob) -> int:
-            return estimate_tokens(textio.decode_outside(reader.read([blob])[blob]))
+    def prefetch(miss: list[str]) -> None:  # the blobs the cache lacks, in one git call
+        data.update(reader.read([blobs[p] for p in miss]))
 
-        # kept by blob id (card 1582): a file counted before is not read again
-        tokens += reader.cached("file_tokens", [blob], count, code=("rco.core.forest_model",))
-    return tokens, len(have)
+    def count(p: str) -> int:
+        blob = blobs[p]
+        if blob not in data:
+            data.update(reader.read([blob]))
+        return estimate_tokens(textio.decode_outside(data[blob]))
+
+    # kept by blob id (card 1582): a file counted before is not read again.
+    # one batch for every file, not one cached() per file (card 1601)
+    got = reader.views("file_tokens", {p: [blobs[p]] for p in have}, count,
+                       code=("rco.core.forest_model",), prefetch=prefetch)
+    return sum(cast("int", got[p]) for p in have), len(have)
 
 
 def note_map(pack: Pack, repo: Path, for_paths: Sequence[str] | None) -> str:

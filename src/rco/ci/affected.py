@@ -286,6 +286,7 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
     """_readers_by_path from each file's name runs kept by blob id: a file is read only when
     the store lacks its runs, or to check a directory next to a name two files share."""
     from typing import cast
+    from rco.core.sources import Sources
     paths = list(paths)
     names: dict[str, list[str]] = {}
     for p in changed:
@@ -303,10 +304,12 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
             count[n] = count.get(n, 0) + 1
     shared = {p for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     want = {n: n for n in names}
-    found: dict[str, set[str]] = {}
     seen: set[tuple[str, str]] = set()
     code = (__name__, "rco.ci.nodes")
-    for src in sources:
+    # (source, changed path, reader path, needs the directory check), in the order found
+    hits: list[tuple[int, str, str, bool]] = []
+    checks: dict[int, list[tuple[int, str, str]]] = {}  # source -> its (source, reader, changed) checks
+    for si, src in enumerate(sources):
         todo = [p for p in src if (p, src.blob(p)) not in seen]
         seen.update((p, src.blob(p)) for p in todo)
         toks = cast("dict[str, dict]", src.reader.like(NameReader).get(src, todo))
@@ -321,13 +324,24 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
                 for p in names[want[m]]:
                     if p == path:
                         continue
+                    hits.append((si, p, path, p in shared))
                     if p in shared:
-                        ok = src.reader.cached("readers_in_dir", [path, src.blob(path), p],
-                                             lambda path=path, p=p, src=src: _in_dir_names(path, src[path], p),
-                                             code=code)
-                        if not ok:
-                            continue
-                    found.setdefault(p, set()).add(path)
+                        checks.setdefault(si, []).append((si, path, p))
+    # every directory check in one batch per source, not one cached() per pair (card 1601);
+    # same view, key parts and code
+    ok: dict[tuple[int, str, str], object] = {}
+    for si, ks in checks.items():
+        src = sources[si]
+        ok.update(src.reader.views(
+            "readers_in_dir", {k: [k[1], src.blob(k[1]), k[2]] for k in ks},
+            lambda k, src=src: _in_dir_names(k[1], src[k[1]], k[2]), code=code,
+            prefetch=lambda miss, src=src: src.fetch([k[1] for k in miss])
+            if isinstance(src, Sources) else None))
+    found: dict[str, set[str]] = {}
+    for si, p, path, checked in hits:
+        if checked and not ok[(si, path, p)]:
+            continue
+        found.setdefault(p, set()).add(path)
     return {p: tuple(sorted(r)) for p, r in sorted(found.items())}
 
 

@@ -24,7 +24,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Iterator, Mapping
+from typing import Iterable, Iterator, Mapping, Sequence
 
 from rco.core import textio
 
@@ -888,15 +888,18 @@ def _flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> lis
     return [(c, tuple(sorted(h))) for c, h in zip(fl, hits)]
 
 
-def _sections_of(files: Mapping[str, bytes], p: str) -> list[Span]:
+def _sections_all(files: Mapping[str, bytes], docs: Sequence[str]) -> list[Span]:
+    """The heading sections of every doc path in docs, in order."""
     from rco.core.sources import Sources
     from rco.core.views import DocReader
     if not isinstance(files, Sources):
-        return sections(p, textio.decode_outside(files[p]))
-    got = files.reader.like(DocReader).cached("doc_sections", [p, files.blob(p)],
-                          lambda: [[s.start, s.end] for s in sections(p, textio.decode_outside(files[p]))],
-                          code=(__name__,))
-    return [Span(p, a, b) for a, b in got]
+        return [s for p in docs for s in sections(p, textio.decode_outside(files[p]))]
+    # one batch for every doc, not one cached() per doc (card 1601); same view, key and code
+    got = files.reader.like(DocReader).views(
+        "doc_sections", {p: [p, files.blob(p)] for p in docs},
+        lambda p: [[s.start, s.end] for s in sections(p, textio.decode_outside(files[p]))],
+        code=(__name__,), prefetch=files.fetch)
+    return [Span(p, a, b) for p in docs for a, b in got[p]]
 
 
 def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
@@ -922,7 +925,7 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
     linked_at = defaultdict(list)
     for ln in links:
         linked_at[ln.mention.span.path].append(ln.mention.span)
-    secs = [s for p in sorted(files) if is_doc_path(p) for s in _sections_of(files, p)]
+    secs = _sections_all(files, [p for p in sorted(files) if is_doc_path(p)])
     hit = sum(1 for s in secs if any(t.start <= s.end and s.start <= t.end
                                      for t in linked_at.get(s.path, ())))
     dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))
