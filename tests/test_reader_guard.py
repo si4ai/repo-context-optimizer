@@ -60,7 +60,6 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "measure/baseline.py": (1, "blob", "baseline counts"),
     "measure/tasks.py": (4, "blob", "1 read_blobs; 3 git grep and diff"),
     "ci/suspect_diff.py": (1, "blob", "suspect diff"),
-    "ci/affected.py": (1, "blob", "ci_text, inside the store's miss path"),
     "ci/fingerprint.py": (1, "blob", "git archive of the tree"),
     "prose/__init__.py": (1, "blob", "prose"),
 }
