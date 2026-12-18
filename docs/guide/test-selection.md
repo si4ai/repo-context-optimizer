@@ -31,6 +31,9 @@ table says which ones `--cautious` covers and which only a full run covers.
      another module defines is a different function. `from a.b import n` takes `a.b`'s
      `n`: a changed `n` of another module does not reach it. A relative import has no
      path rco can read, so there it falls back to the name.
+   - `from a.b import x as y` binds `y` to `a.b`'s `x`, so a changed `x` of `a.b`
+     reaches the importing module through `y`, even when that module also defines
+     its own `x`.
    - A module function is reached as the bare name, as `mod.name` through an import
      alias, or as `x.name` when no class defines the attribute `name` (a method, a
      class field, a `self.name = ...`) and no builtin type has a method `name`.
@@ -39,6 +42,10 @@ table says which ones `--cautious` covers and which only a full run covers.
    - A string or keyword argument that only looks like a name (`{"tokens": 1}`,
      `Pack(tokens=1)`) is not a call of a function `tokens`. The name argument of
      `getattr`, `setattr`, `hasattr`, `patch` and `import_module` is.
+   - A file that walks the directory a changed path lies in counts as changed.
+     When the walk sits in a method, the method's bare name (such as `.handle`)
+     would match every `x.handle` call. If several classes define that name, the
+     direct set drops it, as it does for a changed method; `--cautious` keeps it.
    - A changed method of a private class (`_Parser.next`) reaches the code that names
      the class (the function that builds it), not every `x.next()`.
    - A plugin table (a tuple, list, dict or comprehension whose entries each name a
@@ -50,7 +57,8 @@ table says which ones `--cautious` covers and which only a full run covers.
    - `from rco.lang.go.lex import LEXER` in a test is Go's `LEXER`: a changed
      `LEXER` of another module does not select that test.
 3. A test function runs when it uses a reached name, or asks for a fixture that
-   does. An autouse fixture, hook or `pytestmark` in a `conftest.py` above a test
+   does. A test class is one whose name starts with `Test`, or whose base name
+   contains `Test` or ends in `Case` (such as Django's `SimpleTestCase`). An autouse fixture, hook or `pytestmark` in a `conftest.py` above a test
    runs every test under it when its code reaches the change.
 
 ## Output fingerprints for shared code

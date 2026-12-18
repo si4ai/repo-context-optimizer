@@ -6,7 +6,7 @@ rco has eleven top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `me
 
 - **Deterministic.** The same commit gives the same output. Trees are canonical JSON, and golden tests compare the bytes of whole maps.
 - **One design for every language.** Each language is a package under `lang/` on a shared scanner; a test fails if any other module branches on a language name.
-- **Checked.** Tests and a wheel smoke test run in CI, the cache protocol is model-checked with SPIN, and a hygiene check looks for secrets and personal identifiers.
+- **Checked.** Tests and a wheel smoke test run in CI, the cache protocol is model-checked with SPIN, a hygiene check looks for secrets and personal identifiers, and the reader-guard test (`tests/test_reader_guard.py`) fails if any module reads file content outside the reader layer.
 - **Measured, not asserted.** Savings come from real history with losses counted, and each number names its sha.
 
 ## The layers
@@ -36,6 +36,11 @@ flowchart TB
         PACK --> GRAPH
     end
 
+    subgraph READ["Reader layer in core/"]
+        direction LR
+        READER["reader, sources, views<br/>BaseReader and Sources:<br/>one read of each blob"]
+    end
+
     subgraph SIDE["Beside core"]
         direction LR
         STORE["store/<br/>SQLite store and the<br/>per-file facts cache"]
@@ -62,7 +67,11 @@ flowchart TB
 
     CMD --> WORK --> CORE
     CMD --> CORE
-    CORE --> SIDE
+    CORE --> READ
+    WORK --> READ
+    READ --> STORE
+    READ --> GITREAD
+    CORE --> PROSE
     CORE --> LANG --> BASE
 
     classDef hub fill:#fff3b0,stroke:#b58900,stroke-width:2px
@@ -71,11 +80,14 @@ flowchart TB
 
 Each arrow reads "uses". Not every edge is drawn: the table below has the real ones.
 
-Read it top down. A command's `Spec` calls into `measure/`, `ci/`, `init.py` or straight into `core/`. In `core/`, `build` is the hub almost everything passes through; `pack`, `forest`, `diff` and `refs` (symbol references) sit on top of it, and `imports` builds the file graph from `edges`. `build` reads and writes per-file facts in the `store/` cache, and `pack` attaches prose from `prose/`. Every language, Python and SQL included, is a package under `lang/<language>/`: `extract.py` lists their extractors, and `registry.py` hands each file its language's rules (import edges, test files, build files, calls and references), which run on the shared `lang/engine` scanner. No module outside `lang/`, `registry.py` and `extract.py` names a language id or suffix; a test fails if one does.
+Read it top down. A command's `Spec` calls into `measure/`, `ci/`, `init.py` or straight into `core/`. In `core/`, `build` is the hub almost everything passes through; `pack`, `forest`, `diff` and `refs` (symbol references) sit on top of it, and `imports` builds the file graph from `edges`. Facts derived from file content go through the reader layer (`core/reader.py`, `core/sources.py`, `core/views.py`), which reads and writes them in the `store/` cache, and `pack` attaches prose from `prose/`. Every language, Python and SQL included, is a package under `lang/<language>/`: `extract.py` lists their extractors, and `registry.py` hands each file its language's rules (import edges, test files, build files, calls and references), which run on the shared `lang/engine` scanner. No module outside `lang/`, `registry.py` and `extract.py` names a language id or suffix; a test fails if one does.
 
-The shared base is four small modules in `core/` every layer may use:
+The reader layer (card 1594) sits between the commands, `core/` and `ci/` on one side and the file content they read on the other: `BaseReader` in `core/reader.py` and `Sources` in `core/sources.py`, with the views in `core/views.py`. A view of a file (its parse, the names a test uses, its tokens) is asked for by content id. The cache answers; only the misses are read from git, in one batch, through `GitSource` over `gitread`. The built view goes into the cache, and the value returned is the cache's, so a hit and a miss return the same thing. Each blob is read at most once per run, and a blob whose facts the store already holds is not read at all. `tests/test_reader_guard.py` lists every call in `src/rco` that reads file content and fails when one sits outside the git source (`core/gitread.py`, `core/reader.py`) and is not on its exemption list of rco's own files, files named on the command line, work-tree probes and git calls that return no content. The design: [docs/design/reader.md](design/reader.md).
 
-- `gitread` reads git.
+The shared base is small modules in `core/` every layer may use:
+
+- `reader` and `sources` are the one way to file content: views read through the cache, and content read from git only on a miss.
+- `gitread` reads git, for the reader layer's `GitSource`.
 - `canon` writes canonical JSON, so the same input gives the same bytes.
 - `model` holds the Map, Tree and Node types.
 - `output` handles exit codes and reports.
@@ -84,16 +96,16 @@ The shared base is four small modules in `core/` every layer may use:
 
 | Command | What it does | Main modules it calls |
 |---|---|---|
-| `map` | Builds the module map for an agent, as JSON, filling the cache as it reads; `--list`, `--search` and `--get` look nodes up | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`), `maplookup` |
-| `map` `--preload`, `--clear` | fills the cache ahead of time and moves a pointer, or empties the cache | `update` (which uses `build`, `extract`, `modules`, `store`), then `prose` drains its queue |
-| `tree` | Prints the Map (Trees) of a commit | `build` (which uses `extract`, `modules`, `redact`, `memo`), `render` |
-| `forest` | Prints the computed Forest | `forest` (which uses `build`, `imports`, `edges`, `forest_model`, `registry`) |
-| `diff` | Shows contract changes between two commits | `diff` (which uses `build`, `refs`, `edges`, `registry`) |
-| `tests` | Lists the tests that can see a change | `affected` (which uses `diff`, `imports`, `modules`, `registry` for each language's build files) |
-| `merge-check` | Text conflicts and affected branches per branch; `--order` gives a merge order | `triage` (which uses `build`, `diff`, `refs`); with `--order`, `plan` (which uses `affected`, `build`, `diff`, `imports`, `refs`, `forest`); with `--planned`, `overlap` (which uses `affected`, `diff`, `forest`, `modules`) |
-| `suspects` | Lines worth a second look in a commit or a change (11 signs); candidates, not a verdict | `suspects` (which uses `suspect_rules`, `gitread`); with `--diff`, `suspect_diff` (which uses `suspects`, `diff`, `gitread`) |
+| `map` | Builds the module map for an agent, as JSON, filling the cache as it reads; `--list`, `--search` and `--get` look nodes up | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`, `reader`), `maplookup` |
+| `map` `--preload`, `--clear` | fills the cache ahead of time and moves a pointer, or empties the cache | `update` (which uses `build`, `extract`, `modules`, `store`, `reader`), then `prose` drains its queue |
+| `tree` | Prints the Map (Trees) of a commit | `build` (which uses `extract`, `modules`, `redact`, `memo`, `reader`), `render` |
+| `forest` | Prints the computed Forest | `forest` (which uses `build`, `imports`, `edges`, `forest_model`, `registry`, `reader`) |
+| `diff` | Shows contract changes between two commits | `diff` (which uses `build`, `refs`, `edges`, `registry`, `reader`) |
+| `tests` | Lists the tests that can see a change | `affected` (which uses `diff`, `imports`, `modules`, `registry` for each language's build files, `reader`) |
+| `merge-check` | Text conflicts and affected branches per branch; `--order` gives a merge order | `triage` (which uses `build`, `diff`, `refs`, `reader`); with `--order`, `plan` (which uses `affected`, `build`, `diff`, `imports`, `refs`, `forest`, `reader`); with `--planned`, `overlap` (which uses `affected`, `diff`, `forest`, `modules`) |
+| `suspects` | Lines worth a second look in a commit or a change (11 signs); candidates, not a verdict | `suspects` (which uses `suspect_rules`, `gitread`, `reader`); with `--diff`, `suspect_diff` (which uses `suspects`, `diff`, `gitread`, `reader`) |
 | `fingerprint` | One hash per key of a function's output over a fixed corpus, for `[[tests.fingerprint]]` | `fingerprint` and `fingerprint_run` (the helper it runs in a separate process; uses nothing of rco) |
-| `baseline` | Per-commit token estimate of changed parts, or of grep plus ctags with `--grep` | `baseline` (which uses `pack`, `diff`, `affected`, `metrics`, `memo`) |
+| `baseline` | Per-commit token estimate of changed parts, or of grep plus ctags with `--grep` | `baseline` (which uses `pack`, `diff`, `affected`, `metrics`, `memo`, `reader`) |
 | `verify` | Checks the map against captured real outputs | `live` (which uses `check` and the `sql` extractor), `build` |
 | `init` | Sets up `rco.toml`, the CI job, hooks and agent files | `init`, `config`, `forest_model` (token estimate) |
 
