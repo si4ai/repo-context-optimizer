@@ -53,7 +53,6 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "ci/passed.py": (1, "git", "cat-file -e: whether a tree exists"),
     "core/update.py": (1, "git", "diff --name-only: paths, no content"),
     "measure/tasks.py": (3, "git", "git grep and diff: the adapter's search and diff, until decided"),
-    "ci/affected.py": (1, "blob", "ci_text, inside the store's miss path"),
     "ci/fingerprint.py": (1, "blob", "git archive of the tree"),
 }
 
