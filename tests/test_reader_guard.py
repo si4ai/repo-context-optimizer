@@ -35,12 +35,11 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "core/textio.py": (1, "own", "read_outside: the helper the own and named reads share"),
     "store/sqlite.py": (1, "own", "the store's exclude file"),
     "init.py": (5, "own", "the post-merge hook and the agent file rco init edits"),
-    "ci/suspects.py": (2, "own", "1: rco's own source, for a cache key; 1: blob (see below)"),
     "notice_heads.py": (1, "named", "the --pulls file"),
     "ci/check.py": (1, "named", "the claimed rco.map or rco.forest file"),
     "ci/overlap.py": (1, "named", "the file named on the command line"),
     "ci/live.py": (1, "named", "the file named on the command line"),
-    "measure/metrics.py": (4, "named", "2: files named on the command line; 2: blob (see below)"),
+    "measure/metrics.py": (2, "named", "files named on the command line"),
     "ci/env.py": (2, "worktree", "host and work-tree files that tell the test environment"),
     "ci/fingerprint_run.py": (1, "worktree", "the fingerprint corpus under the work tree"),
     "lang/docker/env.py": (2, "worktree", "env probe: work-tree files"),
@@ -55,12 +54,9 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "core/update.py": (1, "git", "diff --name-only: paths, no content"),
     "core/build.py": (2, "blob", "pack build"),
     "core/pack.py": (1, "blob", "call-site index, base files"),
-    "measure/baseline.py": (1, "blob", "baseline counts"),
-    "measure/tasks.py": (4, "blob", "1 read_blobs; 3 git grep and diff"),
-    "ci/suspect_diff.py": (1, "blob", "suspect diff"),
+    "measure/tasks.py": (3, "git", "git grep and diff: the adapter's search and diff, until decided"),
     "ci/affected.py": (1, "blob", "ci_text, inside the store's miss path"),
     "ci/fingerprint.py": (1, "blob", "git archive of the tree"),
-    "prose/__init__.py": (1, "blob", "prose"),
 }
 
 

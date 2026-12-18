@@ -24,7 +24,6 @@ versions of a file: rco.ci.suspect_diff.
 from __future__ import annotations
 
 import re
-import sys
 import time
 from bisect import bisect_right
 from dataclasses import dataclass, field
@@ -34,6 +33,7 @@ from typing import Iterable
 from rco.ci import suspect_rules as R
 from rco.core import textio, diff as core_diff, gitread
 from rco.core.output import Exit, UsageError, counted
+from rco.core.reader import BaseReader
 
 SCHEMA = "rco.suspects/1"
 NOTE = ("candidates to read, not a verdict: no finding does not mean safe, and rco cannot see a "
@@ -630,50 +630,71 @@ def _head(repo: Path) -> str:
     return gitread.resolve(repo, "HEAD")
 
 
-def _rules_version() -> str:
-    """A hash of the scanner and its rules: a stored scan is used only by the code that made it."""
-    import hashlib
-    from pathlib import Path as _P
-    h = hashlib.sha256()
-    for mod in (sys.modules[__name__], R):
-        h.update(_P(mod.__file__).read_bytes())
-    return h.hexdigest()
+class SuspectReader(BaseReader):
+    """The tree-mode findings of one file, kept by its path and blob id (card 1594 step 5).
+
+    The value is {"scanned": whether the file is text, "found": its findings as lists}, the
+    row scan_tree kept before; a file whose row is stored is not read."""
+
+    name = "suspect_scan"
+    code = ("rco.ci.suspects", "rco.ci.suspect_rules")
+
+    def parts(self, sources, path, **ctx):
+        return [path, sources.blob(path), self.version]
+
+    def build(self, path, data, **ctx):
+        text = text_of(data)
+        found = [] if text is None else findings_of(path, scan_text(path, text))
+        return {"scanned": text is not None,
+                "found": [[f.line, f.sign, f.rule, f.confidence, f.why, f.text] for f in found]}
+
+
+class SuspectDiffReader(BaseReader):
+    """What suspects --diff needs of one side of one changed file (card 1594 step 5).
+
+    The value holds whether the file is text, its diff-mode hits, and the lines that carry
+    an authentication or CI gate check (not comments), which the removed-check rules count
+    on the added lines. Kept by path and blob id, so a side stored before is not read."""
+
+    name = "suspect_diff_scan"
+    code = ("rco.ci.suspects", "rco.ci.suspect_diff", "rco.ci.suspect_rules")
+
+    def parts(self, sources, path, **ctx):
+        return [path, sources.blob(path), self.version]
+
+    def build(self, path, data, **ctx):
+        from rco.ci.suspect_diff import _AUTH, _COMMENTISH, _GATE
+        text = text_of(data)
+        if text is None:
+            return {"text": False, "hits": [], "auth": [], "gate": []}
+        lines = text.split("\n")
+        def marked(rx):
+            return [n for n, t in enumerate(lines, 1) if rx.search(t) and not _COMMENTISH.match(t)]
+        return {"text": True, "hits": [_hit_obj(h) for h in scan_text(path, text, diff=True)],
+                "auth": marked(_AUTH), "gate": marked(_GATE)}
+
+
+def _hit_obj(h: Hit) -> list:
+    return [h.line, h.rule, h.sign, h.conf, h.why, h.text, sorted(h.tags), h.cap, h.keep, list(h.near)]
+
+
+def hit_of(o: list) -> Hit:
+    """The Hit a SuspectDiffReader row stored with _hit_obj."""
+    line, rule, sign, conf, why, text, tags, cap, keep, near = o
+    return Hit(line, rule, sign, conf, why, text, frozenset(tags), cap, keep, tuple(near))
 
 
 def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[Finding], int, int]:
     """Findings of every readable file at sha. Each file's findings are kept by its blob id,
-    path and the scanner's own hash (card 1582): a file with a stored scan is not read."""
-    from rco.core.sources import SCHEMA
-    from rco.store.facts import active as facts_active, layer_key, scope as facts_scope
+    path and the scanner's code (card 1582): a file with a stored scan is not read."""
+    from rco.core.sources import Sources
+    from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:
         with facts_scope():
             return scan_tree(repo, sha, skip)
     ents = [e for e in readable(gitread.ls_tree(repo, sha)) if not matches(e.path, skip)]
-    store = facts_active()
-    ver = _rules_version() if store is not None else ""
-    keys = {e.path: layer_key("suspect_scan", SCHEMA, e.path, e.blob, ver) for e in ents} if store else {}
-    done: dict[str, dict] = {}
-    missing = []
-    for e in ents:
-        hit = store.get_layer("suspect_scan", keys[e.path]) if store is not None else None
-        if hit is None:
-            missing.append(e)
-        else:
-            import json
-            done[e.path] = json.loads(bytes(hit))
-    blobs = gitread.read_blobs(repo, [e.blob for e in missing]) if missing else {}
-    for e in missing:
-        text = text_of(blobs[e.blob])
-        found = [] if text is None else findings_of(e.path, scan_text(e.path, text))
-        done[e.path] = {"scanned": text is not None,
-                        "found": [[f.line, f.sign, f.rule, f.confidence, f.why, f.text] for f in found]}
-        if store is not None:
-            from rco.core.canon import canonical_json
-            from rco.store import StoreConflict
-            try:
-                store.put_layer("suspect_scan", keys[e.path], canonical_json(done[e.path]))
-            except StoreConflict:
-                pass
+    sources = Sources(repo, ents)
+    done = sources.reader.like(SuspectReader).get(sources, [e.path for e in ents])
     out: list[Finding] = []
     scanned = skipped = 0
     for e in ents:
