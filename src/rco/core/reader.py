@@ -56,11 +56,12 @@ class SqliteCache(AbstractCache):
             with scope():
                 return self.put(view, items)
         store = active()
-        for k, v in items.items():
-            try:
-                store.put_layer(view, k, v)
-            except StoreConflict:
-                pass  # first write wins: the same key holds the same fact
+        with store.batch():  # one transaction for the batch, not one commit per key (card 1599)
+            for k, v in items.items():
+                try:
+                    store.put_layer(view, k, v)
+                except StoreConflict:
+                    pass  # first write wins: the same key holds the same fact
 
 
 class AbstractSource(ABC):
