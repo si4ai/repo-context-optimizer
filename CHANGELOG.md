@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 - 2026-12-18
+
+### changed
+
+- One reader layer for file content (card 1594). File content and cached facts are read through `rco.core.reader.BaseReader` and its readers, over `rco.core.sources.Sources`, and the legacy per-blob helpers are removed. An AST guard test (`tests/test_reader_guard.py`) fails on a blob read outside that layer. CLI outputs stay byte-identical to 0.2.5.
+
+- The remaining per-file cache loops are batched (cards 1599 and 1601). `rco diff --stale-docs` keeps one facts scope, and doc mentions, doc sections, records and the CI affected and node lookups ask the reader once for every file instead of once per file.
+
+- `rco suspects` reads package archives in memory (card 1498, step 1), with a coverage matrix doc.
+
+### fixed
+
+- `rco tests --list` on Django (task S4-dj) selects the direct set by default and includes `template_tests.filter_tests.test_slugify` without `--cautious` (card 1546). It recognizes test classes on bases such as Django's `SimpleTestCase`, follows aliased imports, and stops a directory walk in a method from spreading a shared method name.
+
+### docs
+
+- `docs/architecture.md`, `docs/proof.md`, `README.md` and `docs/guide/test-selection.md` describe the reader layer and the card 1546 test-selection fixes.
+
 ## 0.2.5 - 2026-12-11
 
 ### fixed
