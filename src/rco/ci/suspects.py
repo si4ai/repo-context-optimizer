@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Iterable
 
 from rco.ci import suspect_rules as R
+from rco.ci import suspect_text as T
 from rco.core import textio, diff as core_diff, gitread
 from rco.core.output import Exit, UsageError, counted
 from rco.core.reader import BaseReader
@@ -262,6 +263,7 @@ def scan_text(path: str, text: str, diff: bool = False) -> list[Hit]:
                 conf = "low" if ".min." in path.rsplit("/", 1)[-1] else "medium"
                 hits.append(Hit(i + 1, "minified", 2, conf, f"a {len(line)}-character line with almost no spaces "
                                 "(packed or minified source)", _snippet(line[:80], False)))
+    hits += text_hits(path, lines)
     hits.sort(key=lambda h: h.line)
     hits += dep_hits(path, lines)
     return hits + combos(hits)
@@ -305,6 +307,78 @@ def combos(hits: list[Hit]) -> list[Hit]:
                 seen.add((rid, pick.line))
                 out.append(Hit(pick.line, rid, sign, "high", why, pick.text, near=(a.line, b.line)))
     return out
+
+
+def text_hits(path: str, lines: list[str]) -> list[Hit]:
+    """The text-level checks of card 1498 layer 1 (rco.ci.suspect_text): high-entropy tokens,
+    strings rebuilt from short pieces, rot13 text, and the package's own name."""
+    if R.DOC_PATH.search(path) or R.DATA_PATH.search(path) or R.LOCK_PATH.search(path):
+        own = _own_name_hit(path, lines)
+        return own
+    out: list[Hit] = []
+    for i, raw in enumerate(lines, 1):
+        line = raw.rstrip("\r")
+        if _COMMENT.match(line):
+            continue
+        sample = line[:MAX_SCAN_CHARS]
+        for tok, h in T.entropy_hits(sample):
+            out.append(Hit(i, "high-entropy", 2, "medium",
+                           f"a high-entropy string ({h:.1f} bits per character), often an encoded payload",
+                           _snippet(sample, False)))
+            break
+        for joined in T.rebuilt_hits(sample)[:1]:
+            out.append(Hit(i, "rebuilt-concat", 2, "medium",
+                           "short string pieces joined into " + _snippet(joined, False), _snippet(sample, False)))
+        for turned in T.rot13_hits(sample)[:1]:
+            out.append(Hit(i, "rot13-text", 2, "medium",
+                           "text whose rot13 reads as " + _snippet(turned, False), _snippet(sample, False)))
+    return out + _own_name_hit(path, lines)
+
+
+_ARCHIVE_TOP = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._]*?)-\d[^-]*$")
+
+
+def archive_name_hits(paths: Iterable[str]) -> list[tuple[Hit, str]]:
+    """A package unpacked from an archive (sdist or npm tarball) has one top folder named
+    name-version. When that is the only top folder, and it holds the manifest that names the
+    package or the archive's package/ folder, the name is checked like a manifest name."""
+    tops = {p.split("/", 1)[0] for p in paths if "/" in p}
+    if len(tops) != 1 or any("/" not in p for p in paths):
+        return []
+    top = next(iter(tops))
+    m = _ARCHIVE_TOP.match(top)
+    if not m:
+        return []
+    inner = {p.split("/", 2)[1] for p in paths if p.count("/") >= 1}
+    if not (inner & {"package.json", "PKG-INFO", "pyproject.toml", "setup.py", "setup.cfg", "package"}):
+        return []
+    name = m.group(1)
+    near = T.near_popular(name)
+    if near is None:
+        return []
+    pop, d = near
+    edits = "one edit" if d == 1 else f"{d} edits"
+    first = min(p for p in paths if p.startswith(top + "/"))
+    return [(Hit(1, "typosquat-package", 9, "medium",
+                f"the archive folder name {top} gives the package name {name}, {edits} from the well-known package {pop}",
+                first), top)]
+
+
+def _own_name_hit(path: str, lines: list[str]) -> list[Hit]:
+    if R.VENDOR_DIR.search(path):
+        return []
+    got = T.own_name(path, "\n".join(lines))
+    if got is None:
+        return []
+    i, name = got
+    near = T.near_popular(name)
+    if near is None:
+        return []
+    p, d = near
+    edits = "one edit" if d == 1 else f"{d} edits"
+    return [Hit(i, "typosquat-package", 9, "medium",
+                f"the package name {name} is {edits} from the well-known package {p}",
+                _snippet(lines[i - 1], False))]
 
 
 # ------------------------------------------------------------------ dependency files
@@ -637,7 +711,7 @@ class SuspectReader(BaseReader):
     row scan_tree kept before; a file whose row is stored is not read."""
 
     name = "suspect_scan"
-    code = ("rco.ci.suspects", "rco.ci.suspect_rules")
+    code = ("rco.ci.suspects", "rco.ci.suspect_rules", "rco.ci.suspect_text")
 
     def parts(self, sources, path, **ctx):
         return [path, sources.blob(path), self.version]
@@ -657,7 +731,7 @@ class SuspectDiffReader(BaseReader):
     on the added lines. Kept by path and blob id, so a side stored before is not read."""
 
     name = "suspect_diff_scan"
-    code = ("rco.ci.suspects", "rco.ci.suspect_diff", "rco.ci.suspect_rules")
+    code = ("rco.ci.suspects", "rco.ci.suspect_diff", "rco.ci.suspect_rules", "rco.ci.suspect_text")
 
     def parts(self, sources, path, **ctx):
         return [path, sources.blob(path), self.version]
@@ -697,6 +771,8 @@ def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[F
     done = sources.reader.like(SuspectReader).get(sources, [e.path for e in ents])
     out: list[Finding] = []
     scanned = skipped = 0
+    for h, top in archive_name_hits([e.path for e in ents]):
+        out.append(Finding(top + "/", 1, h.sign, h.rule, h.conf, h.why, top))
     for e in ents:
         d = done[e.path]
         if not d["scanned"]:
