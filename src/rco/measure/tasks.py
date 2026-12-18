@@ -93,7 +93,11 @@ def _blob(repo: Path, rev: str, path: str) -> str | None:
     e = ents.get(path)
     if e is None or e.mode == gitread.MODE_SUBMODULE:
         return None
-    return textio.decode_outside(gitread.read_blobs(repo, [e.blob])[e.blob])
+    # task text is slices of the file as it is (line ranges, ctags input), not a derived
+    # view, and raw text is never stored: read it through Sources, the reader's lazy bytes
+    # (card 1594 step 5; the git grep and diff calls stay with the adapter)
+    from rco.core.sources import Sources
+    return textio.decode_outside(Sources(repo, [e])[path])
 
 
 @dataclass(frozen=True)

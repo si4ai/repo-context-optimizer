@@ -160,7 +160,11 @@ def _grep_text(repo: Path, sha: str, changed: list[str]) -> str:
     have = [p for p in changed if p in tree]
     if not have:
         return ""
-    raw = gitread.read_blobs(repo, (tree[p] for p in have))
+    from rco.core.sources import Sources
+    # the bytes go to ctags as they are, so they are read through Sources (the reader's
+    # lazy bytes), not kept as a view: raw text is never stored (card 1594 step 5)
+    raw = Sources(repo, [e for e in gitread.ls_tree(repo, sha) if e.path in tree and tree[e.path] == e.blob])
+    raw.fetch(have)
     ctags = _ctags_bin()
     with tempfile.TemporaryDirectory(prefix="rco-baseline-") as tmp:
         root = Path(tmp)
@@ -168,7 +172,7 @@ def _grep_text(repo: Path, sha: str, changed: list[str]) -> str:
         for p in have:
             dest = root / p
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(raw[tree[p]])
+            dest.write_bytes(raw[p])
             paths.append(p)
         cx = textio.run_outside([ctags, "-x", *paths], cwd=root)
         if cx.returncode != 0 and not cx.stdout:

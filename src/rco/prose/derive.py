@@ -433,7 +433,8 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         names = sorted({q.rsplit(".", 1)[-1] for qs in fdefs.values() for q in qs})
         rx = re.compile(b"|".join(re.escape(textio.encode_outside(n)) for n in names)) if names else None
 
-    from rco.core.sources import Sources, per_blob
+    from rco.core.sources import Sources
+    from rco.prose import ProseReader
     blobs = isinstance(sources, Sources)
 
     def keep_set() -> set[str] | None:
@@ -443,7 +444,8 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
             # a name made of word bytes is in the text iff it is inside one of its word runs,
             # so each file's distinct runs, kept by blob id, answer any focus (card 1591)
             rest = [p for p in sources if p not in fdefs]
-            words = per_blob("word_runs", sources, rest, lambda p: [p, sources.blob(p)],
+            words = sources.reader.like(ProseReader).per_file(
+                "word_runs", sources, rest, lambda p: [p, sources.blob(p)],
                              lambda p, data: textio.decode_outside(b"\n".join(sorted(set(_WORDS.findall(data))))),
                              code=(__name__,))
             return set(fdefs) & set(sources) | {p for p in rest
@@ -475,7 +477,8 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
                     return [[qn, sorted([list(c) for c in got])]
                             for qn, got in sorted(_py_calls(p, data, defs, index).items())]
                 return [[qn, sorted(got)] for qn, got in sorted(_src_calls(p, data, list(defs[p])).items())]
-            stored = per_blob("file_calls", sources, todo,
+            stored = sources.reader.like(ProseReader).per_file(
+                "file_calls", sources, todo,
                               lambda p: [p, sources.blob(p), ctx if is_dotted(p) else sorted(defs[p])],
                               one, code=(__name__,))
         for path in todo:
