@@ -120,7 +120,7 @@ class BaseReader:
     A view is a subclass that defines only its name, its version, the code modules whose
     edits drop its rows, what its key depends on besides the content id (parts) and
     build(path, bytes), which returns a JSON value (the codec is JSON). A BaseReader used as
-    it is serves the views that name themselves per call (views / cached / stored).
+    it is serves the views that name themselves per call (views / cached / missing).
     """
 
     name: str = ""
@@ -182,8 +182,11 @@ class BaseReader:
         """compute() (a JSON value) or the value the cache keeps for (source kind, view, parts, code)."""
         return self.views(view, {0: parts}, lambda i: compute(), code)[0]
 
-    def stored(self, view: str, parts: Sequence[object], code: Sequence[str] = ()) -> bool:
-        """Whether cached() would be a hit: no read."""
+    def missing(self, view: str, parts: Mapping[Item, Sequence[object]],
+                code: Sequence[str] = ()) -> list[Item]:
+        """The items of parts whose view the cache does not hold, in order: one batch get, no read
+        (card 1601; replaces the single-item stored())."""
         from rco.core.sources import _blobs_key
-        key = _blobs_key(view, parts, code, self.kind)
-        return key in self.cache.get(view, [key])
+        keys = {i: _blobs_key(view, p, code, self.kind) for i, p in parts.items()}
+        got = self.cache.get(view, list(keys.values()))
+        return [i for i, k in keys.items() if k not in got]

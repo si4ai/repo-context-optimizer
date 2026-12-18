@@ -621,8 +621,9 @@ def prefetch_parse(src: Mapping[str, bytes], paths: Iterable[str], roots: frozen
     from rco.core.sources import Sources
     if isinstance(src, Sources):
         reader = src.reader.like(ParseReader)
-        src.fetch([p for p in paths if p in src
-                   and not reader.stored(reader.name, reader.parts(src, p, roots=roots))])
+        want = [p for p in paths if p in src]
+        # one batch get for every path, not one stored() per path (card 1601)
+        src.fetch(reader.missing(reader.name, {p: reader.parts(src, p, roots=roots) for p in want}))
 
 
 def _parse(text: bytes, roots: frozenset[str] | None = None) -> Module | None:
