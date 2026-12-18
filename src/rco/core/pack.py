@@ -30,7 +30,8 @@ from collections.abc import Callable
 from typing import Sequence
 
 from rco.core import build, canon, forest, gitread, imports, memo, modules, textio
-from rco.core.contract import call_sites, changed_names, first_use
+from rco.core.reader import GitSource
+from rco.core.contract import call_sites, first_use
 from rco.core.forest_model import (BuiltFrom, CallSite, FilePart, ForestEntry, Pack, ProseSource,
                                    estimate_tokens, is_stale, pack_to_obj)
 from rco.core.model import Kind, Map, Node, Tree
@@ -299,6 +300,43 @@ def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
     return [CallSite(*c) for c in got]
 
 
+def _changed(before: frozenset[tuple], after: frozenset[tuple]) -> frozenset[str]:
+    """changed_names, from the two public contracts instead of the two files' bytes."""
+    b: dict[tuple[str, str], set[tuple]] = {}
+    a: dict[tuple[str, str], set[tuple]] = {}
+    for table, contract in ((b, before), (a, after)):
+        for k, q, sig, attrs in contract:
+            table.setdefault((k, q), set()).add((sig, attrs))
+    names: set[str] = set()
+    for key in set(b) | set(a):
+        if b.get(key) != a.get(key):
+            qn = key[1]
+            names.add(qn)
+            tail = qn.replace(" ", ".").rsplit(".", 1)[-1]
+            if tail:
+                names.add(tail)
+    return frozenset(names)
+
+
+def _contracts(repo: Path, base: str, have: Sequence[str], fps: Sequence[str], sources):
+    """(base, head) public contracts of the --for files, through ContractReader when sources
+    is a Sources (a stored contract reads no file); else from the bytes, as before."""
+    from rco.core.outline import ContractReader
+    from rco.core.sources import Sources
+    if isinstance(sources, Sources):
+        reader = sources.reader.like(ContractReader)
+        ents = [e for e in gitread.ls_tree(repo, base) if e.path in set(have)]
+        base_contract = reader.contracts(Sources(repo, ents, reader=sources.reader), have)
+        return base_contract, reader.contracts(sources, [p for p in fps if p in sources])
+    base_ents = {e.path: e.blob for e in gitread.ls_tree(repo, base)
+                 if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
+    raw = GitSource(repo).read([base_ents[p] for p in have])
+    base_data = {p: raw[base_ents[p]] for p in have}
+    from rco.core.contract import public_contract
+    return ({p: public_contract(p, base_data.get(p)) for p in fps},
+            {p: public_contract(p, sources.get(p)) for p in fps if p in sources})
+
+
 def _call_sites_of(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
                    sources: dict[str, bytes]) -> list[CallSite]:
     """Call sites of the --for files' changed public names.
@@ -313,9 +351,9 @@ def _call_sites_of(repo: Path, base: str, fps: Sequence[str], paths: Sequence[st
     base_ents = {e.path: e.blob for e in gitread.ls_tree(repo, base)
                  if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
     have = [p for p in fps if p in base_ents]
-    raw = gitread.read_blobs(repo, [base_ents[p] for p in have])
-    base_data = {p: raw[base_ents[p]] for p in have}
-    names = {p: changed_names(p, base_data.get(p), sources.get(p)) for p in fps if p in sources}
+    base_contract, head_contract = _contracts(repo, base, have, fps, sources)
+    names = {p: _changed(base_contract.get(p, frozenset()), head_contract[p])
+             for p in fps if p in head_contract}
     names = {p: n for p, n in names.items() if n}
     if not names:
         return []
