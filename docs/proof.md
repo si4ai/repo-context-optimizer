@@ -42,7 +42,9 @@ What each command prints next to the grep, git or ctags sequence it replaces, wi
 ```mermaid
 flowchart TB
     A["11 commands<br/>commands/: one Spec each"] --> B["Map layer<br/>core/: build, forest, diff, refs"]
-    B --> S["Cache<br/>store/: SQLite, filled on read"]
+    B --> R["Reader layer<br/>core/reader.py: BaseReader, Sources"]
+    R --> S["Cache<br/>store/: SQLite, filled on read"]
+    R --> G["gitread<br/>reads git, on a cache miss"]
     B --> C["File graph<br/>imports, edges"]
     C --> D["Language registry"]
     D --> E["lang/&lt;language&gt;/ on a shared engine"]
