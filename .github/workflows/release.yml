@@ -21,10 +21,15 @@ jobs:
   # suites (ci/gate.toml tag list) and the shared pack jobs; ci_gate must be
   # green before anything is built for PyPI.
   ci:
+    # A called workflow cannot ask for more than this. ci.yml runs the shared
+    # pr_text, codeql and validator workflows as jobs (card 1485), and GitHub
+    # fails the whole run at startup, before any job, when a nested job asks
+    # for a scope that is not granted here, even for a job the plan skips.
     permissions:
       contents: read
       actions: read
       checks: read
+      issues: read
       pull-requests: read
       statuses: read
       security-events: write
@@ -48,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: a26fb6e0ff9a635b20062301830a7d3814fc25d5
+          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools

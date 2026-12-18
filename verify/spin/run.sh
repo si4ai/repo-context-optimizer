@@ -21,58 +21,144 @@ emit() { printf '%s\n' "$*" | tee -a "$SUM"; }
 
 MAPBASE="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1 -DNU=1 -DPROSE=0 -DREADER=1"
 # variant name -> spin -D flags
-declare -A V=(
-  [a]="-DGUARD=0 -DTOUCH=0 -DSTALE=0 -DQAFTER=0"
-  [b]="-DGUARD=1 -DTOUCH=0 -DSTALE=0 -DQAFTER=0"
-  [bcas]="-DGUARD=2 -DTOUCH=0 -DSTALE=0 -DQAFTER=0"
-  [fixed]="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1"
+# variant name -> spin -D flags (a case lookup, not declare -A: macOS ships bash 3.2, which has no associative arrays)
+vflags_of() {   # sets vflags; returns 1 for an unknown key
+  vflags=""
+  case "$1" in
+  a) vflags="-DGUARD=0 -DTOUCH=0 -DSTALE=0 -DQAFTER=0" ;;
+  b) vflags="-DGUARD=1 -DTOUCH=0 -DSTALE=0 -DQAFTER=0" ;;
+  bcas) vflags="-DGUARD=2 -DTOUCH=0 -DSTALE=0 -DQAFTER=0" ;;
+  fixed) vflags="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1" ;;
   # one-fix ablations on top of bcas, to show which fix closes which property
-  [bcas_touch]="-DGUARD=2 -DTOUCH=1 -DSTALE=0 -DQAFTER=0"
-  [bcas_derived]="-DGUARD=2 -DTOUCH=0 -DSTALE=1 -DQAFTER=0"
-  [bcas_qafter]="-DGUARD=2 -DTOUCH=0 -DSTALE=0 -DQAFTER=1"
+  bcas_touch) vflags="-DGUARD=2 -DTOUCH=1 -DSTALE=0 -DQAFTER=0" ;;
+  bcas_derived) vflags="-DGUARD=2 -DTOUCH=0 -DSTALE=1 -DQAFTER=0" ;;
+  bcas_qafter) vflags="-DGUARD=2 -DTOUCH=0 -DSTALE=0 -DQAFTER=1" ;;
   # card 1318: a kill after the pointer write, then a rerun (property 8 only)
-  [code010]="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1 -DPCRASH=1 -DQFROM=1"
-  [code1318]="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1 -DPCRASH=1 -DQFROM=2"
+  code010) vflags="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1 -DPCRASH=1 -DQFROM=1" ;;
+  code1318) vflags="-DGUARD=2 -DTOUCH=1 -DSTALE=1 -DQAFTER=1 -DPCRASH=1 -DQFROM=2" ;;
   # map cells (cards 1388, 1403): preload as on release/0.1.9 (fixed), one
   # preloader, no prose rewriter, one `rco map` reader, optionally --clear
-  [code019]="$MAPBASE -DLAZY=0"
-  [design_noclear]="$MAPBASE -DLAZY=1 -DTXCHECK=1"
-  [design]="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1"
-  [clear_on_019]="$MAPBASE -DLAZY=1 -DTXCHECK=0 -DCLEAR=1"
+  code019) vflags="$MAPBASE -DLAZY=0" ;;
+  design_noclear) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=1" ;;
+  design) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1" ;;
+  clear_on_019) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=0 -DCLEAR=1" ;;
   # mutants of design: each must FAIL the property it targets
-  [mut_partial]="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DRPARTIAL=1"
-  [mut_lazyptr]="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DLAZYPTR=1"
-  [mut_lazyorder]="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DLAZYORD=1"
-  [mut_clearsplit]="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DCLEARATOM=0"
-)
+  mut_partial) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DRPARTIAL=1" ;;
+  mut_lazyptr) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DLAZYPTR=1" ;;
+  mut_lazyorder) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DLAZYORD=1" ;;
+  mut_clearsplit) vflags="$MAPBASE -DLAZY=1 -DTXCHECK=1 -DCLEAR=1 -DCLEARATOM=0" ;;
+  *) return 1 ;;
+  esac
+}
 ORDER="a b bcas fixed bcas_touch bcas_derived bcas_qafter"
 # property -> bounds
-declare -A B=(
-  [1]="-DMAXCRASH=1 -DMAXDUP=1" [2]="-DMAXCRASH=1 -DMAXDUP=1" [3]="-DMAXCRASH=1 -DMAXDUP=1"
-  [4]="-DMAXCRASH=0 -DMAXDUP=1" [5]="-DMAXCRASH=1 -DMAXDUP=0"
-  [6]="-DMAXCRASH=1 -DMAXDUP=1" [7]="-DMAXCRASH=0 -DMAXDUP=1"
-  [8]="-DMAXCRASH=1 -DMAXDUP=1"
-  [9]="-DMAXCRASH=1 -DMAXDUP=1" [10]="-DMAXCRASH=1 -DMAXDUP=1"
-  [11]="-DMAXCRASH=1 -DMAXDUP=1" [12]="-DMAXCRASH=1 -DMAXDUP=1"
-)
+# property -> bounds
+bounds_of() {   # sets bounds; returns 1 for an unknown key
+  bounds=""
+  case "$1" in
+  1) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  2) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  3) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  4) bounds="-DMAXCRASH=0 -DMAXDUP=1" ;;
+  5) bounds="-DMAXCRASH=1 -DMAXDUP=0" ;;
+  6) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  7) bounds="-DMAXCRASH=0 -DMAXDUP=1" ;;
+  8) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  9) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  10) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  11) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  12) bounds="-DMAXCRASH=1 -DMAXDUP=1" ;;
+  *) return 1 ;;
+  esac
+}
 
 # Expected verdict for each variant:property, from the Results tables in README.md.
-declare -A EXPECT=(
-  [a:1]=FAIL [a:2]=FAIL [a:3]=FAIL [a:4]=FAIL [a:5]=FAIL [a:6]=FAIL [a:7]=FAIL
-  [b:1]=FAIL [b:2]=FAIL [b:3]=FAIL [b:4]=FAIL [b:5]=FAIL [b:6]=FAIL [b:7]=FAIL
-  [bcas:1]=PASS [bcas:2]=FAIL [bcas:3]=FAIL [bcas:4]=PASS [bcas:5]=FAIL [bcas:6]=PASS [bcas:7]=FAIL
-  [fixed:1]=PASS [fixed:2]=PASS [fixed:3]=PASS [fixed:4]=PASS [fixed:5]=PASS [fixed:6]=PASS [fixed:7]=PASS
-  [bcas_touch:1]=PASS [bcas_touch:2]=PASS [bcas_touch:3]=FAIL [bcas_touch:4]=PASS [bcas_touch:5]=PASS [bcas_touch:6]=PASS [bcas_touch:7]=FAIL
-  [bcas_derived:1]=PASS [bcas_derived:2]=FAIL [bcas_derived:3]=PASS [bcas_derived:4]=PASS [bcas_derived:5]=FAIL [bcas_derived:6]=PASS [bcas_derived:7]=FAIL
-  [code010:8]=FAIL [code1318:8]=PASS
-  [bcas_qafter:1]=PASS [bcas_qafter:2]=FAIL [bcas_qafter:3]=FAIL [bcas_qafter:4]=PASS [bcas_qafter:5]=FAIL [bcas_qafter:6]=PASS [bcas_qafter:7]=PASS
+# Expected verdict for each variant:property, from the Results tables in README.md.
+expect_of() {   # sets expect; returns 1 for an unknown key
+  expect=""
+  case "$1" in
+  a:1) expect="FAIL" ;;
+  a:2) expect="FAIL" ;;
+  a:3) expect="FAIL" ;;
+  a:4) expect="FAIL" ;;
+  a:5) expect="FAIL" ;;
+  a:6) expect="FAIL" ;;
+  a:7) expect="FAIL" ;;
+  b:1) expect="FAIL" ;;
+  b:2) expect="FAIL" ;;
+  b:3) expect="FAIL" ;;
+  b:4) expect="FAIL" ;;
+  b:5) expect="FAIL" ;;
+  b:6) expect="FAIL" ;;
+  b:7) expect="FAIL" ;;
+  bcas:1) expect="PASS" ;;
+  bcas:2) expect="FAIL" ;;
+  bcas:3) expect="FAIL" ;;
+  bcas:4) expect="PASS" ;;
+  bcas:5) expect="FAIL" ;;
+  bcas:6) expect="PASS" ;;
+  bcas:7) expect="FAIL" ;;
+  fixed:1) expect="PASS" ;;
+  fixed:2) expect="PASS" ;;
+  fixed:3) expect="PASS" ;;
+  fixed:4) expect="PASS" ;;
+  fixed:5) expect="PASS" ;;
+  fixed:6) expect="PASS" ;;
+  fixed:7) expect="PASS" ;;
+  bcas_touch:1) expect="PASS" ;;
+  bcas_touch:2) expect="PASS" ;;
+  bcas_touch:3) expect="FAIL" ;;
+  bcas_touch:4) expect="PASS" ;;
+  bcas_touch:5) expect="PASS" ;;
+  bcas_touch:6) expect="PASS" ;;
+  bcas_touch:7) expect="FAIL" ;;
+  bcas_derived:1) expect="PASS" ;;
+  bcas_derived:2) expect="FAIL" ;;
+  bcas_derived:3) expect="PASS" ;;
+  bcas_derived:4) expect="PASS" ;;
+  bcas_derived:5) expect="FAIL" ;;
+  bcas_derived:6) expect="PASS" ;;
+  bcas_derived:7) expect="FAIL" ;;
+  code010:8) expect="FAIL" ;;
+  code1318:8) expect="PASS" ;;
+  bcas_qafter:1) expect="PASS" ;;
+  bcas_qafter:2) expect="FAIL" ;;
+  bcas_qafter:3) expect="FAIL" ;;
+  bcas_qafter:4) expect="PASS" ;;
+  bcas_qafter:5) expect="FAIL" ;;
+  bcas_qafter:6) expect="PASS" ;;
+  bcas_qafter:7) expect="PASS" ;;
   # map cells (README table "map --preload, --clear and lazy fill")
-  [code019:1]=PASS [code019:2]=PASS [code019:4]=PASS [code019:9]=PASS [code019:10]=PASS [code019:11]=FAIL [code019:12]=PASS
-  [design_noclear:1]=PASS [design_noclear:2]=PASS [design_noclear:4]=PASS [design_noclear:9]=PASS [design_noclear:10]=PASS [design_noclear:11]=PASS [design_noclear:12]=PASS
-  [design:1]=PASS [design:2]=PASS [design:9]=PASS [design:10]=PASS [design:12]=PASS
-  [clear_on_019:2]=FAIL [clear_on_019:9]=PASS [clear_on_019:10]=PASS [clear_on_019:12]=FAIL
-  [mut_partial:9]=FAIL [mut_lazyptr:10]=FAIL [mut_lazyorder:12]=FAIL [mut_clearsplit:2]=FAIL
-)
+  code019:1) expect="PASS" ;;
+  code019:2) expect="PASS" ;;
+  code019:4) expect="PASS" ;;
+  code019:9) expect="PASS" ;;
+  code019:10) expect="PASS" ;;
+  code019:11) expect="FAIL" ;;
+  code019:12) expect="PASS" ;;
+  design_noclear:1) expect="PASS" ;;
+  design_noclear:2) expect="PASS" ;;
+  design_noclear:4) expect="PASS" ;;
+  design_noclear:9) expect="PASS" ;;
+  design_noclear:10) expect="PASS" ;;
+  design_noclear:11) expect="PASS" ;;
+  design_noclear:12) expect="PASS" ;;
+  design:1) expect="PASS" ;;
+  design:2) expect="PASS" ;;
+  design:9) expect="PASS" ;;
+  design:10) expect="PASS" ;;
+  design:12) expect="PASS" ;;
+  clear_on_019:2) expect="FAIL" ;;
+  clear_on_019:9) expect="PASS" ;;
+  clear_on_019:10) expect="PASS" ;;
+  clear_on_019:12) expect="FAIL" ;;
+  mut_partial:9) expect="FAIL" ;;
+  mut_lazyptr:10) expect="FAIL" ;;
+  mut_lazyorder:12) expect="FAIL" ;;
+  mut_clearsplit:2) expect="FAIL" ;;
+  *) return 1 ;;
+  esac
+}
 MAPCELLS="code019:1 code019:2 code019:4 code019:9 code019:10 code019:11 code019:12
   design_noclear:1 design_noclear:2 design_noclear:4 design_noclear:9 design_noclear:10 design_noclear:11 design_noclear:12
   design:1 design:2 design:9 design:10 design:12
@@ -103,22 +189,23 @@ emit "$(printf "%-14s %-4s %-6s %-5s %8s  %s" variant prop expect got states det
 
 for cell in "$@"; do v=${cell%%:*}; p=${cell#*:}
   n=$((n+1))
-  expect="${EXPECT[$v:$p]:-}"
+  expect=""; expect_of "$v:$p" || true
   if [ -z "$expect" ]; then
     emit "run.sh: no expectation for $v P$p"
     fail=1
     continue
   fi
-  if [ -z "${V[$v]+x}" ]; then
+  if ! vflags_of "$v"; then
     emit "run.sh: unknown variant $v"
     fail=1
     continue
   fi
+  bounds=""; bounds_of "$p" || true
   d="$OUT/$v-P$p"; rm -rf "$d"; mkdir -p "$d"; cp rco_update.pml "$d/"
   # The check runs in a subshell that is not piped, so its exit status is kept.
   # shellcheck disable=SC2086
   ( cd "$d"
-    spin ${V[$v]} ${B[$p]} -DPROP=$p -a rco_update.pml > spin.log 2>&1 || { echo "spin failed" >&2; cat spin.log >&2; exit 3; }
+    spin $vflags $bounds -DPROP=$p -a rco_update.pml > spin.log 2>&1 || { echo "spin failed" >&2; cat spin.log >&2; exit 3; }
     if [ "$p" -le 5 ] || [ "$p" -ge 9 ]; then
       gcc -O2 -w -DSAFETY -o pan pan.c 2> gcc.log || { echo "$v P$p ERROR gcc (see $d/gcc.log)" >&2; exit 4; }
       ./pan -m100000 > pan.log 2>&1
@@ -149,7 +236,7 @@ for cell in "$@"; do v=${cell%%:*}; p=${cell#*:}
     st=$(grep -E '^ +[0-9]+ states, stored' pan.log | tail -1 | awk '{print $1}')
     if [ "${err:-1}" = "0" ]; then res=PASS; det=""; else
       res=FAIL
-      spin ${V[$v]} ${B[$p]} -DPROP=$p -t rco_update.pml > trail.txt 2>&1 || { echo "$v P$p ERROR spin -t replay failed (see $d/trail.txt)" >&2; exit 9; }
+      spin $vflags $bounds -DPROP=$p -t rco_update.pml > trail.txt 2>&1 || { echo "$v P$p ERROR spin -t replay failed (see $d/trail.txt)" >&2; exit 9; }
       grep 'EV ' trail.txt | sed 's/^ *//' > trail-events.txt
       [ -s trail-events.txt ] || { echo "$v P$p ERROR spin -t replay gave no events (see $d/trail.txt)" >&2; exit 9; }
       det="trail: $d/trail-events.txt ($(wc -l < trail-events.txt | tr -d ' ') events)"

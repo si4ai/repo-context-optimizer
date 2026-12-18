@@ -1239,6 +1239,7 @@ renamed
 render
 repeat
 replace
+repin
 replay
 replicated
 replication
@@ -1855,5 +1856,7 @@ boom
 endless
 suspects
 retarget
-subclass
+ellipsis
+illegal
 selections
+subclass
