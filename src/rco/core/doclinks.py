@@ -279,15 +279,17 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
 
     For a Sources, each file's mentions are kept by its blob id (card 1582), so a file
     with stored mentions is not read."""
-    from rco.core.sources import Sources, cached_by_blobs, stored_by_blobs
+    from rco.core.sources import Sources
+    from rco.core.views import DocReader
     out: list[Mention] = []
     want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY)]
     if isinstance(files, Sources):  # the files with no stored mentions, in one git call
+        docs = files.reader.like(DocReader)
         files.fetch([p for p in want
-                     if not stored_by_blobs("doc_mentions", [p, files.blob(p)], code=(__name__,))])
+                     if not docs.stored("doc_mentions", [p, files.blob(p)], code=(__name__,))])
     for path in want:
         if isinstance(files, Sources):
-            objs = cached_by_blobs("doc_mentions", [path, files.blob(path)],
+            objs = docs.cached("doc_mentions", [path, files.blob(path)],
                                    lambda p=path: [_mention_obj(m) for m in _mentions_of(p, files[p])],
                                    code=(__name__,))
             out.extend(_mention_of(path, o) for o in objs)
@@ -840,10 +842,11 @@ def flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list
     """Each flag contract with the lines outside its own file and the tests that write it
     (card 1544). A dashed spelling matches as a whole flag; a bare name only in a completion
     file, as a whole word."""
-    from rco.core.sources import Sources, cached_by_blobs
+    from rco.core.sources import Sources
+    from rco.core.views import DocReader
     if isinstance(files, Sources):  # kept by the files' blob ids and the flags (card 1582)
         fl = sorted(set(flags), key=lambda c: (c.path, c.qn))
-        got = cached_by_blobs("flag_mentions",
+        got = files.reader.like(DocReader).cached("flag_mentions",
                               [files.key(), [[c.path, c.qn, [list(a) for a in c.attrs]] for c in fl]],
                               lambda: [[[s.path, s.start, s.end] for s in hits]
                                        for _, hits in _flag_mentions(fl, files)],
@@ -883,10 +886,11 @@ def _flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> lis
 
 
 def _sections_of(files: Mapping[str, bytes], p: str) -> list[Span]:
-    from rco.core.sources import Sources, cached_by_blobs
+    from rco.core.sources import Sources
+    from rco.core.views import DocReader
     if not isinstance(files, Sources):
         return sections(p, textio.decode_outside(files[p]))
-    got = cached_by_blobs("doc_sections", [p, files.blob(p)],
+    got = files.reader.like(DocReader).cached("doc_sections", [p, files.blob(p)],
                           lambda: [[s.start, s.end] for s in sections(p, textio.decode_outside(files[p]))],
                           code=(__name__,))
     return [Span(p, a, b) for a, b in got]

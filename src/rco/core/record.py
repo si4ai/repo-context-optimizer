@@ -78,16 +78,18 @@ def file_tokens(repo: Path, sha: str, for_paths: Sequence[str] | None) -> tuple[
     have = [p for p in fps if p in ents]
     if not have:
         return 0, 0
-    from rco.core.sources import cached_by_blobs
+    from rco.core.reader import GitSource
+    from rco.core.views import TokenReader
+    reader = TokenReader(GitSource(repo))
     tokens = 0
     for p in have:
         blob = ents[p].blob
 
         def count(blob: str = blob) -> int:
-            return estimate_tokens(textio.decode_outside(gitread.read_blobs(repo, [blob])[blob]))
+            return estimate_tokens(textio.decode_outside(reader.read([blob])[blob]))
 
         # kept by blob id (card 1582): a file counted before is not read again
-        tokens += cached_by_blobs("file_tokens", [blob], count, code=("rco.core.forest_model",))
+        tokens += reader.cached("file_tokens", [blob], count, code=("rco.core.forest_model",))
     return tokens, len(have)
 
 
