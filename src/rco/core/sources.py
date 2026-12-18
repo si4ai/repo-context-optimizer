@@ -13,16 +13,19 @@ from contextlib import contextmanager
 from typing import Callable, Iterable, Iterator, Mapping, Sequence
 
 from rco.core import gitread, textio
+from rco.core.reader import BaseReader, GitSource
 
 # bump when the shape or meaning of a blob-keyed layer value changes
-SCHEMA = "b2"
+SCHEMA = "b3"
 
 
 class Sources(Mapping[str, bytes]):
     """path -> bytes of some files of one commit, read from git on first use."""
 
-    def __init__(self, repo, ents: Iterable[gitread.Entry]) -> None:
+    def __init__(self, repo, ents: Iterable[gitread.Entry], reader: BaseReader | None = None) -> None:
+        """repo and its entries, read through reader (default: a BaseReader over GitSource(repo))."""
         self._repo = repo
+        self.reader = reader if reader is not None else BaseReader(GitSource(repo))
         self._blobs = {e.path: e.blob for e in ents}
         self._data: dict[str, bytes] = {}
         self._track: list[set[str]] = []
@@ -47,7 +50,7 @@ class Sources(Mapping[str, bytes]):
         got = self._data.get(path)
         if got is None:
             blob = self._blobs[path]
-            got = self._data[path] = gitread.read_blobs(self._repo, [blob])[blob]
+            got = self._data[path] = self.reader.read([blob])[blob]
         return got
 
     def __iter__(self) -> Iterator[str]:
@@ -71,7 +74,7 @@ class Sources(Mapping[str, bytes]):
             self._note(paths)
         want = [p for p in paths if p not in self._data]
         if want:
-            got = gitread.read_blobs(self._repo, [self._blobs[p] for p in want])
+            got = self.reader.read([self._blobs[p] for p in want])
             for p in want:
                 self._data[p] = got[self._blobs[p]]
 
@@ -87,6 +90,7 @@ class Sources(Mapping[str, bytes]):
         """The files of this Sources whose path passes keep; bytes already read are shared."""
         sub = Sources.__new__(Sources)
         sub._repo = self._repo
+        sub.reader = self.reader
         sub._blobs = {p: b for p, b in self._blobs.items() if keep(p)}
         sub._data = self._data  # one cache: a blob is read once whichever view asks
         sub._track = self._track  # a read through a view counts for the whole set
@@ -126,7 +130,7 @@ def code_hash(*modules: str) -> str:
 
 
 def cached_by_blobs(kind: str, parts: Sequence[object], compute: Callable[[], object],
-                    code: Sequence[str] = ()):
+                    code: Sequence[str] = (), backend: str = "git"):
     """compute() (a JSON value), or the value kept in the facts store for kind and parts.
 
     parts must hold blob ids or keys made of them, never file text, so a hit needs no
@@ -134,23 +138,23 @@ def cached_by_blobs(kind: str, parts: Sequence[object], compute: Callable[[], ob
     from rco.store.facts import active, cached_layer, scope
     if active() is None:  # a command that opened no store still keeps and reads these
         with scope():
-            return cached_by_blobs(kind, parts, compute, code)
-    return cached_layer(kind, _blobs_key(kind, parts, code), compute)
+            return cached_by_blobs(kind, parts, compute, code, backend)
+    return cached_layer(kind, _blobs_key(kind, parts, code, backend), compute)
 
 
-def _blobs_key(kind: str, parts: Sequence[object], code: Sequence[str]) -> str:
+def _blobs_key(kind: str, parts: Sequence[object], code: Sequence[str], backend: str = "git") -> str:
     from rco import extract
     from rco.store.facts import layer_key
-    return layer_key(kind, SCHEMA, list(parts), code_hash(*code) if code else "",
+    return layer_key(kind, SCHEMA, [backend, *parts], code_hash(*code) if code else "",
                      [list(p) for p in extract.versions()])
 
 
-def stored_by_blobs(kind: str, parts: Sequence[object], code: Sequence[str] = ()) -> bool:
+def stored_by_blobs(kind: str, parts: Sequence[object], code: Sequence[str] = (), backend: str = "git") -> bool:
     """Whether cached_by_blobs(kind, parts, ..., code) would be a hit (no read): a caller
     fetches the bytes of every miss in one git call before computing them one by one."""
     from rco.store.facts import active
     store = active()
-    return store is not None and store.get_layer(kind, _blobs_key(kind, parts, code)) is not None
+    return store is not None and store.get_layer(kind, _blobs_key(kind, parts, code, backend)) is not None
 
 
 # a value whose inputs read more than one set of files keeps at most this many read sets
@@ -176,7 +180,7 @@ def cached_by_reads(kind: str, parts: Sequence[object], sources: Sources,
     if store is None:
         with scope():
             return cached_by_reads(kind, parts, sources, compute, code)
-    base = layer_key(kind, SCHEMA, list(parts), paths_key(sources), code_hash(*code) if code else "",
+    base = layer_key(kind, SCHEMA, [sources.reader.kind, *parts], paths_key(sources), code_hash(*code) if code else "",
                      [list(p) for p in extract.versions()])
 
     def value_key(read: Sequence[str]) -> str:
