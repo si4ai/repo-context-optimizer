@@ -151,12 +151,15 @@ class BaseReader:
         keys = {i: _blobs_key(view, p, code, self.kind) for i, p in parts.items()}
         got = self.cache.get(view, list(keys.values()))
         miss = [i for i, k in keys.items() if k not in got]
+        new: dict[str, bytes] = {}
         if miss:
             prefetch(miss)
             new = {keys[i]: canonical_json(build(i)) for i in miss}
             self.cache.put(view, new)
             got.update(self.cache.get(view, list(new)))
-        return {i: json.loads(got[k]) for i, k in keys.items()}
+        # a cache that cannot keep a row (locked, read-only or broken store) hands back
+        # nothing: the value just built, as JSON, is the answer then
+        return {i: json.loads(got[k] if k in got else new[k]) for i, k in keys.items()}
 
     def cached(self, view: str, parts: Sequence[object], compute: Callable[[], object], code: Sequence[str] = ()):
         """compute() (a JSON value) or the value the cache keeps for (source kind, view, parts, code)."""
