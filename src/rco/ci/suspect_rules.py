@@ -618,6 +618,13 @@ COVERAGE: dict[str, tuple[str, str]] = {
     "power-gained": ("compromised-version capability changes", "behavior"),
     "vendored-changed": ("vendored code", "structure"),
     "outside-scope": ("own-code and workflow vulnerabilities", "structure"),
+    # structure level (card 1498, layer 2)
+    "wipe-device": ("destructive logic", "structure"),
+    "delete-root-or-home": ("destructive logic", "structure"),
+    "fork-bomb": ("destructive logic", "structure"),
+    "import-time-call": ("import-time payloads", "structure"),
+    "startup-payload": ("persistence", "structure"),
+    "shipped-binary": ("shipped binaries", "structure"),
 }
 
 # Rules from before the matrix that sit in an OUT row. Kept as they are for compatibility;

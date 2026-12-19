@@ -23,6 +23,8 @@ CHECKS = (
     "action-branch", "action-tag", "image-unpinned", "lock-alone", "auth-removed", "gate-removed",
     "test-deleted", "power-gained", "vendored-changed", "outside-scope",
     "high-entropy", "rebuilt-concat", "rot13-text",
+    "wipe-device", "delete-root-or-home", "fork-bomb", "import-time-call", "startup-payload",
+    "shipped-binary",
 )
 
 

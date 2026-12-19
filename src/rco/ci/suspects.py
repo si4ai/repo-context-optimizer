@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Iterable
 
 from rco.ci import suspect_rules as R
+from rco.ci import suspect_structure as S
 from rco.ci import suspect_text as T
 from rco.core import textio, diff as core_diff, gitread
 from rco.core.output import Exit, UsageError, counted
@@ -264,6 +265,7 @@ def scan_text(path: str, text: str, diff: bool = False) -> list[Hit]:
                 hits.append(Hit(i + 1, "minified", 2, conf, f"a {len(line)}-character line with almost no spaces "
                                 "(packed or minified source)", _snippet(line[:80], False)))
     hits += text_hits(path, lines)
+    hits += structure_hits(path, lines)
     hits.sort(key=lambda h: h.line)
     hits += dep_hits(path, lines)
     return hits + combos(hits)
@@ -306,6 +308,29 @@ def combos(hits: list[Hit]) -> list[Hit]:
                     continue
                 seen.add((rid, pick.line))
                 out.append(Hit(pick.line, rid, sign, "high", why, pick.text, near=(a.line, b.line)))
+    return out
+
+
+def structure_hits(path: str, lines: list[str]) -> list[Hit]:
+    """The structure-level checks of card 1498 layer 2 (rco.ci.suspect_structure)."""
+    out: list[Hit] = []
+    if not (R.DOC_PATH.search(path) or R.DATA_PATH.search(path)):
+        for i, raw in enumerate(lines, 1):
+            line = raw.rstrip("\r")
+            if _COMMENT.match(line):
+                continue
+            sample = line[:MAX_SCAN_CHARS]
+            for rid, rx, why, conf in S.DESTRUCTIVE:
+                if rx.search(sample):
+                    out.append(Hit(i, rid, 8, conf, why, _snippet(sample, False)))
+    for i, line in S.import_time_hits(path, lines):
+        out.append(Hit(i, "import-time-call", 1, "low",
+                       "a call that executes, spawns or reaches the network at module level, so it runs on import",
+                       _snippet(line[:MAX_SCAN_CHARS], False)))
+    for i, line in S.startup_payload_hits(path, lines):
+        out.append(Hit(i, "startup-payload", 3, "high",
+                       "a startup file that executes, spawns or reaches the network whenever Python starts",
+                       _snippet(line[:MAX_SCAN_CHARS], False)))
     return out
 
 
@@ -711,7 +736,7 @@ class SuspectReader(BaseReader):
     row scan_tree kept before; a file whose row is stored is not read."""
 
     name = "suspect_scan"
-    code = ("rco.ci.suspects", "rco.ci.suspect_rules", "rco.ci.suspect_text")
+    code = ("rco.ci.suspects", "rco.ci.suspect_rules", "rco.ci.suspect_text", "rco.ci.suspect_structure")
 
     def parts(self, sources, path, **ctx):
         return [path, sources.blob(path), self.version]
@@ -731,7 +756,8 @@ class SuspectDiffReader(BaseReader):
     on the added lines. Kept by path and blob id, so a side stored before is not read."""
 
     name = "suspect_diff_scan"
-    code = ("rco.ci.suspects", "rco.ci.suspect_diff", "rco.ci.suspect_rules", "rco.ci.suspect_text")
+    code = ("rco.ci.suspects", "rco.ci.suspect_diff", "rco.ci.suspect_rules", "rco.ci.suspect_text",
+            "rco.ci.suspect_structure")
 
     def parts(self, sources, path, **ctx):
         return [path, sources.blob(path), self.version]
@@ -777,6 +803,10 @@ def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[F
         d = done[e.path]
         if not d["scanned"]:
             skipped += 1
+            if S.shipped_binary(e.path, False):
+                out.append(Finding(e.path, 1, 11, "shipped-binary", "low",
+                                   "an executable or library shipped in the tree, listed by name and not decoded",
+                                   e.path.rsplit("/", 1)[-1]))
             continue
         scanned += 1
         out += [Finding(e.path, *f) for f in d["found"]]
