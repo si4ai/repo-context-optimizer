@@ -82,7 +82,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 
-from rco.ci.nodes import Nodes, Scan, code_text, reads_repo, scanned, select_nodes, tree_scans
+from rco.ci.nodes import Nodes, code_text, reads_repo, scanned, select_nodes, tree_scans, tree_scans_in
+from rco.core.reader import BaseReader, GitSource
 from rco.core import gitread, imports, textio
 from rco.ci import fingerprint
 from rco.core.modules import dir_of, glob_regex
@@ -221,11 +222,11 @@ def readers_by_path(changed: Sequence[str], sources: Iterable[Mapping[str, bytes
     directory next to the name (`docs/README.md`, `"docs" / "README.md"`), so
     code that names the root README does not read the one under docs/ (card 1410).
     """
-    from rco.core.sources import Sources, cached_by_blobs, paths_key
+    from rco.core.sources import Sources, paths_key
     srcs = list(sources)
     if srcs and all(isinstance(x, Sources) for x in srcs):  # kept by blob ids (card 1582)
         paths = list(paths)
-        got = cached_by_blobs("readers_by_path",
+        got = srcs[0].reader.like(NameReader).cached("readers_by_path",
                               [paths_key(changed), [x.key() for x in srcs], paths_key(paths)],
                               lambda: {p: list(r) for p, r in _readers_by_tokens(changed, srcs, paths).items()},
                               code=(__name__, "rco.ci.nodes"))
@@ -255,6 +256,22 @@ def _run_names(text: bytes) -> list[list[str]]:
     return [list(t) for t in sorted(out)]
 
 
+class NameReader(BaseReader):
+    """The view of a file that readers_by_path needs: its name runs (_name_tokens).
+
+    Also serves the composite rows keyed over the files it read (readers_by_path) and the
+    directory check of a shared name (readers_in_dir), through cached()."""
+
+    name = "name_tokens"
+    code = (__name__, "rco.ci.nodes")
+
+    def parts(self, sources, path):
+        return [path, sources.blob(path)]
+
+    def build(self, path, data):
+        return _name_tokens(path, data)
+
+
 def _name_tokens(path: str, text: bytes) -> dict:
     """What readers_by_path needs from one file, for any changed set (card 1592): the name runs
     of its text and, for Python, of the code text it scans when the raw text names a file."""
@@ -268,7 +285,8 @@ def _name_tokens(path: str, text: bytes) -> dict:
 def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
     """_readers_by_path from each file's name runs kept by blob id: a file is read only when
     the store lacks its runs, or to check a directory next to a name two files share."""
-    from rco.core.sources import cached_by_blobs, per_blob
+    from typing import cast
+    from rco.core.sources import Sources
     paths = list(paths)
     names: dict[str, list[str]] = {}
     for p in changed:
@@ -286,13 +304,15 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
             count[n] = count.get(n, 0) + 1
     shared = {p for ps in names.values() for p in ps if "/" in p and count.get(p.rsplit("/", 1)[-1], 0) > 1}
     want = {n: n for n in names}
-    found: dict[str, set[str]] = {}
     seen: set[tuple[str, str]] = set()
     code = (__name__, "rco.ci.nodes")
-    for src in sources:
+    # (source, changed path, reader path, needs the directory check), in the order found
+    hits: list[tuple[int, str, str, bool]] = []
+    checks: dict[int, list[tuple[int, str, str]]] = {}  # source -> its (source, reader, changed) checks
+    for si, src in enumerate(sources):
         todo = [p for p in src if (p, src.blob(p)) not in seen]
         seen.update((p, src.blob(p)) for p in todo)
-        toks = per_blob("name_tokens", src, todo, lambda p, src=src: [p, src.blob(p)], _name_tokens, code)
+        toks = cast("dict[str, dict]", src.reader.like(NameReader).get(src, todo))
         for path in todo:
             t = toks[path]
             raw = t["raw"]
@@ -304,13 +324,24 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
                 for p in names[want[m]]:
                     if p == path:
                         continue
+                    hits.append((si, p, path, p in shared))
                     if p in shared:
-                        ok = cached_by_blobs("readers_in_dir", [path, src.blob(path), p],
-                                             lambda path=path, p=p, src=src: _in_dir_names(path, src[path], p),
-                                             code=code)
-                        if not ok:
-                            continue
-                    found.setdefault(p, set()).add(path)
+                        checks.setdefault(si, []).append((si, path, p))
+    # every directory check in one batch per source, not one cached() per pair (card 1601);
+    # same view, key parts and code
+    ok: dict[tuple[int, str, str], object] = {}
+    for si, ks in checks.items():
+        src = sources[si]
+        ok.update(src.reader.views(
+            "readers_in_dir", {k: [k[1], src.blob(k[1]), k[2]] for k in ks},
+            lambda k, src=src: _in_dir_names(k[1], src[k[1]], k[2]), code=code,
+            prefetch=lambda miss, src=src: src.fetch([k[1] for k in miss])
+            if isinstance(src, Sources) else None))
+    found: dict[str, set[str]] = {}
+    for si, p, path, checked in hits:
+        if checked and not ok[(si, path, p)]:
+            continue
+        found.setdefault(p, set()).add(path)
     return {p: tuple(sorted(r)) for p, r in sorted(found.items())}
 
 
@@ -368,14 +399,10 @@ def scanners(changed: Sequence[str], sources: Mapping[str, bytes]) -> dict[str, 
     A test that scans the tree (`SRC.rglob("*.py")`) reads a new module it never
     names or imports; see rco.ci.nodes.tree_scans.
     """
-    from rco.core.sources import Sources, per_blob, paths_key
+    from rco.core.sources import Sources
     if isinstance(sources, Sources):  # each file's scans kept by its blob id (card 1592)
-        fp = paths_key(sources)  # what `pkg.__file__` resolves against
-        py = [p for p in sources if _python(p)]
-        got = per_blob("tree_scans", sources, py, lambda p: [p, sources.blob(p), fp],
-                       lambda p, text: [[x.key, x.root, x.pattern] for x in tree_scans(p, text, sources)],
-                       code=(__name__, "rco.ci.nodes"))
-        scans = {p: [Scan(*x) for x in v] for p, v in got.items() if v}
+        got = tree_scans_in(sources, [p for p in sources if _python(p)])
+        scans = {p: v for p, v in got.items() if v}
         found: dict[str, tuple[str, ...]] = {}
         for p in changed:
             rs = tuple(sorted(f for f, sc in scans.items() if f != p and scanned(p, sc)))
@@ -548,7 +575,7 @@ def _select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans, h
     """select_nodes, kept by the blob ids of both source sets and every input that is not text
     (card 1582): a warm run of the same change reads no file."""
     import hashlib
-    from rco.core.sources import Sources, cached_by_blobs, paths_key
+    from rco.core.sources import Sources, paths_key
     if not (isinstance(base_src, Sources) and isinstance(head_src, Sources)):
         return select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
                             head_paths, cautious)
@@ -563,7 +590,7 @@ def _select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans, h
         return {"nodes": list(n.nodes), "whole": [list(w) for w in n.whole],
                 "why": [list(w) for w in n.why]}
 
-    got = cached_by_blobs("select_nodes", [rest, base_src.key(), head_src.key(), paths_key(head_paths)],
+    got = head_src.reader.cached("select_nodes", [rest, base_src.key(), head_src.key(), paths_key(head_paths)],
                           compute, code=(__name__, "rco.ci.nodes"))
     return Nodes(tuple(got["nodes"]), tuple(tuple(w) for w in got["whole"]),
                  tuple(tuple(w) for w in got["why"]))
@@ -577,6 +604,13 @@ def _code_sources(repo: Path, entries: tuple[gitread.Entry, ...]):
     return [e.path for e in entries], Sources(repo, ents)  # read on first use (card 1582)
 
 
+class CiTextReader(BaseReader):
+    """The view of the CI config files of one revision: their joined text as hex, kept by their blob ids."""
+
+    name = "ci_text"
+    code = (__name__,)
+
+
 def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
     """The text of every CI config and top-level task file (is_ci) in entries, the
     HEAD text each language's ci_infra rule reads."""
@@ -584,15 +618,16 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
             and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
     if not ents:
         return b""
-    from rco.core.sources import cached_by_blobs
+    from typing import cast
+    reader = CiTextReader(GitSource(repo))
 
     def compute() -> str:
-        data = gitread.read_blobs(repo, [e.blob for e in ents])
+        data = reader.read([e.blob for e in ents])  # through the content source
         return b"\n".join(data[e.blob] for e in ents).hex()
 
     # kept by the CI files' blob ids (card 1582): a warm run reads none of them
-    return bytes.fromhex(cached_by_blobs("ci_text", [[[e.path, e.blob] for e in ents]], compute,
-                                           code=(__name__,)))
+    return bytes.fromhex(cast("str", reader.cached(reader.name, [[[e.path, e.blob] for e in ents]], compute,
+                                                  code=reader.code)))
 
 
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,

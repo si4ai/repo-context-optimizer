@@ -65,11 +65,17 @@ def mine(module: Module, sources: Mapping[str, bytes]) -> str:
     others = [p for p in py if p not in init]
     readmes = [p for p in module.files if _README.match(PurePosixPath(p).name) and p in sources]
     candidates: list[str] = []
+    def doc(p: str) -> str:
+        got = sources[p]
+        return got if isinstance(got, str) else docstring(got)
+
     if len(others) == 1:
-        candidates.append(docstring(sources[others[0]]))
-    candidates += [docstring(sources[p]) for p in init]
-    candidates += [textio.decode_outside(sources[p]) for p in readmes]
-    candidates += [docstring(sources[p]) for p in others]
+        candidates.append(doc(others[0]))
+    candidates += [doc(p) for p in init]
+    # a ProseReader row already holds the README's first paragraph (card 1594 step 5)
+    candidates += [sources[p] if isinstance(sources[p], str) else textio.decode_outside(sources[p])
+                   for p in readmes]
+    candidates += [doc(p) for p in others]
     for c in candidates:
         para = first_paragraph(c)
         if para:

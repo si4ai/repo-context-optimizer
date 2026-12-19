@@ -24,7 +24,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Iterator, Mapping
+from typing import Iterable, Iterator, Mapping, Sequence
 
 from rco.core import textio
 
@@ -279,20 +279,21 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
 
     For a Sources, each file's mentions are kept by its blob id (card 1582), so a file
     with stored mentions is not read."""
-    from rco.core.sources import Sources, cached_by_blobs, stored_by_blobs
+    from rco.core.sources import Sources
+    from rco.core.views import DocReader
     out: list[Mention] = []
     want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY)]
-    if isinstance(files, Sources):  # the files with no stored mentions, in one git call
-        files.fetch([p for p in want
-                     if not stored_by_blobs("doc_mentions", [p, files.blob(p)], code=(__name__,))])
+    if isinstance(files, Sources):  # every file's mentions in one cache batch (card 1599);
+        # the files with no stored mentions are read in one git call
+        got = files.reader.like(DocReader).views(
+            "doc_mentions", {p: [p, files.blob(p)] for p in want},
+            lambda p: [_mention_obj(m) for m in _mentions_of(p, files[p])],
+            code=(__name__,), prefetch=files.fetch)
+        for path in want:
+            out.extend(_mention_of(path, o) for o in got[path])
+        return out
     for path in want:
-        if isinstance(files, Sources):
-            objs = cached_by_blobs("doc_mentions", [path, files.blob(path)],
-                                   lambda p=path: [_mention_obj(m) for m in _mentions_of(p, files[p])],
-                                   code=(__name__,))
-            out.extend(_mention_of(path, o) for o in objs)
-        else:
-            out.extend(_mentions_of(path, files[path]))
+        out.extend(_mentions_of(path, files[path]))
     return out
 
 
@@ -692,6 +693,10 @@ def with_stale(report, repo: Path, on: bool, text: bool):
     from dataclasses import replace as _replace
     if not (on or text):
         return report
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    if facts_active() is None:  # one facts store for the doc facts (card 1599)
+        with facts_scope():
+            return with_stale(report, repo, on, text)
     found, files = stale_docs(repo, report.base, report.head, report.changes)
     body = render_spans(files, [s for st in found for s in st.docs]) if text else ""
     return _replace(report, stale=found, stale_text=body)
@@ -840,10 +845,11 @@ def flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> list
     """Each flag contract with the lines outside its own file and the tests that write it
     (card 1544). A dashed spelling matches as a whole flag; a bare name only in a completion
     file, as a whole word."""
-    from rco.core.sources import Sources, cached_by_blobs
+    from rco.core.sources import Sources
+    from rco.core.views import DocReader
     if isinstance(files, Sources):  # kept by the files' blob ids and the flags (card 1582)
         fl = sorted(set(flags), key=lambda c: (c.path, c.qn))
-        got = cached_by_blobs("flag_mentions",
+        got = files.reader.like(DocReader).cached("flag_mentions",
                               [files.key(), [[c.path, c.qn, [list(a) for a in c.attrs]] for c in fl]],
                               lambda: [[[s.path, s.start, s.end] for s in hits]
                                        for _, hits in _flag_mentions(fl, files)],
@@ -882,14 +888,18 @@ def _flag_mentions(flags: Iterable[Contract], files: Mapping[str, bytes]) -> lis
     return [(c, tuple(sorted(h))) for c, h in zip(fl, hits)]
 
 
-def _sections_of(files: Mapping[str, bytes], p: str) -> list[Span]:
-    from rco.core.sources import Sources, cached_by_blobs
+def _sections_all(files: Mapping[str, bytes], docs: Sequence[str]) -> list[Span]:
+    """The heading sections of every doc path in docs, in order."""
+    from rco.core.sources import Sources
+    from rco.core.views import DocReader
     if not isinstance(files, Sources):
-        return sections(p, textio.decode_outside(files[p]))
-    got = cached_by_blobs("doc_sections", [p, files.blob(p)],
-                          lambda: [[s.start, s.end] for s in sections(p, textio.decode_outside(files[p]))],
-                          code=(__name__,))
-    return [Span(p, a, b) for a, b in got]
+        return [s for p in docs for s in sections(p, textio.decode_outside(files[p]))]
+    # one batch for every doc, not one cached() per doc (card 1601); same view, key and code
+    got = files.reader.like(DocReader).views(
+        "doc_sections", {p: [p, files.blob(p)] for p in docs},
+        lambda p: [[s.start, s.end] for s in sections(p, textio.decode_outside(files[p]))],
+        code=(__name__,), prefetch=files.fetch)
+    return [Span(p, a, b) for p in docs for a, b in got[p]]
 
 
 def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
@@ -915,7 +925,7 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
     linked_at = defaultdict(list)
     for ln in links:
         linked_at[ln.mention.span.path].append(ln.mention.span)
-    secs = [s for p in sorted(files) if is_doc_path(p) for s in _sections_of(files, p)]
+    secs = _sections_all(files, [p for p in sorted(files) if is_doc_path(p)])
     hit = sum(1 for s in secs if any(t.start <= s.end and s.start <= t.end
                                      for t in linked_at.get(s.path, ())))
     dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))
