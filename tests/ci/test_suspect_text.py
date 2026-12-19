@@ -121,12 +121,54 @@ def _rules(path: str, text: str) -> set[str]:
     return {h.rule for h in suspects.scan_text(path, text)}
 
 
+LONG_A = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8Zq8Wx3Vt6Rs1Pn4Mk7Jh2Gf5Dc9B"  # 64 characters
+LONG_B = "Xk9pQ2mZ7vL4tR8wB1nC6yH3jF5dS0aG7eU2iO9pA4sDZq8Wx3Vt6Rs1Pn4Mk7Jh2Gf5"  # 68 characters
+CERT_BODY = "MIIEkjCCA3qgAwIBAgIQCgFBQgAAAVOFc2oLheynCDANBgkqhkiG9w0BAQsFADA/"
+
+
 @pytest.mark.parametrize("text", [
-    'K = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"\n',
-    'const blob = "Xk9pQ2mZ7vL4tR8wB1nC6yH3jF5dS0aG7eU2iO9pA4sD";\n',
+    f'K = "{LONG_A}"\n',
+    f'const blob = "{LONG_B}";\n',
 ])
 def test_a_high_entropy_mixed_token_is_listed(text: str) -> None:
+    assert len(LONG_A) == 64
     assert "high-entropy" in _rules("app/a.py", text)
+
+
+@pytest.mark.parametrize("text", [
+    'K = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"\n',  # 36 characters
+    'const blob = "Xk9pQ2mZ7vL4tR8wB1nC6yH3jF5dS0aG7eU2iO9pA4sD";\n',  # 44 characters
+    f'K = "{LONG_A[:63]}"\n',  # 63 characters
+])
+def test_a_mixed_token_under_64_characters_is_not_high_entropy(text: str) -> None:
+    assert "high-entropy" not in _rules("app/a.py", text)
+
+
+@pytest.mark.parametrize("path", ["certs/cacert.pem", "certs/server.crt", "certs/ca.CER", "k/id.pub"])
+def test_certificate_and_public_key_files_are_not_high_entropy(path: str) -> None:
+    text = f"{CERT_BODY}\n{LONG_A}\n"
+    assert "high-entropy" not in _rules(path, text)
+
+
+def test_a_certificate_block_in_code_is_skipped_but_a_payload_after_it_is_listed() -> None:
+    inside = (
+        'CA = """\n'
+        "-----BEGIN CERTIFICATE-----\n"
+        f"{LONG_A}\n"
+        "-----END CERTIFICATE-----\n"
+        '"""\n'
+    )
+    assert "high-entropy" not in _rules("app/ca.py", inside)
+    after = inside + f'P = "{LONG_B}"\n'
+    rules = [(h.line, h.rule) for h in suspects.scan_text("app/ca.py", after)]
+    assert (6, "high-entropy") in rules
+    assert not any(n < 6 and r == "high-entropy" for n, r in rules)
+
+
+def test_a_private_key_block_in_code_is_still_read() -> None:
+    begin, end = "-----BEGIN RSA " + "PRIVATE KEY-----", "-----END RSA " + "PRIVATE KEY-----"
+    text = begin + "\n" + LONG_A + "\n" + end + "\n"
+    assert "high-entropy" in _rules("app/k.py", text)
 
 
 @pytest.mark.parametrize("path,text", [
@@ -143,7 +185,7 @@ def test_hashes_shas_names_and_paths_are_not_high_entropy(path: str, text: str) 
 
 
 def test_entropy_is_not_read_in_docs_or_data() -> None:
-    assert "high-entropy" not in _rules("README.md", 'K = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"\n')
+    assert "high-entropy" not in _rules("README.md", f'K = "{LONG_A}"\n')
 
 
 # --- obfuscation: rebuilt strings and rot13
