@@ -360,12 +360,14 @@ def text_hits(path: str, lines: list[str]) -> list[Hit]:
         own = _own_name_hit(path, lines)
         return own
     out: list[Hit] = []
+    cert = T.cert_file(path)
+    pem = set() if cert else T.pem_block_lines(lines)
     for i, raw in enumerate(lines, 1):
         line = raw.rstrip("\r")
         if _COMMENT.match(line):
             continue
         sample = line[:MAX_SCAN_CHARS]
-        for tok, h in T.entropy_hits(sample):
+        for tok, h in ([] if cert or i in pem else T.entropy_hits(sample)):
             out.append(Hit(i, "high-entropy", 2, "medium",
                            f"a high-entropy string ({h:.1f} bits per character), often an encoded payload",
                            _snippet(sample, False)))

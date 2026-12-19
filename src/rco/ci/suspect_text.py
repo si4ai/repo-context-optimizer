@@ -21,10 +21,39 @@ from rco.ci.suspect_rules import POPULAR
 
 # ---------------------------------------------------------------- entropy
 
-ENTROPY_MIN_LEN = 32
+ENTROPY_MIN_LEN = 64
 ENTROPY_MIN = 4.5  # bits per character; hex tops out at 4.0, so hashes and git shas stay under it
-_TOKEN = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{32,}={0,2}(?![A-Za-z0-9+/=_-])")
+_TOKEN = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{64,}={0,2}(?![A-Za-z0-9+/=_-])")
 _DATA_URI = re.compile(r"(?:base64,|sha(?:256|384|512)-|integrity)")
+
+# certificate and public-key material is high-entropy by design, so it is not read
+CERT_PATH = re.compile(r"(?i)\.(?:pem|crt|cer|der|p7b|pub)$")
+_PEM_BEGIN = re.compile(r"-----BEGIN ((?:TRUSTED |X509 )?(?:CERTIFICATE|PUBLIC KEY|X509 CRL|PKCS7))-----")
+_PEM_END = "-----END {}-----"
+
+
+def cert_file(path: str) -> bool:
+    """A certificate, public key or trust bundle, by its file suffix."""
+    return bool(CERT_PATH.search(path))
+
+
+def pem_block_lines(lines: list[str]) -> set[int]:
+    """1-based line numbers inside a certificate or public-key PEM block, its BEGIN and END
+    lines included. A block left open runs to the end of the file. Private key blocks are
+    not skipped here."""
+    out: set[int] = set()
+    label: str | None = None
+    for i, raw in enumerate(lines, 1):
+        if label is None:
+            m = _PEM_BEGIN.search(raw)
+            if m:
+                label = m.group(1)
+                out.add(i)
+            continue
+        out.add(i)
+        if _PEM_END.format(label) in raw:
+            label = None
+    return out
 
 
 def entropy(s: str) -> float:
@@ -40,7 +69,7 @@ def _mixed(s: str) -> bool:
 def entropy_hits(line: str) -> list[tuple[str, float]]:
     """(token, entropy) for each high-entropy token on the line.
 
-    A token counts when it is 32 or more characters of the base64 or base64url alphabet,
+    A token counts when it is 64 or more characters of the base64 or base64url alphabet,
     mixes lower case, upper case and digits (so hex, hashes, git shas and CamelCase names
     do not count), has no path separator between words, and is at or above 4.5 bits."""
     out = []
