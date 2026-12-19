@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.1 - 2026-12-19
+
+### changed
+
+- `rco suspects` declares, for every rule and check, the coverage-matrix row it serves and the level that reads it (text, structure or behavior), from the coverage table in `rco.ci.suspect_rules` (card 1498, layer 1). A test reads `docs/design/suspects-coverage.md` and fails a rule on an unknown row.
+
+- `rco suspects` adds text-level rules (card 1498, layer 1): high-entropy tokens, short string pieces joined into a call, URL or command, rot13 text, typosquat names by edit distance to well-known packages, and crypto-miner signs.
+
+- `rco suspects` adds structure-level checks (card 1498, layer 2): destructive disk and delete logic and fork bombs, import-time payloads, startup files (`sitecustomize`, `usercustomize`, `.pth`) that execute, spawn or reach the network, and shipped binaries the scanner cannot read as text.
+
+- `rco suspects` adds behavior-level checks (card 1498, layer 3) on the import graph: a source reaching a sink, a file or import chain that pairs capture, secrets, downloads, compute or persistence with network or execution, and an entry module that imports import-time code.
+
+- The `rco suspects` high-entropy check now needs a token of 64 or more characters (was 32) and skips certificate and public-key files and PEM blocks (card 1498). On the suspects eval at 3821ef5 it flags 293 of 417 malicious samples, the same as the baseline, and benign high-entropy hits fall from 3,329 to 76.
+
+### docs
+
+- 0.3.0 fold cleanups (#386): the README work-in-progress label says 0.3.0, `docs/design/reader.md` says the reader layer shipped in 0.3.0, and the reader batch test points at `src/rco`.
+
 ## 0.3.0 - 2026-12-18
 
 ### changed
