@@ -37,6 +37,7 @@ _EXTRA: dict[str, tuple[str, str]] = {
     "startup-module": ("lib/sitecustomize.py", "import os\n"),
     "vm-run": ("web/a.js", "const vm = require('vm');\nvm.runInNewContext(code);\n"),
     "workflow-write-perm": (".github/workflows/ci.yml", "permissions:\n  contents: write\n"),
+    "miner-algo-pool": ("bin/m.sh", "./miner --algo randomx --url pool.example.invalid:3333\n"),
 }
 
 
