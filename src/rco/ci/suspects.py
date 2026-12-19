@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Iterable
 
 from rco.ci import suspect_rules as R
+from rco.ci import suspect_behavior as B
 from rco.ci import suspect_structure as S
 from rco.ci import suspect_text as T
 from rco.core import textio, diff as core_diff, gitread
@@ -268,6 +269,7 @@ def scan_text(path: str, text: str, diff: bool = False) -> list[Hit]:
     hits += structure_hits(path, lines)
     hits.sort(key=lambda h: h.line)
     hits += dep_hits(path, lines)
+    hits += behavior_hits(path, lines, hits)
     return hits + combos(hits)
 
 
@@ -308,6 +310,23 @@ def combos(hits: list[Hit]) -> list[Hit]:
                     continue
                 seen.add((rid, pick.line))
                 out.append(Hit(pick.line, rid, sign, "high", why, pick.text, near=(a.line, b.line)))
+    return out
+
+
+def behavior_hits(path: str, lines: list[str], hits: list[Hit]) -> list[Hit]:
+    """The intra-file behavior checks of card 1498 layer 3 (rco.ci.suspect_behavior)."""
+    if R.DOC_PATH.search(path) or R.DATA_PATH.search(path) or R.LOCK_PATH.search(path):
+        return []
+    caps = B.file_caps(lines, hits)
+    out: list[Hit] = []
+    if "spy" in caps:
+        out.append(Hit(caps["spy"], "spyware-tag", 7, R.TAG, "captures screen, keys, clipboard or browser data",
+                       _snippet(lines[caps["spy"] - 1][:MAX_SCAN_CHARS], False), cap="spy"))
+    if "destruct" in caps and not any(h.cap == "destruct" for h in hits):
+        out.append(Hit(caps["destruct"], "destruct-tag", 8, R.TAG, "destructive file or device operation",
+                       _snippet(lines[caps["destruct"] - 1][:MAX_SCAN_CHARS], False), cap="destruct"))
+    for line, rule, sign, conf, why in B.intra_file_hits(lines, hits, caps):
+        out.append(Hit(line, rule, sign, conf, why, _snippet(lines[line - 1][:MAX_SCAN_CHARS], False)))
     return out
 
 
@@ -736,16 +755,22 @@ class SuspectReader(BaseReader):
     row scan_tree kept before; a file whose row is stored is not read."""
 
     name = "suspect_scan"
-    code = ("rco.ci.suspects", "rco.ci.suspect_rules", "rco.ci.suspect_text", "rco.ci.suspect_structure")
+    code = ("rco.ci.suspects", "rco.ci.suspect_rules", "rco.ci.suspect_text", "rco.ci.suspect_structure",
+            "rco.ci.suspect_behavior")
 
     def parts(self, sources, path, **ctx):
         return [path, sources.blob(path), self.version]
 
     def build(self, path, data, **ctx):
         text = text_of(data)
-        found = [] if text is None else findings_of(path, scan_text(path, text))
-        return {"scanned": text is not None,
-                "found": [[f.line, f.sign, f.rule, f.confidence, f.why, f.text] for f in found]}
+        if text is None:
+            return {"scanned": False, "found": [], "caps": {}}
+        hits = scan_text(path, text)
+        found = findings_of(path, hits)
+        caps = {} if (R.DOC_PATH.search(path) or R.DATA_PATH.search(path) or R.LOCK_PATH.search(path)) else B.file_caps(text.split("\n"), hits)
+        return {"scanned": True,
+                "found": [[f.line, f.sign, f.rule, f.confidence, f.why, f.text] for f in found],
+                "caps": caps}
 
 
 class SuspectDiffReader(BaseReader):
@@ -757,7 +782,7 @@ class SuspectDiffReader(BaseReader):
 
     name = "suspect_diff_scan"
     code = ("rco.ci.suspects", "rco.ci.suspect_diff", "rco.ci.suspect_rules", "rco.ci.suspect_text",
-            "rco.ci.suspect_structure")
+            "rco.ci.suspect_structure", "rco.ci.suspect_behavior")
 
     def parts(self, sources, path, **ctx):
         return [path, sources.blob(path), self.version]
@@ -810,4 +835,10 @@ def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[F
             continue
         scanned += 1
         out += [Finding(e.path, *f) for f in d["found"]]
+    caps_by_path = {e.path: done[e.path].get("caps", {}) for e in ents if done[e.path]["scanned"]}
+    skip_graph = lambda p: bool(R.TESTY_PATH.search(p) or R.DOC_PATH.search(p) or R.DATA_PATH.search(p))  # noqa: E731
+    if any(not skip_graph(p) and (set(c) & B.GRAPH_CAPS) for p, c in caps_by_path.items()):
+        from rco.core.imports import file_graph
+        edges = file_graph([e.path for e in ents], sources)
+        out += [Finding(*f) for f in B.graph_findings(edges, caps_by_path, skip_graph)]
     return out, scanned, skipped

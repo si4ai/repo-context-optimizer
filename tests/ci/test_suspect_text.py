@@ -25,6 +25,9 @@ CHECKS = (
     "high-entropy", "rebuilt-concat", "rot13-text",
     "wipe-device", "delete-root-or-home", "fork-bomb", "import-time-call", "startup-payload",
     "shipped-binary",
+    "spyware-exfil", "miner-compute-net", "home-walk-delete", "persist-with-net", "download-and-run",
+    "graph-import-payload", "graph-spyware-exfil", "graph-secret-exfil", "graph-download-exec",
+    "graph-miner-net", "graph-persist-net",
 )
 
 

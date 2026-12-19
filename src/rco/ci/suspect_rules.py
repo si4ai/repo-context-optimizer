@@ -625,6 +625,18 @@ COVERAGE: dict[str, tuple[str, str]] = {
     "import-time-call": ("import-time payloads", "structure"),
     "startup-payload": ("persistence", "structure"),
     "shipped-binary": ("shipped binaries", "structure"),
+    # behavior level (card 1498, layer 3)
+    "spyware-exfil": ("spyware", "behavior"),
+    "miner-compute-net": ("miners", "behavior"),
+    "home-walk-delete": ("destructive logic", "behavior"),
+    "persist-with-net": ("persistence", "behavior"),
+    "download-and-run": ("download-and-execute", "behavior"),
+    "graph-import-payload": ("import-time payloads", "behavior"),
+    "graph-spyware-exfil": ("spyware", "behavior"),
+    "graph-secret-exfil": ("env and credential exfiltration", "behavior"),
+    "graph-download-exec": ("download-and-execute", "behavior"),
+    "graph-miner-net": ("miners", "behavior"),
+    "graph-persist-net": ("persistence", "behavior"),
 }
 
 # Rules from before the matrix that sit in an OUT row. Kept as they are for compatibility;
