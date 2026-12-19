@@ -24,8 +24,11 @@ _AUTH = re.compile(
 _GATE = re.compile(r"(?i)^\s*-?\s*[\w-]+\s*:.*\b(?:test|pytest|lint|check|verify|audit|scan|gate|required|needs)\b")
 _CI_FILE = re.compile(R.WORKFLOW.pattern + r"|(?:^|/)(?:tox\.ini|\.pre-commit-config\.yaml)$")
 _COMMENTISH = re.compile(r"^\s*(?:#|//|/\*|\*|--\s)")
-POWERS = ("net", "proc", "exec", "secret")
-_POWER_WORD = {"net": "network", "proc": "process", "exec": "dynamic execution", "secret": "secret-reading"}
+POWERS = ("net", "proc", "exec", "secret", "persist", "spy", "destruct")
+_POWER_WORD = {
+    "net": "network", "proc": "process", "exec": "dynamic execution", "secret": "secret-reading",
+    "persist": "persistence", "spy": "capture", "destruct": "destructive",
+}
 
 
 def _new_enough(hits: list[Hit], added: set[int], base_hits: list[Hit]) -> list[Hit]:

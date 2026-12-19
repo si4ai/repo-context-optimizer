@@ -227,7 +227,7 @@ def test_prefetch_parse_asks_the_store_once(tmp_path, monkeypatch):
 
 # --- 5. the single-item trap ----------------------------------------------------------
 
-SRC = Path(__file__).resolve().parent.parent / "src" / "rco"
+SRC = Path(__file__).resolve().parents[2] / "src" / "rco"
 
 
 def _reader_calls(name):

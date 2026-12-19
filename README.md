@@ -165,7 +165,7 @@ What each command supports per language, and contract parity: [docs/languages.md
 
 ## Work in progress
 
-Three capabilities ship in 0.2.5 as work in progress. They work and are tested, but they will take more iterations before their answers can be trusted on their own:
+Three capabilities ship in 0.3.0 as work in progress. They work and are tested, but they will take more iterations before their answers can be trusted on their own:
 
 - the concept classifier (search by meaning over prose),
 - doc sync: `rco diff --stale-docs`, `rco map --doc-refs`, and the module-level architecture view,

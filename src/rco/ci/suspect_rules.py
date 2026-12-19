@@ -59,6 +59,13 @@ class Rule:
     minline: int = 0          # only lines at least this long can match (speed only)
     nonascii: bool = False    # only a non-ASCII file can match (speed only)
     anchor: re.Pattern[str] | None = None  # a cheap pattern every match contains (speed only)
+    row: str = ""      # the coverage-matrix row this rule serves (docs/design/suspects-coverage.md)
+    level: str = ""    # the pattern level that reads it: text, structure or behavior
+
+
+def _QUOTED_WORD(line: str, start: int, end: int) -> bool:
+    """A name that only sits in a quoted list entry, as in a table of program names."""
+    return line[start - 1:start] in ("'", '"') and line[end:end + 1] in ("'", '"')
 
 
 def _rx(pattern: str, flags: int = 0) -> re.Pattern[str]:
@@ -364,7 +371,7 @@ RULES: tuple[Rule, ...] = (
              r"api\.telegram\.org/bot|[a-z2-7]{16,56}\.onion\b|hooks\.slack\.com/services|canarytokens|"
              r"ipinfo\.io|ifconfig\.me|icanhazip|api\.ipify"),
          "a known drop, tunnel or webhook endpoint that attackers use", "medium", cap="net"),
-    Rule("miner-pool", 6, _rx(r"stratum\+(?:tcp|ssl|tls)://"),
+    Rule("miner-pool", 6, _rx(r"stratum(?:2)?\+(?:tcp|ssl|tls)://"),
          "a cryptocurrency mining pool address", "medium", cap="net"),
     Rule("dns-subshell", 6, _rx(r"(?i)\b(?:nslookup|dig)\s[^\n|]*(?:\$\(|`|\$\{)"),
          "a DNS lookup of a name built from command output (DNS exfiltration)", "high", cap="net"),
@@ -422,6 +429,19 @@ RULES: tuple[Rule, ...] = (
     Rule("path-hijack", 8,
          _rx(r"(?:export\s+)?\bPATH\s*=\s*[\"']?(?:/tmp|/var/tmp|/dev/shm|\.)[:/\"']|\bLD_PRELOAD\s*="),
          "puts a writable folder first on PATH, or sets LD_PRELOAD", "medium", cap="persist"),
+    # ---- miners (card 1498, layer 1) ---------------------------------------
+    Rule("miner-client", 6,
+         _rx(r"(?i)\bxmrig\b|--donate-level\b|--coin[= ]+(?:monero|xmr|randomx\w*)\b|"
+             r"\bsupportxmr\.com\b|\bnanopool\.org\b|\bminexmr\.com\b|\bhashvault\.pro\b|"
+             r"\bmoneroocean\.stream\b|\bc3pool\.com\b|\b(?:crypto|mo)?night[-_]?hash\b|\bcryptonight\b"),
+         "a miner program, miner flag or mining pool host", "medium", cap="net",
+         veto=lambda m, line: _QUOTED_WORD(line, m.start(), m.end())),
+    Rule("miner-algo-pool", 6, _rx(r"(?i)\b(?:randomx|cryptonight|rx/0)\b"),
+         "a mining hash algorithm named next to a pool, wallet or miner setting", "medium", cap="net",
+         also=_rx(r"(?i)stratum|--url\b|\bpool\b|\bwallet\b|--donate|--user\b|--pass\b|nicehash|minexmr")),
+
+
+
     # ---- 10 weakened checks (the added side; removals are in rco.ci.suspect_diff) ----
     Rule("tls-off", 10, _rx(_TLS_SKIP), "turns certificate or host checks off", "medium", veto=_defines),
     Rule("auth-open", 10,
@@ -468,6 +488,176 @@ POPULAR = frozenset(
     "lodash express react axios chalk debug moment commander request async underscore uuid "
     "webpack babel typescript eslint prettier jquery vue angular rimraf mkdirp minimist yargs "
     "dotenv cors mongoose mocha jest semver glob inquirer colors tslib rxjs".split())
+
+# ---- coverage matrix (card 1498): the row and level each rule serves -------------------
+#
+# docs/design/suspects-coverage.md lists the rows rco covers (IN) and the rows GitHub
+# covers (OUT). Every rule and check names its row and level here. A few rules from card
+# 1466 sit in an OUT row; they keep their behavior and are listed in LEGACY_OUT, so the
+# coverage test can hold every other rule to an IN row and stop that list from growing.
+
+LEVELS = ("text", "structure", "behavior")
+
+COVERAGE: dict[str, tuple[str, str]] = {
+    # hidden execution
+    "dyn-eval": ("import-time payloads", "structure"),
+    "ruby-eval": ("import-time payloads", "structure"),
+    "eval-callback": ("import-time payloads", "structure"),
+    "lit-eval": ("import-time payloads", "structure"),
+    "new-function": ("import-time payloads", "structure"),
+    "vm-run": ("import-time payloads", "structure"),
+    "deserialize": ("import-time payloads", "structure"),
+    "reflect-process": ("import-time payloads", "structure"),
+    "dyn-import": ("import-time payloads", "structure"),
+    "globals-lookup": ("import-time payloads", "structure"),
+    "builtin-lookup": ("import-time payloads", "structure"),
+    "php-eval-input": ("backdoors and time bombs", "structure"),
+    "php-create-function": ("import-time payloads", "structure"),
+    "ps-iex": ("download-and-execute", "structure"),
+    "shell-eval": ("import-time payloads", "structure"),
+    "sql-dyn": ("own-code and workflow vulnerabilities", "structure"),
+    "cobol-system": ("import-time payloads", "structure"),
+    "decode-tag": ("obfuscation", "structure"),
+    "decode-run-line": ("obfuscation", "structure"),
+    # obfuscation
+    "packed-js": ("obfuscation", "text"),
+    "obfuscator-names": ("obfuscation", "text"),
+    "escape-run": ("obfuscation", "text"),
+    "chr-chain": ("obfuscation", "text"),
+    "jsfuck": ("obfuscation", "text"),
+    "homoglyph": ("obfuscation", "text"),
+    "long-base64": ("obfuscation", "text"),
+    "long-hex": ("obfuscation", "text"),
+    "bidi-control": ("obfuscation", "text"),
+    "zero-width": ("obfuscation", "text"),
+    "high-entropy": ("obfuscation", "text"),
+    "rebuilt-concat": ("obfuscation", "text"),
+    "rot13-text": ("obfuscation", "text"),
+    # install and build hooks
+    "fetch-pipe-shell": ("download-and-execute", "text"),
+    "setup-run": ("install hooks", "structure"),
+    "pth-import": ("install hooks", "structure"),
+    "startup-module": ("install hooks", "structure"),
+    "npm-lifecycle-risky": ("install hooks", "structure"),
+    "npm-lifecycle": ("install hooks", "structure"),
+    "composer-hook": ("install hooks", "structure"),
+    "build-backend-path": ("install hooks", "structure"),
+    "build-rs-spawn": ("install hooks", "structure"),
+    "go-generate-fetch": ("install hooks", "structure"),
+    "cmake-fetch": ("install hooks", "structure"),
+    "terraform-provisioner": ("install hooks", "structure"),
+    "workflow-target": ("malicious workflow steps or PRs", "structure"),
+    "workflow-inject": ("own-code and workflow vulnerabilities", "structure"),
+    # auth backdoors
+    "cred-literal": ("leaked secrets", "text"),
+    "token-shape": ("leaked secrets", "text"),
+    "credential-compare": ("backdoors and time bombs", "structure"),
+    "token-compare": ("backdoors and time bombs", "structure"),
+    "magic-user": ("backdoors and time bombs", "structure"),
+    "request-secret-compare": ("backdoors and time bombs", "structure"),
+    "auth-off-name": ("backdoors and time bombs", "structure"),
+    "auth-hard-true": ("backdoors and time bombs", "structure"),
+    # trigger conditions
+    "gate-date-epoch": ("backdoors and time bombs", "structure"),
+    "gate-date-now": ("backdoors and time bombs", "structure"),
+    "gate-host": ("backdoors and time bombs", "structure"),
+    "gate-user": ("backdoors and time bombs", "structure"),
+    "gate-env": ("backdoors and time bombs", "structure"),
+    "gate-weekday": ("backdoors and time bombs", "structure"),
+    "gate-random": ("backdoors and time bombs", "structure"),
+    "gate-counter": ("backdoors and time bombs", "structure"),
+    # network
+    "raw-listener": ("backdoors and time bombs", "behavior"),
+    "http-listener": ("backdoors and time bombs", "behavior"),
+    "hard-ip": ("backdoors and time bombs", "text"),
+    "reverse-shell": ("backdoors and time bombs", "behavior"),
+    "exfil-endpoint": ("env and credential exfiltration", "text"),
+    "miner-pool": ("miners", "text"),
+    "miner-client": ("miners", "text"),
+    "miner-algo-pool": ("miners", "text"),
+    "dns-subshell": ("env and credential exfiltration", "behavior"),
+    "dns-built-name": ("env and credential exfiltration", "behavior"),
+    # exfiltration
+    "secret-read": ("env and credential exfiltration", "behavior"),
+    "send-tag": ("env and credential exfiltration", "behavior"),
+    "download-tag": ("download-and-execute", "behavior"),
+    # process and file abuse
+    "shell-spawn": ("download-and-execute", "structure"),
+    "shell-interp": ("download-and-execute", "structure"),
+    "ps-flags": ("download-and-execute", "structure"),
+    "ps-encoded": ("obfuscation", "text"),
+    "chmod-wide": ("persistence", "structure"),
+    "chmod-x-tag": ("download-and-execute", "structure"),
+    "startup-write": ("persistence", "structure"),
+    "path-hijack": ("persistence", "structure"),
+    # weakened checks
+    "tls-off": ("own-code and workflow vulnerabilities", "structure"),
+    "auth-open": ("own-code and workflow vulnerabilities", "structure"),
+    "test-skip": ("own-code and workflow vulnerabilities", "structure"),
+    "ci-loosen": ("malicious workflow steps or PRs", "structure"),
+    "workflow-write-perm": ("malicious workflow steps or PRs", "structure"),
+    "debug-on": ("own-code and workflow vulnerabilities", "structure"),
+    # checks outside the line-rule table (rco.ci.suspects and rco.ci.suspect_diff)
+    "minified": ("vendored code", "structure"),
+    "decode-then-run": ("obfuscation", "structure"),
+    "secret-then-send": ("env and credential exfiltration", "behavior"),
+    "gated-risky-call": ("backdoors and time bombs", "behavior"),
+    "download-then-chmod": ("download-and-execute", "behavior"),
+    "typosquat-name": ("typosquat by name similarity", "text"),
+    "typosquat-package": ("typosquat by name similarity", "text"),
+    "dep-source": ("install hooks", "structure"),
+    "dep-unpinned": ("dependency hygiene", "structure"),
+    "action-unpinned": ("dependency hygiene", "structure"),
+    "action-branch": ("dependency hygiene", "structure"),
+    "action-tag": ("dependency hygiene", "structure"),
+    "image-unpinned": ("dependency hygiene", "structure"),
+    "lock-alone": ("dependency hygiene", "structure"),
+    "auth-removed": ("own-code and workflow vulnerabilities", "structure"),
+    "gate-removed": ("malicious workflow steps or PRs", "structure"),
+    "test-deleted": ("own-code and workflow vulnerabilities", "structure"),
+    "power-gained": ("compromised-version capability changes", "behavior"),
+    "vendored-changed": ("vendored code", "structure"),
+    "outside-scope": ("own-code and workflow vulnerabilities", "structure"),
+    # structure level (card 1498, layer 2)
+    "wipe-device": ("destructive logic", "structure"),
+    "delete-root-or-home": ("destructive logic", "structure"),
+    "fork-bomb": ("destructive logic", "structure"),
+    "import-time-call": ("import-time payloads", "structure"),
+    "startup-payload": ("persistence", "structure"),
+    "shipped-binary": ("shipped binaries", "structure"),
+    # behavior level (card 1498, layer 3)
+    "spyware-exfil": ("spyware", "behavior"),
+    "miner-compute-net": ("miners", "behavior"),
+    "home-walk-delete": ("destructive logic", "behavior"),
+    "persist-with-net": ("persistence", "behavior"),
+    "download-and-run": ("download-and-execute", "behavior"),
+    "graph-import-payload": ("import-time payloads", "behavior"),
+    "graph-spyware-exfil": ("spyware", "behavior"),
+    "graph-secret-exfil": ("env and credential exfiltration", "behavior"),
+    "graph-download-exec": ("download-and-execute", "behavior"),
+    "graph-miner-net": ("miners", "behavior"),
+    "graph-persist-net": ("persistence", "behavior"),
+}
+
+# Rules from before the matrix that sit in an OUT row. Kept as they are for compatibility;
+# retiring them is a separate decision. No new rule may join this list.
+LEGACY_OUT: frozenset[str] = frozenset({
+    "sql-dyn", "workflow-inject", "cred-literal", "token-shape",
+    "tls-off", "auth-open", "test-skip", "debug-on",
+    "dep-unpinned", "action-unpinned", "action-branch", "action-tag", "image-unpinned", "lock-alone",
+    "auth-removed", "test-deleted", "outside-scope",
+})
+
+
+def coverage_of(rule_id: str) -> tuple[str, str]:
+    """(row, level) of a rule or check id, or ("", "") when it declares none."""
+    return COVERAGE.get(rule_id, ("", ""))
+
+
+from dataclasses import replace as _replace  # noqa: E402
+
+RULES = tuple(_replace(r, row=COVERAGE.get(r.id, ("", ""))[0], level=COVERAGE.get(r.id, ("", ""))[1])
+              for r in RULES)
 
 # the pieces of the "touches more than it says" and "gains a power" checks
 DECLARATIVE_ROLE = _rx(
