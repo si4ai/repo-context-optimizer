@@ -92,6 +92,25 @@ def _quoted_word(m: re.Match[str], line: str) -> bool:
 
 
 _DEF_LINE = _rx(r"^\s*(?:async\s+)?(?:def|function|func|fn|sub)\s")
+_DEF_ANY = _rx(r"^\s*(?:(?:pub(?:\([^)]*\))?|export|public|private|protected|static|async|unsafe|override)\s+)*"
+               r"(?:def|function|func|fn|sub)\s")
+
+
+_PROSE_SYSTEM = _rx(r"system\s+\(\s*(?:[a-z][a-z-]*\s+[a-z]|[a-z]+-[a-z]+\s*\))")
+
+
+def _defines_or_prose_system(m: re.Match[str], line: str) -> bool:
+    """Veto a function declaration, and the prose "system (for example, ...)" or
+    "system (read-only)", where a space sits before the parenthesis and a word follows."""
+    if _defines_any(m, line):
+        return True
+    return m.group(0).startswith("system") and bool(_PROSE_SYSTEM.match(line, m.start()))
+
+
+def _defines_any(m: re.Match[str], line: str) -> bool:
+    """Veto a line that declares a function, including one with a visibility or export word
+    before the keyword (pub fn, export function), not one that calls it."""
+    return bool(_DEF_ANY.match(line))
 
 
 def _prose_backdoor(m: re.Match[str], line: str) -> bool:
@@ -153,6 +172,22 @@ _SEND = (
 _DOWNLOAD = (
     r"\b(?:curl|wget)\b|urlretrieve|DownloadFile|DownloadString|Invoke-WebRequest|\biwr\b|"
     r"urlopen\(|requests\.get\(|\bfetch\(")
+
+_TOOL_FILE = _rx(r"\s*(?:$|[<>])")
+_TOOL_FILE_QUOTED = _rx(r"[\"'](?:\s*$|\s+(?!(?:-[A-Za-z]|https?://|ftp://|\$)))")
+
+
+def _tool_as_file(m: re.Match[str], line: str) -> bool:
+    """Veto curl or wget when it is only a file name: the last part of a path, as in a fake
+    downloader a test writes, copies or makes executable."""
+    if m.group(0) not in ("curl", "wget") or line[max(0, m.start() - 1):m.start()] != "/":
+        return False
+    rest = line[m.end():]
+    if rest[:1] in ("\"", "'"):
+        # a quoted path: a file name when the quote closes the argument and no option or URL follows
+        return bool(_TOOL_FILE_QUOTED.match(rest))
+    return bool(_TOOL_FILE.match(rest))
+
 
 _WORKFLOW = r"(?:^|/)(?:\.github/workflows/[^/]+|\.gitlab-ci\.ya?ml|\.circleci/[^/]+|azure-pipelines\.ya?ml|Jenkinsfile)$"
 WORKFLOW = _rx(_WORKFLOW)
@@ -390,7 +425,8 @@ RULES: tuple[Rule, ...] = (
              r"\bprintenv\b|\$\(\s*(?:env|set)\s*\)|`\s*env\s*`|\bos\.Environ\(\)|\bENV\.to_h\b|\bSystem\.getenv\(\)"),
          "reads a secret store or dumps the environment", "low", tags=("secret",), cap="secret"),
     Rule("send-tag", 7, _rx(_SEND), "sends data out", TAG, tags=("send",), cap="net"),
-    Rule("download-tag", 8, _rx(_DOWNLOAD), "downloads data", TAG, tags=("download",), cap="net"),
+    Rule("download-tag", 8, _rx(_DOWNLOAD), "downloads data", TAG, tags=("download",), cap="net",
+         veto=_tool_as_file),
     # ---- 8 process and file abuse -----------------------------------------
     Rule("shell-spawn", 8,
          _rx(r"\bos\.(?:system|popen)\s*\(|__import__\([^)]*\)\.(?:system|popen)\s*\(|\b(?:child_process|cp|childProcess)\.(?:exec|execSync)\s*\(|"
@@ -398,7 +434,7 @@ RULES: tuple[Rule, ...] = (
              r"(?<![\w.])(?:shell_exec|passthru|proc_open|popen)\s*\(|\bKernel\.system\s*\(|\bIO\.popen\s*\(|"
              r"subprocess\.\w+\([^\n]*shell\s*=\s*True|exec\.Command\(\s*[\"'](?:/bin/)?(?:ba)?sh|%x[\{\(]|"
              r"(?<![\w.])system\s*\(\s*(?![\"'?])"),
-         "starts a shell command", "medium", cap="proc", veto=_defines,
+         "starts a shell command", "medium", cap="proc", veto=_defines_or_prose_system,
          weak=_rx(r"(?:os\.(?:system|popen)|Runtime\.getRuntime\(\)\.exec|Process\.Start|system|popen|exec|execSync)\s*\(\s*"
                   r"(?:\"[^\"]*\"|'[^']*')\s*[,)]"),
          lit=("os.system", "os.popen", "__import__", "child_process", "cp.exec", "childprocess", "execsync", "runtime.getruntime",
