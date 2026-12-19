@@ -1,9 +1,9 @@
 # Reader layer: one way to read file content (RCO 0.3.0)
 
 Status: design lock for 0.3.0, card 1594 (rco-030-reader-rewrite), which builds on the 0.2.5 per-file
-read cards 1590-1592. Names are settled. A first slice (the reader core, TestUsesReader, TreeReader
-and the guard) is built on top of release/0.2.5 and has not been pushed; it moves onto
-release/0.3.0 as step 1 and 2 once the 0.2.5 read fixes (#356) are in release/0.3.0.
+read cards 1590-1592. Names are settled. The reader layer shipped in 0.3.0: all six steps of
+section 7 merged into release/0.3.0 (PRs #358 and #373-#378), and no "blob" exemptions remain
+in the guard.
 
 ## 1. Outcome
 
@@ -135,7 +135,7 @@ for a derived view (outline, tokens, suspects), never the text.
 
 ## 5. The guard
 
-`tests/test_read_funnel.py` (built): an AST walk of `src/rco` that lists every call that reads
+`tests/test_reader_guard.py` (built): an AST walk of `src/rco` that lists every call that reads
 file content: `read_blobs`, `read_bytes`, `read_text`, `read_outside`, read-mode `open`, and
 `_git` / `subprocess` calls with a `cat-file`, `show`, `archive`, `grep`, `diff` or `blame`
 argument. It fails when one sits outside a source module (`core/gitread.py`,
