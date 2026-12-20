@@ -116,4 +116,4 @@ def test_pack_summary_matches_the_for_pack(capsys):
     assert cli.main(["--help"]) == 0
     text = " ".join(capsys.readouterr().out.split())
     assert "Forest plus Trees" not in text
-    assert "with --for, the nearby modules and the signatures of the files they import" in text
+    assert "with --for, Markdown by default: the owning " "modules and the imported modules" in text

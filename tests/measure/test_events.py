@@ -63,7 +63,7 @@ def _check_fields(ev: dict) -> None:
 def test_one_line_per_run(tmp_path):
     repo, sha = _repo(tmp_path)
     r = str(repo)
-    codes = [cli.main(["map", "--repo", r, "--for", "src/app/cli.py"]),
+    codes = [cli.main(["map", "--repo", r, "--format", "json", "--for", "src/app/cli.py"]),
              cli.main(["map", "--preload", "--repo", r]),
              cli.main(["tree", "--repo", r])]
     got = _lines(repo)
@@ -144,7 +144,7 @@ def test_log_failure_never_breaks_command(tmp_path, capsys):
 
 def test_no_rco_dir_no_write(tmp_path):
     repo, _ = _repo(tmp_path, rco_dir=False)
-    assert cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "src/app/cli.py"]) == Exit.OK
     assert not (repo / ".rco").exists()
     assert fixture.git(repo, "status", "--porcelain", "--untracked-files=all") == ""
 
@@ -158,7 +158,7 @@ def test_not_a_git_repo_is_skipped(tmp_path):
 
 def test_pack_for_field(tmp_path):
     repo, _ = _repo(tmp_path)
-    cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py", "src/app/core/engine.py"])
+    cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "src/app/cli.py", "src/app/core/engine.py"])
     (ev,) = _lines(repo)
     assert ev["for"] == ["src/app/cli.py", "src/app/core/engine.py"]
     assert "for_cut" not in ev
@@ -168,7 +168,7 @@ def test_line_cap(tmp_path):
     repo, _ = _repo(tmp_path)
     paths = [f"src/app/f{i:05d}.py" for i in range(700)]  # about 14 KB of paths
     assert len(json.dumps(paths)) > 10_000
-    cli.main(["map", "--repo", str(repo), "--for", *paths])
+    cli.main(["map", "--repo", str(repo), "--format", "json", "--for", *paths])
     raw = (repo / events.EVENTS_RELPATH).read_bytes()
     assert raw.count(b"\n") == 1 and len(raw) <= events.MAX_LINE
     (ev,) = _lines(repo)
@@ -199,7 +199,7 @@ def test_store_pointer_read_does_not_lock(tmp_path):
 def test_for_paths_logged_as_repo_paths(tmp_path):
     repo, _ = _repo(tmp_path)
     abs_p = repo / "src/app/cli.py"
-    cli.main(["map", "--repo", str(repo), "--for", "./src/app/cli.py", str(abs_p)])
+    cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "./src/app/cli.py", str(abs_p)])
     (ev,) = _lines(repo)
     assert ev["for"] == ["src/app/cli.py", "src/app/cli.py"]
 
@@ -216,7 +216,7 @@ def test_short_write_notes_and_keeps_exit(tmp_path, capsys, monkeypatch):
         return real(fd, data)
 
     monkeypatch.setattr(os, "write", short)
-    code = cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py"])
+    code = cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "src/app/cli.py"])
     assert code == Exit.OK
     assert "events log short write" in capsys.readouterr().err
 
@@ -270,7 +270,7 @@ def test_cli_pack_writes_pack_fields(tmp_path):
         "pkg/b.py": "from pkg.a import X\n",
     })
     (repo / ".rco").mkdir()
-    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/b.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "pkg/b.py"]) == Exit.OK
     rec = json.loads((repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
     assert rec["cmd"] == "map"
     assert "map_tokens" in rec and rec["map_tokens"] >= 0
@@ -283,7 +283,7 @@ def test_cli_map_pins_skipped(tmp_path):
     # skip: --for a file that imports nothing in the repo
     skip_repo, _ = fixture.make_repo(tmp_path / "skip", {"a.py": "print(1)\n"})
     (skip_repo / ".rco").mkdir()
-    assert cli.main(["map", "--repo", str(skip_repo), "--for", "a.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(skip_repo), "--format", "json", "--for", "a.py"]) == Exit.OK
     rec = json.loads((skip_repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
     assert rec["cmd"] == "map"
     assert rec["map_skipped"] is True
@@ -295,7 +295,7 @@ def test_cli_map_pins_skipped(tmp_path):
     })
     (repo / ".rco").mkdir()
     out = tmp_path / "map.json"
-    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/b.py", "--out", str(out)]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "pkg/b.py", "--out", str(out)]) == Exit.OK
     rec = json.loads((repo / ".rco" / "events.jsonl").read_text().splitlines()[-1])
     assert rec["map_skipped"] is False
     assert rec["map_tokens"] == json.loads(out.read_text())["used"] > 0

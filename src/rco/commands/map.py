@@ -14,10 +14,12 @@ from rco.core.output import Exit, emit
 from rco.core.record import note_map
 
 
+
 class MapCommand(Command):
     name = "map"
-    help = ("module map for an agent, as JSON; with --for, the nearby modules "
-            "and the signatures of the files they import")
+    help = ("module map for an agent; with --for, Markdown by default: the owning "
+            "modules and the imported modules, and the signatures of the imported "
+            "symbols the files name (--format json for JSON)")
 
     def add_arguments(self, k: argparse.ArgumentParser) -> None:
         k.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
@@ -32,7 +34,8 @@ class MapCommand(Command):
         k.add_argument("--name", default=None,
                        help="pointer name for --preload or --clear (default: main)")
         k.add_argument("--for", dest="for_paths", nargs="+", default=None, metavar="FILE",
-                       help="paths whose imported files get outlined, plus one module hop")
+                       help="paths whose imported files get outlined; Markdown by default, "
+                       "--format json for JSON")
         k.add_argument("--list", dest="list_key", nargs="?", const="", default=None,
                        metavar="KIND|PATH",
                        help="list the map's nodes as a JSON list; a kind or a path filters it")
@@ -71,7 +74,7 @@ class MapCommand(Command):
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
         return emit(doclinks.answer(report, q, repo, sha, args),
-                    doclinks.out_format(args.format, args.doc_text), args.out)
+                    doclinks.map_format(args, q), args.out)
 
 
 MAP = MapCommand().spec()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 - unreleased
+
+### changed
+
+- `rco map --for FILE...` prints compact Markdown by default, because an agent reads it whole before editing those files; `--format json` gives the JSON. The whole-repo `rco map` and `rco map --list/--search/--get`, which callers slice by field, stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
+
+- `rco map --for` outlines only the symbols the `--for` files name in the files they import (an imported file none of whose symbols is named keeps its whole outline), and its Forest holds the owning modules and the modules of the imported files, not every one-hop module of the owner. On this repo, `rco map --for src/rco/ci/plan.py` goes from 68,019 bytes (20,496 tokens) of JSON and 35,003 bytes (10,023 tokens) of Markdown to 28,931 bytes (8,681 tokens) of JSON and 13,821 bytes (3,916 tokens) of Markdown; vite's `packages/vite/src/node/server/hmr.ts` goes from 115,312 bytes of JSON and 72,372 bytes of Markdown to 55,885 and 31,559 bytes.
+
 ## 0.3.2 - 2026-12-20
 
 ### changed

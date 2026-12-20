@@ -34,7 +34,7 @@ class _GivenFormat(argparse.Action):
     """The shared --format action, plus format_given=True once the flag is on the command line."""
 
     def __call__(self, parser, namespace, values, option_string=None):
-        setattr(namespace, self.dest, values)
+        setattr(namespace, self.dest, "markdown" if values == "md" else values)
         namespace.format_given = True
 
 
@@ -60,9 +60,9 @@ class Command:
         if not self.shared:
             return
         p.add_argument("--repo", default=".", help="git repository (default: .)")
-        p.add_argument("--format", action=_GivenFormat, choices=("markdown", "json"),
+        p.add_argument("--format", action=_GivenFormat, choices=("markdown", "md", "json"),
                        default=self.default_format,
-                       help=f"output format (default: {self.default_format})")
+                       help=f"output format (default: {self.default_format}); md is markdown")
         p.set_defaults(format_given=False)
         p.add_argument("--out", type=Path, default=None, help="write the report to FILE")
 

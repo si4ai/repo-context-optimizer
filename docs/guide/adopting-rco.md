@@ -123,7 +123,7 @@ Codes are used in every table and diagram. Shipped = in the 0.3.2 CLI or wheel. 
 |---|---|---|---|
 | TR | `rco tree [SHA]` | what are the public contracts (functions, classes, argparse flags, SQL tables, routes, and the bundled languages) at this commit? | 0 |
 | FO | `rco forest [SHA]` | How do modules depend on each other, and what are the entry points? | 0 |
-| PK | `rco map --for FILES` | what do I need to know before I edit these files? JSON: Forest entries of the owning and one-hop modules, Trees of the files they import, and each file's `parts` and what `changed` | 0; 1 if stored prose is stale |
+| PK | `rco map --for FILES` | what do I need to know before I edit these files? Markdown by default (`--format json` for JSON): Forest entries of the owning and one-hop modules, Trees of the files they import, and each file's `parts` and what `changed` | 0; 1 if stored prose is stale |
 | LK | `rco map --list` / `--search` / `--get` | where is this name, and what is its signature? A JSON list of nodes | 0 |
 | PL | `rco map --preload [SHA] --name P` | fill the cache for a commit ahead of time and move pointer P forward | 0; refuses to move backwards |
 | CL | `rco map --clear [--name P]` | empty this repo's cache, never git or sources | 0 |
@@ -286,7 +286,7 @@ For agents that start from a fresh checkout (Cursor, Codex, Devin and the like),
 |---|---|
 | what are the public contracts of this module? | `rco tree --for <path>` |
 | How is the repo put together, and what depends on what? | `rco forest` |
-| what do I need before editing these files? | `rco map --for <files> --format markdown` |
+| what do I need before editing these files? | `rco map --for <files>` (Markdown by default) |
 | what did this branch change in contracts, and who calls them? | `rco diff <merge-base> HEAD` |
 | where is this name defined, and what is its signature? | `rco map --get <name> --format json` |
 | Will my branch break against the target? | `rco merge-check <branch> --onto <target>` |
