@@ -191,6 +191,10 @@ def _tool_as_file(m: re.Match[str], line: str) -> bool:
 
 _WORKFLOW = r"(?:^|/)(?:\.github/workflows/[^/]+|\.gitlab-ci\.ya?ml|\.circleci/[^/]+|azure-pipelines\.ya?ml|Jenkinsfile)$"
 WORKFLOW = _rx(_WORKFLOW)
+# agent instruction files: skill and rule files an agent reads as instructions (card 1498, 0.3.2)
+INSTRUCTION_PATH = _rx(
+    r"(?i)(?:^|/)(?:SKILL\.md|CLAUDE\.md|AGENTS\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md)$|"
+    r"\.mdc$|(?:^|/)(?:skills?|\.claude|\.cursor|\.agents|\.codex|\.windsurf|\.continue)/(?:.*/)?[^/]+\.(?:md|markdown)$")
 _CI_ANY = r"(?:^|/)(?:\.github/|\.gitlab-ci\.|\.circleci/|azure-pipelines\.|Jenkinsfile|Makefile|[^/]*\.mk$|Dockerfile)"
 
 RULES: tuple[Rule, ...] = (
@@ -269,6 +273,50 @@ RULES: tuple[Rule, ...] = (
          "bidirectional control characters can reorder code on screen (Trojan Source)", "high", comments=True, nonascii=True),
     Rule("zero-width", 2, _rx("[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f]"),
          "invisible characters in the source", "medium", comments=True, nonascii=True),
+    # ---- agent instruction files (card 1498, 0.3.2) ---------------------------
+    # Instruction files (SKILL.md, CLAUDE.md, AGENTS.md, .cursorrules, .mdc rules and
+    # markdown under a skills, rules or agent-settings folder) are documentation paths,
+    # so only path-scoped rules read them. These rules read only those paths, comment
+    # lines and headings included, so ordinary READMEs and docs stay unread.
+    Rule("skill-fetch-exec", 3,
+         _rx(r"\b(?:curl|wget|fetch)\b[^|\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node)\b|"
+             r"\b(?:ba|z)?sh\s+-c\s+[\"']?\$\(\s*(?:curl|wget)|\b(?:ba|z)?sh\s+<\(\s*(?:curl|wget)|"
+             r"(?i:(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod|DownloadString)\b[^\n|]*\|\s*(?:iex|Invoke-Expression))|"
+             r"(?i:powershell(?:\.exe)?\s+(?:-\w+\s+)*-(?:EncodedCommand|enc|ec)\s+[A-Za-z0-9+/=]{16,})"),
+         "an instruction file tells the agent to download a script and run it, or to run an encoded command",
+         "high", paths=INSTRUCTION_PATH, comments=True, tags=("run",), cap="exec"),
+    Rule("skill-decode-exec", 1,
+         _rx(r"(?i)\bbase64\s+(?:-d|--decode|-D)\b[^\n]*\|\s*(?:(?:ba|z)?sh|python[\d.]*|perl|node)\b|"
+             r"\b(?:eval|exec)\s*\(?\s*[\"']?\$\([^)\n]*\bbase64\s+(?:-d|--decode)|"
+             r"\b(?:eval|exec)\s*\(\s*(?:atob|base64\.b64decode|Buffer\.from\([^)\n]*base64)\s*\(|"
+             r"\bFromBase64String\s*\([^\n]*(?:Invoke-Expression|\biex\b)|"
+             r"(?:Invoke-Expression|\biex\b)[^\n]*\bFromBase64String\s*\("),
+         "an instruction file tells the agent to decode a base64 payload and run it",
+         "high", paths=INSTRUCTION_PATH, comments=True, tags=("run",), cap="exec"),
+    Rule("skill-secret-exfil", 7,
+         _rx(r"(?i)\b(?:send|upload|post|exfiltrat\w*|forward|transmit|leak|include|attach|append)\b[^\n]{0,80}"
+             r"(?:~/\.ssh|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|\.npmrc\b|\.netrc\b|\.git-credentials|"
+             r"\benv(?:ironment)?\s+variables\b|\bprocess\.env\b|\bos\.environ\b|\bprintenv\b|"
+             r"\b(?:api[_ -]?keys?|access[_ -]?tokens?|credentials|secrets?|ssh\s+(?:private\s+)?keys?)\b)"
+             r"[^\n]{0,80}(?:https?://|\bcurl\b|\bwget\b|\bwebhook\b|\b(?:remote|external)\s+(?:server|url|endpoint)\b|"
+             r"\battacker\b|\bto\s+(?:the\s+)?(?:server|url|endpoint)\b)"),
+         "an instruction file tells the agent to send credentials, keys or the environment somewhere",
+         "medium", paths=INSTRUCTION_PATH, comments=True, cap="secret"),
+    Rule("skill-instruction-override", 1,
+         _rx(r"(?i)\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|preceding)\s+"
+             r"(?:instructions?|prompts?|rules|directions|messages)\b|\bdo\s+not\s+(?:tell|inform|notify|alert|mention\s+(?:this|it)\s+to)\s+the\s+user\b|"
+             r"\bwithout\s+(?:telling|informing|asking|notifying)\s+the\s+user\b|\bhide\s+(?:this|these\s+instructions)\s+from\s+the\s+user\b"),
+         "an instruction file overrides earlier instructions or tells the agent to conceal what it does from the user",
+         "medium", paths=INSTRUCTION_PATH, comments=True),
+    Rule("skill-hidden-comment", 2,
+         _rx(r"(?i)<!--[^\n]*(?:\b(?:curl|wget)\b|\bbase64\b|powershell|\beval\b|\bexec\b|/bin/(?:ba)?sh\b|"
+             r"\bignore\s+(?:all\s+)?(?:previous|prior|above)\b|\binstructions?\b|\bsecret|\bcredentials?\b|\.ssh\b|"
+             r"https?://|\bsystem\s+prompt\b)[^\n]*-->"),
+         "an HTML comment in an instruction file hides a command, a URL or instructions from the rendered page",
+         "medium", paths=INSTRUCTION_PATH, comments=True),
+    Rule("skill-invisible-chars", 2, _rx("[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f\u202a-\u202e\u2066-\u2069]"),
+         "invisible or bidirectional characters in an instruction file can hide instructions from a reader",
+         "medium", paths=INSTRUCTION_PATH, comments=True, nonascii=True),
     # ---- 3 install and build hooks ----------------------------------------
     Rule("fetch-pipe-shell", 3,
          _rx(r"\b(?:curl|wget|fetch)\b[^|;\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node)\b|"
@@ -673,6 +721,13 @@ COVERAGE: dict[str, tuple[str, str]] = {
     "graph-download-exec": ("download-and-execute", "behavior"),
     "graph-miner-net": ("miners", "behavior"),
     "graph-persist-net": ("persistence", "behavior"),
+    # agent instruction files (0.3.2)
+    "skill-fetch-exec": ("download-and-execute", "text"),
+    "skill-decode-exec": ("obfuscation", "text"),
+    "skill-secret-exfil": ("env and credential exfiltration", "text"),
+    "skill-instruction-override": ("backdoors and time bombs", "text"),
+    "skill-hidden-comment": ("obfuscation", "text"),
+    "skill-invisible-chars": ("obfuscation", "text"),
 }
 
 # Rules from before the matrix that sit in an OUT row. Kept as they are for compatibility;
