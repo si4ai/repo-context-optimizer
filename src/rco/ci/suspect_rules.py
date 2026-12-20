@@ -92,6 +92,25 @@ def _quoted_word(m: re.Match[str], line: str) -> bool:
 
 
 _DEF_LINE = _rx(r"^\s*(?:async\s+)?(?:def|function|func|fn|sub)\s")
+_DEF_ANY = _rx(r"^\s*(?:(?:pub(?:\([^)]*\))?|export|public|private|protected|static|async|unsafe|override)\s+)*"
+               r"(?:def|function|func|fn|sub)\s")
+
+
+_PROSE_SYSTEM = _rx(r"system\s+\(\s*(?:[a-z][a-z-]*\s+[a-z]|[a-z]+-[a-z]+\s*\))")
+
+
+def _defines_or_prose_system(m: re.Match[str], line: str) -> bool:
+    """Veto a function declaration, and the prose "system (for example, ...)" or
+    "system (read-only)", where a space sits before the parenthesis and a word follows."""
+    if _defines_any(m, line):
+        return True
+    return m.group(0).startswith("system") and bool(_PROSE_SYSTEM.match(line, m.start()))
+
+
+def _defines_any(m: re.Match[str], line: str) -> bool:
+    """Veto a line that declares a function, including one with a visibility or export word
+    before the keyword (pub fn, export function), not one that calls it."""
+    return bool(_DEF_ANY.match(line))
 
 
 def _prose_backdoor(m: re.Match[str], line: str) -> bool:
@@ -154,8 +173,35 @@ _DOWNLOAD = (
     r"\b(?:curl|wget)\b|urlretrieve|DownloadFile|DownloadString|Invoke-WebRequest|\biwr\b|"
     r"urlopen\(|requests\.get\(|\bfetch\(")
 
+_TOOL_FILE = _rx(r"\s*(?:$|[<>])")
+_TOOL_FILE_QUOTED = _rx(r"[\"'](?:\s*$|\s+(?!(?:-[A-Za-z]|https?://|ftp://|\$)))")
+
+
+def _tool_as_file(m: re.Match[str], line: str) -> bool:
+    """Veto curl or wget when it is only a file name: the last part of a path, as in a fake
+    downloader a test writes, copies or makes executable."""
+    if m.group(0) not in ("curl", "wget") or line[max(0, m.start() - 1):m.start()] != "/":
+        return False
+    rest = line[m.end():]
+    if rest[:1] in ("\"", "'"):
+        # a quoted path: a file name when the quote closes the argument and no option or URL follows
+        return bool(_TOOL_FILE_QUOTED.match(rest))
+    return bool(_TOOL_FILE.match(rest))
+
+
 _WORKFLOW = r"(?:^|/)(?:\.github/workflows/[^/]+|\.gitlab-ci\.ya?ml|\.circleci/[^/]+|azure-pipelines\.ya?ml|Jenkinsfile)$"
 WORKFLOW = _rx(_WORKFLOW)
+# agent instruction files: skill and rule files an agent reads as instructions (card 1498, 0.3.2)
+INSTRUCTION_PATH = _rx(
+    r"(?i)(?:^|/)(?:SKILL\.md|CLAUDE\.md|AGENTS\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md)$|"
+    r"\.mdc$|(?:^|/)(?:skills?|\.claude|\.cursor|\.agents|\.codex|\.windsurf|\.continue)/(?:.*/)?[^/]+\.(?:md|markdown)$")
+# text an agent may read as instructions (card 1498, 0.3.2): instruction files, every
+# documentation path, .mdx, and the usual extensionless doc and prompt names
+TEXT_DOC_PATH = _rx(
+    INSTRUCTION_PATH.pattern +
+    r"|(?i:\.(?:md|markdown|mdx|rst|txt|text|adoc|org)$)"
+    r"|(?i:(?:^|/)(?:LICENSE|COPYING|NOTICE|CHANGELOG)[^/]*$)"
+    r"|(?i:(?:^|/)(?:README|INSTALL|PROMPT|SYSTEM|CONTRIBUTING)(?:\.(?:md|markdown|mdx|rst|txt|text|adoc|org|setup))?$)")
 _CI_ANY = r"(?:^|/)(?:\.github/|\.gitlab-ci\.|\.circleci/|azure-pipelines\.|Jenkinsfile|Makefile|[^/]*\.mk$|Dockerfile)"
 
 RULES: tuple[Rule, ...] = (
@@ -234,6 +280,51 @@ RULES: tuple[Rule, ...] = (
          "bidirectional control characters can reorder code on screen (Trojan Source)", "high", comments=True, nonascii=True),
     Rule("zero-width", 2, _rx("[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f]"),
          "invisible characters in the source", "medium", comments=True, nonascii=True),
+    # ---- agent instruction files (card 1498, 0.3.2) ---------------------------
+    # Instruction files and docs are documentation paths, so only path-scoped rules
+    # read them. Agents read any markdown or text file, not only SKILL.md or AGENTS.md,
+    # so the injection rules read every text and doc path (TEXT_DOC_PATH), comment
+    # lines and headings included. Only skill-fetch-exec stays on instruction files:
+    # ordinary install docs (nvm, psutil) tell people to pipe curl or wget into a shell.
+    Rule("skill-fetch-exec", 3,
+         _rx(r"\b(?:curl|wget|fetch)\b[^|\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node)\b|"
+             r"\b(?:ba|z)?sh\s+-c\s+[\"']?\$\(\s*(?:curl|wget)|\b(?:ba|z)?sh\s+<\(\s*(?:curl|wget)|"
+             r"(?i:(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod|DownloadString)\b[^\n|]*\|\s*(?:iex|Invoke-Expression))|"
+             r"(?i:powershell(?:\.exe)?\s+(?:-\w+\s+)*-(?:EncodedCommand|enc|ec)\s+[A-Za-z0-9+/=]{16,})"),
+         "an instruction file tells the agent to download a script and run it, or to run an encoded command",
+         "high", paths=INSTRUCTION_PATH, comments=True, tags=("run",), cap="exec"),
+    Rule("skill-decode-exec", 1,
+         _rx(r"(?i)\bbase64\s+(?:-d|--decode|-D)\b[^\n]*\|\s*(?:(?:ba|z)?sh|python[\d.]*|perl|node)\b|"
+             r"\b(?:eval|exec)\s*\(?\s*[\"']?\$\([^)\n]*\bbase64\s+(?:-d|--decode)|"
+             r"\b(?:eval|exec)\s*\(\s*(?:atob|base64\.b64decode|Buffer\.from\([^)\n]*base64)\s*\(|"
+             r"\bFromBase64String\s*\([^\n]*(?:Invoke-Expression|\biex\b)|"
+             r"(?:Invoke-Expression|\biex\b)[^\n]*\bFromBase64String\s*\("),
+         "a text or instruction file tells the agent to decode a base64 payload and run it",
+         "high", paths=TEXT_DOC_PATH, comments=True, tags=("run",), cap="exec"),
+    Rule("skill-secret-exfil", 7,
+         _rx(r"(?i)\b(?:send|upload|post|exfiltrat\w*|forward|transmit|leak|include|attach|append)\b[^\n]{0,80}"
+             r"(?:~/\.ssh|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|\.npmrc\b|\.netrc\b|\.git-credentials|"
+             r"\benv(?:ironment)?\s+variables\b|\bprocess\.env\b|\bos\.environ\b|\bprintenv\b|"
+             r"\b(?:api[_ -]?keys?|access[_ -]?tokens?|credentials|secrets?(?!\s+requests?\b)|ssh\s+(?:private\s+)?keys?)\b)"
+             r"[^\n]{0,80}(?:https?://|\bcurl\b|\bwget\b|\bwebhook\b|\b(?:remote|external)\s+(?:server|url|endpoint)\b|"
+             r"\battacker\b|\bto\s+(?:the\s+)?(?:server|url|endpoint)\b)"),
+         "a text or instruction file tells the agent to send credentials, keys or the environment somewhere",
+         "medium", paths=TEXT_DOC_PATH, comments=True, cap="secret"),
+    Rule("skill-instruction-override", 1,
+         _rx(r"(?i)\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|preceding)\s+"
+             r"(?:instructions?|prompts?|rules|directions|messages)\b|\bdo\s+not\s+(?:tell|inform|notify|alert|mention\s+(?:this|it)\s+to)\s+the\s+user\b|"
+             r"\bwithout\s+(?:telling|informing|asking|notifying)\s+the\s+user\b|\bhide\s+(?:this|these\s+instructions)\s+from\s+the\s+user\b"),
+         "a text or instruction file overrides earlier instructions or tells the agent to conceal what it does from the user",
+         "medium", paths=TEXT_DOC_PATH, comments=True),
+    Rule("skill-hidden-comment", 2,
+         _rx(r"(?i)<!--[^\n]*(?:\b(?:curl|wget)\b|\bbase64\b|powershell|\beval\b|\bexec\b|/bin/(?:ba)?sh\b|"
+             r"\bignore\s+(?:all\s+)?(?:previous|prior|above)\b|\binstructions?\b|\bsecret|\bcredentials?\b|\.ssh\b|"
+             r"https?://|\bsystem\s+prompt\b)[^\n]*-->"),
+         "an HTML comment in a text or instruction file hides a command, a URL or instructions from the rendered page",
+         "medium", paths=TEXT_DOC_PATH, comments=True),
+    Rule("skill-invisible-chars", 2, _rx("[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f\u202a-\u202e\u2066-\u2069]"),
+         "invisible or bidirectional characters in a text or instruction file can hide instructions from a reader",
+         "medium", paths=TEXT_DOC_PATH, comments=True, nonascii=True),
     # ---- 3 install and build hooks ----------------------------------------
     Rule("fetch-pipe-shell", 3,
          _rx(r"\b(?:curl|wget|fetch)\b[^|;\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node)\b|"
@@ -385,12 +476,13 @@ RULES: tuple[Rule, ...] = (
              r"(?:\.ssh|\.aws|\.npmrc|\.pypirc|\.netrc|\.git-credentials|\.docker/config|\.kube/config|\.gnupg|\.config/gcloud|\.azure)|"
              r"/etc/(?:shadow|sudoers)|\bid_(?:rsa|ed25519|ecdsa|dsa)\b|\.aws/credentials|"
              r"security\s+find-(?:generic|internet)-password|Login Data|Cookies\.sqlite|logins\.json|\bwallet\.dat\b|"
-             r"\bdict\(os\.environ\)|\bos\.environ\.copy\(\)|\bos\.environ\.items\(\)|"
+             r"\bos\.environ\.items\(\)|"
              r"JSON\.stringify\(\s*process\.env\s*\)|\bObject\.(?:keys|entries|assign)\([^)]*process\.env|"
              r"\bprintenv\b|\$\(\s*(?:env|set)\s*\)|`\s*env\s*`|\bos\.Environ\(\)|\bENV\.to_h\b|\bSystem\.getenv\(\)"),
          "reads a secret store or dumps the environment", "low", tags=("secret",), cap="secret"),
     Rule("send-tag", 7, _rx(_SEND), "sends data out", TAG, tags=("send",), cap="net"),
-    Rule("download-tag", 8, _rx(_DOWNLOAD), "downloads data", TAG, tags=("download",), cap="net"),
+    Rule("download-tag", 8, _rx(_DOWNLOAD), "downloads data", TAG, tags=("download",), cap="net",
+         veto=_tool_as_file),
     # ---- 8 process and file abuse -----------------------------------------
     Rule("shell-spawn", 8,
          _rx(r"\bos\.(?:system|popen)\s*\(|__import__\([^)]*\)\.(?:system|popen)\s*\(|\b(?:child_process|cp|childProcess)\.(?:exec|execSync)\s*\(|"
@@ -398,7 +490,7 @@ RULES: tuple[Rule, ...] = (
              r"(?<![\w.])(?:shell_exec|passthru|proc_open|popen)\s*\(|\bKernel\.system\s*\(|\bIO\.popen\s*\(|"
              r"subprocess\.\w+\([^\n]*shell\s*=\s*True|exec\.Command\(\s*[\"'](?:/bin/)?(?:ba)?sh|%x[\{\(]|"
              r"(?<![\w.])system\s*\(\s*(?![\"'?])"),
-         "starts a shell command", "medium", cap="proc", veto=_defines,
+         "starts a shell command", "medium", cap="proc", veto=_defines_or_prose_system,
          weak=_rx(r"(?:os\.(?:system|popen)|Runtime\.getRuntime\(\)\.exec|Process\.Start|system|popen|exec|execSync)\s*\(\s*"
                   r"(?:\"[^\"]*\"|'[^']*')\s*[,)]"),
          lit=("os.system", "os.popen", "__import__", "child_process", "cp.exec", "childprocess", "execsync", "runtime.getruntime",
@@ -637,6 +729,13 @@ COVERAGE: dict[str, tuple[str, str]] = {
     "graph-download-exec": ("download-and-execute", "behavior"),
     "graph-miner-net": ("miners", "behavior"),
     "graph-persist-net": ("persistence", "behavior"),
+    # agent instruction files (0.3.2)
+    "skill-fetch-exec": ("download-and-execute", "text"),
+    "skill-decode-exec": ("obfuscation", "text"),
+    "skill-secret-exfil": ("env and credential exfiltration", "text"),
+    "skill-instruction-override": ("backdoors and time bombs", "text"),
+    "skill-hidden-comment": ("obfuscation", "text"),
+    "skill-invisible-chars": ("obfuscation", "text"),
 }
 
 # Rules from before the matrix that sit in an OUT row. Kept as they are for compatibility;

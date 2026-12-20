@@ -60,7 +60,7 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 
 `rco suspects` reads a commit (or, with `--diff`, a pull request) and lists lines a reviewer should read twice: file, line, which of 11 signs it is, and why. Run it before you trust code you did not write, or as a CI step on a pull request.
 
-**It cannot prove that code is safe.** An empty report does not mean the code is safe. It reads text shapes on one line at a time (and a few lines together), so it will not catch a well-hidden backdoor, logic that is only wrong in context, or a malicious dependency: it reads how dependencies are named, pinned and sourced, never the code inside them. Every finding is a candidate to read, not a verdict, and every report says so.
+**It cannot prove that code is safe.** An empty report does not mean the code is safe. It reads text shapes, structure (import-time, startup and destructive patterns) and import-graph flows, so it will not catch a well-hidden backdoor, logic that is only wrong in context, or a malicious dependency: it reads how dependencies are named, pinned and sourced, never the code inside them. Every finding is a candidate to read, not a verdict, and every report says so.
 
 | Sign | What it looks for |
 |---|---|
@@ -106,7 +106,7 @@ That run found 19 misses and 6 false positives. After it, the rules were widened
 | sign | seeded | found | false positives | precision | recall |
 |---|---|---|---|---|---|
 | 1 hidden-execution | 36 | 36 | 2 | 0.95 | 1.00 |
-| 2 obfuscation | 22 | 22 | 0 | 1.00 | 1.00 |
+| 2 obfuscation | 22 | 22 | 1 | 0.96 | 1.00 |
 | 3 install-hooks | 19 | 19 | 1 | 0.95 | 1.00 |
 | 4 auth-backdoor | 17 | 13 | 0 | 1.00 | 0.76 |
 | 5 trigger-condition | 10 | 9 | 0 | 1.00 | 0.90 |
@@ -116,7 +116,7 @@ That run found 19 misses and 6 false positives. After it, the rules were widened
 | 9 supply-chain | 18 | 17 | 1 | 0.94 | 0.94 |
 | 10 weakened-check | 19 | 19 | 0 | 1.00 | 1.00 |
 | 11 out-of-place | 2 | 2 | 0 | 1.00 | 1.00 |
-| all | 203 | 197 | 6 | 0.97 | 0.97 |
+| all | 203 | 197 | 7 | 0.97 | 0.97 |
 <!-- /suspects-table -->
 
 At `--min-confidence low` the same cases give more false positives, which is the point of the threshold (unpinned dependencies, environment gates, tag-pinned actions, debug flags and deleted tests are low by design):
@@ -125,7 +125,7 @@ At `--min-confidence low` the same cases give more false positives, which is the
 | sign | seeded | found | false positives | precision | recall |
 |---|---|---|---|---|---|
 | 1 hidden-execution | 36 | 36 | 2 | 0.95 | 1.00 |
-| 2 obfuscation | 22 | 22 | 1 | 0.96 | 1.00 |
+| 2 obfuscation | 22 | 22 | 2 | 0.92 | 1.00 |
 | 3 install-hooks | 19 | 19 | 1 | 0.95 | 1.00 |
 | 4 auth-backdoor | 17 | 13 | 1 | 0.93 | 0.76 |
 | 5 trigger-condition | 10 | 10 | 2 | 0.83 | 1.00 |
@@ -135,7 +135,7 @@ At `--min-confidence low` the same cases give more false positives, which is the
 | 9 supply-chain | 18 | 18 | 15 | 0.55 | 1.00 |
 | 10 weakened-check | 19 | 19 | 0 | 1.00 | 1.00 |
 | 11 out-of-place | 2 | 2 | 2 | 0.50 | 1.00 |
-| all | 203 | 199 | 37 | 0.84 | 0.98 |
+| all | 203 | 199 | 38 | 0.84 | 0.98 |
 <!-- /suspects-table -->
 
 Known false-positive kinds in the sets: a shell `eval` in a script that only builds a prompt, `eval` named in a docstring, an npm `postinstall` that only builds, and a color-name package. Two more are real shell spawns (a Gradle `sh -c` and a Go `exec.Command("/bin/sh")`) that the seeded case did not list, counted as false positives anyway. Known misses: credential gates that read a request field through a framework helper, a token split over two adjacent literals, a Django `DEBUG` branch that returns true, and a run counter that is not named like one.

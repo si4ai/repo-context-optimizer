@@ -20,6 +20,8 @@ from rco.core import textio
 from rco.lang.engine import Scan, scan
 from rco.lang.facts import RepoFacts
 from rco.core.modules import dir_of
+from rco.core.reader import BaseReader
+from rco.core.sources import Sources
 
 _RS_MOD = re.compile(r"(?<![\w#])mod\s+(\w+)\s*([;{])")
 _RS_PATH_ATTR = re.compile(r'#\[\s*path\s*=\s*"([^"]*)"\s*\](?:\s*#\[[^\]]*\])*\s*'
@@ -135,6 +137,97 @@ def _parse(toks: list[str], i: int, prefix: tuple[str, ...],
     return i
 
 
+def _parse_cargo_bytes(data: bytes) -> dict | None:
+    try:
+        doc = tomllib.loads(textio.decode_outside(data, strip_bom=True))
+    except tomllib.TOMLDecodeError:
+        return None
+    pkg = doc.get("package")
+    if not isinstance(pkg, dict) or not isinstance(pkg.get("name"), str):
+        return None
+    lib_t = doc.get("lib") if isinstance(doc.get("lib"), dict) else {}
+    targets: list[str] = []
+    for kind in ("bin", "test", "example", "bench"):
+        for t in doc.get(kind, ()) if isinstance(doc.get(kind), list) else ():
+            if isinstance(t, dict) and isinstance(t.get("path"), str):
+                targets.append(t["path"])
+    return {
+        "name": pkg["name"],
+        "lib_path": lib_t.get("path") if isinstance(lib_t.get("path"), str) else None,
+        "lib_name": lib_t.get("name") if isinstance(lib_t.get("name"), str) else None,
+        "targets": targets,
+        "build": pkg.get("build") if isinstance(pkg.get("build"), str) else None,
+    }
+
+
+def _scan_rs_summary(data: bytes) -> dict:
+    """Per-file mod declarations and pub re-exports, depending only on the file's bytes."""
+    s = scan(textio.decode_outside(data, strip_bom=True), "rust")
+    blocks = _inline(s)
+    decls: list[list] = []
+    for m in _RS_MOD.finditer(s.code):
+        stack = list(_stack(blocks, m.start()))
+        inline = m.group(2) == "{"
+        attr = None
+        if not inline:
+            am = _RS_PATH_ATTR.search(s.nc[max(0, m.start() - 400):m.start()])
+            if am:
+                attr = am.group(1)
+        decls.append([stack, m.group(1), inline, attr])
+    pub_externs: list[list] = []
+    for m in _RS_EXTERN.finditer(s.code):
+        if m.group("pub"):
+            pub_externs.append([list(_stack(blocks, m.start())), m.group("name"), m.group("alias")])
+    pub_uses: list[list] = []
+    for pos, pub, leaves in _use_trees(s):
+        if pub:
+            pub_uses.append([list(_stack(blocks, pos)),
+                             [[list(segs), glob, alias] for segs, glob, alias in leaves]])
+    return {"decls": decls, "pub_externs": pub_externs, "pub_uses": pub_uses}
+
+
+class _CargoReader(BaseReader):
+    """Manifest package and target paths, kept by blob id (card 1603)."""
+
+    name = "rust_cargo_toml"
+    code = ("rco.lang.rust.edges",)
+
+    def build(self, path: str, data: bytes, **ctx) -> object:
+        return _parse_cargo_bytes(data)
+
+
+class _RustSummaryReader(BaseReader):
+    """Per-file Rust mod declarations and pub re-exports, kept by blob id (card 1603)."""
+
+    name = "rust_mod_summary"
+    code = ("rco.lang.rust.edges", "rco.lang.engine")
+
+    def build(self, path: str, data: bytes, **ctx) -> object:
+        return _scan_rs_summary(data)
+
+
+def _decls_from_summary(path: str, child_dir: str, summary: dict, paths: frozenset[str]
+                        ) -> list[tuple[tuple[str, ...], str | None, str]]:
+    out = []
+    for stack_l, name, inline, attr in summary["decls"]:
+        stack = tuple(stack_l)
+        d = "/".join([child_dir, *stack]) if child_dir != "." else "/".join(stack) or "."
+        mp = stack + (name,)
+        if inline:
+            out.append((mp, None, _join(d, name)))
+            continue
+        if attr is not None:
+            base = dir_of(path) if not stack else d
+            t = posixpath.normpath(_join(base, attr))
+            if t in paths:  # a #[path] file keeps its children beside it, as mod.rs does
+                out.append((mp, t, dir_of(t)))
+            continue
+        t = _rs_file(_join(d, name), paths)
+        if t:
+            out.append((mp, t, dir_of(t) if t.endswith("/mod.rs") else _join(d, name)))
+    return out
+
+
 def _roots(paths: frozenset[str], sources: Mapping[str, bytes]
            ) -> tuple[dict[str, str], list[str], list[str], list[str]]:
     """(lib crate name -> lib root, roots, auto-found roots, src dirs) from every Cargo.toml."""
@@ -142,17 +235,16 @@ def _roots(paths: frozenset[str], sources: Mapping[str, bytes]
     roots: list[str] = []
     auto: list[str] = []
     src_dirs: list[str] = []
-    for p in sorted(paths):
-        if p.rsplit("/", 1)[-1] != "Cargo.toml" or p not in sources:
+    cargo_paths = [p for p in sorted(paths) if p.rsplit("/", 1)[-1] == "Cargo.toml" and p in sources]
+    if isinstance(sources, Sources):
+        parsed = sources.reader.like(_CargoReader).get(sources, cargo_paths) if cargo_paths else {}
+    else:
+        parsed = {p: _parse_cargo_bytes(sources[p]) for p in cargo_paths}
+    for p in cargo_paths:
+        info = parsed.get(p)
+        if not info:
             continue
         d = dir_of(p)
-        try:
-            doc = tomllib.loads(textio.decode_outside(sources[p], strip_bom=True))
-        except tomllib.TOMLDecodeError:
-            continue
-        pkg = doc.get("package")
-        if not isinstance(pkg, dict) or not isinstance(pkg.get("name"), str):
-            continue
         src_dirs.append(_join(d, "src"))
 
         def at(rel: object) -> str | None:
@@ -161,18 +253,16 @@ def _roots(paths: frozenset[str], sources: Mapping[str, bytes]
             t = posixpath.normpath(_join(d, rel))
             return t if t in paths else None
 
-        lib_t = doc.get("lib") if isinstance(doc.get("lib"), dict) else {}
-        lib = at(lib_t.get("path")) or at("src/lib.rs")
+        lib = at(info["lib_path"]) or at("src/lib.rs")
         if lib:
-            name = lib_t.get("name") if isinstance(lib_t.get("name"), str) else pkg["name"]
+            name = info["lib_name"] or info["name"]
             crates.setdefault(name.replace("-", "_"), lib)
             roots.append(lib)
-        for kind in ("bin", "test", "example", "bench"):
-            for t in doc.get(kind, ()) if isinstance(doc.get(kind), list) else ():
-                r = at(t.get("path")) if isinstance(t, dict) else None
-                if r:
-                    roots.append(r)
-        for r in (at("src/main.rs"), at(pkg.get("build")) or at("build.rs")):
+        for rel in info["targets"]:
+            r = at(rel)
+            if r:
+                roots.append(r)
+        for r in (at("src/main.rs"), at(info["build"]) or at("build.rs")):
             if r:
                 roots.append(r)
         for sub in ("src/bin", "tests", "examples", "benches"):
@@ -185,29 +275,45 @@ def _roots(paths: frozenset[str], sources: Mapping[str, bytes]
     return crates, roots, auto, src_dirs
 
 
+def _fetch_rs(wave: list[str], sources: Mapping[str, bytes], cache: dict[str, dict]) -> None:
+    need = [p for p in dict.fromkeys(wave) if p in sources and p not in cache]
+    if not need:
+        return
+    if isinstance(sources, Sources):
+        cache.update(sources.reader.like(_RustSummaryReader).get(sources, need))
+    else:
+        for p in need:
+            cache[p] = _scan_rs_summary(sources[p])
+
+
 def _walk(root: str, paths: frozenset[str], sources: Mapping[str, bytes],
           tree: dict[str, dict[str, str]], mods: dict[str, tuple[str, str]],
-          dirs: dict[str, str]) -> set[str]:
-    """Walk one crate root's `mod` declarations; returns the files it reached."""
+          dirs: dict[str, str], rs_cache: dict[str, dict]) -> set[str]:
+    """Walk one crate root's mod declarations; returns the files it reached."""
     t = tree.setdefault(root, {})
     seen: set[str] = set()
     todo = [(root, (), dir_of(root))]
     while todo:
-        f, mp, cdir = todo.pop()
-        t.setdefault("::".join(mp), f)
-        if f in seen:
-            continue
-        seen.add(f)
-        mods.setdefault(f, (root, "::".join(mp)))
-        dirs.setdefault(f, cdir)
-        if f not in sources:
-            continue
-        s = scan(textio.decode_outside(sources[f], strip_bom=True), "rust")
-        for sub, target, tdir in _decls(f, cdir, s, paths):
-            if target is None:
-                t.setdefault("::".join(mp + sub), f)
-            else:
-                todo.append((target, mp + sub, tdir))
+        batch = []
+        while todo:
+            f, mp, cdir = todo.pop()
+            t.setdefault("::".join(mp), f)
+            if f in seen:
+                continue
+            seen.add(f)
+            mods.setdefault(f, (root, "::".join(mp)))
+            dirs.setdefault(f, cdir)
+            if f in sources:
+                batch.append((f, mp, cdir))
+        if not batch:
+            break
+        _fetch_rs([f for f, _, _ in batch], sources, rs_cache)
+        for f, mp, cdir in batch:
+            for sub, target, tdir in _decls_from_summary(f, cdir, rs_cache[f], paths):
+                if target is None:
+                    t.setdefault("::".join(mp + sub), f)
+                else:
+                    todo.append((target, mp + sub, tdir))
     return seen
 
 
@@ -303,21 +409,19 @@ def _rs(path: str, text: str, f: RepoFacts) -> set[str]:
     return hits
 
 
-def _exports(root: str, mp: tuple[str, ...], s: Scan, f: RepoFacts,
-             out: dict[str, dict[str, dict[str, list]]]) -> None:
-    blocks = _inline(s)
-    for m in _RS_EXTERN.finditer(s.code):  # `pub extern crate grep_cli as cli;` re-exports a crate
-        lib = f.rust_crates.get(m.group("name"))
-        if m.group("pub") and lib:
-            here = mp + _stack(blocks, m.start())
+def _exports_from_summary(root: str, mp: tuple[str, ...], summary: dict, f: RepoFacts,
+                          out: dict[str, dict[str, dict[str, list]]]) -> None:
+    for stack_l, name, alias in summary["pub_externs"]:
+        lib = f.rust_crates.get(name)
+        if lib:
+            here = mp + tuple(stack_l)
             out.setdefault(root, {}).setdefault("::".join(here), {}).setdefault(
-                m.group("alias") or m.group("name"), []).append((lib, "", ()))
-    for pos, pub, leaves in _use_trees(s):
-        if not pub:
-            continue
-        here = mp + _stack(blocks, pos)
+                alias or name, []).append((lib, "", ()))
+    for stack_l, leaves in summary["pub_uses"]:
+        here = mp + tuple(stack_l)
         table = out.setdefault(root, {}).setdefault("::".join(here), {})
-        for segs, glob, alias in leaves:
+        for segs_l, glob, alias in leaves:
+            segs = tuple(segs_l)
             start = _start(segs, root, here, f) if segs else None
             if not start:
                 continue
@@ -332,29 +436,31 @@ def _exports(root: str, mp: tuple[str, ...], s: Scan, f: RepoFacts,
 
 
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
-    """Each crate's module tree, its `pub use` re-exports, and the lib name -> root map."""
+    """Each crate's module tree, its pub use re-exports, and the lib name -> root map."""
     crates, roots, auto, src_dirs = _roots(paths, sources)
     tree: dict[str, dict[str, str]] = {}
     mods: dict[str, tuple[str, str]] = {}
     dirs: dict[str, str] = {}
+    rs_cache: dict[str, dict] = {}
     reached: set[str] = set()
     for r in roots:
-        reached |= _walk(r, paths, sources, tree, mods, dirs) - {r}
-    # an auto-found tests/x.rs that another root declares with `mod` is a module, not a crate
+        reached |= _walk(r, paths, sources, tree, mods, dirs, rs_cache) - {r}
+    # an auto-found tests/x.rs that another root declares with mod is a module, not a crate
     later: dict[str, set[str]] = {}
     for r in auto:
         if r not in mods:
-            later[r] = _walk(r, paths, sources, {}, {}, {}) - {r}
+            later[r] = _walk(r, paths, sources, {}, {}, {}, rs_cache) - {r}
     under = set().union(*later.values()) if later else set()
     for r in auto:
         if r in later and r not in under | reached:
-            _walk(r, paths, sources, tree, mods, dirs)
+            _walk(r, paths, sources, tree, mods, dirs, rs_cache)
     base = RepoFacts(paths, rust_crates=crates, rust_tree=tree)
     exports: dict[str, dict[str, dict[str, list]]] = {}
-    for p, (root, mp) in sorted(mods.items()):
-        if p in sources:
-            _exports(root, tuple(mp.split("::")) if mp else (),
-                     scan(textio.decode_outside(sources[p], strip_bom=True), "rust"), base, exports)
+    need_exp = [p for p in sorted(mods) if p in sources]
+    _fetch_rs(need_exp, sources, rs_cache)
+    for p in need_exp:
+        root, mp = mods[p]
+        _exports_from_summary(root, tuple(mp.split("::")) if mp else (), rs_cache[p], base, exports)
     return {"rust_crates": crates, "rust_roots": tuple(sorted(set(src_dirs), key=lambda x: (-len(x), x))),
             "rust_tree": tree, "rust_mods": mods, "rust_dirs": dirs,
             "rust_exports": {r: {m: {n: tuple(v) for n, v in t.items()} for m, t in mt.items()}

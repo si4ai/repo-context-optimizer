@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.2 - 2026-12-20
+
+### changed
+
+- `rco suspects` adds rules for agent instruction files (card 1498, #393): download piped to a shell, a base64 payload decoded and run, a directive to send keys or the environment out, ignore-previous-instructions directives, an HTML comment hiding a command, and zero-width or bidirectional characters.
+
+- `rco suspects` cleans benign false positives in shell-spawn and download-then-chmod (card 1498, #394).
+
+- `rco suspects` fixes the cold suspects slowdown (card 1602, W1) and the ripgrep reread on a one-file edit (card 1603, W2), and fixes two stale doc lines (#395).
+
+- `rco suspects` reads the agent-injection rules on all text and doc files (card 1498, #396).
+
+- `rco suspects` cuts benign slice bloat from env copies, distant home lookups and masked secret request prose (card 1604, W3, #397).
+
 ## 0.3.1 - 2026-12-19
 
 ### changed
@@ -26,7 +40,7 @@
 
 - The remaining per-file cache loops are batched (cards 1599 and 1601). `rco diff --stale-docs` keeps one facts scope, and doc mentions, doc sections, records and the CI affected and node lookups ask the reader once for every file instead of once per file.
 
-- `rco suspects` reads package archives in memory (card 1498, step 1), with a coverage matrix doc.
+- `rco.ci.suspect_archive` reads package archives in memory (card 1498, step 1), with a coverage matrix doc.
 
 ### fixed
 

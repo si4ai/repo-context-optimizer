@@ -114,6 +114,7 @@ _ROT13 = str.maketrans(
     "NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm")
 _ROT_SPAN = re.compile(r"[A-Za-z][A-Za-z0-9+/=:._-]{14,}[A-Za-z]")
 _ROT_HIDDEN = re.compile(r"(?i)\b(?:eval|exec|import|subprocess|powershell|urlopen|socket)\b|https?://")
+_ROT_LITS = ("riny", "rkrp", "vzcbeg", "fhocebprff", "cbjrefuryy", "heybcra", "fbpxrg", "uggc://", "uggcf://")
 
 
 def rot13_hits(line: str) -> list[str]:
