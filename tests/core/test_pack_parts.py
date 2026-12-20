@@ -71,14 +71,14 @@ def test_lookups_reach_the_for_files_own_nodes(tmp_path, capsys):
     assert cli.main(["map", "--repo", str(repo), "--for", "pkg/a.py", "--get", "gone"]) == Exit.OK
     got = json.loads(capsys.readouterr().out)
     assert [n["name"] for n in got] == ["gone"]
-    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/a.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "pkg/a.py"]) == Exit.OK
     m = json.loads(capsys.readouterr().out)
     assert maplookup.list_nodes(m, "pkg/a.py")  # a child belongs to its part's file
 
 
 def test_a_for_file_that_imports_nothing_still_has_its_part(tmp_path, capsys):
     repo, _ = fixture.make_repo(tmp_path / "s", {"solo.py": "def only() -> int:\n    return 1\n"})
-    assert cli.main(["map", "--repo", str(repo), "--for", "solo.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "solo.py"]) == Exit.OK
     obj = json.loads(capsys.readouterr().out)
     assert any(n.startswith("nothing to add") for n in obj["notes"])
     assert [c["name"] for n in obj["parts"][0]["nodes"] for c in n.get("children", [])] == ["only"]

@@ -1,6 +1,6 @@
 ## Commands
 
-Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping).
+Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...`, which an agent reads whole before editing those files, prints compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
 
 ```mermaid
 flowchart LR

@@ -174,15 +174,15 @@ def _tree_paths(p):
 def test_pack_includes_uncommitted_edit_to_an_imported_file(tmp_path):
     repo, sha = _edit_repo(tmp_path)
     (repo / "lib" / "svc.py").write_text(
-        "def work(x: int) -> int:\n    return x\n\n"
+        "def work(x: int, y: int=0) -> int:\n    return x + y\n\n"
         "def extra(x: int) -> int:\n    return x * 2\n"
     )
     p = pack(repo, sha, ["app/user.py"], fit_to_imports=False)
     text = pack_markdown(p, "app/user.py")
     assert "lib/svc.py" in _tree_paths(p)
-    assert "def extra" in text
+    assert "def work(x: int, y: int=0) -> int" in text and "def extra" not in text  # extra is not named by app/user.py
     # the pack names a worktree snapshot, not a stale warning
-    assert "def extra" in text
+    assert "def work(x: int, y: int=0) -> int" in text and "def extra" not in text  # extra is not named by app/user.py
     assert "changed since this map" not in text
     assert "working tree included" in text
     # same dirty tree, same output
@@ -219,7 +219,7 @@ def test_pack_follows_a_new_import_added_in_the_working_tree(tmp_path):
 def test_explicit_sha_still_ignores_the_working_tree(tmp_path):
     repo, sha = _edit_repo(tmp_path)
     (repo / "lib" / "svc.py").write_text(
-        "def work(x: int) -> int:\n    return x\n\n"
+        "def work(x: int, y: int=0) -> int:\n    return x + y\n\n"
         "def extra(x: int) -> int:\n    return x * 2\n"
     )
     # packing that commit, named explicitly while HEAD is the same, would
@@ -229,7 +229,7 @@ def test_explicit_sha_still_ignores_the_working_tree(tmp_path):
                                          "def use() -> int:\n    return work(2)\n"}, "move")
     # dirty vs the new HEAD; pack the previous sha
     (repo / "lib" / "svc.py").write_text(
-        "def work(x: int) -> int:\n    return x\n\n"
+        "def work(x: int, y: int=0) -> int:\n    return x + y\n\n"
         "def extra(x: int) -> int:\n    return x * 2\n"
     )
     p = pack(repo, sha, ["app/user.py"], fit_to_imports=False)
@@ -244,9 +244,9 @@ def test_published_store_does_not_hide_working_tree_edits(tmp_path):
     s = MemoryStore()
     _publish(s, repo, sha)
     (repo / "lib" / "svc.py").write_text(
-        "def work(x: int) -> int:\n    return x\n\n"
+        "def work(x: int, y: int=0) -> int:\n    return x + y\n\n"
         "def extra(x: int) -> int:\n    return x * 2\n"
     )
     p = pack(repo, sha, ["app/user.py"], store=s, fit_to_imports=False)
-    assert "def extra" in pack_markdown(p, "app/user.py")
+    assert "def work(x: int, y: int=0) -> int" in pack_markdown(p, "app/user.py")  # the edit to the named symbol shows
     assert p.built.source == "worktree"

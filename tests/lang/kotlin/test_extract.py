@@ -143,7 +143,7 @@ def test_measure_counts_a_signature_change_on_a_kotlin_signature_change(tmp_path
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
     pack = tmp_path / "map.json"
-    assert cli.main(["map", head, "--repo", str(repo), "--for", "s/p/A.kt",
+    assert cli.main(["map", head, "--repo", str(repo), "--format", "json", "--for", "s/p/A.kt",
                      "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)

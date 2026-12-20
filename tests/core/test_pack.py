@@ -68,8 +68,8 @@ def test_for_gives_imported_trees(tmp_path):
     # card 1340: the files engine.py imports, not its own module
     assert [t.module for t in p.trees] == ["src/app/util"]
     assert {n.path for t in p.trees for n in t.nodes} == {"src/app/util/helpers.py"}
-    # card 1342: the one-hop modules are Forest entries
-    assert {"src/app", "src/app/util"} <= {e.id for e in p.forest}
+    # the --for Forest is the owner and the modules of the imported files
+    assert {e.id for e in p.forest} == {"src/app/core", "src/app/util"}
     assert pack_from_obj(pack_to_obj(p)) == p
 
 
@@ -124,7 +124,7 @@ def test_stale_prose_shown_and_exit_1(tmp_path):
 
 def test_map_without_store_writes_nothing(tmp_path):
     repo, sha = _repo(tmp_path)
-    assert cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "src/app/cli.py"]) == Exit.OK
     assert not (repo / ".rco").exists()
     assert fixture.git(repo, "status", "--porcelain", "--untracked-files=all") == ""
 
@@ -140,7 +140,7 @@ def test_pack_outline_and_budget_are_usage_errors(tmp_path, capsys, argv):
 
 def test_cli_default_is_json_and_markdown_is_the_same_object(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
-    assert cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--for", "src/app/cli.py", "--format", "json"]) == Exit.OK
     raw = capsys.readouterr().out
     out = json.loads(raw)
     assert out["schema"] == "rco.agentmap/2" and out["used"] == estimate_tokens(raw)
@@ -157,7 +157,7 @@ def test_pack_unmatched_for_warns_and_keeps_stdout(tmp_path, capsys):
     repo, _ = _repo(tmp_path)
     plain = cli.main(["map", "--repo", str(repo)])
     out_plain = capsys.readouterr()
-    code = cli.main(["map", "--repo", str(repo), "--for", "no/such/file.py"])
+    code = cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "no/such/file.py"])
     out = capsys.readouterr()
     assert code == Exit.OK and plain == Exit.OK
     got, want = json.loads(out.out), json.loads(out_plain.out)

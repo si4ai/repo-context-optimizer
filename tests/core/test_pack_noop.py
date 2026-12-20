@@ -1,4 +1,6 @@
-"""Card 1341: a one-note map when nothing in-repo is imported; card 1388: no budget, nothing cut."""
+"""Card 1341: a one-note map when nothing in-repo is imported; card 1388: no budget.
+
+with --for, an imported file is outlined at the symbols the --for files name."""
 import json
 
 from rco import cli
@@ -43,14 +45,14 @@ def test_no_in_repo_imports_prints_short_noop_pack(tmp_path, capsys):
     # card 1390: the --for file is not omitted: its parts follow the note
     (part,) = p.parts
     assert part.path == "app/solo.py" and part.nodes and "## Own files" in text
-    assert cli.main(["map", "--repo", str(repo), "--for", "app/solo.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "app/solo.py"]) == Exit.OK
     assert "nothing to add for these files" in capsys.readouterr().out
 
 
 def test_noop_pack_has_no_stale_warning_when_worktree_is_included(tmp_path, capsys):
     repo, sha = _repo(tmp_path)
     (repo / "app" / "solo.py").write_text("x = 1\n")
-    assert cli.main(["map", "--repo", str(repo), "--for", "app/solo.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "app/solo.py"]) == Exit.OK
     lines = json.loads(capsys.readouterr().out)["notes"]
     assert any("nothing to add for these files" in x for x in lines)
     assert all("changed since this map" not in x for x in lines)
@@ -90,17 +92,18 @@ def test_a_small_import_is_still_mapped(tmp_path, capsys):
     p = pack(repo, sha, ["app/tiny.py"])
     assert not [n for n in p.notes if "nothing to add" in n or "budget" in n]
     assert any(n.path == "lib/small.py" for t in p.trees for n in t.nodes)
-    assert cli.main(["map", "--repo", str(repo), "--for", "app/tiny.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "app/tiny.py"]) == Exit.OK
     assert '"name":"g"' in capsys.readouterr().out
 
 
 def test_large_import_is_not_cut(tmp_path):
-    # card 1388: no cap at half the imported tokens; every imported node is kept
+    # card 1388: no cap at half the imported tokens. the imported file keeps
+    # the symbol the --for file names (f0) and drops the ones it does not
     repo, sha = _repo(tmp_path)
     p = pack(repo, sha, ["app/user.py"])
     names = {n.name for t in p.trees for top in t.nodes if top.path == "lib/big.py"
              for n in walk_nodes(top)}
-    assert {f"f{i}" for i in range(400)} <= names
+    assert "f0" in names and not {f"f{i}" for i in range(1, 400)} & names
     assert not [n for n in p.notes if "budget" in n]
 
 

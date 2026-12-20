@@ -1,4 +1,5 @@
-"""Card 1342: with --for the Forest is the owners plus their one-hop modules."""
+"""Card 1342: with --for the Forest is not the whole repo; BUI-204: it is the owners
+plus the modules of the files the --for files import (m003 uses focus but is not imported)."""
 from rco.core import fixture
 from rco.core.pack import pack
 
@@ -22,7 +23,7 @@ def _repo(tmp_path):
 def test_for_keeps_imports_and_only_the_neighborhood_forest(tmp_path):
     repo, sha = _repo(tmp_path)
     p = pack(repo, sha, ["focus/f.py"], fit_to_imports=False)
-    assert {e.id for e in p.forest} == {"focus", "m001", "m002", "m003"}
+    assert {e.id for e in p.forest} == {"focus", "m001", "m002"}
     assert {n.path for t in p.trees for n in t.nodes} == {"m001/a.py", "m002/a.py"}
     assert p.used > 0
     # the default (fit_to_imports) keeps the same neighborhood

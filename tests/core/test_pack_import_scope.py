@@ -33,7 +33,8 @@ def test_for_outlines_imported_files_only(tmp_path):
     p = pack(repo, sha, ["pkg/a/f.py"], fit_to_imports=False)
     assert _paths(p) == {"other/x.py", "far/deep/er/y.py"}
     names = {c.name for t in p.trees for n in t.nodes for c in n.children}
-    assert {"x0", "x5", "y0", "y5"} <= names
+    # only the imported symbols F names (x0, y0), not every node of the files
+    assert {"x0", "y0"} <= names and not {"x5", "y5"} & names
     assert "pkg/a/g.py" not in _paths(p)  # no other file of F's module
     assert "pkg/a/f.py" not in _paths(p)  # no Tree for F itself
     text = pack_markdown(p, "pkg/a/f.py").split("\n## Own files")[0]  # card 1390: the --for file is under Own files
