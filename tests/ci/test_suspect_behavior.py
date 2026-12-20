@@ -211,3 +211,27 @@ def test_layer_3_checks_are_behavior_level_on_their_rows() -> None:
     }
     for rid, row in want.items():
         assert R.coverage_of(rid) == (row, "behavior"), rid
+
+
+def test_graph_can_fire_skips_when_no_cross_file_pair_exists() -> None:
+    from rco.ci import suspect_behavior
+    skip = lambda p: False  # noqa: E731
+    has_lang = lambda p: p.endswith(".py")  # noqa: E731
+    # Capabilities only in non-language files (e.g. CI YAML / shell) cannot form import edges.
+    assert not suspect_behavior.graph_can_fire(
+        {".github/workflows/ci.yml": {"download": 10}, "scripts/run.sh": {"exec": 5}},
+        skip,
+        has_lang,
+    )
+    # Single language file with both halves is intra-file, not cross-file.
+    assert not suspect_behavior.graph_can_fire(
+        {"pkg/a.py": {"download": 1, "exec": 2}, "pkg/b.py": {}},
+        skip,
+        has_lang,
+    )
+    # Two language files with complementary capabilities can fire.
+    assert suspect_behavior.graph_can_fire(
+        {"pkg/a.py": {"download": 1}, "pkg/b.py": {"exec": 2}},
+        skip,
+        has_lang,
+    )
