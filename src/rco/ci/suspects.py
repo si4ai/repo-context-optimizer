@@ -206,16 +206,112 @@ def _applicable(path: str, diff: bool) -> list[R.Rule]:
     return out
 
 
+_MATCHER_CACHE: dict[tuple[str, ...], tuple[re.Pattern[str], dict[str, tuple[str, ...]]]] = {}
+_CONCAT_HINT = re.compile(r"['\"]\s*\+\s*['\"]")
+
+
+def _trie_regex(words: Iterable[str]) -> re.Pattern[str]:
+    root: dict[str, dict] = {}
+    for w in words:
+        node = root
+        for ch in w:
+            node = node.setdefault(ch, {})
+        node[""] = {}
+
+    def emit(node: dict[str, dict]) -> str:
+        has_end = "" in node
+        children = [(k, v) for k, v in sorted(node.items()) if k != ""]
+        if not children:
+            return ""
+        parts = [re.escape(k) + emit(v) for k, v in children]
+        body = parts[0] if len(parts) == 1 else "(?:" + "|".join(parts) + ")"
+        if has_end:
+            return f"(?:{body})?" if len(parts) > 1 or len(parts[0]) > 1 else f"{body}?"
+        return body
+
+    return re.compile(emit(root))
+
+
+def _lit_matcher(lit_rules: list[R.Rule]) -> tuple[re.Pattern[str], dict[str, tuple[str, ...]]]:
+    key = tuple(r.id for r in lit_rules)
+    cached = _MATCHER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    lit_to_rids: dict[str, list[str]] = {}
+    for r in lit_rules:
+        lits = r.lit or literals(r) or ()
+        for lit in lits:
+            lit_to_rids.setdefault(lit, []).append(r.id)
+    unique = sorted(lit_to_rids)
+    sub_rids: dict[str, tuple[str, ...]] = {}
+    for w in unique:
+        s: set[str] = set()
+        for k in range(1, len(w) + 1):
+            rids = lit_to_rids.get(w[:k])
+            if rids is not None:
+                s.update(rids)
+        sub_rids[w] = tuple(s)
+    res = (_trie_regex(unique), sub_rids)
+    _MATCHER_CACHE[key] = res
+    return res
+
+
+def _scan_literals(lit_rules: list[R.Rule], low: str, starts: list[int]) -> dict[str, set[int]]:
+    rx, sub_rids = _lit_matcher(lit_rules)
+    by_rule: dict[str, set[int]] = {}
+    idx = 0
+    line_end = starts[1]
+    pos = 0
+    search = rx.search
+    while True:
+        m = search(low, pos)
+        if m is None:
+            break
+        s = m.start()
+        if s >= line_end:
+            idx = bisect_right(starts, s, idx) - 1
+            line_end = starts[idx + 1]
+        for rid in sub_rids[m.group(0)]:
+            bucket = by_rule.get(rid)
+            if bucket is None:
+                by_rule[rid] = {idx}
+            else:
+                bucket.add(idx)
+        pos = s + 1
+    return by_rule
+
+
+def _rx_lines(rx: re.Pattern[str], text: str, starts: list[int]) -> list[int]:
+    out: list[int] = []
+    idx = 0
+    line_end = starts[1]
+    last = -1
+    for m in rx.finditer(text):
+        pos = m.start()
+        if pos >= line_end:
+            idx = bisect_right(starts, pos, idx) - 1
+            line_end = starts[idx + 1]
+        if idx != last:
+            out.append(idx)
+            last = idx
+    return out
+
+
 def _candidates(r: R.Rule, text: str, low: str | None, starts: list[int], lines: list[str],
                 longer: dict[int, list[int]]) -> Iterable[int]:
     """Indexes of the lines the rule's regex is worth running on; every line it can match is among them."""
     if r.nonascii:
-        return () if text.isascii() else sorted({bisect_right(starts, m.start()) - 1
-                                                 for m in _file_rx(r).finditer(text)})
+        if text.isascii():
+            return ()
+        rx = r.anchor if r.anchor is not None else _file_rx(r)
+        return _rx_lines(rx, text, starts)
+    if r.anchor is not None:
+        if r.id == "escape-run" and "\\" not in text:
+            return ()
+        idxs = _rx_lines(r.anchor, text, starts)
+        return [i for i in idxs if len(lines[i]) >= r.minline] if r.minline else idxs
     if r.minline:
         return _long_lines(lines, r.minline, longer)
-    if r.anchor is not None:
-        return sorted({bisect_right(starts, m.start()) - 1 for m in r.anchor.finditer(text)})
     lits = r.lit or literals(r)
     if not lits or low is None:
         return range(len(lines))
@@ -223,14 +319,19 @@ def _candidates(r: R.Rule, text: str, low: str | None, starts: list[int], lines:
     for lit in lits:
         pos = low.find(lit)
         while pos != -1:
-            found.add(bisect_right(starts, pos) - 1)
-            pos = low.find(lit, pos + 1)
+            idx = bisect_right(starts, pos) - 1
+            found.add(idx)
+            pos = low.find(lit, starts[idx + 1])
     return sorted(found)
 
 
 def _long_lines(lines: list[str], n: int, cache: dict[int, list[int]]) -> list[int]:
     if n not in cache:
-        cache[n] = [i for i, ln in enumerate(lines) if len(ln) >= n]
+        base = cache.get(0)
+        if base is None:
+            base = [i for i, ln in enumerate(lines) if len(ln) >= 60]
+            cache[0] = base
+        cache[n] = [i for i in base if len(lines[i]) >= n] if n >= 60 else [i for i, ln in enumerate(lines) if len(ln) >= n]
     return cache[n]
 
 
@@ -250,8 +351,17 @@ def _scan_text_with_caps(path: str, text: str, diff: bool = False) -> tuple[list
     low = low if len(low) == len(text) else None
     longer: dict[int, list[int]] = {}
     hits: list[Hit] = []
-    for r in _applicable(path, diff):
-        for i in _candidates(r, text, low, starts, lines, longer):
+    app = _applicable(path, diff)
+    by_lit: dict[str, set[int]] = {}
+    lit_ids: set[str] = set()
+    if low is not None:
+        lit_rules = [r for r in app if not r.nonascii and r.anchor is None and not r.minline and (r.lit or literals(r))]
+        if lit_rules:
+            lit_ids = {r.id for r in lit_rules}
+            by_lit = _scan_literals(lit_rules, low, starts)
+    for r in app:
+        cands = sorted(by_lit.get(r.id, ())) if r.id in lit_ids else _candidates(r, text, low, starts, lines, longer)
+        for i in cands:
             line = lines[i].rstrip("\r")
             sample = line[:MAX_SCAN_CHARS]
             m = r.rx.search(sample)
@@ -346,8 +456,9 @@ def _lit_lines(lits: Iterable[str], hay: str, starts: list[int]) -> list[int]:
     for lit in lits:
         pos = hay.find(lit)
         while pos != -1:
-            found.add(bisect_right(starts, pos) - 1)
-            pos = hay.find(lit, pos + 1)
+            idx = bisect_right(starts, pos) - 1
+            found.add(idx)
+            pos = hay.find(lit, starts[idx + 1])
     return sorted(found)
 
 
@@ -398,37 +509,40 @@ def text_hits(path: str, lines: list[str], text: str | None = None,
     cert = T.cert_file(path)
     if text is not None and starts is not None:
         pem = set() if cert or "-----BEGIN " not in text else T.pem_block_lines(lines)
-        cand: set[int] = set()
+        cand_ent: set[int] = set()
+        cand_reb: set[int] = set()
+        cand_rot: set[int] = set()
         if not cert and len(text) >= T.ENTROPY_MIN_LEN:
-            for m in T._TOKEN.finditer(text):
-                cand.add(bisect_right(starts, m.start()) - 1)
+            cand_ent.update(_rx_lines(T._TOKEN, text, starts))
         if "+" in text and ("'" in text or '"' in text):
-            for idx, ln in enumerate(lines):
-                if ln.count("+") >= 3:
-                    cand.add(idx)
+            cand_reb.update(_rx_lines(_CONCAT_HINT, text, starts))
         if ".join(" in text:
-            cand.update(_lit_lines((".join(",), text, starts))
+            cand_reb.update(_lit_lines((".join(",), text, starts))
         if low is not None:
-            cand.update(_lit_lines(T._ROT_LITS, low, starts))
+            cand_rot.update(_lit_lines(T._ROT_LITS, low, starts))
         else:
-            cand.update(range(len(lines)))
+            cand_rot.update(range(len(lines)))
+        cand = cand_ent | cand_reb | cand_rot
         for idx in sorted(cand):
             i = idx + 1
             line = lines[idx].rstrip("\r")
             if _COMMENT.match(line):
                 continue
             sample = line[:MAX_SCAN_CHARS]
-            for tok, h in ([] if cert or i in pem else T.entropy_hits(sample)):
-                out.append(Hit(i, "high-entropy", 2, "medium",
-                               f"a high-entropy string ({h:.1f} bits per character), often an encoded payload",
-                               _snippet(sample, False)))
-                break
-            for joined in T.rebuilt_hits(sample)[:1]:
-                out.append(Hit(i, "rebuilt-concat", 2, "medium",
-                               "short string pieces joined into " + _snippet(joined, False), _snippet(sample, False)))
-            for turned in T.rot13_hits(sample)[:1]:
-                out.append(Hit(i, "rot13-text", 2, "medium",
-                               "text whose rot13 reads as " + _snippet(turned, False), _snippet(sample, False)))
+            if idx in cand_ent and i not in pem:
+                for tok, h in T.entropy_hits(sample):
+                    out.append(Hit(i, "high-entropy", 2, "medium",
+                                   f"a high-entropy string ({h:.1f} bits per character), often an encoded payload",
+                                   _snippet(sample, False)))
+                    break
+            if idx in cand_reb:
+                for joined in T.rebuilt_hits(sample)[:1]:
+                    out.append(Hit(i, "rebuilt-concat", 2, "medium",
+                                   "short string pieces joined into " + _snippet(joined, False), _snippet(sample, False)))
+            if idx in cand_rot:
+                for turned in T.rot13_hits(sample)[:1]:
+                    out.append(Hit(i, "rot13-text", 2, "medium",
+                                   "text whose rot13 reads as " + _snippet(turned, False), _snippet(sample, False)))
     else:
         pem = set() if cert else T.pem_block_lines(lines)
         for i, raw in enumerate(lines, 1):
@@ -912,7 +1026,8 @@ def scan_tree(repo: Path, sha: str, skip: list[re.Pattern[str]]) -> tuple[list[F
         out += [Finding(e.path, *f) for f in d["found"]]
     caps_by_path = {e.path: done[e.path].get("caps", {}) for e in ents if done[e.path]["scanned"]}
     skip_graph = lambda p: bool(R.TESTY_PATH.search(p) or R.DOC_PATH.search(p) or R.DATA_PATH.search(p))  # noqa: E731
-    if any(not skip_graph(p) and (set(c) & B.GRAPH_CAPS) for p, c in caps_by_path.items()):
+    from rco.registry import lang_of
+    if B.graph_can_fire(caps_by_path, skip_graph, lang_of):
         from rco.core.imports import file_graph
         edges = file_graph([e.path for e in ents], sources)
         out += [Finding(*f) for f in B.graph_findings(edges, caps_by_path, skip_graph)]

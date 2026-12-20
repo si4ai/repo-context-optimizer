@@ -75,8 +75,9 @@ def _lit_indices(lits: Sequence[str], text: str, starts: Sequence[int]) -> list[
     for lit in lits:
         pos = text.find(lit)
         while pos != -1:
-            found.add(bisect_right(starts, pos) - 1)
-            pos = text.find(lit, pos + 1)
+            idx = bisect_right(starts, pos) - 1
+            found.add(idx)
+            pos = text.find(lit, starts[idx + 1])
     return sorted(found)
 
 
@@ -270,6 +271,45 @@ def _reachable(start: str, edges: Mapping[str, Sequence[str]]) -> list[str]:
                 out.append(nxt)
                 q.append((nxt, depth + 1))
     return out
+
+
+def graph_can_fire(caps_by_path: Mapping[str, Mapping[str, int]],
+                   skip_path: object,
+                   path_has_edges: object) -> bool:
+    """True only when at least one cross-file rule in graph_findings can possibly fire."""
+    eligible: list[tuple[str, Mapping[str, int]]] = [
+        (p, c) for p, c in caps_by_path.items() if not skip_path(p) and path_has_edges(p)
+    ]
+    if len(eligible) < 2:
+        return False
+    all_caps: set[str] = set()
+    has_entry = False
+    for p, c in eligible:
+        all_caps.update(c)
+        if not has_entry and _ENTRY_FILE.search(p):
+            has_entry = True
+    if has_entry and "import_time" in all_caps:
+        if any(not _ENTRY_FILE.search(p) and "import_time" in c for p, c in eligible):
+            return True
+        if sum(1 for p, c in eligible if _ENTRY_FILE.search(p)) >= 2:
+            return True
+    def has_pair(a: str, bs: tuple[str, ...]) -> bool:
+        if a not in all_caps or not any(b in all_caps for b in bs):
+            return False
+        a_only = any(a in c and not any(b in c for b in bs) for _, c in eligible)
+        b_only = any(any(b in c for b in bs) and a not in c for _, c in eligible)
+        return a_only or b_only
+    return (
+        has_pair("spy", ("send", "net"))
+        or has_pair("secret", ("send",))
+        or has_pair("download", ("exec",))
+        or has_pair("compute", ("send", "net"))
+        or (
+            "persist" in all_caps
+            and ("send" in all_caps or "download" in all_caps)
+            and any("persist" in c and "send" not in c and "download" not in c for _, c in eligible)
+        )
+    )
 
 
 def graph_findings(edges: Mapping[str, Sequence[str]],
