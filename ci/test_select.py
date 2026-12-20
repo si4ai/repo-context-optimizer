@@ -242,13 +242,169 @@ def run_from_env(map_path: Path, env: dict[str, str] | None = None) -> int:
     return 0
 
 
+
+# ------------------------------------------------- map checks on a change
+#
+# Two checks of the old hidden-code report that rco suspects does not
+# make, moved here (it reads this map): a changed file that can run code
+# and that no rule of the map matches, and a path pattern removed from
+# the map. Report only: exit 0 even with findings; a git failure exits 2.
+
+DEFAULT_MAP = "ci/test-select.toml"
+
+_EXEC_SUFFIXES = {".py", ".pth", ".sh", ".bash", ".js", ".mjs", ".cjs", ".ps1", ".pyw"}
+_EXEC_NAMES = {
+    "conftest.py", "sitecustomize.py", "usercustomize.py", "setup.py", "setup.cfg",
+    "makefile", "gnumakefile", "dockerfile",
+}
+
+
+class _Change:
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self.status = "M"
+        self.new_mode = ""
+
+
+def _git_text(root: Path, *args: str) -> str:
+    proc = subprocess.run(["git", *args], cwd=root, capture_output=True, check=False, timeout=120)
+    if proc.returncode != 0:
+        raise OSError(proc.stderr.decode("utf-8", "replace").strip() or "git %s failed" % args[0])
+    return proc.stdout.decode("utf-8", "surrogateescape")
+
+
+def _git_bytes(root: Path, *args: str) -> bytes | None:
+    proc = subprocess.run(["git", *args], cwd=root, capture_output=True, check=False, timeout=120)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def read_changes(root: Path, base: str, head: str) -> list[_Change]:
+    """Path, status and new mode of each file in git diff base..head."""
+    import re
+
+    raw = _git_text(root, "diff", "--no-renames", "--no-color", "--no-ext-diff", "-U0",
+                    "%s..%s" % (base, head), "--")
+    changes: list[_Change] = []
+    cur: _Change | None = None
+    for line in raw.split("\n"):
+        if line.startswith("diff --git "):
+            m = re.match(r'diff --git "?a/(.*?)"? "?b/(.*)"?$', line)
+            path = m.group(2) if m else line.split(" b/", 1)[-1]
+            cur = _Change(path)
+            changes.append(cur)
+            continue
+        if cur is None:
+            continue
+        if line.startswith("new file mode "):
+            cur.status, cur.new_mode = "A", line.split()[-1]
+        elif line.startswith("deleted file mode "):
+            cur.status = "D"
+        elif line.startswith("new mode "):
+            cur.new_mode = line.split()[-1]
+        elif line.startswith("index ") and len(line.split()) == 3:
+            cur.new_mode = cur.new_mode or line.split()[-1]
+    return changes
+
+
+def _globs_from_toml(text: str) -> list[str]:
+    if tomllib is None:
+        raise MapError("python 3.11 or newer is required")
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return []
+    out: list[str] = []
+    for rule in data.get("rule", []) or []:
+        if isinstance(rule, dict):
+            out.extend(p for p in rule.get("paths", []) or [] if isinstance(p, str))
+    return out
+
+
+def _exec_reason(root: Path, head: str, ch: _Change) -> str | None:
+    name = ch.path.rsplit("/", 1)[-1]
+    low = name.casefold()
+    if low in _EXEC_NAMES or low.startswith("dockerfile"):
+        return "runs code (%s)" % name
+    suffix = os.path.splitext(low)[1]
+    if suffix in _EXEC_SUFFIXES:
+        return "runs code (%s)" % suffix
+    if ch.new_mode == "100755":
+        return "exec bit set"
+    blob = _git_bytes(root, "show", "%s:%s" % (head, ch.path))
+    if blob and blob.startswith(b"#!"):
+        return "shebang"
+    return None
+
+
+def map_findings(root: Path, base: str, head: str, map_rel: str = DEFAULT_MAP) -> list[tuple[str, str, str]]:
+    """(check, where, reason) for unmapped files that run code and for map pattern removals."""
+    changes = read_changes(root, base, head)
+    text = _git_bytes(root, "show", "%s:%s" % (head, map_rel))
+    globs = _globs_from_toml(text.decode("utf-8", "replace")) if text else []
+    out: list[tuple[str, str, str]] = []
+    for ch in changes:
+        if ch.status == "D":
+            continue
+        if any(match_glob(ch.path, g) for g in globs):
+            continue
+        reason = _exec_reason(root, head, ch)
+        if reason:
+            out.append(("unmapped-exec", ch.path, "no test-select rule; %s" % reason))
+    if any(ch.path == map_rel for ch in changes):
+        old = _git_bytes(root, "show", "%s:%s" % (base, map_rel))
+        new = _git_bytes(root, "show", "%s:%s" % (head, map_rel))
+        og = _globs_from_toml(old.decode("utf-8", "replace")) if old else []
+        ng = _globs_from_toml(new.decode("utf-8", "replace")) if new else []
+        gone = [g for g in og if g not in ng]
+        if gone:
+            for g in gone:
+                out.append(("test-select-map", map_rel, "test-select path pattern removed or narrowed: %s" % g))
+        else:
+            out.append(("test-select-map", map_rel, "test-select map changed (no pattern removed)"))
+    return sorted(set(out), key=lambda f: (f[0] != "unmapped-exec", f[1], f[2]))
+
+
+def map_report_markdown(found: list[tuple[str, str, str]], base: str, head: str) -> str:
+    lines = ["test-select map report for %s..%s" % (base[:12], head[:12]), ""]
+    lines += ["| check | findings |", "|---|---|"]
+    for name in ("unmapped-exec", "test-select-map"):
+        lines.append("| %s | %d |" % (name, sum(1 for f in found if f[0] == name)))
+    lines.append("")
+    if not found:
+        lines.append("No findings.")
+        return "\n".join(lines) + "\n"
+    lines += ["| check | where | reason |", "|---|---|---|"]
+    for name, where, reason in found:
+        lines.append("| %s | %s | %s |" % (name, chr(96) + where + chr(96), reason.replace("|", "\\|")))
+    return "\n".join(lines) + "\n"
+
+
+def run_map_report(root: Path, base: str, head: str, map_rel: str) -> int:
+    try:
+        base = _git_text(root, "rev-parse", "--verify", "%s^{commit}" % base).strip()
+        head = _git_text(root, "rev-parse", "--verify", "%s^{commit}" % head).strip()
+        found = map_findings(root, base, head, map_rel)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print("test_select: %s" % exc, file=sys.stderr)
+        return 2
+    sys.stdout.write(map_report_markdown(found, base, head))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="select CI jobs from changed paths")
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument("--from-env", action="store_true")
     parser.add_argument("--map", default="ci/test-select.toml")
+    parser.add_argument("--map-report", action="store_true",
+                        help="report changed files that run code and match no rule, and map patterns removed")
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="git work tree for --map-report")
     args = parser.parse_args(argv)
+    if args.map_report:
+        if not args.base:
+            parser.error("--map-report needs --base")
+        return run_map_report(args.root, args.base, args.head or "HEAD", args.map)
     try:
         if args.from_env:
             return run_from_env(Path(args.map))
@@ -262,3 +418,5 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+

@@ -287,9 +287,12 @@ jobs:
           cd /tmp
           "$GITHUB_WORKSPACE/ci/wheel_smoke.sh" /tmp/rco-smoke/bin/rco
 
-  # Hidden-code report: a visible report of the PR (or push) diff. It is not
-  # a merge gate: the scan exits 0 on findings (never --strict here). A
-  # crash, a git failure, or bad arguments exits nonzero and fails the job.
+  # Hidden-code report: a visible report of the PR (or push) diff, from
+  # rco suspects --diff (this tree's rco) plus the test-select map checks
+  # (ci/test_select.py --map-report: unmapped files that run code, and map
+  # patterns removed). It is not a merge gate: both exit 0 on findings
+  # (never --strict here). A crash, a git failure, or bad arguments exits
+  # nonzero and fails the job.
   # Path-selected: runs only when a file it scans has changed. A docs-only
   # change does not run it. Unlisted files run no path-selected job.
   hidden_code_report:
@@ -302,16 +305,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           MQ_BASE: ${{ github.event.merge_group.base_sha }}
           MQ_HEAD: ${{ github.event.merge_group.head_sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_SHA: ${{ github.sha }}
-          GITHUB_ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
           base=""
@@ -337,7 +341,8 @@ jobs:
             echo "Root commit, nothing to compare: no hidden-code report."
             exit 0
           fi
-          python3 tools/check_hidden_code.py --base "$base" --head "$head" --author "${PR_AUTHOR:-$GITHUB_ACTOR}"
+          PYTHONPATH=src python3 -m rco suspects --diff "$base" "$head" --format markdown
+          python3 ci/test_select.py --map-report --base "$base" --head "$head"
 
   # hygiene report: identifiers, secrets, home paths, addresses, emails,
   # name tokens, typographic marks, and junk files in the commit range,
