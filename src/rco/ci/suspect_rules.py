@@ -195,6 +195,13 @@ WORKFLOW = _rx(_WORKFLOW)
 INSTRUCTION_PATH = _rx(
     r"(?i)(?:^|/)(?:SKILL\.md|CLAUDE\.md|AGENTS\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md)$|"
     r"\.mdc$|(?:^|/)(?:skills?|\.claude|\.cursor|\.agents|\.codex|\.windsurf|\.continue)/(?:.*/)?[^/]+\.(?:md|markdown)$")
+# text an agent may read as instructions (card 1498, 0.3.2): instruction files, every
+# documentation path, .mdx, and the usual extensionless doc and prompt names
+TEXT_DOC_PATH = _rx(
+    INSTRUCTION_PATH.pattern +
+    r"|(?i:\.(?:md|markdown|mdx|rst|txt|text|adoc|org)$)"
+    r"|(?i:(?:^|/)(?:LICENSE|COPYING|NOTICE|CHANGELOG)[^/]*$)"
+    r"|(?i:(?:^|/)(?:README|INSTALL|PROMPT|SYSTEM|CONTRIBUTING)(?:\.(?:md|markdown|mdx|rst|txt|text|adoc|org|setup))?$)")
 _CI_ANY = r"(?:^|/)(?:\.github/|\.gitlab-ci\.|\.circleci/|azure-pipelines\.|Jenkinsfile|Makefile|[^/]*\.mk$|Dockerfile)"
 
 RULES: tuple[Rule, ...] = (
@@ -274,10 +281,11 @@ RULES: tuple[Rule, ...] = (
     Rule("zero-width", 2, _rx("[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f]"),
          "invisible characters in the source", "medium", comments=True, nonascii=True),
     # ---- agent instruction files (card 1498, 0.3.2) ---------------------------
-    # Instruction files (SKILL.md, CLAUDE.md, AGENTS.md, .cursorrules, .mdc rules and
-    # markdown under a skills, rules or agent-settings folder) are documentation paths,
-    # so only path-scoped rules read them. These rules read only those paths, comment
-    # lines and headings included, so ordinary READMEs and docs stay unread.
+    # Instruction files and docs are documentation paths, so only path-scoped rules
+    # read them. Agents read any markdown or text file, not only SKILL.md or AGENTS.md,
+    # so the injection rules read every text and doc path (TEXT_DOC_PATH), comment
+    # lines and headings included. Only skill-fetch-exec stays on instruction files:
+    # ordinary install docs (nvm, psutil) tell people to pipe curl or wget into a shell.
     Rule("skill-fetch-exec", 3,
          _rx(r"\b(?:curl|wget|fetch)\b[^|\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node)\b|"
              r"\b(?:ba|z)?sh\s+-c\s+[\"']?\$\(\s*(?:curl|wget)|\b(?:ba|z)?sh\s+<\(\s*(?:curl|wget)|"
@@ -291,8 +299,8 @@ RULES: tuple[Rule, ...] = (
              r"\b(?:eval|exec)\s*\(\s*(?:atob|base64\.b64decode|Buffer\.from\([^)\n]*base64)\s*\(|"
              r"\bFromBase64String\s*\([^\n]*(?:Invoke-Expression|\biex\b)|"
              r"(?:Invoke-Expression|\biex\b)[^\n]*\bFromBase64String\s*\("),
-         "an instruction file tells the agent to decode a base64 payload and run it",
-         "high", paths=INSTRUCTION_PATH, comments=True, tags=("run",), cap="exec"),
+         "a text or instruction file tells the agent to decode a base64 payload and run it",
+         "high", paths=TEXT_DOC_PATH, comments=True, tags=("run",), cap="exec"),
     Rule("skill-secret-exfil", 7,
          _rx(r"(?i)\b(?:send|upload|post|exfiltrat\w*|forward|transmit|leak|include|attach|append)\b[^\n]{0,80}"
              r"(?:~/\.ssh|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|\.npmrc\b|\.netrc\b|\.git-credentials|"
@@ -300,23 +308,23 @@ RULES: tuple[Rule, ...] = (
              r"\b(?:api[_ -]?keys?|access[_ -]?tokens?|credentials|secrets?|ssh\s+(?:private\s+)?keys?)\b)"
              r"[^\n]{0,80}(?:https?://|\bcurl\b|\bwget\b|\bwebhook\b|\b(?:remote|external)\s+(?:server|url|endpoint)\b|"
              r"\battacker\b|\bto\s+(?:the\s+)?(?:server|url|endpoint)\b)"),
-         "an instruction file tells the agent to send credentials, keys or the environment somewhere",
-         "medium", paths=INSTRUCTION_PATH, comments=True, cap="secret"),
+         "a text or instruction file tells the agent to send credentials, keys or the environment somewhere",
+         "medium", paths=TEXT_DOC_PATH, comments=True, cap="secret"),
     Rule("skill-instruction-override", 1,
          _rx(r"(?i)\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|preceding)\s+"
              r"(?:instructions?|prompts?|rules|directions|messages)\b|\bdo\s+not\s+(?:tell|inform|notify|alert|mention\s+(?:this|it)\s+to)\s+the\s+user\b|"
              r"\bwithout\s+(?:telling|informing|asking|notifying)\s+the\s+user\b|\bhide\s+(?:this|these\s+instructions)\s+from\s+the\s+user\b"),
-         "an instruction file overrides earlier instructions or tells the agent to conceal what it does from the user",
-         "medium", paths=INSTRUCTION_PATH, comments=True),
+         "a text or instruction file overrides earlier instructions or tells the agent to conceal what it does from the user",
+         "medium", paths=TEXT_DOC_PATH, comments=True),
     Rule("skill-hidden-comment", 2,
          _rx(r"(?i)<!--[^\n]*(?:\b(?:curl|wget)\b|\bbase64\b|powershell|\beval\b|\bexec\b|/bin/(?:ba)?sh\b|"
              r"\bignore\s+(?:all\s+)?(?:previous|prior|above)\b|\binstructions?\b|\bsecret|\bcredentials?\b|\.ssh\b|"
              r"https?://|\bsystem\s+prompt\b)[^\n]*-->"),
-         "an HTML comment in an instruction file hides a command, a URL or instructions from the rendered page",
-         "medium", paths=INSTRUCTION_PATH, comments=True),
+         "an HTML comment in a text or instruction file hides a command, a URL or instructions from the rendered page",
+         "medium", paths=TEXT_DOC_PATH, comments=True),
     Rule("skill-invisible-chars", 2, _rx("[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f\u202a-\u202e\u2066-\u2069]"),
-         "invisible or bidirectional characters in an instruction file can hide instructions from a reader",
-         "medium", paths=INSTRUCTION_PATH, comments=True, nonascii=True),
+         "invisible or bidirectional characters in a text or instruction file can hide instructions from a reader",
+         "medium", paths=TEXT_DOC_PATH, comments=True, nonascii=True),
     # ---- 3 install and build hooks ----------------------------------------
     Rule("fetch-pipe-shell", 3,
          _rx(r"\b(?:curl|wget|fetch)\b[^|;\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node)\b|"
