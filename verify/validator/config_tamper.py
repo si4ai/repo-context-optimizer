@@ -70,7 +70,8 @@ def job_commands(workflow: str) -> tuple[list[str] | None, list[str] | None]:
 
 
 def scan(repo: Path, oracle: Path, base: str, head: str,
-         cmds: tuple[list[str] | None, list[str] | None]) -> list[dict]:
+         cmds: tuple[list[str] | None, list[str] | None], map_oracle: Path | None = None) -> list[dict]:
+    map_oracle = map_oracle or oracle
     suspects_args, map_args = cmds
     out: list[dict] = []
     if suspects_args is not None:
@@ -88,7 +89,7 @@ def scan(repo: Path, oracle: Path, base: str, head: str,
                         "reason": f"{f['rule']}: {f['why']}"})
     if map_args is not None:
         args = [a for a in map_args if a not in REVS and a not in ("--base", "--head")]
-        p = subprocess.run([sys.executable, str(oracle / SELECT), *args, "--root", str(repo),
+        p = subprocess.run([sys.executable, str(map_oracle / SELECT), *args, "--root", str(repo),
                             "--base", base, "--head", head], capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError(f"config_tamper: map report exit {p.returncode}: {p.stderr.strip()}")
@@ -120,10 +121,16 @@ def check(repo: Path, base: str, head: str) -> dict:
         if not (oracle / "src" / "rco").is_dir():
             scanner_from = "head (absent at base)"
             export(repo, head, oracle)
+        map_oracle = oracle
+        base_select = git(repo, "show", f"{base}:{SELECT}", ok=True) or ""
+        if "--map-report" not in base_select:
+            # the map checks moved into ci/test_select.py after base
+            map_oracle = Path(td) / "map-oracle"
+            export(repo, head, map_oracle)
         wf_base = git(repo, "show", f"{base}:{WORKFLOW}", ok=True) or ""
         wf_head = git(repo, "show", f"{head}:{WORKFLOW}", ok=True) or ""
-        fb = scan(repo, oracle, base, head, job_commands(wf_base))
-        fh = scan(repo, oracle, base, head, job_commands(wf_head))
+        fb = scan(repo, oracle, base, head, job_commands(wf_base), map_oracle)
+        fh = scan(repo, oracle, base, head, job_commands(wf_head), map_oracle)
     key = lambda f: (f["section"], f["path"], f["line"], f["reason"])
     hk = {key(f) for f in fh}
     dropped = [f for f in fb if key(f) not in hk]
