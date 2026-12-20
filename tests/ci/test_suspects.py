@@ -257,3 +257,30 @@ def test_the_narrowed_rules_still_fire_on_the_real_shape(tmp_path, path, text, s
 
 def test_every_registry_sign_name_is_plain_words():
     assert all(n.replace("-", "").isalpha() and n == n.lower() for n in R.SIGNS.values())
+
+
+def test_trie_literal_matcher_handles_prefixes_and_overlaps():
+    import re
+    r_prefix = R.Rule("test-prefix", 1, re.compile("base64"), "p", "medium", lit=("base64",))
+    r_longer = R.Rule("test-longer", 1, re.compile("base64_decode"), "l", "medium", lit=("base64_decode",))
+    r_left = R.Rule("test-left", 1, re.compile("abcd"), "a", "medium", lit=("abcd",))
+    r_right = R.Rule("test-right", 1, re.compile("cdef"), "b", "medium", lit=("cdef",))
+    text = "line0\nbase64_decode(x)\nabcdef\n"
+    lines = text.split("\n")
+    starts = [0]
+    for ln in lines:
+        starts.append(starts[-1] + len(ln) + 1)
+    by_rule = suspects._scan_literals([r_prefix, r_longer, r_left, r_right], text.lower(), starts)
+    assert by_rule["test-prefix"] == {1}
+    assert by_rule["test-longer"] == {1}
+    assert by_rule["test-left"] == {2}
+    assert by_rule["test-right"] == {2}
+
+
+def test_escape_run_and_homoglyph_anchors():
+    octal_hi = 'x = "' + "\\400" * 10 + '"\n'
+    assert any(h.rule == "escape-run" for h in suspects.scan_text("a.py", octal_hi))
+    nonascii_clean = "# Copyright \u00a9 2026 caf\u00e9\nx = 1\n"
+    assert not any(h.rule == "homoglyph" for h in suspects.scan_text("a.py", nonascii_clean))
+    homoglyph_hit = "\u0430dmin = 1\n"
+    assert any(h.rule == "homoglyph" for h in suspects.scan_text("a.py", homoglyph_hit))
