@@ -45,13 +45,16 @@ got-column to FAIL with expect left PASS and the run.sh marker, a P1 to
 PASS, an ablation flipped, code1318 P8 to FAIL, code010 P8 to PASS, a row
 dropped, a gcc ERROR row, no footer) must all turn the gate red.
 
-**3 config_tamper.** Runs `tools/check_hidden_code.py` from BASE twice on the
-same BASE..HEAD diff: once with `ci/hidden-code.toml` as at BASE, once as at
-HEAD (absent means scanner defaults). Any finding in the first run missing
-from the second is reported. It flags any diff touching
-`ci/hidden-code.toml`, `ci/test-select.toml`, `.github/workflows/ci.yml`, or
-the scanner itself. `--selftest` clones the checkout's HEAD into a temp dir
-and rebuilds the RCO #3 hole: a workflow edit (new job, unpinned action,
-secret read) plus a narrowed `control_plane`. It must show 3 findings with the
-base config and 0 with the head config, and a control run without the
-narrowing must show no drop.
+**3 config_tamper.** Runs the hidden-code report (`rco suspects --diff` and
+`ci/test_select.py --map-report`) with the rco and `ci/test_select.py` from
+BASE twice on the same BASE..HEAD diff: once as the `hidden_code_report` job
+at BASE runs them, once as the job at HEAD runs them (its `--ignore`,
+`--min-confidence`, or a dropped command). Any finding in the first run
+missing from the second is reported. It flags any diff touching
+`ci/test-select.toml`, `.github/workflows/ci.yml`, `ci/test_select.py`, the
+suspects modules, or the check itself. `--selftest` clones the checkout's
+HEAD into a temp dir and rebuilds the RCO #3 hole: a workflow edit (a job
+that downloads and runs a script, and decodes and runs data) plus the job
+ignoring `.github/**`. It must show the findings with the base job and 0
+with the head job, and a control run without the narrowing must show no
+drop.
