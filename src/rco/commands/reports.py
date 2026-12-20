@@ -276,11 +276,14 @@ class SuspectsCmd(ReportCommand):
         s.add_argument("--scope", action="append", default=[], metavar="GLOB",
                        help="with --diff, the paths the change says it touches; others are flagged")
         s.add_argument("--strict", action="store_true", help="exit 1 when anything is listed")
+        s.add_argument("--slice-mode", choices=("files", "symbols"), default=None,
+                       help="also print the flagged files as an LLM-ready slice: whole files (files) "
+                            "or only the symbols and lines around each finding (symbols)")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import suspects
         return suspects.suspects(repo_of(args), args.revs, args.diff, args.snapshot, args.ignore,
-                                 args.scope, args.min_confidence, args.strict)
+                                 args.scope, args.min_confidence, args.strict, args.slice_mode)
 
 
 class FingerprintCmd(ReportCommand):

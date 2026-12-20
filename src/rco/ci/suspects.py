@@ -781,7 +781,7 @@ def text_of(data: bytes | None) -> str | None:
 
 
 def suspects(repo: Path, revs: list[str], diff: bool, snapshot: str | None, ignore: list[str],
-             scope: list[str], min_confidence: str, strict: bool) -> SuspectsReport:
+             scope: list[str], min_confidence: str, strict: bool, slice_mode: str | None = None):
     """The report for one tree (`rco suspects [REV]`) or one change (`--diff [BASE [HEAD]]`)."""
     t0 = time.perf_counter()
     if min_confidence not in R.CONF_ORDER:
@@ -810,7 +810,12 @@ def suspects(repo: Path, revs: list[str], diff: bool, snapshot: str | None, igno
     rep = SuspectsReport(mode, base, head, min_confidence, scanned, skipped, shown,
                          len(found) - len(shown), strict, time.perf_counter() - t0)
     textio.Output.stderr(f"rco suspects: {counted(scanned, 'file')} read, {counted(len(shown), 'finding')} ({rep.hidden} lower) in {rep.seconds:.3f}s")
-    return rep
+    if slice_mode is None:
+        return rep
+    from rco.ci import suspect_slice
+    if slice_mode not in suspect_slice.SLICE_MODES:
+        raise UsageError(f"--slice-mode is files or symbols, not {slice_mode!r}")
+    return suspect_slice.with_slice(repo, rep, slice_mode)
 
 
 def _head(repo: Path) -> str:
