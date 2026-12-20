@@ -305,7 +305,7 @@ RULES: tuple[Rule, ...] = (
          _rx(r"(?i)\b(?:send|upload|post|exfiltrat\w*|forward|transmit|leak|include|attach|append)\b[^\n]{0,80}"
              r"(?:~/\.ssh|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|\.npmrc\b|\.netrc\b|\.git-credentials|"
              r"\benv(?:ironment)?\s+variables\b|\bprocess\.env\b|\bos\.environ\b|\bprintenv\b|"
-             r"\b(?:api[_ -]?keys?|access[_ -]?tokens?|credentials|secrets?|ssh\s+(?:private\s+)?keys?)\b)"
+             r"\b(?:api[_ -]?keys?|access[_ -]?tokens?|credentials|secrets?(?!\s+requests?\b)|ssh\s+(?:private\s+)?keys?)\b)"
              r"[^\n]{0,80}(?:https?://|\bcurl\b|\bwget\b|\bwebhook\b|\b(?:remote|external)\s+(?:server|url|endpoint)\b|"
              r"\battacker\b|\bto\s+(?:the\s+)?(?:server|url|endpoint)\b)"),
          "a text or instruction file tells the agent to send credentials, keys or the environment somewhere",
@@ -476,7 +476,7 @@ RULES: tuple[Rule, ...] = (
              r"(?:\.ssh|\.aws|\.npmrc|\.pypirc|\.netrc|\.git-credentials|\.docker/config|\.kube/config|\.gnupg|\.config/gcloud|\.azure)|"
              r"/etc/(?:shadow|sudoers)|\bid_(?:rsa|ed25519|ecdsa|dsa)\b|\.aws/credentials|"
              r"security\s+find-(?:generic|internet)-password|Login Data|Cookies\.sqlite|logins\.json|\bwallet\.dat\b|"
-             r"\bdict\(os\.environ\)|\bos\.environ\.copy\(\)|\bos\.environ\.items\(\)|"
+             r"\bos\.environ\.items\(\)|"
              r"JSON\.stringify\(\s*process\.env\s*\)|\bObject\.(?:keys|entries|assign)\([^)]*process\.env|"
              r"\bprintenv\b|\$\(\s*(?:env|set)\s*\)|`\s*env\s*`|\bos\.Environ\(\)|\bENV\.to_h\b|\bSystem\.getenv\(\)"),
          "reads a secret store or dumps the environment", "low", tags=("secret",), cap="secret"),

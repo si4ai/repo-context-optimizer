@@ -39,6 +39,7 @@ _FS_OUTSIDE = re.compile(
     r"\bexpanduser\s*\(|\bPath\.home\s*\(|\bos\.homedir\s*\(|\$HOME\b|%USERPROFILE%|"
     r"[\"']/(?:etc|var|usr|home|root|Users)(?:/|[\"'])")
 
+NEAR_LINES = 10
 _ENTRY_FILE = re.compile(r"(?:^|/)(?:__init__\.py|index\.(?:js|ts|mjs|cjs))$")
 _COMMENT = re.compile(r"^\s*(?:#|//|/\*|\*(?:\s|/|$)|--\s|;|REM\s|<!--)")
 _IMPORT_ONLY = re.compile(r"^\s*(?:import|from)\s")
@@ -146,12 +147,17 @@ def compute_line(lines: Sequence[str], text: str | None = None,
 def walk_delete_line(lines: Sequence[str], text: str | None = None,
                      starts: Sequence[int] | None = None) -> int:
     """First delete line when a file walks directories and deletes outside the package, or 0."""
-    if not _first_match(lines, _FS_WALK, text, starts, _FS_WALK_LITS):
+    walk = _first_match(lines, _FS_WALK, text, starts, _FS_WALK_LITS)
+    if not walk:
         return 0
     dele = _first_match(lines, _FS_DELETE, text, starts, _FS_DELETE_LITS)
     if not dele:
         return 0
-    return dele if _first_match(lines, _FS_OUTSIDE, text, starts, _FS_OUTSIDE_LITS) else 0
+    # The home or system path must sit next to the walk or the delete; a Path.home()
+    # elsewhere in the file (a config lookup) does not make a local cache cleanup a wipe.
+    near = [n for n in _match_lines(lines, _FS_OUTSIDE, text, starts, _FS_OUTSIDE_LITS)
+            if abs(n - walk) <= NEAR_LINES or abs(n - dele) <= NEAR_LINES]
+    return dele if near else 0
 
 
 def _is_net_call(line: str) -> bool:
