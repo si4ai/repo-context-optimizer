@@ -26,7 +26,7 @@
 
 - The remaining per-file cache loops are batched (cards 1599 and 1601). `rco diff --stale-docs` keeps one facts scope, and doc mentions, doc sections, records and the CI affected and node lookups ask the reader once for every file instead of once per file.
 
-- `rco suspects` reads package archives in memory (card 1498, step 1), with a coverage matrix doc.
+- `rco.ci.suspect_archive` reads package archives in memory (card 1498, step 1), with a coverage matrix doc.
 
 ### fixed
 

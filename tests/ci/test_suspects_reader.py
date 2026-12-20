@@ -53,3 +53,32 @@ def test_a_stored_diff_scan_reads_no_blob(tmp_path, monkeypatch):
     again = suspects.suspects(root, [base, head], True, None, [], [], "low", False)
     assert gitread.BLOB_READS == []
     assert _findings(again) == _findings(first)
+
+
+def test_one_file_edit_in_rust_repo_reads_only_changed_blob(tmp_path, monkeypatch):
+    """Card 1603 (W2): editing one file in a Rust+Ruby repo reads only that 1 blob, not every .rs/.rb file."""
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+    rust_files = {
+        "Cargo.toml": '[package]\nname = "demo"\nversion = "0.1.0"\n',
+        "build.rs": "fn main() {}\n",
+        "src/lib.rs": "pub mod a;\npub mod b;\npub mod c;\n",
+        "src/a.rs": 'pub fn secret() { let _ = std::env::var("API_KEY"); }\n',
+        "src/b.rs": 'pub fn send() { let _ = "https://example.invalid"; }\n',
+        "src/c.rs": "pub fn other() -> i32 { 1 }\n",
+        "pkg/tool.rb": "class Tool\n  def run; end\nend\n",
+    }
+    root, _ = fixture.make_repo(tmp_path / "rs", rust_files)
+    first = suspects.suspects(root, [], False, None, [], [], "low", False)
+    assert first.scanned == len(rust_files)
+
+    # Edit build.rs: only 1 blob should be read
+    fixture.commit(root, {"build.rs": "fn main() { /* edited */ }\n"})
+    gitread.BLOB_READS.clear()
+    suspects.suspects(root, [], False, None, [], [], "low", False)
+    assert len(gitread.BLOB_READS) == 1
+
+    # Edit src/c.rs: only 1 blob should be read
+    fixture.commit(root, {"src/c.rs": "pub fn other() -> i32 { 2 }\n"})
+    gitread.BLOB_READS.clear()
+    suspects.suspects(root, [], False, None, [], [], "low", False)
+    assert len(gitread.BLOB_READS) == 1

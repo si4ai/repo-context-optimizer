@@ -29,6 +29,20 @@ DESTRUCTIVE: tuple[tuple[str, re.Pattern[str], str, str], ...] = (
      "a fork bomb that exhausts processes", "high"),
 )
 
+DESTRUCTIVE_LITS: dict[str, tuple[str, ...]] = {
+    "wipe-device": ("/dev/", "wipefs"),
+    "delete-root-or-home": ("rm ", "rm\t", "shutil.rmtree", "rmdir"),
+    "fork-bomb": (":()", "%0"),
+}
+_TOP_DANGER_LITS = (
+    "exec", "eval", "os.system", "subprocess.", "marshal.loads",
+    "pickle.loads", "child_process", "ctypes.",
+)
+_STARTUP_EXEC_LITS = (
+    "exec", "eval", "os.system", "subprocess.", "urlopen", "requests.",
+    "socket.", "base64.", "marshal.", "pickle.", "ctypes.",
+)
+
 # ---------------------------------------------------------------- import-time payloads
 
 _TOP_DANGER = re.compile(
@@ -42,13 +56,15 @@ PY_MODULE = re.compile(r"\.py$")
 SETUP_LIKE = re.compile(r"(?:^|/)(?:setup|conftest|noxfile|tasks)\.py$|(?:^|/)(?:tests?|docs?|examples?|scripts|tools|ci|bench\w*)/")
 
 
-def import_time_hits(path: str, lines: list[str]) -> list[tuple[int, str]]:
+def import_time_hits(path: str, lines: list[str], text: str | None = None) -> list[tuple[int, str]]:
     """(line, text) for a dangerous call at module level of a Python module.
 
     Module level means no indentation, outside any main guard, and not a
     definition, decorator, import or comment. setup.py and test, doc, example,
     script and tool folders are left out: they run as programs, not on import."""
     if not PY_MODULE.search(path) or SETUP_LIKE.search(path):
+        return []
+    if text is not None and not any(k in text for k in _TOP_DANGER_LITS):
         return []
     out: list[tuple[int, str]] = []
     in_main = False
@@ -75,9 +91,11 @@ _STARTUP_EXEC = re.compile(
     r"\bbase64\.|\bmarshal\.|\bpickle\.|\bctypes\.")
 
 
-def startup_payload_hits(path: str, lines: list[str]) -> list[tuple[int, str]]:
+def startup_payload_hits(path: str, lines: list[str], text: str | None = None) -> list[tuple[int, str]]:
     """(line, text) for code that runs at interpreter startup and executes, spawns or reaches out."""
     if not SITE_FILE.search(path):
+        return []
+    if text is not None and not any(k in text for k in _STARTUP_EXEC_LITS):
         return []
     for i, raw in enumerate(lines, 1):
         line = raw.rstrip("\r")
