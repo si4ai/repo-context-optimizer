@@ -60,7 +60,7 @@ The cache: `map` fills it lazily, `--preload` fills it ahead, `--clear` empties 
 
 `rco suspects` reads a commit (or, with `--diff`, a pull request) and lists lines a reviewer should read twice: file, line, which of 11 signs it is, and why. Run it before you trust code you did not write, or as a CI step on a pull request.
 
-**It cannot prove that code is safe.** An empty report does not mean the code is safe. It reads text shapes on one line at a time (and a few lines together), so it will not catch a well-hidden backdoor, logic that is only wrong in context, or a malicious dependency: it reads how dependencies are named, pinned and sourced, never the code inside them. Every finding is a candidate to read, not a verdict, and every report says so.
+**It cannot prove that code is safe.** An empty report does not mean the code is safe. It reads text shapes, structure (import-time, startup and destructive patterns) and import-graph flows, so it will not catch a well-hidden backdoor, logic that is only wrong in context, or a malicious dependency: it reads how dependencies are named, pinned and sourced, never the code inside them. Every finding is a candidate to read, not a verdict, and every report says so.
 
 | Sign | What it looks for |
 |---|---|

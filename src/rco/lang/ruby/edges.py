@@ -7,6 +7,8 @@ from typing import Mapping
 
 from rco.core import textio
 from rco.core.modules import dir_of
+from rco.core.reader import BaseReader
+from rco.core.sources import Sources
 from rco.lang.engine import line_starts, ruby_blocks
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
 from rco.lang.ruby.extract import _CLASS, _MODULE, _SINGLETON, RUBY_EXT, ruby_scan
@@ -226,6 +228,16 @@ def _gem_paths(d: str, text: str, name: str) -> list[str]:
     return out
 
 
+class _RubyConstsReader(BaseReader):
+    """Ruby constants declared by one .rb file, kept by blob id (card 1603)."""
+
+    name = "ruby_consts"
+    code = ("rco.lang.ruby.edges",)
+
+    def build(self, path: str, data: bytes, **ctx) -> object:
+        return sorted(_rb_file_facts(textio.decode_outside(data, strip_bom=True))[1])
+
+
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """Load paths (lib/ and those the gem files name) and the constants each Ruby file declares."""
     rb = sorted(p for p in paths if p.endswith(RUBY_EXT))
@@ -247,10 +259,14 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
         if nd is not None and any(h == nd or h.startswith(nd + "/") or nd == "." for h in have):
             roots.add(nd)
     consts: dict[str, list[str]] = {}
-    for p in rb:
-        if p in sources:
-            for q in _rb_file_facts(textio.decode_outside(sources[p], strip_bom=True))[1]:
-                consts.setdefault(q, []).append(p)
+    rb_in = [p for p in rb if p in sources]
+    if isinstance(sources, Sources):
+        rb_consts = sources.reader.like(_RubyConstsReader).get(sources, rb_in) if rb_in else {}
+    else:
+        rb_consts = {p: sorted(_rb_file_facts(textio.decode_outside(sources[p], strip_bom=True))[1]) for p in rb_in}
+    for p in rb_in:
+        for q in rb_consts[p]:
+            consts.setdefault(q, []).append(p)
     return {"rb_load_paths": tuple(sorted(roots)), "rb_consts": {k: tuple(v) for k, v in consts.items()}}
 
 

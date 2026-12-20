@@ -10,6 +10,7 @@ reader already built.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from collections import deque
 from typing import Mapping, Sequence
 
@@ -50,8 +51,46 @@ _REAL_SEND = re.compile(
     r"socket\.(?:send|sendall|sendto)\(|\.sendall\(|smtplib|\bcurl\b|\bwget\b")
 
 
-def _match_lines(lines: Sequence[str], rx: re.Pattern[str]) -> list[int]:
+_SPY_LITS = (
+    "ImageGrab.grab", "mss.mss", "pyautogui.screenshot", "desktopCapturer",
+    "CGWindowListCreateImage", "pynput.keyboard", "keyboard.",
+    "SetWindowsHookEx", "GetAsyncKeyState", "CGEventTapCreate", "iohook",
+    "pyperclip.paste", "clipboard.readText", "GetClipboardData",
+    "pbpaste", "xclip", "xsel", ".clipboard_get",
+    "browser_cookie3", "rookiepy",
+)
+_COMPUTE_LOOP_LITS = ("while", "for")
+_COMPUTE_WORK_LITS = ("hashlib.", "crypto.createHash", "WebAssembly.instantiate", "Worker", "nonce")
+_FS_WALK_LITS = ("os.walk", ".rglob", "fs.readdirSync", "filepath.Walk")
+_FS_DELETE_LITS = ("os.remove", "os.unlink", "shutil.rmtree", "fs.unlinkSync", "fs.rmSync", "os.RemoveAll")
+_FS_OUTSIDE_LITS = (
+    "expanduser", "Path.home", "os.homedir", "$HOME", "%USERPROFILE%",
+    "/etc", "/var", "/usr", "/home", "/root", "/Users",
+)
+
+
+def _lit_indices(lits: Sequence[str], text: str, starts: Sequence[int]) -> list[int]:
+    found: set[int] = set()
+    for lit in lits:
+        pos = text.find(lit)
+        while pos != -1:
+            found.add(bisect_right(starts, pos) - 1)
+            pos = text.find(lit, pos + 1)
+    return sorted(found)
+
+
+def _match_lines(lines: Sequence[str], rx: re.Pattern[str],
+                 text: str | None = None, starts: Sequence[int] | None = None,
+                 lits: Sequence[str] = ()) -> list[int]:
     out: list[int] = []
+    if text is not None and starts is not None and lits:
+        for idx in _lit_indices(lits, text, starts):
+            line = lines[idx].rstrip("\r")
+            if _COMMENT.match(line):
+                continue
+            if rx.search(line[:4000]):
+                out.append(idx + 1)
+        return out
     for i, raw in enumerate(lines, 1):
         line = raw.rstrip("\r")
         if _COMMENT.match(line):
@@ -61,22 +100,41 @@ def _match_lines(lines: Sequence[str], rx: re.Pattern[str]) -> list[int]:
     return out
 
 
-def _first_match(lines: Sequence[str], rx: re.Pattern[str]) -> int:
-    hits = _match_lines(lines, rx)
-    return hits[0] if hits else 0
+def _first_match(lines: Sequence[str], rx: re.Pattern[str],
+                 text: str | None = None, starts: Sequence[int] | None = None,
+                 lits: Sequence[str] = ()) -> int:
+    if text is not None and starts is not None and lits:
+        for idx in _lit_indices(lits, text, starts):
+            line = lines[idx].rstrip("\r")
+            if _COMMENT.match(line):
+                continue
+            if rx.search(line[:4000]):
+                return idx + 1
+        return 0
+    for i, raw in enumerate(lines, 1):
+        line = raw.rstrip("\r")
+        if _COMMENT.match(line):
+            continue
+        if rx.search(line[:4000]):
+            return i
+    return 0
 
 
-def spy_line(lines: Sequence[str]) -> int:
+def spy_line(lines: Sequence[str], text: str | None = None,
+             starts: Sequence[int] | None = None) -> int:
     """First non-comment line with a screen, key, clipboard or browser-store capture, or 0."""
-    return _first_match(lines, _SPY_CAPTURE)
+    return _first_match(lines, _SPY_CAPTURE, text, starts, _SPY_LITS)
 
 
-def compute_line(lines: Sequence[str]) -> int:
+def compute_line(lines: Sequence[str], text: str | None = None,
+                 starts: Sequence[int] | None = None) -> int:
     """First line of a sustained compute loop with hashing or worker calls within 15 lines, or 0."""
-    loops = _match_lines(lines, _COMPUTE_LOOP)
+    if text is not None and not any(k in text for k in _COMPUTE_WORK_LITS):
+        return 0
+    loops = _match_lines(lines, _COMPUTE_LOOP, text, starts, _COMPUTE_LOOP_LITS)
     if not loops:
         return 0
-    works = _match_lines(lines, _COMPUTE_WORK)
+    works = _match_lines(lines, _COMPUTE_WORK, text, starts, _COMPUTE_WORK_LITS)
     if not works:
         return 0
     for lp in loops:
@@ -85,14 +143,15 @@ def compute_line(lines: Sequence[str]) -> int:
     return 0
 
 
-def walk_delete_line(lines: Sequence[str]) -> int:
+def walk_delete_line(lines: Sequence[str], text: str | None = None,
+                     starts: Sequence[int] | None = None) -> int:
     """First delete line when a file walks directories and deletes outside the package, or 0."""
-    if not _first_match(lines, _FS_WALK):
+    if not _first_match(lines, _FS_WALK, text, starts, _FS_WALK_LITS):
         return 0
-    dele = _first_match(lines, _FS_DELETE)
+    dele = _first_match(lines, _FS_DELETE, text, starts, _FS_DELETE_LITS)
     if not dele:
         return 0
-    return dele if _first_match(lines, _FS_OUTSIDE) else 0
+    return dele if _first_match(lines, _FS_OUTSIDE, text, starts, _FS_OUTSIDE_LITS) else 0
 
 
 def _is_net_call(line: str) -> bool:
@@ -108,7 +167,8 @@ def _is_net_call(line: str) -> bool:
 GRAPH_CAPS = frozenset({"spy", "secret", "download", "import_time", "compute", "persist", "destruct"})
 
 
-def file_caps(lines: Sequence[str], hits: Sequence[object]) -> dict[str, int]:
+def file_caps(lines: Sequence[str], hits: Sequence[object],
+              full_text: str | None = None, starts: Sequence[int] | None = None) -> dict[str, int]:
     """Capability -> first line in one file, for graph-level checks and diff power checks."""
     caps: dict[str, int] = {}
 
@@ -140,16 +200,17 @@ def file_caps(lines: Sequence[str], hits: Sequence[object]) -> dict[str, int]:
             put("destruct", line)
         if rule == "startup-payload":
             put("persist", line)
-    put("spy", spy_line(lines))
-    put("compute", compute_line(lines))
-    put("destruct", walk_delete_line(lines))
+    put("spy", spy_line(lines, full_text, starts))
+    put("compute", compute_line(lines, full_text, starts))
+    put("destruct", walk_delete_line(lines, full_text, starts))
     return caps
 
 
 # ---------------------------------------------------------------- intra-file behavior checks
 
 def intra_file_hits(lines: Sequence[str], hits: Sequence[object],
-                    caps: Mapping[str, int]) -> list[tuple[int, str, int, str, str]]:
+                    caps: Mapping[str, int], text: str | None = None,
+                    starts: Sequence[int] | None = None) -> list[tuple[int, str, int, str, str]]:
     """(line, rule, sign, conf, why) for behavior pairs inside one file."""
     out: list[tuple[int, str, int, str, str]] = []
     if "spy" in caps and ("send" in caps or "net" in caps):
@@ -158,7 +219,7 @@ def intra_file_hits(lines: Sequence[str], hits: Sequence[object],
     if "compute" in caps and ("send" in caps or "net" in caps):
         out.append((caps["compute"], "miner-compute-net", 6, "medium",
                     "sustained hashing or worker loop in a file that also reaches the network"))
-    walk_del = walk_delete_line(lines)
+    walk_del = walk_delete_line(lines, text, starts) if "destruct" in caps else 0
     if walk_del:
         out.append((walk_del, "home-walk-delete", 8, "high",
                     "walks directories and deletes files under a home or system path"))
