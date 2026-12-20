@@ -31,3 +31,13 @@ def test_every_shared_call_uses_one_pin():
     }
     assert pins, "no si4ai/.github call found"
     assert {pin for _name, pin in pins} == {SHARED_PIN}, sorted(pins)
+
+
+def test_publish_waits_for_the_release_pass_gate():
+    """no pypi publish without a validator pass at the tagged code (shared gate)."""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    gate = jobs["pass_gate"]
+    assert gate["uses"] == "si4ai/.github/.github/workflows/release_pass_gate.yml@" + SHARED_PIN
+    assert gate["permissions"] == {"contents": "read", "statuses": "read"}
+    assert "refs/tags/v" in gate["if"] and "'push'" in gate["if"]
+    assert "pass_gate" in jobs["publish_pypi"]["needs"]
