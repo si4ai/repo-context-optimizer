@@ -101,6 +101,7 @@ The shared base is small modules in `core/` every layer may use:
 | `tree` | Prints the Map (Trees) of a commit | `build` (which uses `extract`, `modules`, `redact`, `memo`, `reader`), `render` |
 | `forest` | Prints the computed Forest | `forest` (which uses `build`, `imports`, `edges`, `forest_model`, `registry`, `reader`) |
 | `diff` | Shows contract changes between two commits | `diff` (which uses `build`, `refs`, `edges`, `registry`, `reader`) |
+| `touch` | Lists the callers, files and tests a planned list of symbols would touch, before any diff exists | `touch` (which uses `affected`, `nodes`, `imports`, `gitread`, `reader`) |
 | `tests` | Lists the tests that can see a change | `affected` (which uses `diff`, `imports`, `modules`, `registry` for each language's build files, `reader`) |
 | `merge-check` | Text conflicts and affected branches per branch; `--order` gives a merge order | `triage` (which uses `build`, `diff`, `refs`, `reader`); with `--order`, `plan` (which uses `affected`, `build`, `diff`, `imports`, `refs`, `forest`, `reader`); with `--planned`, `overlap` (which uses `affected`, `diff`, `forest`, `modules`) |
 | `suspects` | Lines worth a second look in a commit or a change (11 signs); candidates, not a verdict | `suspects` (which uses `suspect_rules`, `gitread`, `reader`); with `--diff`, `suspect_diff` (which uses `suspects`, `diff`, `gitread`, `reader`) |

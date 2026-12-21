@@ -37,6 +37,7 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "notice_heads.py": (1, "named", "the --pulls file"),
     "ci/check.py": (1, "named", "the claimed rco.map or rco.forest file"),
     "ci/overlap.py": (1, "named", "the file named on the command line"),
+    "ci/touch.py": (1, "named", "the --from-file list of planned symbols"),
     "ci/live.py": (1, "named", "the file named on the command line"),
     "measure/metrics.py": (2, "named", "files named on the command line"),
     "ci/env.py": (2, "worktree", "host and work-tree files that tell the test environment"),
