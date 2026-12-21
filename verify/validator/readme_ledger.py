@@ -143,19 +143,23 @@ def hidden_code_every_event(t: Path):
 
 
 def hidden_code_exit(t: Path):
-    scanner = t / "tools/check_hidden_code.py"
-    run = lambda *a: subprocess.run([sys.executable, str(scanner), "--root", str(REPO), *a], capture_output=True, text=True)
+    import os
+    env = dict(os.environ, PYTHONPATH=str(t / "src"))
+    run = lambda *a: subprocess.run([sys.executable, "-m", "rco", "suspects", "--diff", *a, "--repo", str(REPO)], capture_output=True, text=True, env=env)
     first, second = CTX["first"], CTX["third"]
-    p = run("--base", first, "--head", second, "--json")
+    p = run(first, second, "--format", "json", "--min-confidence", "low")
     n = len(json.loads(p.stdout)["findings"]) if p.returncode == 0 else -1
-    q = run("--base", "no-such-ref-xyz")
+    q = run("no-such-ref-xyz")
     job = _ci(t)["jobs"]["hidden_code_report"]
     step = json.dumps(job)
-    scan_lines = [l for st in job.get("steps", []) for l in str(st.get("run", "")).splitlines() if "check_hidden_code.py" in l]
+    lines = [l for st in job.get("steps", []) for l in str(st.get("run", "")).splitlines()]
+    scan_lines = [l for l in lines if "rco suspects --diff" in l]
     probs = []
     if p.returncode != 0 or n < 1: probs.append(f"with findings: exit {p.returncode}, {n} findings (want exit 0, >=1)")
     if q.returncode == 0: probs.append("crash/bad ref exited 0")
-    if not scan_lines: probs.append("CI job never runs check_hidden_code.py")
+    if not scan_lines: probs.append("CI job never runs rco suspects --diff")
+    if not any("ci/test_select.py --map-report" in l for l in lines):
+        probs.append("CI job never runs the test-select map checks")
     if any(x in l for l in scan_lines for x in ("--strict", "||", "; true")) or "continue-on-error" in step:
         probs.append(f"CI step masks the scanner exit: {scan_lines}")
     if "set -euo pipefail" not in step: probs.append("CI step lacks set -euo pipefail")

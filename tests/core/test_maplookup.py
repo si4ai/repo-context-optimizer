@@ -78,7 +78,7 @@ def test_search_matches_names_by_regex(repo, capsys):
 
 
 def test_lookups_use_the_for_map(repo, capsys):
-    m = _map(capsys, repo, "--for", "app/main.py")
+    m = _map(capsys, repo, "--for", "app/main.py", "--format", "json")
     got = _map(capsys, repo, "--for", "app/main.py", "--get", "run")
     assert got == [n for n in _all(m) if n["name"] == "run"]
     assert got and all(n["name"] == "run" for n in got)
@@ -139,7 +139,7 @@ def test_powershell_script_matches_the_flags(repo, capsys, tmp_path):
 def test_scripts_walk_the_for_files_parts(repo, capsys, tmp_path):
     """Card 1390: with --for, the --for file's own nodes are in parts[], and every lookup walks them."""
     full = tmp_path / "for.json"
-    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/a.py", "--out", str(full)]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/a.py", "--format", "json", "--out", str(full)]) == Exit.OK
     capsys.readouterr()
     want = _map(capsys, repo, "--for", "pkg/a.py", "--get", "helper")
     assert [n["name"] for n in want] == ["helper"]

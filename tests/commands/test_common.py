@@ -95,7 +95,7 @@ def test_every_command_defaults_to_json():
             without.append(name)
             continue
         assert fmt[0].default == "json", name
-        assert set(fmt[0].choices) == {"json", "markdown"}, name
+        assert set(fmt[0].choices) == {"json", "markdown", "md"}, name  # md is markdown
     assert without == []
 
 

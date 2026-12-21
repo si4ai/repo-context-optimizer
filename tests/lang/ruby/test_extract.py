@@ -256,7 +256,7 @@ def test_measure_counts_a_signature_change_on_a_ruby_signature_change(tmp_path):
     head = fixture.git(repo, "rev-parse", "HEAD").strip()
     parent = fixture.git(repo, "rev-parse", "HEAD^").strip()
     pack = tmp_path / "map.json"
-    assert cli.main(["map", head, "--repo", str(repo), "--for", "lib/p/a.rb", "--out", str(pack)]) == Exit.OK
+    assert cli.main(["map", head, "--repo", str(repo), "--format", "json", "--for", "lib/p/a.rb", "--out", str(pack)]) == Exit.OK
     name, count = metrics.counter()
     doc = metrics.write_metrics(repo, parent, head, 1, pack.read_text(), count, name)
     assert doc["without_rco"]["importer_files"] == 1

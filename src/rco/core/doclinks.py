@@ -931,3 +931,18 @@ def doc_refs(map_obj: dict, files: Mapping[str, bytes], sha: str,
     dead = tuple(sorted(set(dead_refs(ix, ms)), key=lambda d: (d[2], d[0])))
     return RefsReport(sha, dead, undoc, dict(sorted(cov.items())),
                       {"total": len(secs), "linked": hit}, fm)
+
+
+def map_format(args, q) -> str:
+    """The output format of `rco map`.
+
+    An explicit --format wins. Otherwise `rco map --for FILE...`, which an agent reads
+    whole before editing those files, is Markdown; the whole-repo map and the
+    --list/--search/--get lookups, which callers slice by field, stay JSON.
+    --doc-text is always Markdown.
+    """
+    if args.doc_text or args.format_given:
+        return out_format(args.format, args.doc_text)
+    if args.for_paths and q is None and not args.doc_refs:
+        return "markdown"
+    return args.format

@@ -20,6 +20,8 @@ from rco.core.reader import BaseReader
 # a value whose inputs read more than one set of files keeps at most this many read sets
 _READ_SETS = 8
 _IDENT = re.compile(r"[A-Za-z_]\w*")
+_FOR_WORD = re.compile(r"[a-zA-Z_$][\w$]*")
+_FOR_ALIAS = re.compile(r"([a-zA-Z_$][\w$]*)\s+as\s+([a-zA-Z_$][\w$]*)")
 
 
 class LangReader(BaseReader):
@@ -144,3 +146,18 @@ class IdentReader(BaseReader):
 
     def build(self, path: str, data: bytes, **ctx) -> list[str]:
         return sorted(set(_IDENT.findall(textio.decode_outside(data))))
+
+
+class ForNamesReader(BaseReader):
+    """Names a --for file gives `rco map --for` to slice imported outlines:
+
+    [identifiers, [[original, alias], ...]] for every `original as alias`, kept by blob id,
+    so a warm run reads no --for blob again.
+    """
+
+    name = "for_names"
+    code = (__name__,)
+
+    def build(self, path: str, data: bytes, **ctx) -> list:
+        t = textio.decode_outside(data)
+        return [sorted(set(_FOR_WORD.findall(t))), sorted([a, b] for a, b in _FOR_ALIAS.findall(t))]

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.3 - 2026-12-20
+
+### added
+
+- `rco suspects --slice-mode files|symbols` trims each suspect slice to the enclosing symbol or hunk instead of the whole file, and every finding line is kept (card 1498, #401). On this repo at `release/0.3.2`, the symbol slice is 25,830 bytes against 54,504 for the file slice; on the-mill `main`, 16,577 against 130,204.
+
+### changed
+
+- `rco suspects` cold scans are faster with byte-identical output (W1, #405): the per-rule literal scans became one cached scan per file, the cross-file graph is skipped when no file can raise it, and the homoglyph, escape-run and text checks scan fewer candidates. Cold runs measured 1.3x to 2.4x faster on rco, ripgrep, the-mill and redis.
+
+- `tools/check_hidden_code.py` is replaced by `rco suspects --diff`; its unmapped-exec and test-select map checks moved to `ci/test_select.py --map-report` (#402).
+
+- `rco map --for FILE...` prints compact Markdown by default, because an agent reads it whole before editing those files; `--format json` gives the JSON. The whole-repo `rco map` and `rco map --list/--search/--get`, which callers slice by field, stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
+
+- `rco map --for` outlines only the symbols the `--for` files name in the files they import (an imported file none of whose symbols is named keeps its whole outline), and its Forest holds the owning modules and the modules of the imported files, not every one-hop module of the owner. On this repo, `rco map --for src/rco/ci/plan.py` goes from 68,019 bytes (20,496 tokens) of JSON and 35,003 bytes (10,023 tokens) of Markdown to 28,931 bytes (8,681 tokens) of JSON and 13,821 bytes (3,916 tokens) of Markdown; vite's `packages/vite/src/node/server/hmr.ts` goes from 115,312 bytes of JSON and 72,372 bytes of Markdown to 55,885 and 31,559 bytes.
+
 ## 0.3.2 - 2026-12-20
 
 ### changed

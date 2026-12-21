@@ -53,7 +53,7 @@ def test_map_prints_parts_vs_for_files_even_with_rco_dir(tmp_path, capsys):
         "pkg/b.py": "from pkg.a import X\n",
     })
     (repo / ".rco").mkdir()
-    assert cli.main(["map", "--repo", str(repo), "--for", "pkg/b.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "pkg/b.py"]) == Exit.OK
     cap = capsys.readouterr()
     obj = json.loads(cap.out)
     line = _line(cap.err, "rco: map ")
@@ -68,7 +68,7 @@ def test_map_prints_parts_vs_for_files_even_with_rco_dir(tmp_path, capsys):
 def test_map_prints_without_rco_dir_and_writes_nothing(tmp_path, capsys):
     repo, _ = fixture.make_repo(tmp_path / "r", {"a.py": "print(1)\n"})
     assert not (repo / ".rco").exists()
-    assert cli.main(["map", "--repo", str(repo), "--for", "a.py"]) == Exit.OK
+    assert cli.main(["map", "--repo", str(repo), "--format", "json", "--for", "a.py"]) == Exit.OK
     cap = capsys.readouterr()
     line = _line(cap.err, "rco: map ")
     assert MAP_RE.match(line), line

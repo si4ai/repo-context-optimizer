@@ -260,7 +260,8 @@ RULES: tuple[Rule, ...] = (
     Rule("obfuscator-names", 2, _rx(r"(?:_0x[0-9a-f]{4,6}\b[^_\n]{0,60}){3,}"),
          "identifiers in the _0x1a2b style of a JavaScript obfuscator", "medium"),
     Rule("escape-run", 2, _rx(r"(?:\\x[0-9a-fA-F]{2}){10,}|(?:\\u[0-9a-fA-F]{4}){10,}|(?:\\[0-7]{3}){10,}"),
-         "a long run of escaped character codes", "medium", veto=_char_table, lit=("\\x", "\\u", "\\0", "\\1", "\\2", "\\3"), minline=40),
+         "a long run of escaped character codes", "medium", veto=_char_table,
+         anchor=_rx(r"\\(?:[xu]|[0-7]{3})"), lit=("\\x", "\\u", "\\0", "\\1", "\\2", "\\3"), minline=40),
     Rule("chr-chain", 2,
          _rx(r"(?:chr\(\s*\d+\s*\)\s*[+.]\s*){3,}chr\(|String\.fromCharCode\((?:\s*\d+\s*,){8,}|"
              r"(?:\[char\]\s*\d+\s*\+?\s*){4,}"),
@@ -270,6 +271,7 @@ RULES: tuple[Rule, ...] = (
     Rule("homoglyph", 2,
          _rx(r"[A-Za-z][A-Za-z0-9_]*[\u0370-\u03ff\u0400-\u04ff]|[\u0370-\u03ff\u0400-\u04ff][A-Za-z0-9_]*[A-Za-z]"),
          "a word that mixes Latin letters with look-alike Greek or Cyrillic ones", "medium", nonascii=True,
+         anchor=_rx(r"[\u0370-\u03ff\u0400-\u04ff]"),
          veto=lambda m, line: _in_string(line, m.start())),
     Rule("long-base64", 2, _rx(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{200,}={0,2}(?![A-Za-z0-9+/])"),
          "an encoded blob of 200 or more characters", "medium", minline=200,

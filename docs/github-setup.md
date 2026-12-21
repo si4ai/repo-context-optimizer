@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.3.2` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.3.3` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
 
 The lines below are defaults to adapt, not fixed rules. This project uses an independent Validator that passes and merges pull requests, and by default authors do not merge their own PRs; another repository can pick a different passer.
 
@@ -137,7 +137,7 @@ The wheel ships only the `rco` package. The process checks below live in this re
 After you copy them, rewrite `KNOWN_JOBS` in `ci/test_select.py`, the job names in `ci/test-select.toml`, and the `select` job outputs in your CI workflow. Those names are this repository's `pytest` and `spin` jobs and will not select another repository's tests until you change them. The copied tools need Python 3.11 or newer. Keep `.githooks/pre-commit` as LF line endings; a CRLF hook will not run.
 
 - `ci/test_select.py`, and `ci/test-select.toml` as a starting map
-- `tools/check_hidden_code.py`
+- `ci/test_select.py --map-report` runs the test-select map checks; the hidden-code scan itself is `rco suspects --diff`
 - `tools/hygiene_words.txt` (the scanners themselves are si4ai/.github `tools/check_hygiene.py` and `tools/check_role_trailer.py`; the workflows check them out at the pin, so copy no scanner)
 - `ci/hygiene.toml`, with `roles` set to your own desks
 - `.githooks/pre-commit` (si4ai/.github `templates/githooks/hook`, unchanged)
@@ -151,7 +151,7 @@ Shape your `ci.yml` like this repository's:
 - Product jobs (`pytest`, and others) that run only when the map selects them. A file that matches no rule runs no product job.
 - `hidden_code_report`, **outside** the map, on every pull request, push to the default branch, and (once a queue exists) `merge_group`. The job is report-only: no `--strict`. A crash must fail the job.
 - Pin actions to a 40-hex SHA, with the version in a comment. Prefer `persist-credentials: false`. Restrict allowed actions in the repo settings and turn on SHA pinning when the plan allows it.
-- Add `codeql.yml` and `.github/dependabot.yml` when you are ready. Dependabot should be the one author allowed to change a lock file without a matching manifest change (the hidden-code scanner already exempts it).
+- Add `codeql.yml` and `.github/dependabot.yml` when you are ready. Dependabot should be the one author allowed to change a lock file without a matching manifest change (a lock file changed alone is listed by `rco suspects --diff`).
 
 Do not copy this repository's validator jobs (`readme_ledger`, `pytest_full`, `config_tamper` in `ci.yml`); its jobs (`readme_ledger`, `config_tamper`) check rco itself. If you later add a job that checks a Validator app status, give it a configurable app login and run it on `pull_request` and `merge_group`.
 
@@ -159,18 +159,7 @@ Do not copy this repository's validator jobs (`readme_ledger`, `pytest_full`, `c
 
 `ci/test-select.toml` is the map. Each `[[rule]]` lists path globs and job names. Unknown job names are an error. Keep report-only scans that exist to catch unmapped files **out** of this map, or they will not run on the files they are meant to catch.
 
-An optional `ci/hidden-code.toml` can override the hidden-code scanner:
-
-```toml
-map = "ci/test-select.toml"
-control_plane = [".github/**"]
-
-[[lock]]
-glob = "**/package-lock.json"
-manifests = ["package.json"]
-```
-
-Flags `--map` and `--control-plane` override the same fields. Defaults match the snippet above, plus common lock files (`poetry.lock`, `uv.lock`, `Pipfile.lock`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`).
+The hidden-code report runs `rco suspects --diff BASE HEAD` on the change, then `ci/test_select.py --map-report --base BASE --head HEAD`, which lists changed files that can run code and that no rule of `ci/test-select.toml` matches, and path patterns removed from that map. `rco suspects --ignore GLOB` skips paths.
 
 ## Hygiene and PR text
 

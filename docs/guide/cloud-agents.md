@@ -32,7 +32,7 @@ release changes it, rerun `rco init --agents` and the block is replaced
 <!-- rco:begin (rco init --agents) -->
 ## rco: look up the map before the code
 - Run `rco map --preload` once per checkout.
-- Find or explain code: `rco map --for FILE... --format markdown` before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
+- Find or explain code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly.
 - Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for how the repo fits together.
 - Review a change: `rco diff BASE HEAD` for contract changes between two commits; `--stale-docs` lists docs naming a changed contract.
@@ -40,7 +40,7 @@ release changes it, rerun `rco init --agents` and the block is replaced
 - Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
 - Check doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
 - Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
-- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files.
+- After a compaction, rerun `rco map --for FILE...` (Markdown by default) instead of rereading the files.
 - Only when the task opens or updates a PR, paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`. With no PR, or when the line would count 0 files, paste nothing.
 <!-- rco:end -->
 ```
@@ -64,7 +64,7 @@ Devin injects the first 16 KiB. `rco init --agents` warns when a file is over
 The install line is the same everywhere:
 
 ```sh
-pip install repo-context-optimizer==0.3.2 && rco map --preload
+pip install repo-context-optimizer==0.3.3 && rco map --preload
 ```
 
 `rco map --preload` builds the store at `.rco/rco.db`, which is local to the
@@ -78,7 +78,7 @@ idempotent; `pip install` and `rco map --preload` both are. Commit
 [`examples/cursor-environment.json`](examples/cursor-environment.json):
 
 ```json
-{"install":"pip install repo-context-optimizer==0.3.2 && rco map --preload"}
+{"install":"pip install repo-context-optimizer==0.3.3 && rco map --preload"}
 ```
 
 Cursor reads `.cursor/environment.json` only when no saved environment

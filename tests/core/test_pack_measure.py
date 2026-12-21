@@ -43,7 +43,7 @@ def test_a_map_of_a_dirty_tree_reads_the_working_tree_once(tmp_path, monkeypatch
         return real_git(repo, *args, **kw)
     monkeypatch.setattr(gitread, "_git", counted)
     monkeypatch.setattr(gitread, "snapshot", lambda *a: (snaps.append(1), real_snap(*a))[1])
-    assert cli.main(["map", "--for", "pkg/core.py", "--repo", str(repo)]) == 0
+    assert cli.main(["map", "--format", "json", "--for", "pkg/core.py", "--repo", str(repo)]) == 0
     out = json.loads(capsys.readouterr().out)
     assert len(reads) == 1 and len(snaps) == 1
     assert ["pkg.core", "extra"] in out["parts"][0]["changed"]

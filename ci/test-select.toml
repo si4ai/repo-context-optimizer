@@ -62,10 +62,11 @@ jobs = ["package"]
 # Watched by verify/validator/config_tamper.py, plus the check itself.
 [[rule]]
 paths = [
-  "ci/hidden-code.toml",
   "ci/test-select.toml",
   ".github/workflows/ci.yml",
-  "tools/check_hidden_code.py",
+  "src/rco/ci/suspects.py",
+  "src/rco/ci/suspect_diff.py",
+  "src/rco/ci/suspect_rules.py",
   "verify/validator/config_tamper.py",
 ]
 jobs = ["config_tamper"]

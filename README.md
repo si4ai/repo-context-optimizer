@@ -24,7 +24,7 @@ Five tasks, each with the command, a trimmed excerpt of its real output, and the
 ### 1. Before editing a file: `rco map --for` instead of reading it
 Task: see what `src/rco/ci/plan.py` defines before changing it. This repo at `2d68c71`.
 ```
-rco map --for src/rco/ci/plan.py --format markdown
+rco map --for src/rco/ci/plan.py
 ```
 ```
 ## Own files (`parts`: the --for files' nodes; look these up instead of reading the file)
@@ -95,9 +95,9 @@ rco merge-check --order pr-a pr-b pr-c pr-d --onto HEAD --format markdown
 ```
 Why: one command (exit 1, the findings code) gives the order, the branch that needs a rebase, and the conflicting pair. Without it, `git merge-tree` has to be run once per pair: 6 calls for 4 branches, and it reports text conflicts only, not an order.
 
-## Output format: JSON by default, Markdown for the whole context
+## Output format: Markdown for `rco map --for`, JSON for slicing
 
-Every command prints JSON by default (`--format json`), one object with named fields, so an agent reads only the fields it needs (`parts`, a signature, a line range) and skips the rest. `--format markdown` renders the same object. When an agent needs the entire context, Markdown is the smaller output: on this repo at `2d68c71`, `rco map --for src/rco/ci/plan.py` prints 68,054 bytes of JSON (20,770 tokens) and 33,880 bytes of Markdown (9,777 tokens); `rco forest` prints 75,673 bytes of JSON and 24,003 bytes of Markdown. `rco map --preload` is the exception: it prints a short Markdown summary of counts by default.
+Every command prints JSON by default (`--format json`), one object with named fields, so an agent reads only the fields it needs (`parts`, a signature, a line range) and skips the rest. `--format markdown` renders the same object. When an agent needs the entire context, Markdown is the smaller output: on this repo at `2d68c71`, `rco map --for src/rco/ci/plan.py` prints 68,054 bytes of JSON (20,770 tokens) and 33,880 bytes of Markdown (9,777 tokens); `rco forest` prints 75,673 bytes of JSON and 24,003 bytes of Markdown. `rco map --preload` prints a short Markdown summary of counts by default. The default follows who reads the output: `rco map --for FILE...`, which an agent reads whole before editing those files, prints compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
 
 Two things set rco apart from grep, ctags and other search tools:
 
@@ -111,14 +111,14 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 ```
 - Test a change: pytest $(rco tests BASE HEAD --list) instead of the full suite.
 - Review a change: rco diff BASE HEAD before a raw git diff.
-- Before opening a file: rco map --for FILE --format markdown.
+- Before opening a file: rco map --for FILE (Markdown by default).
 ```
 
 ### If you are an agent
 
 ## rco: look up the map before the code
 - Run `rco map --preload` once per checkout.
-- Find or explain code: `rco map --for FILE... --format markdown` before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
+- Find or explain code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly.
 - Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for how the repo fits together.
 - Review a change: `rco diff BASE HEAD` for contract changes between two commits; `--stale-docs` lists docs naming a changed contract.
@@ -127,7 +127,7 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 - Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
 - Check doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
 - Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
-- After a compaction, rerun `rco map --for FILE... --format markdown` instead of rereading the files.
+- After a compaction, rerun `rco map --for FILE...` (Markdown by default) instead of rereading the files.
 - Only when the task opens or updates a PR, paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`. With no PR, or when the line would count 0 files, paste nothing.
 
 ## CI savings
@@ -176,7 +176,7 @@ Known gaps found by the 0.2.4 remeasure (card 1497), as of 0.2.5:
 - Fixed in 0.2.5: `rco map --doc-refs` was silent on a planned ripgrep flag rename (`--max-columns-preview`): it reports flags the docs name that a command lacks, not where a flag is mentioned, and a Rust CLI that declares flags through its own trait (ripgrep's `name_long()`) yields no flag contracts (card 1544).
 - `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file. Listing private names is a design change, not a fix, so it is not in 0.2.4 (card 1538).
 - Fixed in 0.3.0: `rco tests --list` on Django (task S4-dj) selects the direct set by default: 2 of 641 test files for the measured change, and it includes `template_tests.filter_tests.test_slugify` without `--cautious`. The 0.2.4 remeasure saw 19 of 641 and missed that test, which reaches the change only through an import chain; 0.3.0 recognizes test classes on bases such as Django's `SimpleTestCase`, follows aliased imports, and stops a directory walk from spreading a shared method name (card 1546).
-- `rco map --for` on a large file prints a lot: 72,357 bytes of markdown for vite's `packages/vite/src/node/server/hmr.ts`. rco writes it to stdout and writes nothing outside the checkout except its facts cache (`$XDG_CACHE_HOME/rco/facts.db`, else `~/.cache/rco/facts.db`); an agent harness that spills long output to a file can hide it. Narrow it with `rco map --get NAME` (card 1564).
+- `rco map --for` on a large file used to print a lot: 72,357 bytes of markdown for vite's `packages/vite/src/node/server/hmr.ts`. Since 0.3.3 it outlines only the imported symbols the `--for` files name, and its Forest holds the owning modules and the modules of the imported files. rco writes it to stdout and writes nothing outside the checkout except its facts cache (`$XDG_CACHE_HOME/rco/facts.db`, else `~/.cache/rco/facts.db`); an agent harness that spills long output to a file can hide it. Narrow it with `rco map --get NAME` (card 1564).
 
 ## Measured with agents: the 0.2.4 remeasure
 
