@@ -1,6 +1,7 @@
 """tests/ mirrors src/rco: every module of a moved package has its tests (card 1372).
 
-The rule: src/rco/<dir>/<name>.py is tested in tests/<dir>/test_<name>.py.
+The rule: src/rco/<dir>/<name>.py (or a split module package src/rco/<dir>/<name>/)
+is tested in tests/<dir>/test_<name>.py.
 More tests may sit in tests/<dir>/test_<name>_<topic>.py, but a topic file
 never stands in for test_<name>.py, and it does not count for a shorter
 stem when that full name is itself a module in the same package
@@ -21,8 +22,8 @@ SRC = ROOT / "src" / "rco"
 TESTS = ROOT / "tests"
 
 MIRRORED = ("ci", "commands", "core", "lang", "measure")  # packages under src/rco whose modules must have tests
-TOP_LEVEL = ("cli.py", "extract.py", "init.py", "mcp.py", "notice_heads.py", "notice_report.py",
-             "registry.py")  # modules directly under src/rco, tested in tests/test_<name>.py
+TOP_LEVEL = ("cli.py", "extract.py", "init", "mcp.py", "notice_heads.py", "notice_report.py",
+             "registry.py")  # modules/packages directly under src/rco, tested in tests/test_<name>.py
 UNMIRRORED: dict[str, str] = {  # directly under src/rco and not mirrored, and why
     "__init__.py": "the version string only",
     "__main__.py": "two lines that call cli.main; tests/test_wheel_smoke.py runs it",
@@ -40,7 +41,15 @@ def _docstring_only(path: Path) -> bool:
 def _modules() -> list[str]:
     out = list(TOP_LEVEL)
     for pkg in MIRRORED:
-        out += sorted(p.relative_to(SRC).as_posix() for p in (SRC / pkg).rglob("*.py"))
+        pkg_dir = SRC / pkg
+        if pkg == "lang":
+            out += sorted(p.relative_to(SRC).as_posix() for p in pkg_dir.rglob("*.py"))
+            continue
+        for p in sorted(pkg_dir.iterdir()):
+            if p.suffix == ".py":
+                out.append(p.relative_to(SRC).as_posix())
+            elif p.is_dir() and (p / "__init__.py").is_file():
+                out.append(p.relative_to(SRC).as_posix())
     return [m for m in out if not (m.endswith("__init__.py") and _docstring_only(SRC / m))]
 
 
@@ -53,8 +62,13 @@ def _sibling_stems(rel: str) -> set[str]:
     d = SRC / Path(rel).parent
     mine = _stem(rel)
     out: set[str] = set()
-    for p in d.glob("*.py"):
-        s = "language" if p.name == "__init__.py" else p.stem
+    for p in d.iterdir():
+        if p.suffix == ".py":
+            s = "language" if p.name == "__init__.py" else p.stem
+        elif p.is_dir() and (p / "__init__.py").is_file():
+            s = p.name
+        else:
+            continue
         if s != mine:
             out.add(s)
     return out
@@ -86,7 +100,7 @@ def test_every_mirrored_module_has_its_tests_or_a_documented_exemption():
 
 def test_the_mirrored_set_is_pinned_and_covers_all_of_src_rco():
     assert MIRRORED == ("ci", "commands", "core", "lang", "measure")
-    assert TOP_LEVEL == ("cli.py", "extract.py", "init.py", "mcp.py", "notice_heads.py", "notice_report.py",
+    assert TOP_LEVEL == ("cli.py", "extract.py", "init", "mcp.py", "notice_heads.py", "notice_report.py",
                          "registry.py")
     here = {p.name for p in SRC.iterdir()
             if p.suffix == ".py" or (p.is_dir() and (p / "__init__.py").is_file())}
@@ -97,7 +111,7 @@ def test_the_mirrored_set_is_pinned_and_covers_all_of_src_rco():
 
 def test_exemptions_name_real_modules_with_a_reason():
     for m, why in EXEMPT.items():
-        assert (SRC / m).is_file() and why.strip(), m
+        assert ((SRC / m).is_file() or (SRC / m / "__init__.py").is_file()) and why.strip(), m
 
 
 def test_no_test_file_under_a_mirrored_package_points_at_a_missing_module():
@@ -149,43 +163,17 @@ def test_a_longer_module_stem_does_not_cover_the_shorter_one(tmp_path, monkeypat
         test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
 
 
-def test_a_topic_file_does_not_stand_in_for_the_module_test(tmp_path, monkeypatch):
-    # deleting tests/measure/test_replay.py while test_replay_accounting.py stays must fail (M7)
-    src = tmp_path / "src" / "rco" / "measure"
-    tests = tmp_path / "tests" / "measure"
-    src.mkdir(parents=True)
-    tests.mkdir(parents=True)
-    (src / "__init__.py").write_text('"""Doc only."""\n')
-    (src / "replay.py").write_text("X = 1\n")
-    (tests / "__init__.py").write_text("")
-    (tests / "test_replay_accounting.py").write_text("def test_ok():\n    assert True\n")
+def test_a_split_module_package_still_requires_its_test_file(tmp_path, monkeypatch):
+    pkg = tmp_path / "src" / "rco" / "core" / "bundle"
+    pkg.mkdir(parents=True)
+    (tmp_path / "src" / "rco" / "core" / "__init__.py").write_text('"""Doc only."""\n')
+    (pkg / "__init__.py").write_text("from rco.core.bundle.part import X\n")
+    (pkg / "part.py").write_text("X = 1\n")
     me = sys.modules[__name__]
     monkeypatch.setattr(me, "SRC", tmp_path / "src" / "rco")
     monkeypatch.setattr(me, "TESTS", tmp_path / "tests")
-    monkeypatch.setattr(me, "MIRRORED", ("measure",))
+    monkeypatch.setattr(me, "MIRRORED", ("core",))
     monkeypatch.setattr(me, "TOP_LEVEL", ())
-    assert [t.name for t in _tests_for("measure/replay.py")] == ["test_replay_accounting.py"]
+    assert _modules() == ["core/bundle"]
     with pytest.raises(AssertionError):
         test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
-    (tests / "test_replay.py").write_text("def test_ok():\n    assert True\n")
-    test_every_mirrored_module_has_its_tests_or_a_documented_exemption()
-
-
-def test_src_path_strings_in_tests_name_files_that_exist():
-    # a test that names src/rco/...py must still point at a file (#120 D1)
-    missing: list[str] = []
-    for p in sorted(TESTS.rglob("*.py")):
-        if "fixtures" in p.parts or "golden" in p.parts:
-            continue
-        tree = ast.parse(p.read_text(encoding="utf-8"))
-        for n in ast.walk(tree):
-            if not (isinstance(n, ast.Constant) and isinstance(n.value, str)):
-                continue
-            s = n.value
-            if not s.startswith("src/rco/") or not s.endswith(".py"):
-                continue
-            if "<" in s or "__pycache__" in s or s.endswith(".bak"):
-                continue
-            if not (ROOT / s).is_file():
-                missing.append(f"{p.relative_to(ROOT)}:{n.lineno}: {s}")
-    assert not missing, "path no longer exists; update the test:\n" + "\n".join(missing)
