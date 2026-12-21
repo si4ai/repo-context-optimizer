@@ -1,7 +1,6 @@
 """Import edges of one .proto file, and the repo facts they need (rules in rco.lang.proto)."""
 from __future__ import annotations
 
-import re
 from pathlib import PurePosixPath
 from typing import Mapping
 

@@ -6,7 +6,7 @@ import pytest
 
 from rco.core import build, canon, fixture
 from rco.core.forest_model import ProseSource, pack_to_obj
-from rco.core.model import Kind, Node, Tree, walk
+from rco.core.model import Kind, Node, walk
 from rco.core.pack import pack, pack_markdown
 from rco.prose import drain_queue
 from rco.prose.check import unknown_names

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6 - unreleased
+
+### changed
+
+- Removed unused imports and unused local assignments left after the earlier cleanup.
+
 ## 0.3.5 - 2026-12-21
 
 ### added
