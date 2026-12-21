@@ -86,7 +86,7 @@ def load_symbols(symbols: Sequence[str], from_file: Path | None) -> list[str]:
     if from_file is not None:
         if not from_file.is_file():
             raise UsageError(f"symbols file not found: {from_file}")
-        for raw in from_file.read_text(encoding="utf-8").splitlines():
+        for raw in textio.decode_outside(textio.read_outside(from_file)).splitlines():
             line = raw.strip()
             if line and not line.startswith("#"):
                 out.append(line)
@@ -215,7 +215,7 @@ def _select_and_callers(matched: Sequence[MatchedSymbol], tests: Sequence[str],
         if u.fixture:
             fixture_files.add(p)
 
-    mod_paths = [(p, m) for p in files if p.endswith(".py") and p in head_src
+    mod_paths = [(p, m) for p in files if affected._python(p) and p in head_src
                  and (m := nodes.parse_in(head_src, p, roots)) is not None]
     modules = [m for _, m in mod_paths]
     confs = {c: nodes.parse_in(head_src, c, roots) for t in tests for c in nodes._ancestor_conftests(t)
@@ -227,11 +227,11 @@ def _select_and_callers(matched: Sequence[MatchedSymbol], tests: Sequence[str],
 
     every = [*modules, *(m for m in confs.values() if m is not None)]
     dotted = [nodes._import_path(p, roots) for p, _ in mod_paths]
-    repo_mods = {d for q in head_src if q.endswith(".py") and (d := nodes._import_path(q, roots))}
+    repo_mods = {d for q in head_src if affected._python(q) and (d := nodes._import_path(q, roots))}
     known = {d: {b for v in m.units.values() for b in v.binds}
              for d, (_, m) in zip(dotted, mod_paths) if d}
 
-    every_py = [p for p in head_src if p.endswith(".py") and p not in tests_set]
+    every_py = [p for p in head_src if affected._python(p) and p not in tests_set]
     every_src = [m for p in every_py if (m := nodes.parse_in(head_src, p, roots)) is not None]
     poly = nodes.polymorphic(every_src)
     attrs = nodes.attribute_names(every_src)
@@ -329,15 +329,15 @@ def _select_and_callers(matched: Sequence[MatchedSymbol], tests: Sequence[str],
         return nodes.taint(got, [m], fx | nodes.fixture_names([m]), poly, cautious, attrs=attrs, closed=True)
 
     tfacts = nodes.file_facts_in(head_src, [
-        t for t in tests if t.endswith(".py") and t not in marked and t not in fixture_files], roots)
+        t for t in tests if affected._python(t) and t not in marked and t not in fixture_files], roots)
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, nodes.Module | None] = {}
     why: dict[str, str] = {}
     for t in tests:
         reason = None
-        eff = _effective(t) if t.endswith(".py") and t in head_src else tainted
-        if not t.endswith(".py") or t not in head_src:
+        eff = _effective(t) if affected._python(t) and t in head_src else tainted
+        if not affected._python(t) or t not in head_src:
             reason = "not a Python test file"
         elif t in marked:
             reason = "its module-level pytestmark changed, which marks every test in it"
@@ -395,7 +395,7 @@ def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
     he = gitread.ls_tree(repo, target)
     head_paths, head_src = affected._code_sources(repo, he)
     all_tests = tuple(sorted(p for p in head_paths if affected.is_test(p)))
-    py_paths = sorted(p for p in head_src if p.endswith(".py"))
+    py_paths = sorted(p for p in head_src if affected._python(p))
     roots = frozenset(nodes._root(q) for q in py_paths)
 
     # Read-once: fetch every uncached Python blob in one batch.
