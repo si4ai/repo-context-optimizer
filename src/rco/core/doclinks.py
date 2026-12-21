@@ -597,6 +597,17 @@ def answer(report, q, repo: Path, sha: str | None, args):
     or with --doc-refs the RefsReport (args: rco map's parsed arguments)."""
     from rco.core import maplookup
     docs, text = args.docs, args.doc_text
+    if getattr(args, "doc_sync", False):
+        from rco.core import docsync
+        return docsync.run_doc_sync(
+            report, repo, sha,
+            getattr(args, "ignore", ()) or (),
+            diff_base=getattr(args, "diff", None),
+            strict=bool(getattr(args, "strict", False)),
+        )
+    if getattr(args, "diff", None) is not None or getattr(args, "strict", False):
+        from rco.core.output import UsageError
+        raise UsageError("--diff and --strict on rco map require --doc-sync")
     if args.doc_refs:
         from rco.store.facts import active as facts_active, scope as facts_scope
         if sha and facts_active() is None:  # the doc facts are kept in the facts store (card 1582)
@@ -943,6 +954,8 @@ def map_format(args, q) -> str:
     """
     if args.doc_text or args.format_given:
         return out_format(args.format, args.doc_text)
+    if getattr(args, "doc_sync", False):
+        return "markdown"
     if args.for_paths and q is None and not args.doc_refs:
         return "markdown"
     return args.format

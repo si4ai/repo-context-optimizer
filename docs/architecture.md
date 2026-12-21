@@ -1,6 +1,6 @@
 # Architecture
 
-rco has eleven top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/affected.py`, `ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/pack.py`, `core/update.py`); the table below names the module behind each command.
+rco has thirteen top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/affected.py`, `ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/pack.py`, `core/update.py`); the table below names the module behind each command.
 
 ## Design properties
 
@@ -96,7 +96,7 @@ The shared base is small modules in `core/` every layer may use:
 
 | Command | What it does | Main modules it calls |
 |---|---|---|
-| `map` | Builds the module map for an agent, as JSON, filling the cache as it reads; `--list`, `--search` and `--get` look nodes up | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`, `reader`), `maplookup` |
+| `map` | Builds the module map for an agent, as JSON, filling the cache as it reads; `--list`, `--search` and `--get` look nodes up; `--doc-refs` and `--doc-sync` check docs against trees and forest | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`, `reader`), `maplookup`, `doclinks`, `docsync` |
 | `map` `--preload`, `--clear` | fills the cache ahead of time and moves a pointer, or empties the cache | `update` (which uses `build`, `extract`, `modules`, `store`, `reader`), then `prose` drains its queue |
 | `tree` | Prints the Map (Trees) of a commit | `build` (which uses `extract`, `modules`, `redact`, `memo`, `reader`), `render` |
 | `forest` | Prints the computed Forest | `forest` (which uses `build`, `imports`, `edges`, `forest_model`, `registry`, `reader`) |
@@ -109,6 +109,7 @@ The shared base is small modules in `core/` every layer may use:
 | `baseline` | Per-commit token estimate of changed parts, or of grep plus ctags with `--grep` | `baseline` (which uses `pack`, `diff`, `affected`, `metrics`, `memo`, `reader`) |
 | `verify` | Checks the map against captured real outputs | `live` (which uses `check` and the `sql` extractor), `build` |
 | `init` | Sets up `rco.toml`, the CI job, hooks and agent files | `init`, `config`, `forest_model` (token estimate) |
+| `mcp` | MCP server: `map --for`, `touch`, `tests` and `suspects` as tools over stdin/stdout | `mcp` (which runs `cli`) |
 
 `tests/test_architecture.py` fails if a command is missing from this table, or if a module named in the last column no longer exists under `src/rco`, so the page cannot quietly go stale. `tests/test_layout_mirror.py` checks that every module under `src/rco` has its test file in the mirrored folder under `tests/`.
 

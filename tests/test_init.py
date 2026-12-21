@@ -549,3 +549,45 @@ def test_check_run_payload_is_the_report_cut_to_the_summary_limit(tmp_path):
         summary = obj["output"]["summary"]
         assert (summary == body) is not cut and len(summary) < 65535
         assert summary.endswith("(report cut at 60000 characters)") is cut
+
+
+# ---- rco init --agents writes the MCP client config (card 1610) ----------------
+
+def test_agents_writes_mcp_config_once(tmp_path):
+    from rco.init import MCP_CONFIG, mcp_config_text
+    repo, _ = _repo(tmp_path)
+    got = _agents(repo)
+    assert got[MCP_CONFIG] == ("wrote", "")
+    assert (repo / MCP_CONFIG).read_text() == mcp_config_text()
+    assert json.loads(mcp_config_text()) == {
+        "mcpServers": {"rco": {"command": "rco", "args": ["mcp"]}}}
+    assert ".cursor/mcp.json" not in got and not (repo / ".cursor").exists()
+    again = _agents(repo)
+    assert again[MCP_CONFIG] == ("kept", "exists; not overwritten")
+
+
+def test_agents_keeps_existing_mcp_config(tmp_path):
+    from rco.init import MCP_CONFIG
+    repo, _ = _repo(tmp_path)
+    (repo / MCP_CONFIG).write_text('{"mcpServers": {"other": {}}}\n')
+    assert _agents(repo)[MCP_CONFIG] == ("kept", "exists; not overwritten")
+    assert (repo / MCP_CONFIG).read_text() == '{"mcpServers": {"other": {}}}\n'
+
+
+def test_agents_writes_cursor_mcp_config_when_cursor_dir_exists(tmp_path):
+    from rco.init import CURSOR_MCP, mcp_config_text
+    repo, _ = _repo(tmp_path)
+    (repo / ".cursor").mkdir()
+    got = _agents(repo)
+    assert got[CURSOR_MCP] == ("wrote", "")
+    assert (repo / CURSOR_MCP).read_text() == mcp_config_text()
+
+
+def test_agents_block_names_touch():
+    assert "`rco touch SYMBOL...`" in AGENT_BLOCK
+
+
+def test_init_without_agents_writes_no_mcp_config(tmp_path):
+    repo, _ = _repo(tmp_path)
+    init(repo)
+    assert not (repo / ".mcp.json").exists()

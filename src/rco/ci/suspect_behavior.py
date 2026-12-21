@@ -171,8 +171,6 @@ def _is_net_call(line: str) -> bool:
 
 # ---------------------------------------------------------------- per-file capability summary
 
-GRAPH_CAPS = frozenset({"spy", "secret", "download", "import_time", "compute", "persist", "destruct"})
-
 
 def file_caps(lines: Sequence[str], hits: Sequence[object],
               full_text: str | None = None, starts: Sequence[int] | None = None) -> dict[str, int]:

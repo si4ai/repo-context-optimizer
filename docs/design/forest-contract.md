@@ -21,17 +21,17 @@ is a hook that ships off.
 
 ```
 docs/design/forest-contract.md  step 0. this file
-src/rco/forest_model.py         step 0. FROZEN types and canonical JSON (sections 2-4)
+src/rco/core/forest_model.py    step 0. FROZEN types and canonical JSON (sections 2-4)
 src/rco/store/__init__.py       step 0. FROZEN Store protocol + MemoryStore fake (section 5)
 src/rco/store/sqlite.py         step 0 stub (schema draft) -> step 1
-src/rco/imports.py              step 0 stub -> step 2
-src/rco/forest.py               step 0 stub -> step 2
-src/rco/update.py               step 0 stub -> step 3
+src/rco/core/imports.py         step 0 stub -> step 2
+src/rco/core/forest.py          step 0 stub -> step 2
+src/rco/core/update.py          step 0 stub -> step 3
 src/rco/prose/__init__.py       step 0 stub (queue worker) -> step 4
 src/rco/prose/mine.py           step 0 stub -> step 4
 src/rco/prose/check.py          step 0 stub -> step 4
 src/rco/prose/llm.py            step 0 stub (hook, off) -> step 4
-src/rco/pack.py                 step 0 stub -> step 5
+src/rco/core/pack.py            step 0 stub -> step 5
 src/rco/cli.py                  step 0 adds update, pack, forest (exit 2 until built)
 tests/test_phase2_contract.py   step 0
 ```
@@ -187,10 +187,10 @@ tables; `notice` is the sixth, so `post_notice` has somewhere to write.
 |---|---|
 | 0 | this doc, `forest_model.py`, `store/__init__.py`, every stub above, the update/pack/forest branches of `cli.py` |
 | 1 | `src/rco/store/sqlite.py`, `tests/test_store_sqlite.py`, `tests/store_conformance.py` |
-| 2 | `src/rco/imports.py`, `src/rco/forest.py`, the `forest` branch of `cli.py`, `tests/test_imports.py`, `tests/test_forest.py`, `tests/fixtures/forest_*`, `tests/golden/forest_*` |
-| 3 | `src/rco/update.py`, the `update` branch of `cli.py`, `tests/test_update.py`, `tests/test_update_props.py` |
+| 2 | `src/rco/core/imports.py`, `src/rco/core/forest.py`, the `forest` branch of `cli.py`, `tests/core/test_imports.py`, `tests/core/test_forest.py`, `tests/fixtures/forest_*`, `tests/golden/forest_*` |
+| 3 | `src/rco/core/update.py`, the `update` branch of `cli.py`, `tests/core/test_update.py`, `tests/core/test_update_props.py` |
 | 4 | `src/rco/prose/`, `tests/test_prose_*` |
-| 5 | `src/rco/pack.py`, the `pack` branch of `cli.py`, `tests/test_pack.py`, `tests/golden/pack_*` |
+| 5 | `src/rco/core/pack.py`, the `pack` branch of `cli.py`, `tests/core/test_pack.py`, `tests/golden/pack_*` |
 | 6 | `.github/workflows/release.yml` and the CI `package` job, `tests/test_wheel_smoke.py` |
 | 7 | version, `CHANGELOG.md`, README status lines, `tests/test_replay.py`, `docs/baseline/phase2-dogfood.md` |
 

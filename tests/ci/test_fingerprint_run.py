@@ -1,9 +1,7 @@
 """`rco fingerprint`: a hash per key of a function's output over a fixed corpus."""
 import hashlib
 import json
-import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 

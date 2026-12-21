@@ -10,7 +10,6 @@ from rco.lang.engine import norm, scan
 
 LANG = "graphql"
 GRAPHQL_EXT = (".graphql", ".gql", ".graphqls")
-_TYPES = ("type", "input", "interface", "enum", "union", "scalar")
 _OPS = ("query", "mutation", "subscription", "fragment")
 _DEF = re.compile(r"^[ \t]*(extend[ \t]+)?(type|input|interface|enum|union|scalar|"
                   r"schema|directive|query|mutation|subscription|fragment)\b[ \t]*(@?\w*)", re.M)

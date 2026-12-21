@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.5 - 2026-12-21
+
+### added
+
+- `rco mcp` runs rco as a stdio MCP server, and `rco init --agents` writes the MCP client config for coding agents (card 1610, #416).
+
+- `rco map --doc-sync` checks docs and code both ways across tree and forest: it reports doc references with no code behind them and code with no doc (card 1611, #417).
+
+- `rco map --doc-sync --diff [BASE]` with `--strict` checks only newly added dead refs in touched doc lines and newly broken untouched docs from deleted code, and exits 1 on findings. The check also validates qualified symbols and CLI flags, every undocumented code item names a `suggested_doc`, and `rco mcp` gains the `rco_doc_sync` tool (card 1611, #419).
+
+### fixed
+
+- The suspects slice finds JS arrow functions such as `const beta = () => {...}` and JS class methods as symbols; those loops sat after a `return -1` and never ran (#420).
+
+### changed
+
+- Removed unused functions, constants, imports and test code found by the read-only audit (#420).
+
+- The adopting-rco guide lists all twelve commands, including `rco touch` (#418). Design docs, `verify/spin/README.md` and `docs/README.md` point at current paths and link the baseline notes (#420).
+
 ## 0.3.4 - 2026-12-20
 
 ### added

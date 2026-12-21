@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.3.4 and its eleven commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All eleven are in the 0.3.4 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
+Written against rco 0.3.5 and its twelve commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All twelve are in the 0.3.5 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
@@ -41,7 +41,7 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
   - On `pull_request`: base = `git merge-base` of the PR base and head. It runs `rco diff`, `rco tests`, then `rco merge-check` against the other open PRs into the same base branch (listed with `gh api` and fetched as `pr-N`). The step fails only if one of them exits 2 or 3.
   - On `push` to the default branch: `rco map --preload --name <branch>`, with `.rco/` kept in `actions/cache`.
 - With `--hooks`: a `post-merge` hook that runs `rco map --preload --name <branch>` in the background and always exits 0. `--remove-hooks` deletes it only if rco wrote it.
-- With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco map --for FILE...` before it reads code. A second run leaves it as is; rco edits only between its markers. See [`rco init`](../commands.md#rco-init---hooks---remove-hooks---no-config---no-ci---metrics---agents).
+- With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco map --for FILE...` before it reads code. It also writes the MCP client config `.mcp.json` (and `.cursor/mcp.json` when `.cursor/` exists), which starts `rco mcp`, unless that file already exists. A second run leaves it as is; rco edits only between its markers. See [`rco init`](../commands.md#rco-init---hooks---remove-hooks---no-config---no-ci---metrics---agents).
 
 ## CI that runs only the tests that matter, once per tree
 
@@ -115,9 +115,9 @@ Details: [test selection](test-selection.md#scope-not-language) and [`rco finger
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.3.4 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.3.5 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
-### shipped in 0.3.4
+### shipped in 0.3.5
 
 | Code | Command | what it answers | Exit codes |
 |---|---|---|---|

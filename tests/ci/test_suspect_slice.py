@@ -165,3 +165,24 @@ def test_slice_mode_works_with_diff(tmp_path, capsys, mode):
     assert code == 0
     obj = json.loads(capsys.readouterr().out)
     assert obj["mode"] == "diff" and obj["slice_mode"] == mode
+
+
+def test_js_arrow_function_and_class_method_are_symbols():
+    js = "\n".join(
+        ["const alpha = 1;", "", "const beta = () => {", f"  const y = {EVAL};", "  return y;", "};", "",
+         "function gamma() {", "  return 2;", "}", "", "class Shape {", "  run() {", "    return 3;", "  }", "}"]
+    ) + "\n"
+    syms = {s.name: (s.kind, s.start, s.end) for s in SS.symbols_of("web/a.js", js)}
+    assert syms["beta"] == ("function", _line(js, "const beta"), _line(js, "};"))
+    assert syms["gamma"][0] == "function"
+    assert syms["Shape"][0] == "class" and syms["run"][0] == "method"
+
+
+def test_js_arrow_function_hit_slices_the_arrow_not_a_window():
+    js = 'import x from "y";\n' + "\n".join(
+        f"function g{k}() {{\n  return {k};\n}}\n" for k in range(40)) + \
+        f"const beta = () => {{\n  const y = {EVAL};\n  return y;\n}};\n"
+    hit = _line(js, EVAL)
+    sl = SS.slice_texts({"web/a.js": js}, {"web/a.js": [hit]})
+    beta = _line(js, "const beta")
+    assert f"=== web/a.js:{beta}-{beta + 3}" in sl.text

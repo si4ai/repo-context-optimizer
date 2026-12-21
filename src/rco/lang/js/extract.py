@@ -43,10 +43,6 @@ _JS_KW = {"if", "for", "while", "switch", "catch", "function", "return", "with",
           "new", "typeof", "await", "yield", "super", "this", "constructor_"}
 
 
-def _js_sig(s: Scan, a: int, open_at: int) -> str:
-    return norm(s.nc[a:open_at])
-
-
 def _js_params_sig(s: Scan, a: int) -> tuple[str, int]:
     """Signature from a ( or < at a to the body {; returns (sig, body_open or -1)."""
     o = find_open(s.code, a, stops=";")

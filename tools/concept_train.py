@@ -305,11 +305,6 @@ def predict_features(features: dict, model: dict, sets: dict[str, list[str]]) ->
     return out
 
 
-def _round_prf(d: dict) -> dict:
-    # evaluate() already rounds; keep a stable subset
-    return d
-
-
 def compare_to_baseline(model: dict, features: dict, corpus: dict, baseline: dict) -> dict:
     sets = _set_ids(corpus)
     pred = predict_features(features, model, sets)

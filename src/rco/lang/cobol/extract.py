@@ -10,7 +10,6 @@ from rco.lang.engine import Scan, doc_before as _doc_before, norm
 
 # registry suffixes are exact, so each case spelling (.cbl, .CBL, .Cbl) is listed
 COBOL_EXT = tuple(e for x in (".cob", ".cbl", ".cobol", ".cpy", ".copy") for e in (x, x.upper(), "." + x[1:].capitalize()))
-COPYBOOK_EXT = (".cpy", ".copy", ".CPY", ".COPY")
 
 _DIRECTIVE = re.compile(r"(?:>>\s*SOURCE\s+(?:FORMAT\s+)?(?:IS\s+)?|\$\s*SET\s+SOURCEFORMAT\s*[(\"']*\s*)"
                         r"(?P<f>FREE|FIXED|VARIABLE)", re.I)
@@ -29,7 +28,6 @@ _SENTENCE_END = re.compile(r"\.(?=\s|$)")
 # single-word statements and scope ends that end with a period like a paragraph name does
 _NOT_PARAGRAPH = frozenset(("EXIT", "GOBACK", "CONTINUE", "DECLARATIVES", "ELSE", "STOP", "END", "SKIP1",
                             "SKIP2", "SKIP3", "EJECT", "COPY", "REPLACE", "EXEC", "ENTRY"))
-_PUBLIC_SECTIONS = ("linkage",)
 
 
 def _fixed_votes(lines: list[str]) -> bool:

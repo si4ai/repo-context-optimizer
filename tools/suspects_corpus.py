@@ -34,7 +34,6 @@ LOOPBACK = ".".join(("127", "0", "0", "1"))
 VERSION4 = ".".join(("1", "2", "3", "4"))  # a four-part version string, which looks like an address
 HOME = "/home/" + "dev"  # a home path with a login name, likewise built
 BLOB = "QUJD" * 60  # 240 base64 characters
-HEXBLOB = "4d5a9000" * 20
 
 
 @dataclass(frozen=True)
