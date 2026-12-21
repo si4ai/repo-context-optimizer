@@ -320,6 +320,42 @@ class FingerprintCmd(ReportCommand):
         return fingerprint.compute(args, repo_of(args))
 
 
+class TouchCmd(ReportCommand):
+    name = "touch"
+    help = "callers, files and selected tests for a planned list of symbols (no diff yet)"
+    default_format = "markdown"
+    exit_note = ("exit 1 means at least one symbol was unmatched or ambiguous: the report is "
+                 "complete (exit 0 means every symbol matched uniquely)")
+
+    def add_arguments(self, t: argparse.ArgumentParser) -> None:
+        t.add_argument("symbols", nargs="*", metavar="SYMBOL",
+                       help="planned function, method (Class.method), class or qualified "
+                            "(path.py:name or pkg.mod:name) symbol names")
+        t.add_argument("--from-file", type=Path, default=None, metavar="FILE",
+                       help="read planned symbol names from FILE, one per line (# comments ignored)")
+        t.add_argument("--sha", default=None,
+                       help="commit to inspect (default: HEAD)")
+        t.add_argument("--ignore", action="append", default=[], metavar="GLOB",
+                       help="paths no test reads (repeatable)")
+        t.add_argument("--list", dest="as_list", action="store_true",
+                       help="print only the selected test nodes, one per line (plain text)")
+        t.add_argument("--cautious", action="store_true",
+                       help="widen the selection wherever rco is unsure (same as rco tests --cautious)")
+
+    def report(self, args: argparse.Namespace):
+        from rco.ci import touch
+        from rco.core import config
+        repo = repo_of(args)
+        syms = touch.load_symbols(args.symbols, args.from_file)
+        cfg = config.load(repo)
+        ignore = (*cfg.tests_ignore, *args.ignore)
+        res = touch.touch(repo, syms, args.sha, ignore, cautious=args.cautious or cfg.tests_cautious)
+        return touch.TouchReport(res, args.as_list)
+
+    def run(self, args: argparse.Namespace) -> Exit:
+        return self.emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
+
+
 DIFF = Diff().spec()
 TESTS = Tests().spec()
 INIT = InitCmd().spec()
@@ -329,3 +365,4 @@ MERGE_CHECK = MergeCheckCmd().spec()
 FOREST = ForestCmd().spec()
 SUSPECTS = SuspectsCmd().spec()
 FINGERPRINT = FingerprintCmd().spec()
+TOUCH = TouchCmd().spec()
