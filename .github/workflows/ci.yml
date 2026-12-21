@@ -344,26 +344,6 @@ jobs:
           PYTHONPATH=src python3 -m rco suspects --diff "$base" "$head" --format markdown
           python3 ci/test_select.py --map-report --base "$base" --head "$head"
 
-  # hygiene report: identifiers, secrets, home paths, addresses, emails,
-  # name tokens, typographic marks, and junk files in the commit range,
-  # plus the PR title and body when the event is a pull request. report
-  # only: strict is left false. a crash or git failure fails the job. kept
-  # out of ci/test-select.toml on purpose: it verifies the PR text and the
-  # diff, including documentation, so it stays always-on.
-  # the shared org workflow runs si4ai/.github tools/check_hygiene.py at the
-  # pin; this repo keeps no copy (the pre-commit hook fetches the shared one).
-  hygiene_report:
-    needs: select
-    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene_report')
-    permissions:
-      contents: read
-      pull-requests: read
-    # rco_reports: the contract notice and the contract diff / affected-test
-    # reports, run with this tree's rco (shared workflow, opt-in input).
-    uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
-    with:
-      rco_reports: true
-
   # role-trailer report: each commit in the range must carry a Role:
   # trailer naming a configured desk. report only: no --strict here.
   # a crash or git failure fails the job. kept out of the test-select
@@ -458,18 +438,29 @@ jobs:
             *) exit "$code" ;;
           esac
 
-  # The merge gate for identifier findings (card 1353): the same shared
-  # workflow as hygiene_report, with strict: true. The job id keeps the
-  # check name hygiene / hygiene_report that main requires.
+  # hygiene report: identifiers, secrets, home paths, addresses, emails,
+  # name tokens, typographic marks, and junk files in the commit range,
+  # plus the PR title and body when the event is a pull request. The merge
+  # gate for identifier findings (card 1353): strict: true, so a finding
+  # fails the job. A crash or git failure fails the job. Kept out of
+  # ci/test-select.toml on purpose: it verifies the PR text and the diff,
+  # including documentation, so it stays always-on.
+  # the shared org workflow runs si4ai/.github tools/check_hygiene.py at the
+  # pin; this repo keeps no copy (the pre-commit hook fetches the shared one).
+  # one call per event: strict scan plus the rco reports.
+  # The job id keeps the check name hygiene / hygiene_report.
   hygiene:
     needs: select
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hygiene')
     permissions:
       contents: read
       pull-requests: read
+    # rco_reports: the contract notice and the contract diff / affected-test
+    # reports, run with this tree's rco (shared workflow, opt-in input).
     uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
     with:
       strict: true
+      rco_reports: true
 
   # PR title and body text on pull requests (opened, synchronize,
   # reopened, edited). The issue, comment and daily sweeps stay in
@@ -672,7 +663,6 @@ jobs:
       - pytest_macos
       - package
       - hidden_code_report
-      - hygiene_report
       - role_trailer_report
       - update_store
       - hygiene

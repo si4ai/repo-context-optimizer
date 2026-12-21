@@ -2,7 +2,7 @@
 # (checked out at the workflow pin) reads this. pytest_windows and
 # pytest_macos run only into main; readme_ledger, pytest_full and
 # config_tamper (the validator checks) are this repo's own fold jobs.
-always = ["hygiene", "hygiene_report", "role_trailer_report", "codeql", "pack", "actionlint"]
+always = ["hygiene", "role_trailer_report", "codeql", "pack", "actionlint"]
 flagged = ["pytest", "package", "hidden_code_report", "config_tamper"]
 into_main = ["pytest_windows", "pytest_macos", "validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
