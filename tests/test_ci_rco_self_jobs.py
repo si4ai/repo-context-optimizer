@@ -77,7 +77,7 @@ def test_the_reports_run_in_the_shared_hygiene_workflow():
     jobs = _jobs(text)
     assert "notice_report" not in jobs
     assert "diff_affected_report" not in jobs
-    body = jobs["hygiene_report"]
+    body = jobs["hygiene"]
     assert "rco_reports: true" in body
     assert "pull-requests: read" in body
 
