@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,8 +35,12 @@ def _steady(text: str) -> str:
 
 
 def _cli(repo: Path, *argv: str) -> str:
+    # the tree under test supplies rco: its src goes first on PYTHONPATH
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    prev = os.environ.get("PYTHONPATH")
+    env = {**os.environ, "PYTHONPATH": src + (os.pathsep + prev if prev else "")}
     p = subprocess.run([sys.executable, "-m", "rco", *argv, "--repo", str(repo)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
     return _steady(p.stdout + p.stderr)
 
 
