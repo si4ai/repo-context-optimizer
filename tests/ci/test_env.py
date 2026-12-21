@@ -17,7 +17,7 @@ from rco.ci import env, passed
 from rco.ci.affected import affected
 from rco.core.output import UsageError
 from rco.registry import LANGUAGES, pick as pick_lang
-from tests.ci.test_passed import git, merge, pr_record, setup, write
+from tests.ci.test_passed import git, merge, setup, write
 
 ROOT = Path(__file__).resolve().parents[2]
 

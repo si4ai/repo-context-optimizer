@@ -290,7 +290,7 @@ def _call_sites(repo: Path, base: str, fps: Sequence[str], paths: Sequence[str],
                 sources) -> list[CallSite]:
     """_call_sites_of, kept by blob ids (card 1582): the --for files at base and every code
     file at the pack's SHA are named by blob, so a stored answer reads no file."""
-    from rco.core.sources import Sources, code_hash, paths_key
+    from rco.core.sources import Sources, paths_key
     from rco.core.views import ContractReader
     if not isinstance(sources, Sources):
         return _call_sites_of(repo, base, fps, paths, sources)
@@ -415,7 +415,6 @@ def _parts(repo: Path, base: str | None, fps: Sequence[str], m: Map,
     if base is not None:
         base_ents = {e.path: e.blob for e in gitread.ls_tree(repo, base)
                      if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)}
-    have = [p for p in fps if p in base_ents]
     out: list[FilePart] = []
     for p in fps:
         if p not in stored and p not in code:

@@ -1,8 +1,6 @@
 """Output contract: stdout vs --out bytes, atomic write, formats, exit codes 0-3."""
 import json
-import os
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 

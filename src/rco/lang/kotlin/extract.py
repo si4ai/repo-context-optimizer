@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import IDENT, block_end, find_term, skip_angles, skip_ws, split_top
+from rco.lang.brace import block_end, find_term, skip_angles, skip_ws, split_top
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile

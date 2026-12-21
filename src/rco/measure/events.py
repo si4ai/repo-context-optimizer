@@ -180,7 +180,7 @@ def record(repo: Path, cmd: str | None, exit_code: int, t0: float, start_wall: f
     """
     try:
         from rco.core.config import worktree_top
-        from rco.core.output import UsageError, note
+        from rco.core.output import UsageError
         try:
             top = worktree_top(Path(repo))
         except UsageError:

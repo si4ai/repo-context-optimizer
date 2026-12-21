@@ -75,7 +75,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import sys
 import time
 from dataclasses import dataclass
 from functools import lru_cache

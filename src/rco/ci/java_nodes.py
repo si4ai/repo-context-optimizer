@@ -13,7 +13,7 @@ import re
 from typing import Mapping
 
 from rco.core import textio
-from rco.lang.engine import find_open, line_starts, match_brace, match_paren, scan
+from rco.lang.engine import line_starts, match_brace, match_paren, scan
 from rco.registry import lang_of
 
 _METH = re.compile(

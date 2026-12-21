@@ -1,6 +1,6 @@
 """Qualified callers (rco.core.refs): a field named `base` on one class never picks up
 every other `.base` in the repo."""
-from rco.core import build, diff, fixture
+from rco.core import diff, fixture
 
 NOISY_BASE = {
     "pkg/__init__.py": "",
