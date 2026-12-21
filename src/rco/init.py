@@ -34,6 +34,8 @@ Writes, only where nothing is there yet:
   .github/copilot-instructions.md get the block only if they exist. This is
   the one place init edits a file that exists: only between the markers,
   plus one blank line after the block.
+  It also writes the MCP client config `.mcp.json` (and `.cursor/mcp.json`
+  when `.cursor/` exists), which starts `rco mcp`; an existing config is kept.
 
 Outside those marked blocks, an existing file is never overwritten; the
 report says it was kept. A hook
@@ -69,14 +71,15 @@ AGENT_END = "<!-- rco:end -->"
 AGENT_BLOCK = """\
 ## rco: look up the map before the code
 - Run `rco map --preload` once per checkout.
-- Find or explain code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
-- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly.
-- Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for how the repo fits together.
-- Review a change: `rco diff BASE HEAD` for contract changes between two commits; `--stale-docs` lists docs naming a changed contract.
-- Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree` for uncommitted edits).
+- Find code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read files top to bottom; open only the part you looked up.
+- If `built.behind` is not 0, run `rco map --preload` and map again; read files in `built.differs` directly.
+- Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for the repo.
+- Review a change: `rco diff BASE HEAD` for contract changes; `--stale-docs` lists docs naming a changed contract.
+- Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree`: uncommitted edits).
+- Plan fix: `rco touch SYMBOL...` (callers, files, tests) before a diff exists.
 - Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
-- Check doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
-- Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
+- Doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
+- Check for risky lines: `rco suspects` (`--diff`: only what a change adds).
 - After a compaction, rerun `rco map --for FILE...` (Markdown by default) instead of rereading the files.
 - Only when the task opens or updates a PR, paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`. With no PR, or when the line would count 0 files, paste nothing.
 """
@@ -87,6 +90,8 @@ AGENT_TARGETS = ((AGENTS_FILE, AGENT_BLOCK, True), ("CLAUDE.md", CLAUDE_IMPORT, 
                  (".github/copilot-instructions.md", AGENT_BLOCK, False))
 AIDER_CONF = ".aider.conf.yml"
 CURSOR_ENV = ".cursor/environment.json"
+MCP_CONFIG = ".mcp.json"  # project MCP servers: Claude Code and other clients
+CURSOR_MCP = ".cursor/mcp.json"  # Cursor project MCP servers
 SIZE_WARN = 16384  # devin injects the first 16 KiB; codex caps at 32 KiB
 
 CONFIG_TEXT = """\
@@ -589,6 +594,12 @@ def _refresh_hook(hook: Path, rel: str) -> Step:
     return Step(rel, "updated", "rco's hook now runs `rco map --preload`")
 
 
+def mcp_config_text() -> str:
+    """Client config that starts `rco mcp` as a stdio MCP server."""
+    cfg = {"mcpServers": {"rco": {"command": "rco", "args": ["mcp"]}}}
+    return textio.decode_outside(canonical_json(cfg)) + "\n"
+
+
 def cursor_install_line() -> str:
     return f"pip install repo-context-optimizer=={__version__} && rco map --preload"
 
@@ -606,6 +617,9 @@ def _agent_steps(top: Path) -> list[Step]:
     elif env.parent.is_dir():
         write_atomic(env, canonical_json({"install": cursor_install_line()}) + b"\n")
         steps.append(Step(CURSOR_ENV, "wrote"))
+    steps.append(_write_new(top, MCP_CONFIG, mcp_config_text()))
+    if env.parent.is_dir():
+        steps.append(_write_new(top, CURSOR_MCP, mcp_config_text()))
     return steps
 
 

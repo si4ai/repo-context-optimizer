@@ -1,12 +1,12 @@
 ## Commands
 
-Twelve commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...` and `rco touch SYMBOL...`, which an agent reads whole before editing, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
+Thirteen commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...` and `rco touch SYMBOL...`, which an agent reads whole before editing, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
 
 ```mermaid
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
     rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & touch["touch<br/>--from-file --sha<br/>--ignore --list<br/>--cautious"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
-    rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"] & fp["fingerprint<br/>--call --key --keys-from<br/>--dir --generate"]
+    rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & mcp["mcp<br/>--stdio"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"] & fp["fingerprint<br/>--call --key --keys-from<br/>--dir --generate"]
 ```
 
 | Command and flag | what it does | what it is for |
@@ -44,7 +44,8 @@ flowchart LR
 | `rco verify` | compares the map with real outputs you captured; exit 1 on a mismatch | proving the map matches the running system |
 | `--schema` / `--openapi` / `--help-text CMD=FILE` | A SQL schema dump, an OpenAPI document, or a saved `--help` (repeatable) | checking tables, routes or CLI flags |
 | `rco init` | writes `rco.toml` and a CI report job, keeping any file that exists | one-step setup |
-| `--agents` | writes the [agent block](../README.md#using-rco-with-an-agent) from the README into `AGENTS.md` and similar files | pointing agents at the map |
+| `--agents` | writes the [agent block](../README.md#using-rco-with-an-agent) from the README into `AGENTS.md` and similar files, and the MCP client config `.mcp.json` (plus `.cursor/mcp.json` when `.cursor/` exists) that starts `rco mcp` | pointing agents at the map, and letting tool-calling agents reach rco |
+| `rco mcp` | serves `rco map --for`, `rco touch`, `rco tests` and `rco suspects` as MCP tools over stdin/stdout (JSON-RPC, standard library only) | agents that call tools instead of shell commands |
 | `--hooks` / `--remove-hooks` | adds or removes a post-merge hook that preloads the map | keeping the cache warm locally |
 | `--metrics` | adds a CI step that runs `baseline --pr` and uploads the report | tracking savings per pull request |
 | `--ci-tests` | writes `.github/workflows/rco-tests.yml`: pytest on what `rco tests` selects, records each green tree, reads earlier records back | CI that runs only the tests that matter, once per tree |
