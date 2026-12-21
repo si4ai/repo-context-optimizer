@@ -186,3 +186,11 @@ Module `auth_service` in the target branch updated its interface contracts.
 Update callers in `src/controllers/user_controller.ts` to match the new `AuthResult` signature.
 Do not re-read or modify unaffected modules.
 ```
+
+## `rco touch`
+
+```
+rco touch SYMBOL [SYMBOL ...] [--from-file FILE] [--sha REF] [--ignore GLOB] [--list] [--cautious] [--format markdown|json] [--out FILE]
+```
+
+Prints callers, touched files, and selected tests for a planned list of symbols at `--sha` (default `HEAD`) before any diff exists. Uses the same import-graph and taint logic as `rco tests`. Names may be bare (`fn`), methods (`Class.method`), or qualified (`path/to/file.py:fn` or `pkg.mod:fn`). Names that match nothing or match more than one definition are reported rather than guessed (exit 1 when any symbol is unmatched or ambiguous, exit 0 when every symbol matches uniquely). Prints compact Markdown by default; pass `--format json` for JSON or `--list` for one test node per line.
