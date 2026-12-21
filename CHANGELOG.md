@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.3.6 - unreleased
+## 0.3.6 - 2026-12-21
 
 ### changed
 
-- Removed unused imports and unused local assignments left after the earlier cleanup.
+- Removed unused imports and unused local assignments left after the earlier cleanup (#424).
+
+- Split five oversized modules in `src/rco/` (`nodes`, `suspects`, `doclinks`, `init`, `metrics`) into package folders with re-exports in each `__init__.py` (#425).
+
+- Cold `rco tests` builds the code-text name runs of a Python file only for candidate reader files, from their own cached view, instead of for every Python file (#426, card 1480).
 
 ## 0.3.5 - 2026-12-21
 
