@@ -118,12 +118,13 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 
 ## rco: look up the map before the code
 - Run `rco map --preload` once per checkout.
-- Find or explain code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read a source file top to bottom; open it only at the part you looked up.
-- If `built.behind` is not 0, run `rco map --preload` and map again; read any file in `built.differs` directly.
-- Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for how the repo fits together.
-- Review a change: `rco diff BASE HEAD` for contract changes between two commits; `--stale-docs` lists docs naming a changed contract.
-- Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree` for uncommitted edits).
+- Find code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read files top to bottom; open only the part you looked up.
+- If `built.behind` is not 0, run `rco map --preload` and map again; read files in `built.differs` directly.
+- Get oriented: `rco tree --for PATH` for a module's public contracts; `rco forest` for the repo.
+- Review a change: `rco diff BASE HEAD` for contract changes; `--stale-docs` lists docs naming a changed contract.
+- Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree`: uncommitted edits).
   By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
+- Plan fix: `rco touch SYMBOL...` (callers, files, tests) before a diff exists.
 - Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
 - Check doc sync: `rco map --doc-sync` for bidirectional docs <-> code checks across trees and forest (Markdown by default; `--doc-refs` for JSON exact-name refs).
 - Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
@@ -145,6 +146,7 @@ rco baseline                    # does it help on your repo? estimates your last
 rco baseline --grep             # the same commits, estimated for grep plus ctags
 rco map --for src/cli.py        # what an agent looks up before editing src/cli.py
 rco init --agents               # point AGENTS.md and similar files at `rco map`
+rco mcp                         # serve map --for, touch, tests and suspects as MCP tools
 ```
 
 ## Commands

@@ -122,7 +122,7 @@ class InitCmd(Command):
         i.add_argument("--metrics", action="store_true",
                        help="also write and upload rco-metrics.json on pull requests")
         i.add_argument("--agents", action="store_true",
-                       help="write the rco map pointer into agent instruction files")
+                       help="write the rco map pointer into agent instruction files and the MCP client config for rco mcp")
         i.add_argument("--ci-tests", action="store_true",
                        help="also write .github/workflows/rco-tests.yml: run only the tests "
                             "rco tests selects, never rerun tests on a tree that already passed")
@@ -356,6 +356,19 @@ class TouchCmd(ReportCommand):
         return self.emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
 
 
+class McpCmd(Command):
+    name = "mcp"
+    help = "serve rco to agents over MCP on stdin/stdout (map --for, touch, tests, suspects)"
+
+    def add_arguments(self, m: argparse.ArgumentParser) -> None:
+        m.add_argument("--stdio", action="store_true",
+                       help="serve on stdin/stdout (the default and only transport)")
+
+    def run(self, args: argparse.Namespace) -> Exit:
+        from rco import mcp
+        return Exit(mcp.serve())
+
+
 DIFF = Diff().spec()
 TESTS = Tests().spec()
 INIT = InitCmd().spec()
@@ -366,3 +379,4 @@ FOREST = ForestCmd().spec()
 SUSPECTS = SuspectsCmd().spec()
 FINGERPRINT = FingerprintCmd().spec()
 TOUCH = TouchCmd().spec()
+MCP = McpCmd().spec()
