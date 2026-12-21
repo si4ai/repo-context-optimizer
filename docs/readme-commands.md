@@ -1,11 +1,11 @@
 ## Commands
 
-Ten commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...`, which an agent reads whole before editing those files, prints compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
+Twelve commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...` and `rco touch SYMBOL...`, which an agent reads whole before editing, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
 
 ```mermaid
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
-    rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
+    rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & touch["touch<br/>--from-file --sha<br/>--ignore --list<br/>--cautious"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
     rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"] & fp["fingerprint<br/>--call --key --keys-from<br/>--dir --generate"]
 ```
 
@@ -21,6 +21,7 @@ flowchart LR
 | `rco forest` | how the modules fit together at a commit | seeing the shape of a repo |
 | `rco diff` | added, removed and changed signatures, flags, columns and routes between two commits, with callers | reviewing what a change does to its contract |
 | `--staged` / `--worktree` | diffs the index or the working tree against `HEAD` | checking edits before you commit |
+| `rco touch` | callers, files and selected tests for a planned list of symbols (`SYMBOL...`, `--from-file FILE`, `--sha REF`, `--ignore GLOB`, `--list`, `--cautious`), compact Markdown by default (`--format json` for JSON) | turning a planned fix into facts before writing code |
 | `rco tests` | the tests that can see the changes between two commits, through imports and file names | running only the tests a change can affect |
 | `--staged` / `--worktree` | uses the index or working tree as the head | picking tests before you commit |
 | `--ignore GLOB` | drops changed paths no test reads (repeatable) | keeping data-only changes from running everything |

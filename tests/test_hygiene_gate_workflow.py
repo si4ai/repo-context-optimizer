@@ -14,13 +14,15 @@ HYGIENE = "si4ai/.github/.github/workflows/hygiene.yml@" + SHARED_PIN
 _USES_RE = re.compile(r"uses:\s*si4ai/\.github/\S+@([0-9a-f]{40})")
 
 
-def test_hygiene_job_is_strict_and_hygiene_report_stays_report_only():
+def test_one_hygiene_job_is_strict_and_runs_the_rco_reports():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-    assert jobs["hygiene"]["uses"] == HYGIENE
-    assert jobs["hygiene"]["with"] == {"strict": True}
-    assert jobs["hygiene_report"]["uses"] == HYGIENE
-    # the report call also runs the rco contract reports with this tree's rco
-    assert jobs["hygiene_report"]["with"] == {"rco_reports": True}
+    calls = [name for name, job in jobs.items() if job.get("uses") == HYGIENE]
+    # the shared scanner runs once per event, not once strict and once report-only
+    assert calls == ["hygiene"]
+    # strict: identifier findings fail the gate; rco_reports: the contract
+    # reports run with this tree's rco
+    assert jobs["hygiene"]["with"] == {"strict": True, "rco_reports": True}
+    assert "hygiene" in jobs["ci_gate"]["needs"]
 
 
 def test_every_shared_call_uses_one_pin():

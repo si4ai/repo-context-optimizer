@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.3.3` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.3.4` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
 
 The lines below are defaults to adapt, not fixed rules. This project uses an independent Validator that passes and merges pull requests, and by default authors do not merge their own PRs; another repository can pick a different passer.
 
@@ -141,7 +141,7 @@ After you copy them, rewrite `KNOWN_JOBS` in `ci/test_select.py`, the job names 
 - `tools/hygiene_words.txt` (the scanners themselves are si4ai/.github `tools/check_hygiene.py` and `tools/check_role_trailer.py`; the workflows check them out at the pin, so copy no scanner)
 - `ci/hygiene.toml`, with `roles` set to your own desks
 - `.githooks/pre-commit` (si4ai/.github `templates/githooks/hook`, unchanged)
-- from `.github/workflows/ci.yml`: the `select`, `hidden_code_report`, `hygiene_report` and `role_trailer_report` jobs
+- from `.github/workflows/ci.yml`: the `select`, `hidden_code_report`, `hygiene` and `role_trailer_report` jobs
 
 ## CI workflow template
 
@@ -163,7 +163,7 @@ The hidden-code report runs `rco suspects --diff BASE HEAD` on the change, then 
 
 ## Hygiene and PR text
 
-`hygiene_report` in `.github/workflows/ci.yml` calls the shared `si4ai/.github` hygiene workflow, pinned to a full commit sha, on every pull request, push to the default branch, and `merge_group`, the same way as `hidden_code_report`. That workflow runs si4ai/.github `tools/check_hygiene.py` at the pin; this repo keeps no copy. That job is report-only (no `--strict`). The merge gate is the `hygiene` job in the same file, which calls the same shared workflow with `strict: true` so identifier findings fail the check (card 1353); `ci_gate` needs it, and main requires `hygiene / hygiene_report` by name. It flags non-documentation addresses, home paths with a login segment, emails outside placeholder domains, credential shapes, title-case name tokens that are not ordinary words, typographic marks, byte-order marks, and junk files, in the commit range and in the PR title and body. The report names the kind and the path or commit, never the matched text; a crash fails the job. Flags or `ci/hygiene.toml` tune the words file and options.
+The `hygiene` job in `.github/workflows/ci.yml` calls the shared `si4ai/.github` hygiene workflow, pinned to a full commit sha, once per event, on every pull request, push to the default branch, and `merge_group`. That workflow runs si4ai/.github `tools/check_hygiene.py` at the pin; this repo keeps no copy. The call is the merge gate (card 1353): `strict: true`, so identifier findings fail the check, and `rco_reports: true`, so the same run emits the rco contract reports. `ci_gate` needs it, and main requires `hygiene / hygiene_report` by name (the shared workflow's job name). It flags non-documentation addresses, home paths with a login segment, emails outside placeholder domains, credential shapes, title-case name tokens that are not ordinary words, typographic marks, byte-order marks, and junk files, in the commit range and in the PR title and body. The report names the kind and the path or commit, never the matched text; a crash fails the job. Flags or `ci/hygiene.toml` tune the words file and options.
 
 The `pr_text` job in `ci.yml` calls the shared pr_text workflow for pull requests (opened, synchronize, reopened, edited), inside the gate. `.github/workflows/pr_text.yml` keeps the issue, comment and daily sweeps outside the gate. Together they scan PR and issue titles and bodies and comments when they are posted or edited, plus a daily sweep, and fails on a hit, because the edit history keeps every revision. Title-case words this repo uses in headings belong in `tools/hygiene_words.txt`.
 
