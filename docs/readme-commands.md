@@ -16,7 +16,7 @@ flowchart LR
 | `--list [KIND\|PATH]` / `--search REGEX` / `--get NAME` | nodes from the map as a JSON list, filtered by kind or path, by name pattern, or by exact name | looking a name up instead of grepping |
 | `--preload [--name NAME]` | builds and stores the map for a commit ahead of time and moves a named pointer (default `main`) | warming the cache in CI or after a merge |
 | `--clear [--name NAME]` | empties this repo's cache (Trees, prose, pointers); never touches git or sources | starting the cache over |
-| `--doc-sync [--ignore GLOB]` | bidirectional docs <-> code consistency across trees and forest (dead CLI/path/module refs; undocumented CLI/routes/exports, modules and entrypoints), compact Markdown by default (`--format json` for JSON) | catching drift between docs and code |
+| `--doc-sync [--diff [BASE]] [--strict] [--ignore GLOB]` | bidirectional docs <-> code consistency across trees and forest (dead CLI/flag/symbol/path/module refs; undocumented CLI/routes/exports, modules and entrypoints with suggested docs), compact Markdown by default (`--format json` for JSON) | catching drift between docs and code, or gating PRs |
 | `rco tree` | the Trees (signatures) of a commit | reading a module's contract |
 | `--for PATH...` | only the modules that own those paths | narrowing to one area |
 | `rco forest` | how the modules fit together at a commit | seeing the shape of a repo |
@@ -46,7 +46,7 @@ flowchart LR
 | `--schema` / `--openapi` / `--help-text CMD=FILE` | A SQL schema dump, an OpenAPI document, or a saved `--help` (repeatable) | checking tables, routes or CLI flags |
 | `rco init` | writes `rco.toml` and a CI report job, keeping any file that exists | one-step setup |
 | `--agents` | writes the [agent block](../README.md#using-rco-with-an-agent) from the README into `AGENTS.md` and similar files, and the MCP client config `.mcp.json` (plus `.cursor/mcp.json` when `.cursor/` exists) that starts `rco mcp` | pointing agents at the map, and letting tool-calling agents reach rco |
-| `rco mcp` | serves `rco map --for`, `rco touch`, `rco tests` and `rco suspects` as MCP tools over stdin/stdout (JSON-RPC, standard library only) | agents that call tools instead of shell commands |
+| `rco mcp` | serves `rco map --for`, `rco touch`, `rco tests`, `rco suspects` and `rco map --doc-sync` as MCP tools over stdin/stdout (JSON-RPC, standard library only) | agents that call tools instead of shell commands |
 | `--hooks` / `--remove-hooks` | adds or removes a post-merge hook that preloads the map | keeping the cache warm locally |
 | `--metrics` | adds a CI step that runs `baseline --pr` and uploads the report | tracking savings per pull request |
 | `--ci-tests` | writes `.github/workflows/rco-tests.yml`: pytest on what `rco tests` selects, records each green tree, reads earlier records back | CI that runs only the tests that matter, once per tree |

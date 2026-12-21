@@ -182,3 +182,200 @@ def test_doc_sync_zero_duplicate_blob_reads(tmp_path):
         # Warm run hits the facts cache: zero blob reads
         assert gitread.BLOB_READS == []
         assert r1.to_obj() == r2.to_obj()
+
+
+def test_doc_sync_flags_after_args_and_qualified_symbols(tmp_path, capsys):
+    root, _sha = fixture.make_repo(tmp_path / "symrepo", {
+        "pkg/__init__.py": "",
+        "pkg/cli.py": (
+            "import argparse\n"
+            "def main():\n"
+            "    p = argparse.ArgumentParser(prog='tool')\n"
+            "    sub = p.add_subparsers()\n"
+            "    r = sub.add_parser('run')\n"
+            "    r.add_argument('--real', action='store_true')\n"
+            "    r.add_argument('--eta', action='store_true')\n"
+            "    r.add_argument('--started', action='store_true')\n"
+            "    return p.parse_args()\n"
+        ),
+        "pkg/engine.py": (
+            "class EngineRunner:\n"
+            "    def execute(self):\n"
+            "        return 1\n"
+            "    def _private_step(self):\n"
+            "        return 2\n"
+            "def compute_score():\n"
+            "    return 42\n"
+        ),
+        "README.md": (
+            "# Tool\n\n"
+            "Real flags: `tool run TARGET --real` and `tool run TARGET --eta/--started`.\n"
+            "Dead flag after positional arg: `tool run TARGET --stale-flag`.\n"
+            "Placeholders ignored: `tool <cmd> --any`, `tool ... --any`, `tool run --webhook-...`, `Tool wake`.\n"
+            "Table pipe ignored: `tool run [--real\\|--eta]`.\n"
+            "Dead symbols: `pkg.engine.removed_fn`, `engine.old_helper()`, `EngineRunner.legacy_run()`.\n"
+            "Valid/ignored symbols: `pkg.engine.compute_score`, `EngineRunner.execute`, "
+            "`EngineRunner._private_step`, `json.loads()`.\n"
+            "Placeholder paths ignored: `pkg/office-<fn>/`, `pkg/check_*.py`, `pkg/AREA.json`.\n\n"
+            "```sh\n"
+            "tool run TARGET --real  # comment mentioning --fake-in-comment\n"
+            "```\n\n"
+            "```json\n"
+            "{\"tool\": \"not_a_subcmd\"}\n"
+            "```\n\n"
+            "```python\n"
+            "EngineRunner.only_in_fence()\n"
+            "```\n"
+        ),
+    })
+
+    rc = cli.main(["map", "--repo", str(root), "--doc-sync", "--format", "json"])
+    assert rc == 0
+    data = json.loads(capsys.readouterr().out)
+
+    dead_cli = {(d["name"], d["command"]) for d in data["docs_to_code"]["trees"]}
+    assert ("--stale-flag", "tool run") in dead_cli
+    assert ("--real", "tool run") not in dead_cli
+    assert ("--eta", "tool run") not in dead_cli
+    assert ("--started", "tool run") not in dead_cli
+    assert ("--any", "tool") not in dead_cli
+    assert ("--fake-in-comment", "tool run") not in dead_cli
+    assert ("not_a_subcmd", "tool") not in dead_cli
+    assert ("wake", "tool") not in dead_cli
+
+    dead_syms = {(d["name"], d["owner"]) for d in data["docs_to_code"]["symbols"]}
+    assert ("pkg.engine.removed_fn", "pkg.engine") in dead_syms
+    assert ("engine.old_helper()", "pkg.engine") in dead_syms
+    assert ("EngineRunner.legacy_run()", "EngineRunner") in dead_syms
+    assert all("compute_score" not in n for n, _ in dead_syms)
+    assert all("execute" not in n for n, _ in dead_syms)
+    assert all("_private_step" not in n for n, _ in dead_syms)
+    assert all("only_in_fence" not in n for n, _ in dead_syms)
+    assert all("json.loads" not in n for n, _ in dead_syms)
+
+    dead_forest = {d["name"] for d in data["docs_to_code"]["forest"]}
+    assert "pkg/AREA.json" not in dead_forest
+    assert all(not p.endswith(("-", "_")) for p in dead_forest)
+
+
+def test_doc_sync_suggested_doc_for_code_to_docs(tmp_path, capsys):
+    root, _sha = fixture.make_repo(tmp_path / "sugrepo", {
+        "pkg/__init__.py": "",
+        "pkg/cli.py": (
+            "import argparse\n"
+            "def main():\n"
+            "    p = argparse.ArgumentParser(prog='tool')\n"
+            "    sub = p.add_subparsers()\n"
+            "    r = sub.add_parser('run')\n"
+            "    r.add_argument('--known', action='store_true')\n"
+            "    r.add_argument('--new-flag', action='store_true')\n"
+            "    return p.parse_args()\n"
+        ),
+        "pkg/sub/__init__.py": "",
+        "pkg/sub/worker.py": "def start_worker():\n    return 1\n",
+        "README.md": "# Tool\n\nOverview.\n",
+        "docs/commands.md": "# Commands\n\nUse `tool run --known`.\n",
+        "docs/architecture.md": "# Architecture\n\nCore layout.\n",
+    })
+
+    rc = cli.main(["map", "--repo", str(root), "--doc-sync", "--format", "json"])
+    assert rc == 0
+    data = json.loads(capsys.readouterr().out)
+
+    cli_items = {d["name"]: d["suggested_doc"] for d in data["code_to_docs"]["trees"]["cli"]}
+    assert cli_items["tool run --new-flag"] == "docs/commands.md"
+
+    undoc_mods = {d["id"]: d["suggested_doc"]
+                  for d in data["code_to_docs"]["forest"]["undocumented_modules"]}
+    assert undoc_mods["pkg/sub"] == "docs/architecture.md"
+
+    # Markdown output includes -> update `<doc>`
+    rc = cli.main(["map", "--repo", str(root), "--doc-sync"])
+    assert rc == 0
+    md = capsys.readouterr().out
+    assert "-> update `docs/commands.md`" in md
+    assert "-> update `docs/architecture.md`" in md
+
+
+def test_doc_sync_diff_and_strict_pr_gate(tmp_path, capsys):
+    import subprocess
+    root, base_sha = fixture.make_repo(tmp_path / "diffrepo", {
+        "pkg/__init__.py": "",
+        "pkg/cli.py": (
+            "import argparse\n"
+            "def main():\n"
+            "    p = argparse.ArgumentParser(prog='tool')\n"
+            "    sub = p.add_subparsers()\n"
+            "    r = sub.add_parser('run')\n"
+            "    r.add_argument('--keep', action='store_true')\n"
+            "    r.add_argument('--old-flag', action='store_true')\n"
+            "    return p.parse_args()\n"
+        ),
+        "pkg/stale.py": "def legacy():\n    return 1\n",
+        "README.md": (
+            "# Tool\n\n"
+            "Pre-existing dead ref: `tool ghost` and `pkg/already_gone.py`.\n"
+            "Current: `tool run --keep` and `tool run --old-flag` in `pkg/stale.py`.\n"
+        ),
+    })
+
+    # Clean commit touching only a comment: --diff --strict exits 0 despite pre-existing drift!
+    (root / "pkg" / "__init__.py").write_text("# clean touch\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-m", "clean"], check=True)
+
+    rc = cli.main(["map", "--repo", str(root), "--doc-sync", "--diff", base_sha, "--strict", "--format", "json"])
+    assert rc == 0
+    clean_data = json.loads(capsys.readouterr().out)
+    assert clean_data["diff"]["base"] == base_sha
+    assert clean_data["docs_to_code"]["trees"] == []
+    assert clean_data["docs_to_code"]["forest"] == []
+
+    # Now delete pkg/stale.py and remove --old-flag without updating README.md:
+    (root / "pkg" / "stale.py").unlink()
+    (root / "pkg" / "cli.py").write_text(
+        "import argparse\n"
+        "def main():\n"
+        "    p = argparse.ArgumentParser(prog='tool')\n"
+        "    sub = p.add_subparsers()\n"
+        "    r = sub.add_parser('run')\n"
+        "    r.add_argument('--keep', action='store_true')\n"
+        "    r.add_argument('--undoc-new', action='store_true')\n"
+        "    return p.parse_args()\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-m", "break docs"], check=True)
+
+    rc = cli.main(["map", "--repo", str(root), "--doc-sync", "--diff", "--strict", "--format", "json"])
+    assert rc == 1
+    drift = json.loads(capsys.readouterr().out)
+    dead_cli = {(d["name"], d["command"]) for d in drift["docs_to_code"]["trees"]}
+    dead_forest = {d["name"] for d in drift["docs_to_code"]["forest"]}
+    undoc_cli = {d["name"] for d in drift["code_to_docs"]["trees"]["cli"]}
+
+    # Caught the newly broken docs AND newly undocumented flag, while ignoring pre-existing drift!
+    assert ("--old-flag", "tool run") in dead_cli
+    assert ("ghost", "tool") not in dead_cli
+    assert "pkg/stale.py" in dead_forest
+    assert "pkg/already_gone.py" not in dead_forest
+    assert "tool run --undoc-new" in undoc_cli
+
+    # --diff / --strict without --doc-sync is a UsageError (exit 2)
+    rc_bad = cli.main(["map", "--repo", str(root), "--strict"])
+    assert rc_bad == 2
+    capsys.readouterr()
+
+    # Zero duplicate blob reads in --diff mode too
+    from rco.core import pack
+    head_sha = gitread.resolve(root, "HEAD")
+    p = pack.live_pack(root, head_sha, None, None, lambda *_: None)
+    report = pack.PackReport(p, "")
+    with facts.scope():
+        gitread.BLOB_READS.clear()
+        docsync.run_doc_sync(report, root, head_sha, diff_base=base_sha, strict=True)
+        cold = list(gitread.BLOB_READS)
+        assert len(cold) == len(set(cold))
+        gitread.BLOB_READS.clear()
+        docsync.run_doc_sync(report, root, head_sha, diff_base=base_sha, strict=True)
+        assert gitread.BLOB_READS == []
