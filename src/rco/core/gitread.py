@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -109,10 +110,12 @@ def read_blobs(repo: Path, blobs: Iterable[str]) -> dict[str, bytes]:
 # every blob id the process asked git for, in order: the reader count
 # (GitSource.BLOB_READS is this list; tests/test_reader_guard.py guards the readers)
 BLOB_READS: list[str] = []
+_BLOB_LOCK = threading.Lock()
 
 
 def _read_blobs(repo: Path, want: list[str]) -> dict[str, bytes]:
-    BLOB_READS.extend(want)
+    with _BLOB_LOCK:
+        BLOB_READS.extend(want)
     out = _git(repo, "cat-file", "--batch", stdin=textio.key_bytes("\n".join(want) + "\n"))
     got: dict[str, bytes] = {}
     i = 0
