@@ -29,8 +29,6 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ci.test_select import ZERO_SHA, range_from_env  # noqa: E402
 
-SOURCE_SUFFIXES = (".py", ".pyi", ".c", ".h", ".go", ".rs", ".js", ".ts", ".tsx")
-
 
 def is_source_path(path: str) -> bool:
     """A code or test path, not documentation."""

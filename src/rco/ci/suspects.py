@@ -46,7 +46,6 @@ MAX_SNIPPET = 110
 MAX_SCAN_CHARS = 4000
 MINIFIED_LINE = 1500
 _COMMENT = re.compile(r"^\s*(?:#|//|/\*|\*(?:\s|/|$)|--\s|;|REM\s|<!--)")
-_DEPEND_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -426,11 +425,6 @@ def combos(hits: list[Hit]) -> list[Hit]:
                 seen.add((rid, pick.line))
                 out.append(Hit(pick.line, rid, sign, "high", why, pick.text, near=(a.line, b.line)))
     return out
-
-
-def behavior_hits(path: str, lines: list[str], hits: list[Hit]) -> list[Hit]:
-    """The intra-file behavior checks of card 1498 layer 3 (rco.ci.suspect_behavior)."""
-    return _behavior_hits_with_caps(path, lines, hits)[0]
 
 
 def _behavior_hits_with_caps(path: str, lines: list[str], hits: list[Hit],

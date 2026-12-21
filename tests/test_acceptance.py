@@ -1,7 +1,6 @@
 """phase 2 step 7: zero-config acceptance rows as smoke tests (README table)."""
 from __future__ import annotations
 
-import json
 
 from rco import cli
 from rco.core import build, canon, fixture, gitread
@@ -156,4 +155,3 @@ def test_tree_unmatched_for_warns_and_keeps_exit_0(tmp_path, capsys):
     assert "modules=0" in out.out
     assert "no module owns the --for paths" in out.err
     assert "no/such/file.py" in out.err
-

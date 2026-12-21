@@ -3,7 +3,6 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
 
 from rco.core import fixture
 from rco.__init__ import __version__ as RCO_VERSION

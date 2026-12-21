@@ -1,6 +1,5 @@
 """The per-user facts db is isolated so tests never write ~/.cache/rco."""
 import os
-from pathlib import Path
 
 import pytest
 

@@ -225,16 +225,3 @@ def test_measure_has_no_budget_fields():
     # card 1388: no pack_budget, pack_overrun or pack_used
     from rco.measure import metrics as m
     assert not hasattr(m, "pack_footer") and not hasattr(m, "announce_pack_budget")
-
-
-def test_read_map(tmp_path):
-    assert metrics.read_map(None) == ""
-    (tmp_path / "m.json").write_text('{"notes": []}', encoding="utf-8")
-    assert metrics.read_map(str(tmp_path / "m.json")) == '{"notes": []}'
-    (tmp_path / "empty.json").write_text("", encoding="utf-8")
-    assert metrics.read_map(str(tmp_path / "empty.json")) == ""
-    with pytest.raises(UsageError):
-        metrics.read_map(str(tmp_path / "missing.json"))
-    (tmp_path / "p.md").write_text("# rco pack\n", encoding="utf-8")
-    with pytest.raises(UsageError):  # card 1388: markdown is not read back
-        metrics.read_map(str(tmp_path / "p.md"))

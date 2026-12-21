@@ -211,21 +211,21 @@ def _brace_symbols(path: str, text: str) -> list[Sym] | None:
             i += 1
         return -1
 
-        for m in _JS_FUNC.finditer(code):
-            i = _after_params(code, m.end() - 1)
-            if i > 0:
-                add(m.group(1), "function", m.start(), _body_brace(code, i))
-        for m in _JS_ARROW.finditer(code):
-            add(m.group(1), "function", m.start(), _body_brace(code, m.end(), arrow=True))
-        for m in _JS_METHOD.finditer(code):
-            name = m.group(1)
-            if name in _NOT_NAME:
-                continue
-            i = _after_params(code, m.end() - 1)
-            if i > 0:
-                add(name.lstrip("#"), "method", m.start(), _body_brace(code, i))
-        for m in _JS_CLASS.finditer(code):
-            add(m.group(1), "class", m.start(), type_brace(m.end()))
+    for m in _JS_FUNC.finditer(code):
+        i = _after_params(code, m.end() - 1)
+        if i > 0:
+            add(m.group(1), "function", m.start(), _body_brace(code, i))
+    for m in _JS_ARROW.finditer(code):
+        add(m.group(1), "function", m.start(), _body_brace(code, m.end(), arrow=True))
+    for m in _JS_METHOD.finditer(code):
+        name = m.group(1)
+        if name in _NOT_NAME:
+            continue
+        i = _after_params(code, m.end() - 1)
+        if i > 0:
+            add(name.lstrip("#"), "method", m.start(), _body_brace(code, i))
+    for m in _JS_CLASS.finditer(code):
+        add(m.group(1), "class", m.start(), type_brace(m.end()))
     for m in _FN.finditer(code):
         p = code.find("(", m.end())
         nxt = re.search(r"[{};=]", code[m.end():m.end() + 200])
