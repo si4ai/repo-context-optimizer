@@ -1,17 +1,18 @@
 """`rco mcp`: a thin stdio MCP server for agents that call tools (card 1610).
 
 It speaks MCP over stdin/stdout as newline-delimited JSON-RPC 2.0 (one message
-per line), with the standard library only. Four tools wrap the CLI commands
+per line), with the standard library only. Five tools wrap the CLI commands
 an agent uses while it works:
 
 - `rco_map_for` runs `rco map --for FILE...`
 - `rco_touch` runs `rco touch SYMBOL...`
 - `rco_tests` runs `rco tests [BASE [HEAD]]`
 - `rco_suspects` runs `rco suspects`
+- `rco_doc_sync` runs `rco map --doc-sync`
 
 Each tool runs the command in this process and returns exactly what the
 command printed, so a tool and its command never drift apart. The tools an
-agent reads whole (`rco_map_for`, `rco_touch`) return compact Markdown by
+agent reads whole (`rco_map_for`, `rco_touch`, `rco_doc_sync`) return compact Markdown by
 default; `rco_tests` and `rco_suspects` keep their JSON default. Every tool
 takes `format` (`markdown` or `json`) to override.
 
@@ -78,6 +79,19 @@ TOOLS: dict[str, tuple[str, dict[str, Any], str | None]] = {
                  "worktree": {"type": "boolean", "description": "read the working tree"},
                  "min_confidence": {"type": "string", "enum": ["low", "medium", "high"]}}),
         None),
+    "rco_doc_sync": (
+        "Two-way docs <-> code consistency across trees and forest (rco map --doc-sync). "
+        "Also supports diff-scoped PR checks, strict exit code 1 on drift, and ignore globs. "
+        "Compact Markdown by default.",
+        _schema({"diff": {"type": ["boolean", "string"],
+                          "description": "scope to drift introduced or touched since BASE "
+                                         "(true for default merge-base/HEAD~1, or a BASE ref string)"},
+                 "strict": {"type": "boolean",
+                            "description": "exit 1 when actionable drift findings are reported"},
+                 "ignore": {"type": "array", "items": {"type": "string"},
+                            "description": "globs to skip doc or code paths (added to [docs] ignore)"},
+                 "sha": {"type": "string", "description": "commit to inspect (default: HEAD)"}}),
+        "markdown"),
 }
 
 
@@ -134,6 +148,22 @@ def argv_for(tool: str, args: dict[str, Any]) -> list[str]:
         revs = [_opt(args, "rev")] if not args.get("diff") else [_opt(args, "base"),
                                                                  _opt(args, "head")]
         argv += [r for r in revs if r]
+    elif tool == "rco_doc_sync":
+        argv = ["map", "--doc-sync"]
+        sha = _opt(args, "sha")
+        if sha:
+            argv += ["--sha", sha]
+        diff = args.get("diff")
+        if diff is True:
+            argv.append("--diff")
+        elif isinstance(diff, str) and diff:
+            argv += ["--diff", diff]
+        elif diff not in (None, False, ""):
+            raise ToolError("diff must be a boolean or base ref string")
+        if args.get("strict"):
+            argv.append("--strict")
+        for g in _strings(args, "ignore"):
+            argv += ["--ignore", g]
     else:
         raise ToolError(f"unknown tool {tool}")
     repo = _opt(args, "repo")

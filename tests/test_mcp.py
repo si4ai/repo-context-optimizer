@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -34,8 +35,12 @@ def _steady(text: str) -> str:
 
 
 def _cli(repo: Path, *argv: str) -> str:
+    # the tree under test supplies rco: its src goes first on PYTHONPATH
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    prev = os.environ.get("PYTHONPATH")
+    env = {**os.environ, "PYTHONPATH": src + (os.pathsep + prev if prev else "")}
     p = subprocess.run([sys.executable, "-m", "rco", *argv, "--repo", str(repo)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
     return _steady(p.stdout + p.stderr)
 
 
@@ -56,10 +61,10 @@ def test_initialize_and_notification():
     assert got[1]["result"] == {}
 
 
-def test_tools_list_names_the_four_tools():
+def test_tools_list_names_the_five_tools():
     (got,) = _serve([{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}])
     tools = {t["name"]: t for t in got["result"]["tools"]}
-    assert list(tools) == ["rco_map_for", "rco_touch", "rco_tests", "rco_suspects"]
+    assert list(tools) == ["rco_map_for", "rco_touch", "rco_tests", "rco_suspects", "rco_doc_sync"]
     assert tools["rco_map_for"]["inputSchema"]["required"] == ["files"]
     assert all(t["inputSchema"]["properties"]["format"]["enum"] == ["markdown", "json"]
                for t in tools.values())
@@ -73,11 +78,13 @@ def test_each_tool_returns_its_command_output(tmp_path):
         _call(2, "rco_touch", {"symbols": ["f"], "repo": r}),
         _call(3, "rco_tests", {"worktree": True, "repo": r}),
         _call(4, "rco_suspects", {"repo": r}),
+        _call(5, "rco_doc_sync", {"repo": r}),
     ])
     want = [_cli(repo, "map", "--for", "pkg/a.py"),
             _cli(repo, "touch", "f"),
             _cli(repo, "tests", "--worktree"),
-            _cli(repo, "suspects")]
+            _cli(repo, "suspects"),
+            _cli(repo, "map", "--doc-sync")]
     for g, w in zip(got, want):
         assert g["result"]["isError"] is False
         assert _steady(g["result"]["content"][0]["text"]) == w
@@ -122,3 +129,22 @@ def test_cli_entry_and_help(capsys):
     from rco import cli
     assert cli.main(["mcp", "--help"]) == 0
     assert "--stdio" in capsys.readouterr().out
+
+
+def test_doc_sync_mcp_tool_options(tmp_path):
+    repo = _repo(tmp_path)
+    r = str(repo)
+    got = _serve([
+        _call(1, "rco_doc_sync", {"repo": r}),
+        _call(2, "rco_doc_sync", {"repo": r, "format": "json", "diff": True, "strict": True,
+                                  "ignore": ["docs/**"]}),
+        _call(3, "rco_doc_sync", {"repo": r, "diff": 123}),
+    ])
+    assert got[0]["result"]["isError"] is False
+    assert got[0]["result"]["content"][0]["text"].lstrip().startswith("# rco doc sync")
+    assert got[1]["result"]["isError"] is False
+    payload = json.loads(got[1]["result"]["content"][0]["text"].splitlines()[0])
+    assert payload["schema"] == "rco.docsync/1"
+    assert payload["ignore"] == ["docs/**"]
+    assert "diff" in payload
+    assert got[2]["result"]["isError"] is True
