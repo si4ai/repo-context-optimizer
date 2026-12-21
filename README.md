@@ -125,7 +125,7 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 - Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree` for uncommitted edits).
   By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
 - Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
-- Check doc sync: `rco map --doc-refs` for flags and commands the docs get wrong or leave out.
+- Check doc sync: `rco map --doc-sync` for bidirectional docs <-> code checks across trees and forest (Markdown by default; `--doc-refs` for JSON exact-name refs).
 - Review for risky lines: `rco suspects` (`--diff`: only what a change adds).
 - After a compaction, rerun `rco map --for FILE...` (Markdown by default) instead of rereading the files.
 - Only when the task opens or updates a PR, paste one measured line into the PR body, copied from the command output, for example `rco: map 4.1k tok vs 38k (12 files) | tests 14/212 | merge-check 0 overlaps`. With no PR, or when the line would count 0 files, paste nothing.
