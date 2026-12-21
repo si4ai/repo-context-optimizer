@@ -1,6 +1,6 @@
 ## Commands
 
-Twelve commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...` and `rco touch SYMBOL...`, which an agent reads whole before editing, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
+Twelve commands, no setup: the map is built from git and cached in `.rco/` as it is read. Every command prints JSON by default (except `rco map --preload`, which prints a short Markdown summary of counts unless `--format json` asks for the full report) and also takes `--repo PATH` (default `.`), `--format json|markdown` (markdown renders the same object) and `--out FILE`. Parse the JSON for one field; use Markdown when a cold agent needs the whole report, because it is smaller (no repeated keys, quotes or escaping). The default follows who reads the output: `rco map --for FILE...`, `rco map --doc-sync`, and `rco touch SYMBOL...`, which an agent reads whole, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
 
 ```mermaid
 flowchart LR
@@ -16,6 +16,7 @@ flowchart LR
 | `--list [KIND\|PATH]` / `--search REGEX` / `--get NAME` | nodes from the map as a JSON list, filtered by kind or path, by name pattern, or by exact name | looking a name up instead of grepping |
 | `--preload [--name NAME]` | builds and stores the map for a commit ahead of time and moves a named pointer (default `main`) | warming the cache in CI or after a merge |
 | `--clear [--name NAME]` | empties this repo's cache (Trees, prose, pointers); never touches git or sources | starting the cache over |
+| `--doc-sync [--ignore GLOB]` | bidirectional docs <-> code consistency across trees and forest (dead CLI/path/module refs; undocumented CLI/routes/exports, modules and entrypoints), compact Markdown by default (`--format json` for JSON) | catching drift between docs and code |
 | `rco tree` | the Trees (signatures) of a commit | reading a module's contract |
 | `--for PATH...` | only the modules that own those paths | narrowing to one area |
 | `rco forest` | how the modules fit together at a commit | seeing the shape of a repo |
