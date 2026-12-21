@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.4 - 2026-12-20
+
+### added
+
+- `rco touch SYMBOL...` prints callers, touched files and selected tests for a planned list of symbols before any diff exists, using the same import-graph and test-picking logic as `rco tests` (card 1585, #410). Names that match nothing or more than one definition are reported rather than guessed. It prints compact Markdown by default.
+
+### changed
+
+- Source reads adapt to the batch: large cold batches of git blobs are read across worker threads, and pure view builds are parallelized when miss batches pass a threshold, while cache reads and writes stay on the caller thread and blob reads are not duplicated (card 1600, #411).
+
+- CI runs the hidden-code diff scan on `pull_request` only, so merge-queue, push-to-main and tag runs no longer start a runner for it (#408).
+
+- CI runs the shared hygiene scanner once per event, strict and with the rco reports; the separate report-only `hygiene_report` job is gone, and the check name `hygiene / hygiene_report` stays (#409, #412).
+
 ## 0.3.3 - 2026-12-20
 
 ### added
