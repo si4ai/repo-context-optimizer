@@ -34,7 +34,8 @@ def _count_cuts(monkeypatch):
         calls.append(1)
         return real(text, roots)
 
-    monkeypatch.setattr(nodes, "_parse", counted)
+    from rco.ci.nodes import parser as nodes_parser
+    monkeypatch.setattr(nodes_parser, "_parse", counted)
     return calls
 
 
