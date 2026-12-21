@@ -67,6 +67,7 @@ class Config:
     env_add: tuple[str, ...] = ()  # [tests.env] add
     tests_cautious: bool = False  # [tests] cautious
     tests_fingerprints: tuple["Fingerprint", ...] = ()  # [[tests.fingerprint]]
+    docs_ignore: tuple[str, ...] = ()  # [docs] ignore
 
 
 @dataclass(frozen=True)
@@ -110,7 +111,14 @@ def parse(text: str, top: Path | None = None) -> Config:
     if not isinstance(cautious, bool):
         raise UsageError(f"{CONFIG_FILE}: [{section}] cautious must be true or false")
     fps = _fingerprints(sel.get("fingerprint", []) if isinstance(sel, dict) else [], section)
-    return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add, cautious, fps)
+    docs_sec = doc.get("docs", {})
+    if not isinstance(docs_sec, dict):
+        raise UsageError(f"{CONFIG_FILE}: [docs] must be a table")
+    docs_ignore = docs_sec.get("ignore", [])
+    if not isinstance(docs_ignore, list) or not all(isinstance(g, str) for g in docs_ignore):
+        raise UsageError(f"{CONFIG_FILE}: [docs] ignore must be a list of globs")
+    return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add, cautious, fps,
+                  tuple(docs_ignore))
 
 
 def _fingerprints(raw: Any, section: str) -> tuple[Fingerprint, ...]:
