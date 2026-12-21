@@ -41,7 +41,7 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
   - On `pull_request`: base = `git merge-base` of the PR base and head. It runs `rco diff`, `rco tests`, then `rco merge-check` against the other open PRs into the same base branch (listed with `gh api` and fetched as `pr-N`). The step fails only if one of them exits 2 or 3.
   - On `push` to the default branch: `rco map --preload --name <branch>`, with `.rco/` kept in `actions/cache`.
 - With `--hooks`: a `post-merge` hook that runs `rco map --preload --name <branch>` in the background and always exits 0. `--remove-hooks` deletes it only if rco wrote it.
-- With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco map --for FILE...` before it reads code. A second run leaves it as is; rco edits only between its markers. See [`rco init`](../commands.md#rco-init---hooks---remove-hooks---no-config---no-ci---metrics---agents).
+- With `--agents`: a marked block at the top of `AGENTS.md` (created if missing), and of `CLAUDE.md` (as `@AGENTS.md`), `GEMINI.md` and `.github/copilot-instructions.md` when they exist, telling an agent to run `rco map --for FILE...` before it reads code. It also writes the MCP client config `.mcp.json` (and `.cursor/mcp.json` when `.cursor/` exists), which starts `rco mcp`, unless that file already exists. A second run leaves it as is; rco edits only between its markers. See [`rco init`](../commands.md#rco-init---hooks---remove-hooks---no-config---no-ci---metrics---agents).
 
 ## CI that runs only the tests that matter, once per tree
 
