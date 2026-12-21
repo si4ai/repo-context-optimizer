@@ -56,11 +56,16 @@ class MapCommand(Command):
                             "public contracts and doc sections with an exact doc link")
         k.add_argument("--doc-sync", action="store_true",
                        help="instead of the map: bidirectional docs <-> code consistency across "
-                            "trees and forest (docs -> code drift and code -> docs gaps); "
-                            "Markdown by default, --format json for JSON")
+                            "trees and forest (dead CLI/flag/symbol/path refs and undocumented "
+                            "contracts with suggested docs); Markdown by default, --format json for JSON")
         k.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                        help="glob to skip doc or code paths in --doc-sync (repeatable; "
                             "added to [docs] ignore in rco.toml)")
+        k.add_argument("--diff", nargs="?", const="", default=None, metavar="BASE",
+                       help="with --doc-sync: scope findings to drift introduced or touched since "
+                            "BASE (default: merge-base with the default branch, or HEAD~1)")
+        k.add_argument("--strict", action="store_true",
+                       help="with --doc-sync: exit 1 when actionable drift findings are reported")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import doclinks, maplookup, pack, update
