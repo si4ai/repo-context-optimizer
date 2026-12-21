@@ -298,7 +298,6 @@ def test_doc_sync_suggested_doc_for_code_to_docs(tmp_path, capsys):
 
 
 def test_doc_sync_diff_and_strict_pr_gate(tmp_path, capsys):
-    import subprocess
     root, base_sha = fixture.make_repo(tmp_path / "diffrepo", {
         "pkg/__init__.py": "",
         "pkg/cli.py": (
@@ -321,8 +320,8 @@ def test_doc_sync_diff_and_strict_pr_gate(tmp_path, capsys):
 
     # Clean commit touching only a comment: --diff --strict exits 0 despite pre-existing drift!
     (root / "pkg" / "__init__.py").write_text("# clean touch\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-m", "clean"], check=True)
+    fixture.git(root, "add", "-A")
+    fixture.git(root, "commit", "-q", "-m", "clean")
 
     rc = cli.main(["map", "--repo", str(root), "--doc-sync", "--diff", base_sha, "--strict", "--format", "json"])
     assert rc == 0
@@ -344,8 +343,8 @@ def test_doc_sync_diff_and_strict_pr_gate(tmp_path, capsys):
         "    return p.parse_args()\n",
         encoding="utf-8",
     )
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(root), "commit", "-m", "break docs"], check=True)
+    fixture.git(root, "add", "-A")
+    fixture.git(root, "commit", "-q", "-m", "break docs")
 
     rc = cli.main(["map", "--repo", str(root), "--doc-sync", "--diff", "--strict", "--format", "json"])
     assert rc == 1
