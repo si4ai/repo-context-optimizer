@@ -3,11 +3,14 @@
 # pytest_macos run only into main; readme_ledger, pytest_full and
 # config_tamper (the validator checks) are this repo's own fold jobs.
 always = ["hygiene", "hygiene_report", "role_trailer_report", "codeql", "pack", "actionlint"]
-flagged = ["pytest", "package", "hidden_code_report", "config_tamper"]
+flagged = ["pytest", "package", "config_tamper"]
 into_main = ["pytest_windows", "pytest_macos", "validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
-tag = ["pytest", "pytest_windows", "pytest_macos", "package", "hidden_code_report", "pytest_full"]
+tag = ["pytest", "pytest_windows", "pytest_macos", "package", "pytest_full"]
 event_jobs.pull_request = ["pr_text"]
+# the hidden-code diff scan runs once per pull request (path-selected by
+# ci/test-select.toml), not again on merge_group, push to main, or a tag
+flag_events.hidden_code_report.only = ["pull_request"]
 event_jobs.push = ["update_store"]
 
 [fold]
