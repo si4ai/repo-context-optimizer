@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.3.4 and its eleven commands: `map`, `tree`, `forest`, `diff`, `tests`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All eleven are in the 0.3.4 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
+Written against rco 0.3.4 and its twelve commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All twelve are in the 0.3.4 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 

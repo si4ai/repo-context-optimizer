@@ -54,6 +54,13 @@ class MapCommand(Command):
                        help="instead of the map: doc mentions of flags and subcommands that "
                             "do not exist, commands and flags no doc names, and the share of "
                             "public contracts and doc sections with an exact doc link")
+        k.add_argument("--doc-sync", action="store_true",
+                       help="instead of the map: bidirectional docs <-> code consistency across "
+                            "trees and forest (docs -> code drift and code -> docs gaps); "
+                            "Markdown by default, --format json for JSON")
+        k.add_argument("--ignore", action="append", default=[], metavar="GLOB",
+                       help="glob to skip doc or code paths in --doc-sync (repeatable; "
+                            "added to [docs] ignore in rco.toml)")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import doclinks, maplookup, pack, update
