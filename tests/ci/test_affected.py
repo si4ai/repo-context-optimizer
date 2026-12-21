@@ -347,3 +347,43 @@ def test_a_file_base_and_head_share_is_read_and_parsed_once(tmp_path, monkeypatc
     monkeypatch.setattr(ast, "parse", lambda *a, **k: parsed.append(k.get("filename")) or parse(*a, **k))
     affected(repo, s1, s2)
     assert parsed.count("src/app/cli.py") == 1  # the same blob at s1 and s2, though the file set (and its edge facts) differ
+
+
+def test_code_runs_are_built_only_for_files_whose_raw_text_names_a_changed_file(tmp_path, monkeypatch):
+    """card 1480: a cold `rco tests` tokenized the code text of every Python file; only a file
+    whose raw text names a changed file can be its reader, so only those get code runs, and
+    the readers found are the same as from the bytes."""
+    from rco.ci import affected as aff
+    from rco.core.sources import Sources
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+    files = {
+        "README.md": "# top\n",
+        "docs/README.md": "# docs\n",
+        "src/fx.py": 'FILES = {"README.md": "x"}\n',
+        "tests/test_a.py": 'ROOT / "docs" / "README.md"\n',
+        "tests/test_b.py": 'open("docs/README.md")\n',
+        "tests/test_prose.py": '"""Checks what README.md says."""\n# see README.md\n\n\ndef test_x():\n    pass\n',
+        "tests/test_other.py": "def test_y():\n    assert 1\n",
+        "src/plain.py": "VALUE = 2\n",
+        "notes.txt": "README.md\n",
+    }
+    root, sha = fixture.make_repo(tmp_path / "r", files)
+    ents = gitread.ls_tree(root, sha)
+    paths = [e.path for e in ents]
+    built = []
+    real = aff.CodeNameReader.build
+
+    def spy(self, path, data):
+        built.append(path)
+        return real(self, path, data)
+
+    monkeypatch.setattr(aff.CodeNameReader, "build", spy)
+    for changed in (["README.md"], ["docs/README.md"], ["README.md", "docs/README.md"]):
+        src = Sources(root, ents)
+        by_bytes = {p: files[p].encode() for p in paths}
+        got = readers_by_path(changed, [src], paths)
+        assert got == readers_by_path(changed, [by_bytes], paths), changed
+        raw_names = {p for p in paths if p.endswith(".py") and b"README.md" in files[p].encode()}
+        assert set(built) <= raw_names, (changed, built)
+        assert "tests/test_other.py" not in built and "src/plain.py" not in built
+    assert "tests/test_prose.py" in built  # named only in prose: its code runs decide
