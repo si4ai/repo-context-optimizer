@@ -29,23 +29,23 @@ pyproject.toml                 step 1 (new). name repo-context-optimizer,
                                testpaths = ["tests"]
 src/rco/__init__.py            step 1. __version__ = "0.1.0.dev0"
 src/rco/__main__.py            step 1. python -m rco -> cli.main()
-src/rco/model.py               step 1. FROZEN types (section 2)
-src/rco/canon.py               step 1. canonical JSON + hashes (section 3)
-src/rco/gitread.py             step 1. read a SHA from git (section 5)
-src/rco/modules.py             step 1. path -> module id (section 4)
-src/rco/build.py               step 1. build_tree / build_map
-src/rco/extract/__init__.py    step 1. registry, lists all four extractors
-src/rco/extract/python.py      step 1. Python code contracts
-src/rco/extract/sql.py         step 1 stub -> step 2
-src/rco/extract/routes.py      step 1 stub -> step 3
-src/rco/extract/cli.py         step 1 stub -> step 4
-src/rco/redact.py              step 1 stub (identity) -> step 5
-src/rco/output.py              step 1 minimal (Exit, emit) -> step 5
-src/rco/check.py               step 1. map checker + planted-drift self-test
-src/rco/diff.py                step 1 stub -> step 6
+src/rco/core/model.py          step 1. FROZEN types (section 2)
+src/rco/core/canon.py          step 1. canonical JSON + hashes (section 3)
+src/rco/core/gitread.py        step 1. read a SHA from git (section 5)
+src/rco/core/modules.py        step 1. path -> module id (section 4)
+src/rco/core/build.py          step 1. build_tree / build_map
+src/rco/extract.py             step 1. registry, lists all four extractors
+src/rco/lang/python/extract.py step 1. Python code contracts
+src/rco/lang/sql/extract.py    step 1 stub -> step 2
+src/rco/lang/python/routes.py  step 1 stub -> step 3
+src/rco/lang/python/cli.py     step 1 stub -> step 4
+src/rco/core/redact.py         step 1 stub (identity) -> step 5
+src/rco/core/output.py         step 1 minimal (Exit, emit) -> step 5
+src/rco/ci/check.py            step 1. map checker + planted-drift self-test
+src/rco/core/diff.py           step 1 stub -> step 6
 src/rco/cli.py                 step 1. argparse; tree, check, diff
-src/rco/render.py              step 1. Markdown rendering of a Map
-src/rco/fixture.py             step 1. scratch git repos (fixed identity and
+src/rco/core/render.py         step 1. Markdown rendering of a Map
+src/rco/core/fixture.py        step 1. scratch git repos (fixed identity and
                                dates) for the self-test and the tests
 tests/test_<module>.py         one test file per src module
 tests/fixtures/<name>/...      fixture repo trees (plain files)
@@ -245,7 +245,7 @@ def default_branch(repo: Path) -> str                 # refs/remotes/origin/HEAD
 - Every git call sets `LC_ALL=C` and `GIT_CONFIG_NOSYSTEM=1`, and uses
   `-c core.quotepath=off`.
 
-## 6. Extractor plugin interface (`rco/extract.py`)
+## 6. Extractor plugin interface (`src/rco/extract.py`)
 
 ```python
 from typing import ClassVar, Protocol
@@ -256,7 +256,7 @@ class Extractor(Protocol):
     def claims(self, path: str) -> bool: ...          # by path only, e.g. suffix
     def extract(self, src: SourceFile) -> list[Node]: ...  # top-level nodes for this file
 
-# rco/extract.py (step 1: rco/extract/__init__.py)
+# rco/extract.py
 EXTRACTORS: tuple[Extractor, ...] = (CliExtractor(), PythonExtractor(),
                                      RoutesExtractor(), SqlExtractor())  # sorted by name
 def versions() -> tuple[tuple[str, str], ...]   # sorted (name, version) + ("redact", redact.VERSION)
@@ -458,14 +458,14 @@ module.
 | Step | Owns |
 |---|---|
 | 1 | everything in section 1 marked step 1, `pyproject.toml`, `ci/test-select.toml`, this doc |
-| 2 | `src/rco/extract/sql.py`, `tests/test_extract_sql.py`, `tests/fixtures/sql_*` |
-| 3 | `src/rco/extract/routes.py`, `tests/test_extract_routes.py`, `tests/fixtures/routes_*` |
-| 4 | `src/rco/extract/cli.py`, `tests/test_extract_cli.py`, `tests/fixtures/cli_*` |
-| 5 | `src/rco/redact.py`, `src/rco/output.py`, `tests/test_redact.py`, `tests/test_output.py` |
-| 6 | `src/rco/diff.py`, the `diff` branch of `cli.py`, `tests/test_diff.py` |
+| 2 | `src/rco/lang/sql/extract.py`, `tests/test_extract_sql.py`, `tests/fixtures/sql_*` |
+| 3 | `src/rco/lang/python/routes.py`, `tests/test_extract_routes.py`, `tests/fixtures/routes_*` |
+| 4 | `src/rco/lang/python/cli.py`, `tests/test_extract_cli.py`, `tests/fixtures/cli_*` |
+| 5 | `src/rco/core/redact.py`, `src/rco/core/output.py`, `tests/core/test_redact.py`, `tests/core/test_output.py` |
+| 6 | `src/rco/core/diff.py`, the `diff` branch of `cli.py`, `tests/core/test_diff.py` |
 
-The paths above are where each step put its files. Card 1372 later moved
-them: the extractors into `src/rco/lang/python/` and `src/rco/lang/sql/`
+The paths above are where each file is today. Card 1372 moved
+them from the step 1 to 6 layout: the extractors into `src/rco/lang/python/` and `src/rco/lang/sql/`
 (tests in `tests/lang/python/` and `tests/lang/sql/`), the other modules
 into `src/rco/core/`, `src/rco/ci/` and `src/rco/measure/`, and each
 command (its arguments and its run) into `src/rco/commands/`, with `src/rco/cli.py`

@@ -1,7 +1,6 @@
 """rco diff: added/removed/changed/doc, callers as file:line, defaults, determinism."""
 import json
 
-import pytest
 
 from rco import cli
 from rco.core import canon, diff, fixture

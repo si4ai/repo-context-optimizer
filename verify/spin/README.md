@@ -74,7 +74,7 @@ So each of the three extra fixes is needed, and each one closes exactly the prop
 The variants above crash only before the pointer write. Card 1318 found a kill between the pointer write and the prose queue in the real `rco update`, which SPIN never saw. Two switches model it, and the default builds are unchanged (same state counts as before):
 
 - `PCRASH=1`: an updater can also crash after the pointer write, before it queues prose rewrites.
-- `QFROM`: what the queue after the pointer write holds. `1` is rco 0.1.6 (`src/rco/update.py` before card 1318): modules whose TreeHash differs between the pointer this update replaced and NEW, and nothing when NEW was already published. `2` is the card 1318 fix: every module of NEW with no prose for its TreeHash and not queued yet, also when NEW was already published.
+- `QFROM`: what the queue after the pointer write holds. `1` is rco 0.1.6 (`src/rco/core/update.py` before card 1318): modules whose TreeHash differs between the pointer this update replaced and NEW, and nothing when NEW was already published. `2` is the card 1318 fix: every module of NEW with no prose for its TreeHash and not queued yet, also when NEW was already published.
 
 P8 adds one more step: once every update has finished (one may have crashed), the operator runs `rco update` again for the latest SHA. P8 is liveness: after that rerun finishes, every Forest becomes fresh and stays fresh. Bounds: 3 merges, 2 updaters, at most 1 crash anywhere, 1 duplicate, then the rerun.
 
@@ -83,7 +83,7 @@ P8 adds one more step: once every update has finished (one may have crashed), th
 | **code010** | `PCRASH=1 QFROM=1` (rco 0.1.6) | **FAIL** (1,636,281) |
 | **code1318** | `PCRASH=1 QFROM=2` (card 1318) | PASS (28,582,084) |
 
-Counterexample, code010: the update for sha1 writes the pointer and is killed before it queues m0's rewrite. Every later update diffs from a pointer that already shows sha1, so none of them queues m0, and the rerun finds sha3 already published and queues nothing. m0's Forest stays at its sha0 TreeHash for good. That is the same trail as `test_kill_then_rerun[queue]` in `tests/test_update_process.py`. The fix derives the queue from staleness (rule 3), so any later run repairs it.
+Counterexample, code010: the update for sha1 writes the pointer and is killed before it queues m0's rewrite. Every later update diffs from a pointer that already shows sha1, so none of them queues m0, and the rerun finds sha3 already published and queues nothing. m0's Forest stays at its sha0 TreeHash for good. That is the same trail as `test_kill_then_rerun[queue]` in `tests/core/test_update_process.py`. The fix derives the queue from staleness (rule 3), so any later run repairs it.
 
 The bounds are 3 merges, 2 modules, 2 updaters, at most 1 crash and at most 1 duplicate. P4 and P7 run with no crashes, and P5 runs with no duplicates. No run hit a depth or memory limit.
 

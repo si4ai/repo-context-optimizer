@@ -17,7 +17,6 @@ _GO_METHOD = re.compile(r"func\s*\(\s*(?:\w+\s+)?\*?\s*(?P<recv>\w+)(?:\[[^\]]*\
                         r"(?P<name>\w+)\s*")
 _GO_TYPE = re.compile(r"type\s+(?P<name>\w+)\s*(?P<tp>\[[^\]]*\])?\s*(?P<eq>=\s*)?(?P<rest>.*)")
 _GO_GROUP = re.compile(r"(?P<kw>const|var|type)\s*\(")
-_GO_VALUE = re.compile(r"(?P<kw>const|var)\s+(?P<names>\w+(?:\s*,\s*\w+)*)\s*(?P<rest>.*)")
 
 
 def _go_public(name: str) -> bool:

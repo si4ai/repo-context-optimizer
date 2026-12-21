@@ -8,7 +8,6 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "rco"
 BOUNDARY = SRC / "core" / "textio.py"
-STREAMS = {"sys.stdout", "sys.stderr", "sys.__stdout__", "sys.__stderr__"}
 
 
 def _mode(call: ast.Call) -> str:

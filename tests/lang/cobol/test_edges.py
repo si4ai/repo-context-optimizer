@@ -33,7 +33,6 @@ TARGET = b"""\
        PROCEDURE DIVISION.
            GOBACK.
 """
-STEM = b"       IDENTIFICATION DIVISION.\n       PROGRAM-ID. DATEUTIL.\n"
 
 
 def _repo(extra=None):

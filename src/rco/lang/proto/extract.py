@@ -13,7 +13,6 @@ PROTO_EXT = (".proto",)
 
 # a string, a (dotted) name, a number, or one other character; comments are gone (scan's nc)
 _TOKEN = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|\.?[A-Za-z_][\w.]*|-?\d[\w.+-]*|\S')
-_LABELS = ("repeated", "optional", "required")
 
 
 def tokens(text: str) -> list[str]:

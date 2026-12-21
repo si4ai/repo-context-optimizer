@@ -40,7 +40,6 @@ _DECL_START = re.compile(
     + r"|fun|val|var|class|interface|object|typealias|companion|import|package)\b(?=[ \t]+[\w@`<(])"
     r"|init\b(?=\s*\{)|constructor\b(?=\s*\())")
 _ACCESSOR = re.compile(r"(?:(?:private|protected|internal|public)[ \t]+)?(?:get|set)\b(?=\s*[({=\n]|\s*$)")
-_LAST = re.compile(rf"(?P<name>{_ID}|`[^`\n]+`)\s*$")
 
 
 def _skip_annos(code: str, i: int, hi: int) -> int:
@@ -191,10 +190,6 @@ def _enum_entries(s: Scan, lo: int, hi: int, nodes: list[Node]) -> int:
         if p < hi and code[p] == ";":
             return p + 1
         return p
-
-
-def _name_at(s: Scan, text_nc: str) -> str:
-    return text_nc.strip().strip("`")
 
 
 def _function(s: Scan, q: int, hi: int, mods: list[str], start: int, nodes: list[Node],
@@ -383,7 +378,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
                 kind = "annotation"
             name = m.group("name") or "Companion"
             if kw == "typealias":
-                e = _sig_end(code, m.end(), hi) if False else _expr_end(code, m.end(), hi)
+                e = _expr_end(code, m.end(), hi)
                 if _visible(mods):
                     nodes.append(Node(Kind.CLASS, name, sig=_clean(s, m.end(), e), doc=doc_before(s, start),
                                       attrs=_attrs("typealias", mods)))
