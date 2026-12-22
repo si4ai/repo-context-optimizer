@@ -193,3 +193,28 @@ def test_backslash_for_paths_match_forward_slash(tmp_path, capsys):
         got = capsys.readouterr()
         assert "no module owns" not in got.err and want.err == got.err
         assert got.out == want.out
+
+
+def test_for_follows_string_literal_imports_and_registry_names(tmp_path):
+    repo, sha = fixture.make_repo(tmp_path / "strings", {
+        "pkg/__init__.py": "",
+        "pkg/g.py": "def run(x: int) -> int:\n    return x\n",
+        "pkg/h.py": "def other(x: int) -> int:\n    return x\n",
+        "pkg/unrelated.py": "def lonely() -> None:\n    return None\n",
+        "pkg/f_call.py": (
+            "import importlib\n\n"
+            "def load():\n"
+            "    return importlib.import_module(\"pkg.g\")\n"
+        ),
+        "pkg/f_registry.py": "PLUGINS = {\"other\": \"pkg.h:other\"}\n",
+        "pkg/f_dynamic.py": "import importlib\n\ndef load(n):\n    return importlib.import_module(f\"pkg.{n}\")\n",
+    })
+    def files(*for_paths):
+        p = pack(repo, sha, list(for_paths), fit_to_imports=False)
+        return {n.path for t in p.trees for n in t.nodes}
+    assert files("pkg/f_call.py") == {"pkg/g.py"}
+    assert files("pkg/f_registry.py") == {"pkg/h.py"}
+    assert files("pkg/f_dynamic.py") == set()  # a computed name is not read
+    a = map_json(pack(repo, sha, ["pkg/f_call.py"], fit_to_imports=False))
+    b = map_json(pack(repo, sha, ["pkg/f_call.py"], fit_to_imports=False))
+    assert a == b

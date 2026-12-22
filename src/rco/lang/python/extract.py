@@ -197,7 +197,7 @@ def _members(stmts: list[ast.stmt], in_class: bool, enum: bool = False) -> list[
 
 class PythonExtractor:
     name: ClassVar[str] = "python"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(".py")
