@@ -36,3 +36,24 @@ def test_init_pins_the_same_action_shas_as_this_repos_ci():
                             "actions/upload-artifact"}
     for name, sha in written.items():
         assert ci[name] == sha, name
+
+
+
+def test_guide_matches_the_cli_command_list_and_the_generated_workflow():
+    """Cold pass on md2xarticle (card 1230): the guide said twelve commands and left out checks: write."""
+    import argparse
+
+    from rco import cli
+    from rco.init import workflows
+
+    guide = (ROOT / "docs" / "guide" / "adopting-rco.md").read_text(encoding="utf-8")
+    parser = cli.make_parser()
+    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    commands = set(sub.choices)
+    words = {12: "twelve", 13: "thirteen", 14: "fourteen"}
+    first = guide.splitlines()[2]
+    assert f"its {words[len(commands)]} commands" in first
+    for name in commands:
+        assert f"`{name}`" in first, name
+    assert "checks: write" in workflows.workflow_text("main")
+    assert "permissions: contents: read, pull-requests: read, checks: write" in guide

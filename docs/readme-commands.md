@@ -149,3 +149,5 @@ On real code with no known malicious part (pytest, pip, pygments, packaging, plu
 
 Every language in the registry has at least one seeded case, and a test fails when one has none. The rules read text shapes shared by many languages and never branch on a language id (`tests/test_no_language_branches.py` applies). Cases that are not covered: vendored code that differs from its upstream (it needs the upstream copy, which is offline), look-alike letters inside a string, identifiers in non-Latin scripts, a one-line minified `package.json`, macOS- and Windows-specific persistence beyond the listed places, and anything split over more than a few lines.
 
+Pinned comparison against `malcontent`, `guarddog`, `semgrep`, and `zizmor` on the seeded dev/held-out/diff sets and 3,816 clean files: [docs/baseline/suspects-compare.md](baseline/suspects-compare.md) (card 1486).
+

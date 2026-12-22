@@ -5,11 +5,14 @@
 ### added
 
 - Concept classifier tools: stdlib code-shape feature extractor (`tools/concept_shape.py`, card 1483) and frozen-eval S6 soft-gated hybrid, S8 precision OR-union, and repo-bootstrap CI (`tools/concept_ab.py score-hybrid`, card 1482), plus the frozen `bge-small` + S6 benchmark record in `docs/baseline/concepts.md`.
+- Docs: pinned scanner comparison of `rco suspects` against `malcontent`, `guarddog`, `semgrep`, and `zizmor` (`docs/baseline/suspects-compare.md`, card 1486).
 
 - `rco tests --os linux|windows|macos` selects, for one OS, only the tests that matter there, with `--explain` giving each test's reason; it composes with diff selection (card 1618).
 
 ### changed
 
+- adopting guide: lists all thirteen commands (`mcp` included), the generated workflow's `checks: write` permission and the default output formats, and records a cold adoption pass on md2xarticle (card 1230).
+- docs: `docs/measure/docsync-vs-grep.md` records the scenario 7 status (cold runs not made yet) and the share of doc sections and contracts with no exact doc link, per language (card 1499).
 - CI: `pytest_windows` and `pytest_macos` run on a release fold into `main` and on a `v*` tag, not on every merge into `main`. Dependabot groups pip updates into one pull request (#429).
 
 ## 0.3.6 - 2026-12-21
