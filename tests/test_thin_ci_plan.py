@@ -1,9 +1,9 @@
 """Windows and macOS run on release folds and v* tags (PR #429).
 
 Each test pins one gate-plan or workflow fact that a mutation survived
-review without: pytest_macos back in into_main, pytest_macos dropped
-from the tag list, a si4ai/.github checkout ref reverted, and the
-Dependabot pip group removed.
+review without: pytest_windows back in into_main, pytest_windows dropped
+from the tag list, pytest_macos planned again, a si4ai/.github checkout
+ref reverted, and the Dependabot pip group removed.
 """
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
-OS_JOBS = {"pytest_windows", "pytest_macos"}
+OS_JOBS = {"pytest_windows"}
+DROPPED_JOBS = {"pytest_macos"}
 SHARED_PIN = "01a85e5f5415e6682930eecc1485723719c457df"
 
 
@@ -28,6 +29,14 @@ def test_os_jobs_are_not_planned_on_every_merge_into_main():
 
 def test_os_jobs_are_planned_on_v_tags():
     assert OS_JOBS <= set(GATE["tag"])
+
+
+def test_dropped_os_jobs_are_not_planned_anywhere():
+    lists = [GATE.get(k, []) for k in ("always", "flagged", "into_main", "tag")]
+    lists += [v for v in GATE.get("event_jobs", {}).values()]
+    lists.append(GATE["fold"]["jobs"])
+    for jobs in lists:
+        assert not DROPPED_JOBS & set(jobs)
 
 
 def _shared_pins() -> dict[str, set[str]]:

@@ -136,7 +136,9 @@ def test_pytest_windows_job_runs_os_selection_and_blocks_into_main():
     assert "pytest_windows" not in plan({"pytest": "true"}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
     assert "pytest_windows" in plan({"pytest": "true"}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.3.7"})
     planned = plan({"pytest": "true", "pytest_windows": "true"}, fold)
-    assert "pytest_windows" in planned and "pytest_macos" in planned
+    assert "pytest_windows" in planned
+    # pytest_macos is dropped from the plan until hosted macos runners are reliable.
+    assert "pytest_macos" not in planned
     assert "- pytest_windows" in jobs["ci_gate"]
 
     def needs(windows):
