@@ -28,7 +28,7 @@ Each row below says what the map holds, which imports become Forest edges, which
 | Vue, Svelte and Astro | script exports; a `component` node with props and events | `<script>` and Astro frontmatter imports, `src=` blocks, `<style>` `@import` | no component test-file pattern of its own: the JS/TS tests that import them run under the JavaScript row.<br>Record: nothing of its own; `node --version` and the JS/TS locks key them | component files only: element-plus 30.3%, starlight 12.8%, skeleton 4.5% at `8730f35` plus lang/sfc; not remeasured at `3ff9844`: no pinned repo in the 0.2.3 set |
 | any other language | the file shows by path | none | none | not measured |
 
-Token density per language (node kinds, `sig`, `doc`, `lines`, and what each command supports) is in [Commands by language](#commands-by-language). How the digest is built: [test environments](guide/test-environments.md). Each sha and source: [support matrix](support-matrix.md).
+Token density per language (node kinds, `sig`, `doc`, `lines`, and what each command supports) is in [Commands by language](#commands-by-language). Whether each analysis technique is implemented for each language, with the known gaps, is in [the technique parity section](#technique-parity-by-language). How the digest is built: [test environments](guide/test-environments.md). Each sha and source: [support matrix](support-matrix.md).
 
 **What `--passed` always keys on.** 0.1.9 keyed a record on the git tree only. Since 0.2.0 a record also carries a digest of the test environment: os, arch, libc, os version, container image (`none` outside a container; inside one rco needs `RCO_CONTAINER_IMAGE` or podman's image id, else every test runs), the CI matrix leg, `TZ`, `LC_ALL` and `LANG`, plus the per-language parts in the table. A record from another environment, an old record with no digest, or an environment rco cannot read gives the usual selection and skips nothing. Python, Go, JS/TS and Rust narrow to test functions (`path::name`) when a test names a changed function, measured on the selection fixtures at `3ff9844` (2026-12-05, America/Los_Angeles; the same at `f48a51e`); Java narrows in a probe but no fixture mutation reaches it. Every other language selects whole test files.
 
@@ -96,3 +96,117 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | COBOL | 6: `class`, `field`, `procedure`, `sig`, `doc`, `edges` | 1: `lines` | none | 23 |
 <!-- contracts:end -->
 
+## Technique parity by language
+
+This section answers one question: is each analysis technique implemented for every language it applies to? It is read from the code on `release/0.3.9` at `6ef6d25` (2026-12-22, America/Los_Angeles), not measured: the sources are `src/rco/registry.py`, `src/rco/lang/`, `src/rco/core/refs.py`, `src/rco/ci/` and `src/rco/core/doclinks/`. `rco touch` was also run on the contract fixture (`tests/fixtures/contracts`), one symbol per language, to check that it matches a definition. Anything not merged is labeled and never shown as current.
+
+Cell values: `yes` = implemented and merged; `partial` = implemented for some forms of the language (the notes below say which); `no` = a real gap: the technique applies to this language and rco does not do it; `n/a` = the technique does not apply to this language; `via js` = the Vue, Svelte and Astro files take the JavaScript and TypeScript rule; `pending` = written but not merged.
+
+Python string-literal imports (card 1383: `import_module("pkg.mod")`, `__import__(...)`, whole-string module names in registry tables, `"pkg.mod:attr"` entry points) are in pull request 443, which was open and not merged at `6ef6d25`, so Python shows `pending` for string-literal edges. When 443 merges, that cell becomes `yes`.
+
+| language | extraction | static edges | string-literal edges | touch callers | test files | test functions | os markers | env record |
+|---|---|---|---|---|---|---|---|---|
+| Python (and `.pyi`) | yes | yes | pending | yes | yes | yes | yes | yes |
+| JavaScript and TypeScript | yes | partial | partial | yes | yes | yes | partial | yes |
+| Go | yes | partial | n/a | yes | yes | yes | yes | yes |
+| Rust | yes | yes | partial | yes | yes | yes | yes | yes |
+| Java | yes | yes | no | yes | yes | partial | partial | yes |
+| Kotlin | yes | yes | no | yes | yes | no | partial | yes |
+| C# | yes | yes | no | yes | yes | no | no | yes |
+| Swift | yes | yes | no | yes | yes | no | yes | yes |
+| PHP | yes | yes | partial | yes | yes | no | partial | yes |
+| Ruby | yes | yes | partial | yes | yes | no | partial | yes |
+| C and C++ | partial | yes | n/a | yes | yes | no | yes | partial |
+| shell, PowerShell | yes | partial | n/a | yes | no | no | partial | no |
+| Vue, Svelte and Astro | yes | yes | via js | yes | via js | via js | via js | via js |
+| CSS | yes | yes | n/a | yes | n/a | n/a | n/a | n/a |
+| SQL | yes | no | n/a | partial | n/a | n/a | n/a | n/a |
+| Docker | yes | yes | n/a | yes | partial | n/a | n/a | partial |
+| Protocol Buffers | yes | yes | n/a | yes | partial | n/a | n/a | partial |
+| GraphQL | yes | yes | n/a | yes | partial | n/a | n/a | no |
+| Terraform and OpenTofu | yes | yes | n/a | yes | yes | n/a | n/a | yes |
+| COBOL | yes | yes | n/a | yes | partial | n/a | n/a | partial |
+
+Techniques that are not per-language columns: doc links and `rco map --doc-sync` (see [Doc links and doc sync](#doc-links-and-doc-sync)), `rco suspects` (see [Suspects](#suspects)) and the concept classifier (see [Concept classifier](#concept-classifier)). Their language coverage is described in their own notes.
+
+### Extraction
+
+Python is read with `ast`; it is the only language whose nodes carry `lines` (stub files too). Every other language is read by a deterministic scanner in `src/rco/lang/engine.py` that masks comments and strings (SQL has its own tokenizer; Vue, Svelte and Astro cut the file into blocks and reuse the JavaScript and CSS rules). C and C++ show header declarations only: a source file shows by path. Command, flag and route nodes exist for Python, JavaScript and TypeScript, Go (commands and flags), Java, Kotlin and Rust only. C#, PHP, Ruby and Swift have no command or route extractor: `src/rco/lang/contracts.py` lists them as `planned`, which is why their rows in Contract parity show them under planned. `sql` has an extractor (`src/rco/extract.py`) but is not a registry language (`src/rco/registry.py`), so it has no edge rule, no test pattern and no environment record.
+
+### Static import edges
+
+| language | resolved through | not read (gap) |
+|---|---|---|
+| Python | longest in-repo dotted name; relative imports; a `.pyi` beside its `.py` | string literals until 443 merges |
+| JavaScript and TypeScript | `import ... from`, `export ... from`, `require("...")`, `import("...")` with a literal; relative paths (extension, `index`, `.js` to `.ts`); workspace packages by `package.json` name, `main` or `module` | `tsconfig` and `jsconfig` `paths` and `baseUrl` aliases; the `exports` and `imports` maps of `package.json` |
+| Go | `import` paths through `go.mod` module paths to the first non-test file of the package; `rco tests` still reaches the other files of the package | `go.work` and `replace` directives are not read |
+| Rust | the crate's module tree from every Cargo crate root: `mod`, `#[path]`, `use` with `crate::`, `self::`, `super::`, workspace crates, `pub use` re-exports | `include!("x.rs")` |
+| Java | `import`, `import static`, wildcards, same-package use across source roots | none found |
+| Kotlin | `import`, wildcards, `as` aliases, same-package declarations, Java files | none found |
+| C# | `using` (global, static, alias) by namespace; `<ProjectReference>` in `.csproj` | none found |
+| Swift | `Package.swift` targets; use of a name declared in the same module; `import M`; `@testable import` | an Xcode project with no `Package.swift` is best effort (top-level folder) |
+| PHP | `use` (also `function` and `const`), `require` and `include` with a literal path, `composer.json` PSR-4 `autoload` and `autoload-dev` | none found |
+| Ruby | `require`, `require_relative`, `load`, `autoload` with literal paths; load paths from Gemfile, gemspec and Rakefile; constant references (`Foo::Bar`) | none found |
+| C and C++ | `#include` through the include directories that CMake, Makefile and meson name; header to same-stem source; files one CMake command builds | none found |
+| shell, PowerShell | `source` and `.`, PowerShell dot-sourcing and `Import-Module`, with a literal path or a script-directory prefix | a script run by path (`bash x.sh`, `./x.sh`) adds no edge |
+| Vue, Svelte and Astro; CSS | script and frontmatter imports, `src=` blocks, `@import`, `url()` | none found |
+| Docker; Terraform; Protocol Buffers; GraphQL; COBOL | `FROM` stages, `COPY` and `ADD` sources in the build context; module sources and references; `import` plus generated stubs; `#import` plus codegen config; `COPY` and `CALL` | none found |
+| SQL | none: SQL is not a registry language | a migration or query file never links to the code that runs it |
+
+### String-literal and dynamic imports
+
+Applies where the language can load code by a name held in a string. Static `import` forms are already in the table above.
+
+| language | merged today | real gap |
+|---|---|---|
+| Python | nothing at `6ef6d25`; `import_module`, `__import__` and registry names are in pull request 443 (pending) | none after 443 merges; `getattr` by string and f-strings are deliberately not read |
+| JavaScript and TypeScript | `require("x")` and `import("x")` with a literal (`src/rco/lang/js/edges.py`) | test-framework module mocks by path, `import.meta.glob`, `require.resolve`, `new URL("./x", import.meta.url)`, path tables |
+| Ruby | `require`, `require_relative`, `load`, `autoload` with literal paths; constants named in code | class names held in strings (`const_get("Foo::Bar")`, string registries) |
+| PHP | `require` and `include` with a literal path | class names held in strings (`"App\\Foo"`), `include` of a computed path |
+| Java; Kotlin | none | `Class.forName("a.b.C")`, whole-string class names in registries and configs, service-loader files under `META-INF/services` |
+| C# | none | `Type.GetType("N.T")`, `Assembly.Load` by name, whole-string type names |
+| Rust | `#[path]` and `mod` | `include!("x.rs")` |
+| Swift | none | `NSClassFromString("Module.Name")` (low value: rare) |
+| Go; C and C++; shell; every declarative language | n/a: imports are static, or already a literal path | a runtime loader by path (`plugin.Open`, `dlopen`) is not modeled and is rare |
+
+### Callers: `rco touch`, `rco diff`
+
+A symbol defined in a Python file gets caller units from the `ast` pass (type-aware: `self`, annotations, `from M import name`). A symbol in every other language that has an extractor is matched by `src/rco/core/refs.py` as a whole-word use (or a member after the language's separator: `.`, `->`, `::`) in the defining file, the files that import it and, for Go, the files of the same package directory. `rco touch` reports those as `reference` lines (`file:line`), not as units (`src/rco/ci/touch.py`). Calls across languages are not modeled. The reference pass skips a name only when it cannot resolve to the defining file, so it can miss a caller but does not guess one from a bare attribute name. On the contract fixture every registry language matched a symbol and found callers where one exists; Protocol Buffers and GraphQL changes also select every test (contract rule). SQL and stub files match definitions and list no callers: SQL is not a registry language, and a stub file has no call rule of its own.
+
+### Test detection and selection (`rco tests`)
+
+Test files come from `is_test` patterns in `src/rco/registry.py` and the import graph; every registry language with tests has patterns, except shell and PowerShell (no pattern: a `bats` or `test_*.sh` file is not seen as a test). Docker, Protocol Buffers and GraphQL have no test pattern; they select tests through the `ci_infra` and `contract` rules, which fall back to every test (Terraform has `*.tftest.hcl` and COBOL has name patterns, and both also have a `ci_infra` rule).
+
+Test-function selection (`path::name`) exists for Python, Go, JavaScript and TypeScript, and Rust; Java has it in `src/rco/ci/java_nodes.py` (`.java` files only; measured as a probe). Kotlin, C#, Swift, PHP, Ruby, C and C++, and Vue, Svelte and Astro files select whole test files. The dispatch is `_LANG_TESTS` in `src/rco/ci/nodes/select.py`.
+
+OS markers for `rco tests --os` (`src/rco/lang/os_signals.py`): every language in the table has an OS-sensitive pattern list except C# (it reuses the JVM list, which matches no C# spelling, verified on `OperatingSystem.IsWindows()`, `Process.Start` and `[SkipOnPlatform]`: nothing detected). An explicit only-this-OS marker exists for Python (14 forms), Rust (`cfg`), Swift (`#if os(...)`), Go (build tags) and C (`#ifdef`). JavaScript, Java, Kotlin, Ruby, PHP and shell have sensitivity patterns but no only-this-OS marker (for example `skipIf(process.platform ...)`, `@EnabledOnOs`, `skip if Gem.win_platform?`, `markTestSkipped`); the file-name convention (`foo_windows.go`) and the `rco:os=` annotation work in every language.
+
+### Environment record (`--passed`, `rco.ci.env`)
+
+`src/rco/ci/env.py` adds each registry language that has a `test_env` and a source file or manifest in the tree. Languages with a runtime probe, a lock or installed-set probe: Python, JavaScript and TypeScript, Go, Rust, Java and Kotlin (shared JVM probes), C#, Swift, PHP, Ruby, C and C++ (compiler probes; locks `conan.lock` and `vcpkg-lock.json`, no installed-set probe), Docker (base images, in a container), Protocol Buffers, Terraform, COBOL (`cobc` and its variables only; no lock). None for CSS, GraphQL, shell, PowerShell, stub files and SQL (no test pattern or no runtime to key); Vue, Svelte and Astro use the JavaScript keys.
+
+### Doc links and doc sync
+
+Doc-to-contract links (`--docs`, `--doc-refs`) join an exact name written as code in a README or `docs/` Markdown file to any map node, so every language with an extractor participates on the code side. Two limits are Python only: mentions in code comments are read from Python docstrings only (`src/rco/core/doclinks/mentions.py`), so the doc comments of Java, JavaScript, Rust and Go are never mined for names; and the dead qualified-symbol check of `rco map --doc-sync` reads dotted names only (`pkg.mod.Sym`, `ClassName.method`) against path-derived module names (`src/rco/core/docsync.py`), so `Foo::bar` or `Foo#bar` forms, and a Java or Go package name that does not mirror the path, are not verified. Dead repo paths and undocumented commands, flags, routes and exports are checked from map nodes for every language. A language with no command, flag or route extractor (see the extraction notes above) can never show an undocumented command.
+
+### Suspects
+
+`rco suspects` rules are text patterns over lines (`src/rco/ci/suspect_rules.py`); they name no language, so every text file is read. Several rules are written for one language family: Python and Java and C# loaders (`dyn-import`), Ruby `eval` forms, PHP `eval` and `create_function`, PowerShell `iex`, SQL dynamic execution, COBOL `CALL "SYSTEM"`, Rust and Go build-script rules, CMake fetch, Terraform provisioners, and manifest hooks for `package.json`, `composer.json` and Python build backends. Dynamic loading by a built-up name is covered for Python, Java and C# only: it is not for JavaScript `require(name)`, PHP `include $name` or Ruby `require name`. No language is without coverage, because the generic rules (eval, decode-then-run, reverse shell, miner, secrets) read every file.
+
+### Concept classifier
+
+There is no concept classifier in the shipped package at `6ef6d25`: `src/rco/core/module_name.py` still says the classifier fills module names when it works. The only code is offline research tooling (`tools/concept_*.py`, with `docs/baseline/concepts/`). It reads Python, JavaScript, TypeScript and Go files only (`CODE_EXT` in `tools/concept_baseline.py`), and 24 of the 26 corpus repositories are Python, so any model trained on it is a Python model today. When the classifier is built into rco it has to be checked against every language in the table above; this is a planned item, not current behavior.
+
+### Known gaps, ranked
+
+These are real gaps (the technique applies and is missing). They are listed so the next release can pick them; none is a claim about merged behavior.
+
+1. Test-function selection for Kotlin (reuse the Java rule), then C#, Swift, PHP, Ruby, and C and C++.
+2. String-literal edges for Java and Kotlin (`Class.forName`, service-loader files), C# (`Type.GetType`), Ruby and PHP (class names in strings), JavaScript and TypeScript (module mocks, `import.meta.glob`), Rust (`include!`); and Python once 443 merges.
+3. Alias resolution for JavaScript and TypeScript (`tsconfig` `paths`, `package.json` `exports`), and `go.work` and `replace` for Go.
+4. OS markers: a C# list, and only-this-OS markers for the JVM languages, JavaScript, Ruby, PHP and shell.
+5. Doc comments beyond Python docstrings as doc-link sources, and qualified-symbol checks in `--doc-sync` for the `::` and `#` forms and for packages that do not mirror the path.
+6. A shell test pattern (`bats`, `test_*.sh`), and shell edges for scripts run by path.
+7. Command, flag and route extractors for C#, PHP, Ruby and Swift (planned in `src/rco/lang/contracts.py`).
+8. The concept classifier: ship it for every language, not Python only.
+9. SQL as a registry language (edges from code to the schema, a test pattern); dynamic-load suspect rules for JavaScript, PHP and Ruby.
