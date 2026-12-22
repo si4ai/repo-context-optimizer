@@ -17,7 +17,7 @@ def test_there_is_no_separate_validator_workflow():
 
 
 def test_readme_ledger_and_full_pytest_are_fold_only():
-    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full"}
+    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full", "pytest_windows", "pytest_macos"}
     assert CFG["fold"]["base"] == "main" and CFG["fold"]["head_prefix"] == "release/"
     for name in ("readme_ledger", "pytest_full"):
         assert f"'{name}'" in JOBS[name]["if"]
