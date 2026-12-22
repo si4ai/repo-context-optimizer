@@ -12,6 +12,7 @@
 - [Suspects coverage matrix](design/suspects-coverage.md): the rows `rco suspects` covers and leaves to GitHub, and the pattern level of each (card 1498).
 - [Baselines](baseline/): measurements and per-language replays, including the [`8730f35` comparison](baseline/main-8730f35-compare.md) and the previous [0.1.8 comparison](baseline/v0.1.8-compare.md). Per-language replay: [Swift](baseline/lang-swift.md). Speed: [0.2.0 vs 0.2.1 wall time and peak memory](baseline/perf-021.md) and [`rco tests` cold time on django](baseline/perf-023-tests-cold.md).
 - [Agent remeasure kit](measure/agent-remeasure/): the frozen tasks, answer keys and arm setup for the cold-agent remeasure of every command against normal tools (card 1497).
+- [Doc sync against grep](measure/docsync-vs-grep.md): scenario 7 status and the share of doc sections and contracts with no exact link, per language (card 1499).
 
 Older documents, code comments and cards say "the README" for sections that now live in `design/`. Concepts, Fingerprints, Incremental update, Output contract, Events log, Secrets, Storage backends, Metrics, Roadmap, Verification, Open questions, Merge planning, Prior art and Process are files in [design/](design/) with those names. "Just works" is [design/zero-config.md](design/zero-config.md). "Commands" is [commands.md](commands.md).
 
