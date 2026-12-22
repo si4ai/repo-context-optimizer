@@ -107,9 +107,6 @@ def _routes(s) -> list[Node]:
 
     # #[get("/health")], #[actix_web::post("/users")], #[route("/x", method = "GET")]
     for m in _ATTR_VERB.finditer(s.code):
-        # find the attr close
-        j = m.start()
-        p = s.code.find("[", j)
         # #[...]  - if next nonspace after verb is (
         k = m.end()
         while k < len(s.code) and s.code[k] in " \t":

@@ -23,7 +23,6 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from rco.core import textio
-from rco.core.modules import dir_of
 from rco.lang.terraform.parse import attrs, blocks, is_test_file, is_tf, mask, unquote
 
 _EXACT = re.compile(r"^=?\s*v?\d+\.\d+\.\d+(?:[-+][\w.+-]*)?$")

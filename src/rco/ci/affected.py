@@ -75,7 +75,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import sys
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -274,12 +273,24 @@ class NameReader(BaseReader):
 
 def _name_tokens(path: str, text: bytes) -> dict:
     """What readers_by_path needs from one file, for any changed set (card 1592): the name runs
-    of its text and, for Python, of the code text it scans when the raw text names a file."""
-    raw = _run_names(text)
-    if not _python(path):
-        return {"raw": raw, "code": None}
-    code = code_text(text, written=not reads_repo(path, text)) or text
-    return {"raw": raw, "code": None if code == text else _run_names(code)}
+    of its text. The code runs of a Python file are a separate view (CodeNameReader), built
+    only for a file whose raw runs name a changed file (card 1480)."""
+    return {"raw": _run_names(text)}
+
+
+class CodeNameReader(BaseReader):
+    """The name runs of a Python file's code text: what readers_by_path scans in place of the
+    raw runs when a comment or docstring could name a file (card 1410)."""
+
+    name = "name_code_tokens"
+    code = (__name__, "rco.ci.nodes")
+
+    def parts(self, sources, path):
+        return [path, sources.blob(path)]
+
+    def build(self, path, data):
+        text = code_text(data, written=not reads_repo(path, data)) or data
+        return None if text == data else _run_names(text)
 
 
 def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = ()) -> dict[str, tuple[str, ...]]:
@@ -313,12 +324,23 @@ def _readers_by_tokens(changed: Sequence[str], sources, paths: Iterable[str] = (
         todo = [p for p in src if (p, src.blob(p)) not in seen]
         seen.update((p, src.blob(p)) for p in todo)
         toks = cast("dict[str, dict]", src.reader.like(NameReader).get(src, todo))
-        for path in todo:
-            t = toks[path]
-            raw = t["raw"]
-            if not any(c in want for run in raw for c in run):
-                continue
-            runs = t["code"] if _python(path) and t["code"] is not None else raw
+        # only a file whose raw runs name a changed file can be its reader: build the code
+        # runs of those Python files alone, in one batch, not of every Python file (card 1480)
+        cand = [path for path in todo
+                if any(c in want for run in toks[path]["raw"] for c in run)]
+        py = [path for path in cand if _python(path)]
+        # a later run with another changed set can make any Python file whose raw runs name a
+        # repo file name its reader: while this run holds its bytes (a cold read of its name
+        # runs), keep its code runs too, in the same batch, so that later run reads no
+        # unchanged blob (card 1480)
+        if isinstance(src, Sources):
+            base = {q.rsplit("/", 1)[-1] for q in paths} | set(names)
+            py += [path for path in todo if _python(path) and path not in py and path in src._data
+                   and any(n in base for run in toks[path]["raw"] for n in run)]
+        code_runs = cast("dict[str, list | None]", src.reader.like(CodeNameReader).get(src, py)) if py else {}
+        for path in cand:
+            raw = toks[path]["raw"]
+            runs = code_runs[path] if code_runs.get(path) is not None else raw
             hit = {next(c for c in run if c in want) for run in runs if any(c in want for c in run)}
             for m in hit:
                 for p in names[want[m]]:

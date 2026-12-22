@@ -33,7 +33,7 @@ import re
 import sqlite3
 import sys
 from pathlib import Path
-from typing import IO, Any
+from typing import Any
 
 _ANY_SURROGATE = re.compile("[\ud800-\udfff]")
 

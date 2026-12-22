@@ -14,7 +14,6 @@ import json
 import os
 import re
 import statistics
-import subprocess
 import tempfile
 import urllib.error
 import urllib.request

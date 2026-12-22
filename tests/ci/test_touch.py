@@ -141,7 +141,6 @@ def test_touch_defaults_to_markdown_and_supports_from_file_and_list(tmp_path: Pa
 
 def test_touch_read_once_and_facts_cache(tmp_path: Path, monkeypatch):
     from rco.core.reader import GitSource
-    from rco.store import facts
 
     repo, base = _synthetic_repo(tmp_path)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))

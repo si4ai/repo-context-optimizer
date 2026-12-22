@@ -23,7 +23,7 @@ import argparse
 import json
 import sys
 from collections import defaultdict
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import concept_baseline as cb  # noqa: E402
@@ -125,7 +125,6 @@ def run(dirpath: Path, clones: Path, write: bool) -> dict:
                     continue
                 new.append({"id": cid, "prov": "auto", "evidence": ev})
                 added_by_concept[cid] += 1
-                reason = ev.split(":", 1)[0]
                 added_by_reason[ev.split(" ", 2)[1]] += 1  # name or import
             if not new:
                 continue

@@ -21,7 +21,7 @@ import re
 from typing import ClassVar
 
 from rco.lang.brace import (IDENT, block_end, find_term, find_term_generic, read_mods,
-                               skip_angles, skip_brackets, skip_ws, split_top,
+                               skip_brackets, skip_ws, split_top,
                                strip_bracket_attrs)
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan

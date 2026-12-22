@@ -75,7 +75,9 @@ def _names_expanded(monkeypatch, tests: int) -> tuple[int, tuple[str, ...]]:
         binds = list(binds)
         seen[0] += len(binds)
         return _reach_direct(binds, cautious, attrs)
-    monkeypatch.setattr(nodes, "_reach_direct", counted)
+    from rco.ci.nodes import facts as nodes_facts, reach as nodes_reach, select as nodes_select
+    for mod in (nodes_reach, nodes_facts, nodes_select):
+        monkeypatch.setattr(mod, "_reach_direct", counted)
     return seen, select_nodes(*_synthetic(tests)).nodes
 
 
