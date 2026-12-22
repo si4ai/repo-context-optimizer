@@ -222,7 +222,7 @@ _JS_MODULE = re.compile(r"^\s*(?:import\s*[\w{*'\"(]|export\b)", re.M)
 
 class JsExtractor:
     name: ClassVar[str] = "js"
-    version: ClassVar[str] = "6"
+    version: ClassVar[str] = "7"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JS_EXT) and not path.endswith(".d.ts.map")
