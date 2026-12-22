@@ -262,7 +262,7 @@ def _scope(s: Scan, lo: int, hi: int, nodes: list[Node], info: dict) -> None:
 
 class PhpExtractor:
     name: ClassVar[str] = "php"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PHP_EXT)

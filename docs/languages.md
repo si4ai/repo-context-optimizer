@@ -102,22 +102,22 @@ This section answers one question: is each analysis technique implemented for ev
 
 Cell values: `yes` = implemented and merged; `partial` = implemented for some forms of the language (the notes below say which); `no` = a real gap: the technique applies to this language and rco does not do it; `n/a` = the technique does not apply to this language; `via js` = the Vue, Svelte and Astro files take the JavaScript and TypeScript rule; `pending` = written but not merged.
 
-Python string-literal imports (card 1383: `import_module("pkg.mod")`, `__import__(...)`, whole-string module names in registry tables, `"pkg.mod:attr"` entry points) are in pull request 443, which was open and not merged at `6ef6d25`, so Python shows `pending` for string-literal edges. When 443 merges, that cell becomes `yes`.
+Python string-literal imports (card 1383: `import_module("pkg.mod")`, `__import__(...)`, whole-string module names in registry tables, `"pkg.mod:attr"` entry points) merged in pull request 443. Literal edges for the other languages (the 0.3.9 parity batch) are described in [String-literal and dynamic imports](#string-literal-and-dynamic-imports); like Python, each reads a spelled-out string only: an interpolated, built or variable name adds no edge.
 
 | language | extraction | static edges | string-literal edges | touch callers | test files | test functions | os markers | env record |
 |---|---|---|---|---|---|---|---|---|
-| Python (and `.pyi`) | yes | yes | pending | yes | yes | yes | yes | yes |
+| Python (and `.pyi`) | yes | yes | yes | yes | yes | yes | yes | yes |
 | JavaScript and TypeScript | yes | partial | partial | yes | yes | yes | partial | yes |
 | Go | yes | partial | n/a | yes | yes | yes | yes | yes |
-| Rust | yes | yes | partial | yes | yes | yes | yes | yes |
-| Java | yes | yes | no | yes | yes | partial | partial | yes |
-| Kotlin | yes | yes | no | yes | yes | no | partial | yes |
-| C# | yes | yes | no | yes | yes | no | no | yes |
+| Rust | yes | yes | yes | yes | yes | yes | yes | yes |
+| Java | yes | yes | partial | yes | yes | partial | partial | yes |
+| Kotlin | yes | yes | partial | yes | yes | no | partial | yes |
+| C# | yes | yes | partial | yes | yes | no | no | yes |
 | Swift | yes | yes | no | yes | yes | no | yes | yes |
-| PHP | yes | yes | partial | yes | yes | no | partial | yes |
+| PHP | yes | yes | yes | yes | yes | no | partial | yes |
 | Ruby | yes | yes | partial | yes | yes | no | partial | yes |
 | C and C++ | partial | yes | n/a | yes | yes | no | yes | partial |
-| shell, PowerShell | yes | partial | n/a | yes | no | no | partial | no |
+| shell, PowerShell | yes | yes | n/a | yes | no | no | partial | no |
 | Vue, Svelte and Astro | yes | yes | via js | yes | via js | via js | via js | via js |
 | CSS | yes | yes | n/a | yes | n/a | n/a | n/a | n/a |
 | SQL | yes | no | n/a | partial | n/a | n/a | n/a | n/a |
@@ -137,10 +137,10 @@ Python is read with `ast`; it is the only language whose nodes carry `lines` (st
 
 | language | resolved through | not read (gap) |
 |---|---|---|
-| Python | longest in-repo dotted name; relative imports; a `.pyi` beside its `.py` | string literals until 443 merges |
+| Python | longest in-repo dotted name; relative imports; a `.pyi` beside its `.py` | a name built at run time (f-string, concatenation, variable) and `getattr` by string, deliberately |
 | JavaScript and TypeScript | `import ... from`, `export ... from`, `require("...")`, `import("...")` with a literal; relative paths (extension, `index`, `.js` to `.ts`); workspace packages by `package.json` name, `main` or `module` | `tsconfig` and `jsconfig` `paths` and `baseUrl` aliases; the `exports` and `imports` maps of `package.json` |
 | Go | `import` paths through `go.mod` module paths to the first non-test file of the package; `rco tests` still reaches the other files of the package | `go.work` and `replace` directives are not read |
-| Rust | the crate's module tree from every Cargo crate root: `mod`, `#[path]`, `use` with `crate::`, `self::`, `super::`, workspace crates, `pub use` re-exports | `include!("x.rs")` |
+| Rust | the crate's module tree from every Cargo crate root: `mod`, `#[path]`, `use` with `crate::`, `self::`, `super::`, workspace crates, `pub use` re-exports | none found |
 | Java | `import`, `import static`, wildcards, same-package use across source roots | none found |
 | Kotlin | `import`, wildcards, `as` aliases, same-package declarations, Java files | none found |
 | C# | `using` (global, static, alias) by namespace; `<ProjectReference>` in `.csproj` | none found |
@@ -159,13 +159,13 @@ Applies where the language can load code by a name held in a string. Static `imp
 
 | language | merged today | real gap |
 |---|---|---|
-| Python | nothing at `6ef6d25`; `import_module`, `__import__` and registry names are in pull request 443 (pending) | none after 443 merges; `getattr` by string and f-strings are deliberately not read |
-| JavaScript and TypeScript | `require("x")` and `import("x")` with a literal (`src/rco/lang/js/edges.py`) | test-framework module mocks by path, `import.meta.glob`, `require.resolve`, `new URL("./x", import.meta.url)`, path tables |
-| Ruby | `require`, `require_relative`, `load`, `autoload` with literal paths; constants named in code | class names held in strings (`const_get("Foo::Bar")`, string registries) |
-| PHP | `require` and `include` with a literal path | class names held in strings (`"App\\Foo"`), `include` of a computed path |
-| Java; Kotlin | none | `Class.forName("a.b.C")`, whole-string class names in registries and configs, service-loader files under `META-INF/services` |
-| C# | none | `Type.GetType("N.T")`, `Assembly.Load` by name, whole-string type names |
-| Rust | `#[path]` and `mod` | `include!("x.rs")` |
+| Python | `import_module`, `importlib.import_module`, `__import__` with a literal, whole-string module names in module-level tables, `"pkg.mod:attr"` entry points (`src/rco/lang/python/edges.py`) | none; `getattr` by string and f-strings are deliberately not read |
+| JavaScript and TypeScript | `require("x")` and `import("x")` with a literal; `jest.mock`, `vi.mock`, `doMock` and `requireActual` with a literal module; `import.meta.glob("./dir/*.ts")` with a literal relative pattern of `*`, `**` and `?` (`src/rco/lang/js/edges.py`) | `require.resolve`, `new URL("./x", import.meta.url)`, path tables, a glob with braces or an array of patterns |
+| Ruby | `require`, `require_relative`, `load`, `autoload` with literal paths; constants named in code; `const_get("Mod::Name")` and `Mod.const_get("Name")` with a literal; `"Mod::Name".constantize` and `.safe_constantize` (`src/rco/lang/ruby/edges.py`) | class names in whole-string registries |
+| PHP | `require` and `include` with a literal path; a whole string that names an in-repo class, `'App\Foo\Bar'` or `"App\\Foo\\Bar"` (`src/rco/lang/php/edges.py`) | none; `include` of a computed path is deliberately not read |
+| Java; Kotlin | `Class.forName("a.b.C")` with a literal, a nested `a.b.C$D` as `C` (`src/rco/lang/jvm.py`) | whole-string class names in registries and configs, service-loader files under `META-INF/services` (no extractor claims those files) |
+| C# | `Type.GetType("N.T[, Assembly]")` with a literal (arity and nested suffixes dropped), `Assembly.Load("Name")` to the `.csproj` of that name or `<AssemblyName>` (`src/rco/lang/csharp/edges.py`) | whole-string type names in registries |
+| Rust | `#[path]` and `mod`; `include!("x.rs")` with a literal path (`src/rco/lang/rust/edges.py`) | none |
 | Swift | none | `NSClassFromString("Module.Name")` (low value: rare) |
 | Go; C and C++; shell; every declarative language | n/a: imports are static, or already a literal path | a runtime loader by path (`plugin.Open`, `dlopen`) is not modeled and is rare |
 
@@ -202,11 +202,11 @@ There is no concept classifier in the shipped package at `6ef6d25`: `src/rco/cor
 These are real gaps (the technique applies and is missing). They are listed so the next release can pick them; none is a claim about merged behavior.
 
 1. Test-function selection for Kotlin (reuse the Java rule), then C#, Swift, PHP, Ruby, and C and C++.
-2. String-literal edges for Java and Kotlin (`Class.forName`, service-loader files), C# (`Type.GetType`), Ruby and PHP (class names in strings), JavaScript and TypeScript (module mocks, `import.meta.glob`), Rust (`include!`); and Python once 443 merges.
+2. String-literal edges still open: whole-string class and type names in registries and configs (Java, Kotlin, C#, Ruby), service-loader files under `META-INF/services`, and `require.resolve` and `new URL` for JavaScript and TypeScript. Done in the 0.3.9 parity batch: `Class.forName`, `Type.GetType`, `Assembly.Load`, `const_get`, `constantize`, PHP class strings, module mocks, `import.meta.glob`, `include!`, and shell scripts run by path.
 3. Alias resolution for JavaScript and TypeScript (`tsconfig` `paths`, `package.json` `exports`), and `go.work` and `replace` for Go.
 4. OS markers: a C# list, and only-this-OS markers for the JVM languages, JavaScript, Ruby, PHP and shell.
 5. Doc comments beyond Python docstrings as doc-link sources, and qualified-symbol checks in `--doc-sync` for the `::` and `#` forms and for packages that do not mirror the path.
-6. A shell test pattern (`bats`, `test_*.sh`), and shell edges for scripts run by path.
+6. A shell test pattern (`bats`, `test_*.sh`).
 7. Command, flag and route extractors for C#, PHP, Ruby and Swift (planned in `src/rco/lang/contracts.py`).
 8. The concept classifier: ship it for every language, not Python only.
 9. SQL as a registry language (edges from code to the schema, a test pattern); dynamic-load suspect rules for JavaScript, PHP and Ruby.

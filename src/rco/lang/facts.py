@@ -32,6 +32,7 @@ class RepoFacts:
     cs_global: tuple[str, ...] = ()  # namespaces every file uses (global using)
     cs_projects: tuple[str, ...] = ()  # directories holding a .csproj, longest first
     cs_visible: Mapping[str, frozenset[str]] = field(default_factory=dict)  # project dir -> dirs it sees
+    cs_assemblies: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # assembly name -> its .csproj files
     php_psr4: tuple[tuple[str, str], ...] = ()  # (namespace prefix with \\, directory), longest first
     php_decls: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # fq class or function -> files
     php_shorts: frozenset[str] = frozenset()  # the last segment of every php_decls key

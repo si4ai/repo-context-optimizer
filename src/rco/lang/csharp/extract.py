@@ -327,7 +327,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
 
 class CSharpExtractor:
     name: ClassVar[str] = "csharp"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(CS_EXT)
