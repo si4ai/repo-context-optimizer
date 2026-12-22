@@ -4,6 +4,8 @@
 
 ### added
 
+- Docs: pinned scanner comparison of `rco suspects` against `malcontent`, `guarddog`, `semgrep`, and `zizmor` (`docs/baseline/suspects-compare.md`, card 1486).
+
 - `rco tests --os linux|windows|macos` selects, for one OS, only the tests that matter there, with `--explain` giving each test's reason; it composes with diff selection (card 1618).
 
 ### changed
