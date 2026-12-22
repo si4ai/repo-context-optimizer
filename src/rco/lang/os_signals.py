@@ -62,6 +62,23 @@ PY = OsSignals(
     ),
 )
 
+_PLATFORM = {"win32": frozenset((WINDOWS,)), "darwin": frozenset((MACOS,)), "linux": frozenset((LINUX,))}
+
+
+def _js_guards() -> tuple[tuple[str, frozenset[str]], ...]:
+    """A suite that runs or skips on one process.platform: `describe.runIf(process.platform === "win32")`,
+    `describe.skipIf(process.platform !== "linux")` (vitest; the same on `describe.each`-free suites).
+    Only a describe at the start of a line counts, so a test-level guard never narrows the file."""
+    out = []
+    for call in ("runIf", "skipIf"):
+        for op in ("===", "!=="):
+            for name, oses in _PLATFORM.items():
+                runs = oses if op == "===" else ALL - oses
+                out.append((rf"^(?:describe|suite)\.{call}\(\s*process\.platform\s*{op}\s*['\"]{name}['\"]\s*\)",
+                            runs if call == "runIf" else ALL - runs))
+    return tuple(out)
+
+
 JS = OsSignals(
     sensitive=(
         r"['\"](?:node:)?child_process['\"]",
@@ -69,7 +86,9 @@ JS = OsSignals(
         r"\bos\.platform\s*\(",
         r"\b(?:fs\.)?(?:promises\.)?(?:symlink|chmod|lchmod|link)(?:Sync)?\s*\(",
         r"['\"](?:node:)?(?:net|dgram)['\"]",
+        r"\b(?:describe|it|test|suite)\.(?:runIf|skipIf)\(\s*process\.platform\b",
     ),
+    only=_js_guards(),
 )
 
 GO = OsSignals(
@@ -119,17 +138,83 @@ JVM = OsSignals(
         r"\b(?:OperatingSystem|OS)\.is(?:Windows|\x4dac|Linux)\w*\s*\(",
         r"\bFiles\.(?:createSymbolicLink|readSymbolicLink|setPosixFilePermissions)\b",
         r"\bPosixFilePermissions\b",
+        r"@(?:[Ee]nabled|[Dd]isabled)OnOs\b",
     ),
 )
+
+_CS_CLASS = (r"\s*(?:\[[^\]]*\]\s*)*(?:(?:public|internal|private|protected|static|sealed|abstract|partial|unsafe)\s+)*"
+             r"(?:class|struct|record)\b")  # an attribute counts for the file only when it sits on a class
+
+CSHARP = OsSignals(
+    sensitive=(
+        r"\bOperatingSystem\.Is(?:Windows|Linux|\x4dacOS|FreeBSD|[Aa]ndroid|IOS|[Bb]rowser)\s*\(",
+        r"\bRuntimeInformation\.IsOSPlatform\s*\(|\bOSPlatform\.(?:Windows|Linux|OSX)\b",
+        r"\bProcess\.Start\s*\(|\bnew\s+ProcessStartInfo\b",
+        r"\[\s*(?:SkipOnPlatform|PlatformSpecific|SupportedOSPlatform|UnsupportedOSPlatform)\b",
+        r"\bEnvironment\.OSVersion\b|\bFile\.(?:CreateSymbolicLink|SetUnixFileMode)\s*\(",
+    ),
+    only=tuple((attr + _CS_CLASS, oses) for attr, oses in (
+        (r"\[\s*SupportedOSPlatform\(\s*\"windows[\d.]*\"\s*\)\s*\]", frozenset((WINDOWS,))),
+        (r"\[\s*SupportedOSPlatform\(\s*\"linux\"\s*\)\s*\]", frozenset((LINUX,))),
+        (r"\[\s*SupportedOSPlatform\(\s*\"(?:macos|osx)[\d.]*\"\s*\)\s*\]", frozenset((MACOS,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.Windows\s*\)\s*\]", frozenset((WINDOWS,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.Linux\s*\)\s*\]", frozenset((LINUX,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.OSX\s*\)\s*\]", frozenset((MACOS,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.AnyUnix\s*\)\s*\]", UNIX),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.Windows\s*,[^\]]*\]", UNIX),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.Linux\s*,[^\]]*\]", frozenset((WINDOWS, MACOS))),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.OSX\s*,[^\]]*\]", frozenset((LINUX, WINDOWS))),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.AnyUnix\s*,[^\]]*\]", frozenset((WINDOWS,))),
+    )),
+)
+
+_JUNIT_OS = {"WINDOWS": frozenset((WINDOWS,)), "LINUX": frozenset((LINUX,)), "MAC": frozenset((MACOS,))}
+_JVM_CLASS_ONOS = re.compile(
+    r"@(?P<kind>[Ee]nabled|[Dd]isabled)OnOs\s*\((?P<args>[^)]*)\)"
+    r"(?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|final|abstract|internal|open|private|protected)\s+)*"
+    r"(?:class|object)\b")
+
+
+def _jvm_only(text: str) -> list[tuple[frozenset[str], str]]:
+    """A JUnit `@EnabledOnOs(OS.LINUX)` or `@DisabledOnOs(OS.WINDOWS)` on a class, Java or Kotlin: the
+    named systems run it, or every other one does. A method-level one narrows nothing here. A name that is
+    none of WINDOWS, LINUX and MAC (AIX, OTHER) is not read, so the annotation adds no limit."""
+    out = []
+    for m in _JVM_CLASS_ONOS.finditer(text):
+        names = re.findall(r"\b(WINDOWS|LINUX|MAC)\b", m.group("args"))
+        if not names or re.search(r"\b(?:AIX|SOLARIS|FREEBSD|OPENBSD|OTHER)\b", m.group("args")):
+            continue
+        named = frozenset().union(*(_JUNIT_OS[n] for n in names))
+        out.append((named if m.group("kind").lower() == "enabled" else ALL - named, " ".join(m.group(0).split())[:80]))
+    return out
+
+
+def _ruby_guards() -> tuple[tuple[str, frozenset[str]], ...]:
+    """A file that skips itself on one system at its top level (column 0): `skip "x" if Gem.win_platform?`,
+    `return unless RUBY_PLATFORM =~ /darwin/`, and an RSpec `describe Foo, skip: Gem.win_platform?`."""
+    out: list[tuple[str, frozenset[str]]] = []
+    stop = r"^(?:skip|return|exit|abort)\b[^\n]*\b"
+    win = r"Gem\.win_platform\?"
+    out += [(rf"{stop}if\s+{win}", UNIX), (rf"{stop}unless\s+{win}", frozenset((WINDOWS,)))]
+    for names, oses in ((r"(?:(?:mswin|mingw|cygwin|windows)\|?)+", frozenset((WINDOWS,))),
+                        (r"darwin", frozenset((MACOS,))), (r"linux", frozenset((LINUX,)))):
+        cond = rf"RUBY_PLATFORM\s*=~\s*/\(?{names}\)?/"
+        out += [(rf"{stop}if\s+{cond}", ALL - oses), (rf"{stop}unless\s+{cond}", oses)]
+    meta = r"^(?:RSpec\.)?(?:describe|context)\b[^\n]*,\s*"
+    out += [(rf"{meta}(?:skip|unless):\s*{win}", UNIX), (rf"{meta}if:\s*{win}", frozenset((WINDOWS,)))]
+    return tuple(out)
+
 
 RUBY = OsSignals(
     sensitive=(
         r"\bGem\.win_platform\?",
+        r"\bRUBY_PLATFORM\b",
         r"\bRbConfig::CONFIG\s*\[\s*['\"]host_os['\"]",
         r"\bFile\.(?:symlink|chmod|chown|readlink)\b",
         r"\b(?:Process\.fork|IO\.popen|Open3)\b",
         r"^\s*require\s+['\"](?:socket|pty|etc|fiddle)['\"]",
     ),
+    only=_ruby_guards(),
 )
 
 PHP = OsSignals(
@@ -137,8 +222,35 @@ PHP = OsSignals(
         r"\bPHP_OS(?:_FAMILY)?\b",
         r"\b(?:symlink|chmod|chown|exec|shell_exec|proc_open|popen)\s*\(",
         r"\bDIRECTORY_SEPARATOR\b",
+        r"\bRequiresOperatingSystem(?:[Ff]amily)?\b|@requires\s+OS(?:FAMILY)?\b",
     ),
 )
+
+_PHP_OS = {"Windows": frozenset((WINDOWS,)), "Linux": frozenset((LINUX,)), "Darwin": frozenset((MACOS,))}
+_PHP_CLASS = r"(?:\s*#\[[^\]]*\])*\s*(?:(?:final|abstract|readonly)\s+)*class\b"
+_PHP_REQUIRES = (
+    re.compile(r"#\[\s*RequiresOperatingSystem(?:[Ff]amily)?\(\s*['\"](?P<os>[A-Za-z]+)['\"]\s*\)\s*\]" + _PHP_CLASS),
+    re.compile(r"@requires\s+OS(?:FAMILY)?\s+(?P<os>[A-Za-z]+)[ \t]*\n(?:[ \t]*\*[^\n]*\n)*?[ \t]*\*/" + _PHP_CLASS),
+)
+_PHP_SETUP_SKIP = re.compile(
+    r"function\s+(?:setUp|setUpBeforeClass)\s*\([^)]*\)\s*(?::\s*\w+\s*)?\{\s*"
+    r"if\s*\(\s*PHP_OS_FAMILY\s*(?P<op>===|!==|==|!=)\s*['\"](?P<os>Windows|Linux|Darwin)['\"]\s*\)\s*\{?\s*"
+    r"(?:\$this->|self::|static::)markTestSkipped\b")
+
+
+def _php_only(text: str) -> list[tuple[frozenset[str], str]]:
+    """A PHPUnit class that names its system: `#[RequiresOperatingSystemFamily('Linux')]` or
+    `@requires OS Linux` on the class, or a `setUp` whose first statement skips on `PHP_OS_FAMILY`.
+    A method-level requirement narrows nothing here."""
+    out = []
+    for rx in _PHP_REQUIRES:
+        for m in rx.finditer(text):
+            if m.group("os") in _PHP_OS:
+                out.append((_PHP_OS[m.group("os")], " ".join(m.group(0).split())[:80]))
+    for m in _PHP_SETUP_SKIP.finditer(text):
+        named = _PHP_OS[m.group("os")]
+        out.append((ALL - named if m.group("op") in ("===", "==") else named, " ".join(m.group(0).split())[:80]))
+    return out
 
 SWIFT = OsSignals(
     sensitive=(
@@ -153,10 +265,38 @@ SWIFT = OsSignals(
     ),
 )
 
+_SH_OS = {"linux": frozenset((LINUX,)), "darwin": frozenset((MACOS,)), "msys": frozenset((WINDOWS,)),
+          "cygwin": frozenset((WINDOWS,)), "iswindows": frozenset((WINDOWS,)), "islinux": frozenset((LINUX,)),
+          "ismacos": frozenset((MACOS,))}
+_SH_GUARDS = (
+    re.compile(r"^(?:if\s+)?\[\[?\s+\"?\$\(\s*uname(?:\s+-s)?\s*\)\"?\s*(?P<op>==?|!=)\s*\"?(?P<os>Linux|Darwin)\"?\s*\]\]?"
+               r"\s*(?P<join>&&|\|\||;\s*then)\s*(?:exit|return)\b", re.M),
+    re.compile(r"^(?:if\s+)?\[\[\s+\"?\$OSTYPE\"?\s*(?P<op>==?|!=)\s*\"?(?P<os>darwin|linux|msys|cygwin)[\w*.-]*\"?\s*\]\]"
+               r"\s*(?P<join>&&|\|\||;\s*then)\s*(?:exit|return)\b", re.M),
+    re.compile(r"^if\s*\(\s*(?P<neg>-not\s+|!\s*)?\$(?P<os>IsWindows|IsLinux|IsMacOS)\s*\)\s*\{\s*(?:exit|return)\b", re.M | re.I),
+)
+
+
+def _sh_only(text: str) -> list[tuple[frozenset[str], str]]:
+    """A script that stops at its top level (column 0) on the wrong system: `[ "$(uname)" != Linux ] && exit 0`,
+    `[[ $OSTYPE == darwin* ]] || exit`, `if (-not $IsWindows) { exit }`. The system the guard tests is where
+    its condition is true; `&&` and `then` exit when it is, `||` exits when it is not."""
+    out = []
+    for rx in _SH_GUARDS:
+        for m in rx.finditer(text):
+            named = _SH_OS[m.group("os").lower()]
+            gd = m.groupdict()
+            true_on = ALL - named if (gd.get("op") == "!=" or gd.get("neg")) else named
+            runs = true_on if gd.get("join") == "||" else ALL - true_on
+            out.append((runs, " ".join(m.group(0).split())[:80]))
+    return out
+
+
 SH = OsSignals(
     sensitive=(
         r"\buname\b",
         r"\bOSTYPE\b",
+        r"\$Is(?:Windows|Linux|\x4dacOS)\b",
         r"\b(?:ln\s+-s|chmod|mkfifo)\b",
         r"\bcygpath\b|\b(?:MINGW|MSYS|CYGWIN)\b",
     ),
@@ -168,7 +308,7 @@ BY_LANG: dict[str, OsSignals] = {
     "go": GO,
     "rust": RUST,
     "c": C,
-    "java": JVM, "kotlin": JVM, "csharp": JVM,
+    "java": JVM, "kotlin": JVM, "csharp": CSHARP,
     "ruby": RUBY,
     "php": PHP,
     "swift": SWIFT,
@@ -237,6 +377,12 @@ def scan(lang: str, text: str) -> tuple[list[str], list[tuple[frozenset[str], st
             only.append((oses, " ".join(m.group(0).split())))
     if lang == "go":
         only += _go_only(text)
+    elif lang in ("java", "kotlin"):
+        only += _jvm_only(text)
+    elif lang == "php":
+        only += _php_only(text)
+    elif lang == "sh":
+        only += _sh_only(text)
     elif lang == "c":
         only += _c_only(text)
     if lang in ("python", "pyi") and re.search(r"pytest\.mark\.os_sensitive\b", text):

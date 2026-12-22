@@ -112,12 +112,12 @@ Python string-literal imports (card 1383: `import_module("pkg.mod")`, `__import_
 | Rust | yes | yes | yes | yes | yes | yes | yes | yes |
 | Java | yes | yes | partial | yes | yes | partial | partial | yes |
 | Kotlin | yes | yes | partial | yes | yes | no | partial | yes |
-| C# | yes | yes | partial | yes | yes | no | no | yes |
+| C# | yes | yes | partial | yes | yes | no | yes | yes |
 | Swift | yes | yes | no | yes | yes | no | yes | yes |
 | PHP | yes | yes | yes | yes | yes | no | partial | yes |
 | Ruby | yes | yes | partial | yes | yes | no | partial | yes |
 | C and C++ | partial | yes | n/a | yes | yes | no | yes | partial |
-| shell, PowerShell | yes | yes | n/a | yes | no | no | partial | no |
+| shell, PowerShell | yes | yes | n/a | yes | yes | no | partial | no |
 | Vue, Svelte and Astro | yes | yes | via js | yes | via js | via js | via js | via js |
 | CSS | yes | yes | n/a | yes | n/a | n/a | n/a | n/a |
 | SQL | yes | no | n/a | partial | n/a | n/a | n/a | n/a |
@@ -175,11 +175,11 @@ A symbol defined in a Python file gets caller units from the `ast` pass (type-aw
 
 ### Test detection and selection (`rco tests`)
 
-Test files come from `is_test` patterns in `src/rco/registry.py` and the import graph; every registry language with tests has patterns, except shell and PowerShell (no pattern: a `bats` or `test_*.sh` file is not seen as a test). Docker, Protocol Buffers and GraphQL have no test pattern; they select tests through the `ci_infra` and `contract` rules, which fall back to every test (Terraform has `*.tftest.hcl` and COBOL has name patterns, and both also have a `ci_infra` rule).
+Test files come from `is_test` patterns in `src/rco/registry.py` and the import graph; every registry language with tests has patterns. Shell matches `*.bats`, `test_*.sh` and `*_test.sh` (`src/rco/lang/sh/edges.py`; a bats file is read as shell, so it has a module node and its `source` edges, not its `@test` cases); PowerShell has none, so a pester `*.Tests.ps1` file is not seen as a test. Docker, Protocol Buffers and GraphQL have no test pattern; they select tests through the `ci_infra` and `contract` rules, which fall back to every test (Terraform has `*.tftest.hcl` and COBOL has name patterns, and both also have a `ci_infra` rule).
 
 Test-function selection (`path::name`) exists for Python, Go, JavaScript and TypeScript, and Rust; Java has it in `src/rco/ci/java_nodes.py` (`.java` files only; measured as a probe). Kotlin, C#, Swift, PHP, Ruby, C and C++, and Vue, Svelte and Astro files select whole test files. The dispatch is `_LANG_TESTS` in `src/rco/ci/nodes/select.py`.
 
-OS markers for `rco tests --os` (`src/rco/lang/os_signals.py`): every language in the table has an OS-sensitive pattern list except C# (it reuses the JVM list, which matches no C# spelling, verified on `OperatingSystem.IsWindows()`, `Process.Start` and `[SkipOnPlatform]`: nothing detected). An explicit only-this-OS marker exists for Python (14 forms), Rust (`cfg`), Swift (`#if os(...)`), Go (build tags) and C (`#ifdef`). JavaScript, Java, Kotlin, Ruby, PHP and shell have sensitivity patterns but no only-this-OS marker (for example `skipIf(process.platform ...)`, `@EnabledOnOs`, `skip if Gem.win_platform?`, `markTestSkipped`); the file-name convention (`foo_windows.go`) and the `rco:os=` annotation work in every language.
+OS markers for `rco tests --os` (`src/rco/lang/os_signals.py`, details in [OS-dependent test selection](guide/os-test-selection.md)): every language in the table has an OS-sensitive pattern list; C# has its own (`OperatingSystem.Is*`, `RuntimeInformation.IsOSPlatform`, `Process.Start`, `[SkipOnPlatform]`, `[PlatformSpecific]`). An explicit only-this-OS marker exists for Python (14 forms), Rust (`cfg`), Swift (`#if os(...)`), Go (build tags), C (`#ifdef`), and, from 0.3.9, a class-level or top-level form in C# (`[PlatformSpecific(TestPlatforms.Windows)]`, `[SkipOnPlatform]`, `[SupportedOSPlatform]`), Java and Kotlin (`@EnabledOnOs`, `@DisabledOnOs` on a class), JavaScript and TypeScript (`describe.runIf` and `describe.skipIf` on `process.platform`), Ruby (a top-level `skip if Gem.win_platform?` or `RUBY_PLATFORM` guard), PHP (`#[RequiresOperatingSystemFamily]`, `@requires OS`, a `setUp` skip on `PHP_OS_FAMILY`) and shell (a column-0 `uname`, `$OSTYPE` or `$IsWindows` guard that exits). A marker on one test method limits no file; it only makes the file OS-sensitive. Runtime guards such as JUnit `assumeTrue(...)` are not read. The file-name convention (`foo_windows.go`) and the `rco:os=` annotation work in every language.
 
 ### Environment record (`--passed`, `rco.ci.env`)
 
@@ -191,7 +191,7 @@ Doc-to-contract links (`--docs`, `--doc-refs`) join an exact name written as cod
 
 ### Suspects
 
-`rco suspects` rules are text patterns over lines (`src/rco/ci/suspect_rules.py`); they name no language, so every text file is read. Several rules are written for one language family: Python and Java and C# loaders (`dyn-import`), Ruby `eval` forms, PHP `eval` and `create_function`, PowerShell `iex`, SQL dynamic execution, COBOL `CALL "SYSTEM"`, Rust and Go build-script rules, CMake fetch, Terraform provisioners, and manifest hooks for `package.json`, `composer.json` and Python build backends. Dynamic loading by a built-up name is covered for Python, Java and C# only: it is not for JavaScript `require(name)`, PHP `include $name` or Ruby `require name`. No language is without coverage, because the generic rules (eval, decode-then-run, reverse shell, miner, secrets) read every file.
+`rco suspects` rules are text patterns over lines (`src/rco/ci/suspect_rules.py`); they name no language, so every text file is read. Several rules are written for one language family: Python, Java, C#, JavaScript, PHP and Ruby loaders (`dyn-import`), Ruby `eval` forms, PHP `eval` and `create_function`, PowerShell `iex`, SQL dynamic execution, COBOL `CALL "SYSTEM"`, Rust and Go build-script rules, CMake fetch, Terraform provisioners, and manifest hooks for `package.json`, `composer.json` and Python build backends. Dynamic loading by a built-up name is covered for Python, Java, C#, JavaScript (`require(name)`, `import(name)`), PHP (`include $name`, `require $name`) and Ruby (`const_get(name)`, `name.constantize`, `eval code`, `binding.eval`); these `dyn-import` hits are low confidence, shown only with `--min-confidence low`. Ruby `require name` without parentheses is not read. No language is without coverage, because the generic rules (eval, decode-then-run, reverse shell, miner, secrets) read every file.
 
 ### Concept classifier
 
@@ -204,9 +204,9 @@ These are real gaps (the technique applies and is missing). They are listed so t
 1. Test-function selection for Kotlin (reuse the Java rule), then C#, Swift, PHP, Ruby, and C and C++.
 2. String-literal edges still open: whole-string class and type names in registries and configs (Java, Kotlin, C#, Ruby), service-loader files under `META-INF/services`, and `require.resolve` and `new URL` for JavaScript and TypeScript. Done in the 0.3.9 parity batch: `Class.forName`, `Type.GetType`, `Assembly.Load`, `const_get`, `constantize`, PHP class strings, module mocks, `import.meta.glob`, `include!`, and shell scripts run by path.
 3. Alias resolution for JavaScript and TypeScript (`tsconfig` `paths`, `package.json` `exports`), and `go.work` and `replace` for Go.
-4. OS markers: a C# list, and only-this-OS markers for the JVM languages, JavaScript, Ruby, PHP and shell.
+4. OS markers: a limit from a marker on one test method or case (only class-level and top-level forms limit a file), and runtime guards such as JUnit `assumeTrue(...)`.
 5. Doc comments beyond Python docstrings as doc-link sources, and qualified-symbol checks in `--doc-sync` for the `::` and `#` forms and for packages that do not mirror the path.
-6. A shell test pattern (`bats`, `test_*.sh`).
+6. pester `*.Tests.ps1` as test files, and `load` in a bats file as an edge.
 7. Command, flag and route extractors for C#, PHP, Ruby and Swift (planned in `src/rco/lang/contracts.py`).
 8. The concept classifier: ship it for every language, not Python only.
-9. SQL as a registry language (edges from code to the schema, a test pattern); dynamic-load suspect rules for JavaScript, PHP and Ruby.
+9. SQL as a registry language (edges from code to the schema, a test pattern).
