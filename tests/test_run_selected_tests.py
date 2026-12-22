@@ -200,3 +200,61 @@ def test_run_notes_what_ran_for_the_record(tmp_path, monkeypatch):
     assert R.kind_file(tmp_path).read_text().strip() == "tests"
     run("aa", "bb", tmp_path, ["--collect-only", "-q"], loader=lambda *_: (None, "rco failed"))
     assert R.kind_file(tmp_path).read_text().strip() == "all"
+
+
+def test_os_selection_runs_the_selected_files():
+    from ci.run_selected_tests import decide_os
+
+    mode, tests, reason = decide_os({"select": "tests", "tests": ["tests/test_a.py", "tests/b_test.go"]}, "windows")
+    assert mode == "tests" and tests == ["tests/test_a.py"]
+    assert "--os windows" in reason
+
+
+def test_os_selection_with_empty_list_runs_nothing_not_everything():
+    from ci.run_selected_tests import decide_os
+
+    for report in ({"select": "none", "tests": []}, {"select": "tests", "tests": []},
+                   {"select": "tests", "tests": ["pkg/foo_test.go"]}):
+        mode, tests, reason = decide_os(report, "macos")
+        assert mode == "none" and tests == []
+        assert "no tests" in reason
+
+
+def test_os_selection_unknown_select_falls_back_to_all():
+    from ci.run_selected_tests import decide_os
+
+    mode, _, reason = decide_os({"select": "all", "tests": []}, "windows")
+    assert mode == "all" and "unknown select" in reason
+
+
+def test_os_run_with_empty_selection_does_not_start_pytest(tmp_path, monkeypatch):
+    import ci.run_selected_tests as rst
+
+    calls = []
+    monkeypatch.setattr(rst.subprocess, "run", lambda *a, **k: calls.append(a) or None)
+    rc = rst.run_os("windows", tmp_path, [], loader=lambda _os, _repo: ({"select": "none", "tests": []}, ""))
+    assert rc == 0 and calls == []
+
+
+def test_os_loader_error_falls_back_and_runs_pytest(tmp_path):
+    from ci.run_selected_tests import run_os
+
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_ok.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    rc = run_os("macos", tmp_path, ["-q"],
+                loader=lambda _os, _repo: (None, "rco tests --os macos failed (boom); running every test"))
+    assert rc == 0
+
+
+def test_os_flag_on_this_repo_selects_a_subset():
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "ci" / "run_selected_tests.py"), "--os", "windows", "--", "--collect-only", "-q"],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    assert "rco tests --os windows selected" in proc.stdout
+    picked = int(proc.stdout.split("--os windows selected ")[1].split(" ")[0])
+    everything = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q"],
+                                cwd=ROOT, capture_output=True, text=True, check=False)
+    total = int(everything.stdout.strip().splitlines()[-1].split(" ")[0])
+    collected = int(proc.stdout.strip().splitlines()[-1].split(" ")[0])
+    assert 0 < picked and collected < total

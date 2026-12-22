@@ -178,8 +178,10 @@ jobs:
 
 
   # Windows runs on a release fold into main (a pull request from
-  # release/* whose base is main) and on a v* tag. The full suite
-  # runs, not a selected subset. Other pull requests into main, merge
+  # release/* whose base is main) and on a v* tag. It runs the tests
+  # rco tests --os windows keeps at HEAD: OS-sensitive tests and
+  # Windows-only tests (card 1618). The full suite stays on Linux
+  # (pytest_full). Other pull requests into main, merge
   # queue runs, and pull requests into release/* do not run it. It is
   # not path-selected and not advisory: ci_gate requires a green run
   # where it is planned, and continue-on-error is off. bash is
@@ -214,10 +216,11 @@ jobs:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest==9.2.0 pyyaml==6.0.3
-      - name: Run the full Windows suite
-        run: pytest
+      - name: Run the tests rco tests --os windows selects
+        run: python ci/run_selected_tests.py --os windows
 
-  # macOS: the full suite on a release fold into main and on a v* tag.
+  # macOS: the tests rco tests --os macos keeps at HEAD, on a release
+  # fold into main and on a v* tag.
   pytest_macos:
     needs: select
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_macos')
@@ -245,8 +248,8 @@ jobs:
           python-version: "3.12"
       - name: Install pytest
         run: pip install pytest==9.2.0 pyyaml==6.0.3
-      - name: Run the full macOS suite
-        run: pytest
+      - name: Run the tests rco tests --os macos selects
+        run: python ci/run_selected_tests.py --os macos
 
   # Build the sdist and wheel and run the installed wheel, so a v* tag
   # (release.yml) does not find a packaging break first.

@@ -13,6 +13,10 @@ green tree. An unusable record changes nothing.
 
 The fold into main runs the full suite in a separate job; this runner
 is for card pull requests.
+
+--os windows|macos|linux runs only the tests `rco tests --os OS` keeps
+for that OS, at HEAD (card 1618). There an empty list runs no tests,
+never the whole suite; only an rco error falls back to every test.
 """
 
 from __future__ import annotations
@@ -137,6 +141,56 @@ def record(repo: Path) -> int:
     return proc.returncode
 
 
+def load_os_report(os_name: str, repo: Path) -> tuple[dict | None, str]:
+    """Run `rco tests --os OS` at HEAD in the tree under test. On error return (None, reason)."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "rco", "tests", "--os", os_name, "--format", "json", "--repo", str(repo)],
+        cwd=repo,
+        env=rco_env(repo),
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "").strip() or "exit %d" % proc.returncode
+        return None, "rco tests --os %s failed (%s); running every test" % (os_name, err.splitlines()[-1])
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        return None, "rco tests --os %s wrote invalid json (%s); running every test" % (os_name, exc)
+    if not isinstance(data, dict):
+        return None, "rco tests --os %s returned a non-object; running every test" % os_name
+    return data, ""
+
+
+def decide_os(report: dict, os_name: str) -> tuple[str, list[str], str]:
+    """Return (mode, tests, reason) for an OS selection. An empty list is none, not all."""
+    select = report.get("select")
+    tests = [str(t) for t in (report.get("tests") or []) if t]
+    if select not in {"tests", "none"}:
+        return "all", [], "rco tests --os %s returned an unknown select value %r; running every test" % (os_name, select)
+    runnable = [t for t in tests if t.endswith(".py")]  # pytest cannot take a .java or .kt test file
+    if not runnable:
+        return "none", [], "rco tests --os %s selected no tests; running no tests" % os_name
+    return "tests", runnable, "rco tests --os %s selected %d test file(s)" % (os_name, len(runnable))
+
+
+def run_os(
+    os_name: str,
+    repo: Path,
+    pytest_args: list[str],
+    *,
+    loader: Callable[[str, Path], tuple[dict | None, str]] = load_os_report,
+) -> int:
+    report, error = loader(os_name, repo)
+    if report is None:
+        mode, tests, reason = "all", [], error
+    else:
+        mode, tests, reason = decide_os(report, os_name)
+    write_summary(mode, tests, reason, os.environ.get("GITHUB_STEP_SUMMARY", ""))
+    return run_pytest(mode, tests, pytest_args, repo)
+
+
 def load_report(base: str, head: str, repo: Path) -> tuple[dict | None, str]:
     """Run `rco tests` in the tree under test. On error return (None, reason)."""
     env = rco_env(repo)
@@ -226,10 +280,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--record", action="store_true",
                         help="print HEAD's pass record, with the PYTHONPATH the selection used")
     parser.add_argument("--repo", default=".")
+    parser.add_argument("--os", dest="os_name", choices=("linux", "windows", "macos"),
+                        help="run only the tests rco tests --os OS keeps at HEAD")
     parser.add_argument("pytest_args", nargs="*", help="extra args passed to pytest")
     args = parser.parse_args(argv)
     if args.record:
         return record(Path(args.repo))
+    if args.os_name:
+        if args.base or args.head or args.from_env:
+            parser.error("--os runs at HEAD; do not combine it with --base, --head or --from-env")
+        return run_os(args.os_name, Path(args.repo), args.pytest_args)
     if args.from_env:
         pair = range_from_env()
         if pair is None:
