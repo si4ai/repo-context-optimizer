@@ -3,7 +3,8 @@
 A contract is a map node with a name an agent types: a command, a flag, a
 route, a class, a function or a method. A doc mention is that name written
 as code: in backticks or a fenced block of a README or a docs/ Markdown
-file, or in backticks inside a Python docstring. A link joins the two by
+file, or in backticks inside a Python docstring or the doc comment of a file in
+another language (rco.lang.doccomments). A link joins the two by
 normalized name: flags and commands drop dashes, underscores and case
 (`--dry-run`, `dry_run` and `dryRun` are one key), and a flag is scoped by
 its command path, so `--repo` under `rco map` never links to `--repo`

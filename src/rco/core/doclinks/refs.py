@@ -49,7 +49,7 @@ def dead_refs(ix: Index, mentions: Iterable[Mention]) -> list[tuple[str, str, Sp
         len(o) > 1 and o[0] == k[0] for o in ix.commands)}
     out = []
     for m in mentions:
-        if m.span.path.endswith(_PY):
+        if not is_doc_path(m.span.path):
             continue
         if m.raw.startswith("--"):
             key = norm(m.raw)

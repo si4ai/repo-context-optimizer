@@ -378,3 +378,26 @@ def test_doc_sync_diff_and_strict_pr_gate(tmp_path, capsys):
         gitread.BLOB_READS.clear()
         docsync.run_doc_sync(report, root, head_sha, diff_base=base_sha, strict=True)
         assert gitread.BLOB_READS == []
+
+
+def test_doc_sync_checks_class_member_references_in_any_spelling(tmp_path, capsys):
+    root, _sha = fixture.make_repo(tmp_path / "memrepo", {
+        "Shop.java": (
+            b"public class Shop {\n"
+            b"    public void restock_all() {}\n"
+            b"    public static class Inner {}\n"
+            b"}\n"
+        ),
+        "cart.rb": b"class Cart\n  def add_item\n  end\nend\n",
+        "README.md": (
+            "# Shop\n\n"
+            "Live: `Shop::restock_all`, `Shop#restock_all()`, `Cart#add_item`, `Cart::add_item()`, "
+            "`Shop::Inner`, `std::vector`, `acme::Shop::restock_all`.\n"
+            "Dead: `Shop::legacy_run()`, `Cart#remove_item`, `acme::Cart::gone_item`.\n"
+        ).encode(),
+    })
+    assert cli.main(["map", "--repo", str(root), "--doc-sync", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    dead = {(d["name"], d["owner"]) for d in data["docs_to_code"]["symbols"]}
+    assert dead == {("Shop::legacy_run()", "Shop"), ("Cart#remove_item", "Cart"),
+                    ("acme::Cart::gone_item", "Cart")}
