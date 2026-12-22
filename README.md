@@ -124,6 +124,7 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 - Review a change: `rco diff BASE HEAD` for contract changes; `--stale-docs` lists docs naming a changed contract.
 - Test a change: `pytest $(rco tests BASE HEAD --list)` instead of the full suite (`--worktree`: uncommitted edits).
   By default that is the direct set: only the tests that directly reach the change. Add `--cautious` (or `cautious = true` under `[tests]` in `rco.toml`) when nothing runs the full suite later; it widens wherever rco is unsure. [How selection can miss a failure](docs/guide/test-selection.md) lists every way, with what catches each.
+- Test one OS: `rco tests --os windows --list` (or `macos`, `linux`) keeps only the tests that matter on that OS; add `BASE HEAD` to intersect with a change, `--explain` for reasons ([OS test selection](docs/guide/os-test-selection.md)).
 - Plan fix: `rco touch SYMBOL...` (callers, files, tests) before a diff exists.
 - Plan merges: `rco merge-check BRANCH --onto TARGET`; `--order B1 B2 ...` for the merge order of several branches.
 - Check doc sync: `rco map --doc-sync` for bidirectional docs <-> code checks across trees and forest (`--diff [BASE]` and `--strict` for PR gates; Markdown by default; `--doc-refs` for JSON exact-name refs).

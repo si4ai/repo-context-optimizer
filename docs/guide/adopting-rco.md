@@ -299,3 +299,7 @@ For agents that start from a fresh checkout (Cursor, Codex, Devin and the like),
 - `rco diff` with no arguments fails in a detached CI checkout that has no `main`, and `HEAD~1` fails in a shallow clone. Use `fetch-depth: 0` and explicit SHAs, as the `rco init` workflow does.
 - The package needs Python 3.12+. Repos that test on 3.10 or 3.11 need a separate 3.12 job for rco. The `rco init` workflow is one.
 - On a private repository, the cross-PR step in the `rco init` workflow cannot fetch other PR heads while the checkout drops its token; see [setup](#setup-t0-rco-init).
+
+## OS jobs
+
+A repository that runs its tests on Linux, Windows and macOS can run, on Windows and macOS, only the tests that matter there: `rco tests --os windows --list` and `rco tests --os macos --list`. See [OS test selection](os-test-selection.md).

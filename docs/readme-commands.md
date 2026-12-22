@@ -5,7 +5,7 @@ Thirteen commands, no setup: the map is built from git and cached in `.rco/` as 
 ```mermaid
 flowchart LR
     rco((rco)) --> map["map<br/>--for --list --search --get<br/>--preload --clear --name"] & tree["tree<br/>--for"] & forest["forest"]
-    rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record"] & touch["touch<br/>--from-file --sha<br/>--ignore --list<br/>--cautious"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
+    rco --> diff["diff<br/>--staged --worktree"] & tests["tests<br/>--staged --worktree<br/>--ignore --list<br/>--passed --record<br/>--os --explain"] & touch["touch<br/>--from-file --sha<br/>--ignore --list<br/>--cautious"] & mc["merge-check<br/>--onto --base --head<br/>--order --planned"]
     rco --> suspects["suspects<br/>--diff --staged --worktree<br/>--min-confidence --ignore<br/>--scope --strict"] & baseline["baseline<br/>--last --since --grep<br/>--pr --max-files --tasks"] & verify["verify<br/>--schema --openapi<br/>--help-text"] & mcp["mcp<br/>--stdio"] & init["init<br/>--agents --hooks --remove-hooks<br/>--metrics --ci-tests<br/>--no-config --no-ci"] & fp["fingerprint<br/>--call --key --keys-from<br/>--dir --generate"]
 ```
 
@@ -28,6 +28,8 @@ flowchart LR
 | `--ignore GLOB` | drops changed paths no test reads (repeatable) | keeping data-only changes from running everything |
 | `--list` | the pytest node IDs a change reaches (or whole test files), one per line | feeding `pytest` in CI |
 | `--record` / `--passed RECORD` | `--record` names `HEAD`'s tree, parents and environment digest; `--passed` (repeatable) takes records of trees that passed in this environment: none when `HEAD`'s tree is one, else the diff from the nearest, else `BASE` | never rerunning tests on code that already passed |
+| `--os linux\|windows\|macos` | keeps only the tests that matter on that OS: `linux` keeps every test not marked for Windows or macOS only; `windows` and `macos` keep OS-sensitive tests plus tests marked for that OS. Alone, every test at `HEAD`; with `BASE`, `HEAD`, `--staged`, `--worktree` or `--passed`, intersected with the change's selection ([OS test selection](guide/os-test-selection.md)) | running `pytest_linux`, `pytest_windows` and `pytest_macos` on only the tests that can differ by OS |
+| `--explain` | with `--os` and `--format md`, the reason each test was kept (marker, file name, annotation, OS API, or the test-side import chain to one); JSON always has `why` | auditing an OS selection |
 | `rco merge-check` | per `BRANCH` given: text conflicts onto `--onto` (default branch), and whether it uses what this PR (`--base`..`--head`) changed; exit 1 only on a text conflict | knowing before a merge which branches break |
 | `--order` | for two or more branches: what each changes that another uses, and a safe merge order; exit 1 when a pair has text conflicts (a finding, not an error) | planning the order of several merges |
 | `--detail` | with `--order`, list every file, use and test of each pair (default: the first 10 of each, the count of the rest, and a summary after the order) | reading a many-branch plan, or the full list |
