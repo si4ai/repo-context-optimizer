@@ -1,4 +1,4 @@
-"""Windows pytest job: full suite on every merge into main, and it blocks."""
+"""Windows pytest job: full suite on a fold into main and a v* tag, and it blocks."""
 from __future__ import annotations
 
 import re
@@ -123,9 +123,14 @@ def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
     # The plan carries the select flag; ci_gate needs pytest_windows.
     card = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.2.2"}
     into_main = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"}
+    fold = dict(into_main, PR_HEAD_REF="release/0.3.7")
     assert "pytest_windows" not in plan({"pytest": "true", "pytest_windows": "false"}, card)
-    planned = plan({"pytest": "true", "pytest_windows": "true"}, into_main)
-    assert "pytest_windows" in planned
+    # Windows runs on a fold into main and on a v* tag, not on other merges into main.
+    assert "pytest_windows" not in plan({"pytest": "true", "pytest_windows": "true"}, into_main)
+    assert "pytest_windows" not in plan({"pytest": "true"}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
+    assert "pytest_windows" in plan({"pytest": "true"}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.3.7"})
+    planned = plan({"pytest": "true", "pytest_windows": "true"}, fold)
+    assert "pytest_windows" in planned and "pytest_macos" in planned
     assert "- pytest_windows" in jobs["ci_gate"]
 
     def needs(windows):
@@ -134,7 +139,7 @@ def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
         if windows:
             n["pytest_windows"] = {"result": windows}
         return n
-    # On a merge into main, a red, skipped or missing Windows job fails the gate.
+    # On a fold into main, a red, skipped or missing Windows job fails the gate.
     assert judge(needs("success"), planned) == []
     assert "pytest_windows is failure, expected success" in judge(needs("failure"), planned)
     assert "pytest_windows is skipped, expected success" in judge(needs("skipped"), planned)

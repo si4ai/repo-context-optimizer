@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -177,12 +177,12 @@ jobs:
           retention-days: 30
 
 
-  # Windows runs on every merge into main: a pull request whose base
-  # is main, or a merge_group whose target is main. The full suite
-  # runs, not a selected subset. Card pull requests and merge-queue
-  # runs into release/* do not run it. It is not path-selected and
-  # not advisory: ci_gate requires a green run into main, and
-  # continue-on-error is off, so a red run blocks the merge. bash is
+  # Windows runs on a release fold into main (a pull request from
+  # release/* whose base is main) and on a v* tag. The full suite
+  # runs, not a selected subset. Other pull requests into main, merge
+  # queue runs, and pull requests into release/* do not run it. It is
+  # not path-selected and not advisory: ci_gate requires a green run
+  # where it is planned, and continue-on-error is off. bash is
   # the runner shell so the steps match the ubuntu job.
   pytest_windows:
     needs: select
@@ -204,7 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -217,7 +217,7 @@ jobs:
       - name: Run the full Windows suite
         run: pytest
 
-  # macOS: the full suite on every merge into main only.
+  # macOS: the full suite on a release fold into main and on a v* tag.
   pytest_macos:
     needs: select
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_macos')
@@ -235,7 +235,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -264,7 +264,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -363,7 +363,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -457,7 +457,7 @@ jobs:
       pull-requests: read
     # rco_reports: the contract notice and the contract diff / affected-test
     # reports, run with this tree's rco (shared workflow, opt-in input).
-    uses: si4ai/.github/.github/workflows/hygiene.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+    uses: si4ai/.github/.github/workflows/hygiene.yml@01a85e5f5415e6682930eecc1485723719c457df
     with:
       strict: true
       rco_reports: true
@@ -472,7 +472,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+    uses: si4ai/.github/.github/workflows/pr_text.yml@01a85e5f5415e6682930eecc1485723719c457df
 
   # RCO-only fold checks (verify/validator/README.md), part of Validator's
   # Pass. readme_ledger runs SPIN first (~7 min) and then the README claims;
@@ -537,7 +537,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -609,7 +609,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+    uses: si4ai/.github/.github/workflows/codeql.yml@01a85e5f5415e6682930eecc1485723719c457df
 
   # Shared build_pack, check_pack and cli_smoke. check_pack is report
   # only (strict: false) until this repo's findings are cleaned up.
@@ -618,7 +618,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pack.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+    uses: si4ai/.github/.github/workflows/pack.yml@01a85e5f5415e6682930eecc1485723719c457df
     with:
       dist_name: repo-context-optimizer
       cli: rco
@@ -635,7 +635,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+    uses: si4ai/.github/.github/workflows/validator.yml@01a85e5f5415e6682930eecc1485723719c457df
 
   # Lint every workflow file (pinned actionlint, checked by sha256).
   actionlint:
@@ -692,7 +692,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 6dfc45db7e923c992bbbdfe99ad15fa0fa01724f
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools

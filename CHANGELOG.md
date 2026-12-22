@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### changed
+
+- CI: `pytest_windows` and `pytest_macos` run on a release fold into `main` and on a `v*` tag, not on every merge into `main`. Dependabot groups pip updates into one pull request (#429).
+
 ## 0.3.6 - 2026-12-21
 
 ### changed

@@ -44,9 +44,12 @@ def ref_name(ref: str) -> str:
 def targets_main(env: dict[str, str] | None = None) -> bool:
     """True when the pull request or merge group targets main.
 
-    Windows runs on every merge into main (the pull request and the
-    queue entry). Events whose base is a release branch, and pushes,
-    do not run it. The head branch is not checked.
+    This sets the pytest_windows select flag for a pull request or
+    merge-queue entry whose base is main. The gate plan (ci/gate.toml)
+    runs pytest_windows and pytest_macos only on a release fold into
+    main (a pull request from release/* whose base is main) and on a
+    v* tag, not on every merge into main. The head branch is not
+    checked here.
     """
     env = os.environ if env is None else env
     event = env.get("EVENT_NAME", "")
@@ -60,7 +63,7 @@ def targets_main(env: dict[str, str] | None = None) -> bool:
 
 
 def apply_event_jobs(chosen: set[str], env: dict[str, str] | None = None) -> set[str]:
-    """Add pytest_windows only when the event targets main."""
+    """Set the pytest_windows select flag only when the event targets main."""
     chosen = set(chosen)
     if targets_main(env):
         chosen.add("pytest_windows")
@@ -212,7 +215,7 @@ def run(base: str, head: str, map_path: Path) -> int:
 
 
 def choose_jobs(base: str, head: str, map_path: Path, env: dict[str, str] | None = None) -> set[str]:
-    """Path-selected jobs, then Windows when the event targets main."""
+    """Path-selected jobs, then the pytest_windows select flag when the event targets main."""
     rules, _jobs = load_map(map_path)
     if base == ZERO_SHA:
         chosen = set(KNOWN_JOBS)
