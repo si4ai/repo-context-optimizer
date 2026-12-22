@@ -46,9 +46,10 @@ def targets_main(env: dict[str, str] | None = None) -> bool:
 
     This sets the pytest_windows select flag for a pull request or
     merge-queue entry whose base is main. The gate plan (ci/gate.toml)
-    runs pytest_windows and pytest_macos only on a release fold into
-    main (a pull request from release/* whose base is main) and on a
-    v* tag, not on every merge into main. The head branch is not
+    runs pytest_windows only on a release fold into main (a pull
+    request from release/* whose base is main) and on a v* tag, not on
+    every merge into main. pytest_macos is dropped from the plan until
+    it can run reliably on hosted macOS runners. The head branch is not
     checked here.
     """
     env = os.environ if env is None else env

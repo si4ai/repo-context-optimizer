@@ -19,9 +19,10 @@
 
 # pytest_windows is not path-selected. ci/test_select.py sets its select
 # flag when the pull request or merge group targets main. The gate plan
-# in ci/gate.toml runs pytest_windows and pytest_macos only on a release
-# fold into main and on a v* tag, where they run the full Windows and
-# macOS suites and ci_gate requires a green result.
+# in ci/gate.toml runs pytest_windows only on a release fold into main
+# and on a v* tag, where it runs the Windows tests and ci_gate requires
+# a green result. pytest_macos is dropped from the plan until it can run
+# reliably on hosted macOS runners.
 [[rule]]
 paths = [
   "src/**/*.py",

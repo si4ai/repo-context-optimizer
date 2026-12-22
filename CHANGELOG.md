@@ -1,11 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### changed
+
+- `rco touch` lists callers of a symbol defined in TS/JS, Go, Rust, shell or another non-Python language as reference lines (`file:line`, JSON field `line`) instead of reporting none; the Python caller output is unchanged.
+- Docs and comments no longer say the macOS job runs on release folds and tags, and the `rco touch` docs use language-neutral symbol names.
+
 ## 0.3.8 - 2026-12-22
 
 ### changed
 
 - CI: `pytest_windows` and `pytest_macos` run only the tests `rco tests --os windows` and `rco tests --os macos` keep, through `ci/run_selected_tests.py --os`, instead of the full suite; an empty selection runs no tests (card 1618, #438).
 - Generalized `rco fingerprint --py-strings` to `--source-strings` (keeping `--py-strings` as a deprecated alias), removed Python-centric phrasing from `rco tests` and `rco touch` help text, extended `rco touch` symbol resolution across non-Python languages (TS/JS, Go, Rust, and other registry extractors), and fixed `rco tests --os` on single-branch/detached-HEAD checkouts (card 1423, #437).
+- CI: `pytest_macos` is dropped from the gate plan until it can run reliably on hosted macOS runners (the job stays in `ci.yml`, unplanned); Windows still runs on a release fold into `main` and on a `v*` tag (#441).
 
 ## 0.3.7 - 2026-12-22
 

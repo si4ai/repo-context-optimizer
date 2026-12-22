@@ -337,7 +337,8 @@ class FingerprintCmd(ReportCommand):
 
 class TouchCmd(ReportCommand):
     name = "touch"
-    help = "callers, files and selected tests for a planned list of symbols (no diff yet)"
+    help = ("callers (a calling unit in Python, a reference line in other languages), files and "
+            "selected tests for a planned list of symbols (no diff yet)")
     default_format = "markdown"
     exit_note = ("exit 1 means at least one symbol was unmatched or ambiguous: the report is "
                  "complete (exit 0 means every symbol matched uniquely)")
