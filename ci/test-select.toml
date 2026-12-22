@@ -17,9 +17,11 @@
 # union of jobs from every rule whose paths it matches.
 # Unknown job names are an error (enforced by ci/test_select.py).
 
-# pytest_windows is not path-selected. ci/test_select.py adds it only
-# when the pull request or merge group targets main, where it runs the
-# full Windows suite and ci_gate requires a green result.
+# pytest_windows is not path-selected. ci/test_select.py sets its select
+# flag when the pull request or merge group targets main. The gate plan
+# in ci/gate.toml runs pytest_windows and pytest_macos only on a release
+# fold into main and on a v* tag, where they run the full Windows and
+# macOS suites and ci_gate requires a green result.
 [[rule]]
 paths = [
   "src/**/*.py",
