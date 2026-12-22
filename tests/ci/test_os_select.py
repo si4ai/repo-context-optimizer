@@ -184,3 +184,15 @@ def test_reads_each_blob_at_most_once_and_warm_reads_none(tmp_path, capsys, monk
         _json(root, *args, capsys=capsys)
         assert got == []
     assert cold[0] > 0, "the cold run read nothing"
+
+
+def test_os_select_without_diff_works_without_default_branch(tmp_path):
+    import subprocess
+    repo, _ = fixture.make_repo(tmp_path / "single", {
+        "src/app.py": "def f():\n    return 1\n",
+        "tests/test_plain.py": "def test_plain():\n    assert True\n",
+        "tests/test_proc.py": "import subprocess\ndef test_proc():\n    assert subprocess\n",
+    })
+    subprocess.run(["git", "branch", "-m", "release/0.3.8"], cwd=repo, check=True)
+    out = cli.main(["tests", "--os", "windows", "--repo", str(repo)])
+    assert out == 0

@@ -289,7 +289,7 @@ def os_select(repo: Path, os_name: str, base: str | None, head: str | None, snap
         diff_tests = set(res.all_tests if res.run_all else res.tests)
         diff_nodes = tuple(res.all_tests if res.run_all else res.nodes)
     else:
-        _, head_sha = resolve_range(repo, None, head, snapshot)
+        head_sha = gitread.resolve(repo, head or "HEAD")
     ents = gitread.ls_tree(repo, head_sha)
     paths = [e.path for e in ents]
     sources = Sources(repo, [e for e in ents if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)

@@ -98,7 +98,7 @@ Shared code (a parser, a scanner, a renderer) is reached by the tests of every m
 paths = ["src/pkg/render.py"]                 # the scope: a module, a subtree, any globs
 own = ["tests/test_render.py"]                # the scope's own tests, always run
 command = ["rco", "fingerprint", "--path", "src", "--call", "pkg.render:render",
-           "--key", "html", "--key", "text", "--dir", "tests", "--py-strings",
+           "--key", "html", "--key", "text", "--dir", "tests", "--source-strings",
            "--generate", "2000", "--seed", "1", "--pieces-json", "[\"<\", \"&\", \"a\", \" \"]"]
 entry = ["render"]                            # optional: what the command calls
 ```

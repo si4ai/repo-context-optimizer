@@ -184,7 +184,8 @@ def settings(args) -> dict:
     """The JSON the helper (rco.ci.fingerprint_run) reads, from `rco fingerprint`'s arguments."""
     return {"path": args.path, "call": args.call, "fields": [f for f in args.fields.split(",") if f],
             "keys_from": args.keys_from, "keys": args.keys, "dir": args.dir,
-            "py_strings": args.py_strings, "generate": args.generate, "seed": args.seed,
+            "source_strings": getattr(args, "source_strings", getattr(args, "py_strings", False)),
+            "generate": args.generate, "seed": args.seed,
             "pieces": json.loads(args.pieces_json), "max_pieces": args.max_pieces}
 
 

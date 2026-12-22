@@ -171,3 +171,28 @@ def test_rco_tests_narrows_by_an_rco_fingerprint_entry(tmp_path):
     got = affected(repo, s1, s2, fingerprints=(fp,))
     assert {"tests/test_engine.py", "tests/test_up.py"} <= set(plain.tests)
     assert set(got.tests) == {"tests/test_engine.py"} and got.fingerprint.changed == ()
+
+
+def test_source_strings_extracts_literals_across_languages_and_py_strings_alias(tmp_path, monkeypatch, capfd):
+    files = {
+        **TREE,
+        "tests/sample.ts": '// don\'t trip on apostrophe\nexport const msg = "ts literal";\nconst tpl = `backtick text`;\n',
+        "tests/sample.go": 'package sample\n/* block comment "ignored" */\nvar s = "go literal"\nvar raw = `go raw string`\n',
+        "tests/sample.rs": 'pub fn greet() -> &\'static str { "rust literal" }\n',
+    }
+    _tree(tmp_path, files)
+    got = run.texts(tmp_path, "tests", True, 0, 0, ["a"], 1)
+    assert "quoted string" in got
+    assert "ts literal" in got
+    assert "backtick text" in got
+    assert "go literal" in got
+    assert "go raw string" in got
+    assert "rust literal" in got
+    assert "ignored" not in got
+
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(_command(tmp_path, "--key", "up", "--source-strings")[1:]) == 0
+    out_new = json.loads(capfd.readouterr().out)
+    assert cli.main(_command(tmp_path, "--key", "up", "--py-strings")[1:]) == 0
+    out_alias = json.loads(capfd.readouterr().out)
+    assert out_new == out_alias

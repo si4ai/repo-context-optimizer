@@ -6,10 +6,9 @@ rco: the code it measures is the tree it runs in (--path), not the rco that star
 key to sha256, the shape `[[tests.fingerprint]]` reads (rco.ci.fingerprint).
 
 The function is called as `func(text, arg)` for every corpus text and every key. The
-corpus is every readable text file under a directory, the string constants of the
-Python files among them (one use of `ast`: a Python callable is what can be called),
-and seeded random text joined from the given pieces. Two runs on the same tree print
-the same bytes.
+corpus is every readable text file under a directory, optionally the string literals
+extracted from every source file among them, and seeded random text joined from the
+given pieces. Two runs on the same tree print the same bytes.
 """
 from __future__ import annotations
 
@@ -31,9 +30,69 @@ _spec.loader.exec_module(textio)
 MAX_BYTES = 200_000
 
 
+def _extract_string_literals(text: str) -> list[str]:
+    """Extract string literals (>1 char) from any source file without language branching.
+
+    Tries ast.parse first (preserving exact Python string constant semantics), then falls
+    back to a language-neutral scanner for double-, single-, and backtick-quoted literals.
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        pass
+    else:
+        return [n.value for n in ast.walk(tree)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and len(n.value) > 1]
+    out: list[str] = []
+    n = len(text)
+    i = 0
+    escapes = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "'": "'", "`": "`"}
+    while i < n:
+        c = text[i]
+        if c == "/" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt == "/":
+                end = text.find("\n", i + 2)
+                i = n if end == -1 else end + 1
+                continue
+            if nxt == "*":
+                end = text.find("*/", i + 2)
+                i = n if end == -1 else end + 2
+                continue
+        if c in ('"', "'", "`"):
+            quote = c
+            j = i + 1
+            buf: list[str] = []
+            closed = False
+            while j < n:
+                ch = text[j]
+                if ch == "\\" and quote != "`" and j + 1 < n:
+                    buf.append(escapes.get(text[j + 1], text[j + 1]))
+                    j += 2
+                    continue
+                if ch == quote:
+                    j += 1
+                    closed = True
+                    break
+                if ch == "\n" and quote != "`":
+                    break
+                buf.append(ch)
+                j += 1
+            if closed:
+                val = "".join(buf)
+                if len(val) > 1:
+                    out.append(val)
+                i = j
+            else:
+                i += 1
+            continue
+        i += 1
+    return out
+
+
 def texts(root: Path, directory: str, constants: bool, generate: int, seed: int,
           pieces: list[str], longest: int) -> list[str]:
-    """The corpus, in a fixed order: each file, then its string constants; then the generated."""
+    """The corpus, in a fixed order: each file, then its string literals; then the generated."""
     out: list[str] = []
     for p in sorted((root / directory).rglob("*")) if directory else []:
         if not p.is_file() or p.stat().st_size > MAX_BYTES or "__pycache__" in p.parts:
@@ -43,13 +102,8 @@ def texts(root: Path, directory: str, constants: bool, generate: int, seed: int,
         except OSError:
             continue
         out.append(text)
-        if constants and p.suffix == ".py":
-            try:
-                tree = ast.parse(text)
-            except SyntaxError:
-                continue
-            out += [n.value for n in ast.walk(tree)
-                    if isinstance(n, ast.Constant) and isinstance(n.value, str) and len(n.value) > 1]
+        if constants:
+            out += _extract_string_literals(text)
     rnd = random.Random(seed)
     out += ["".join(rnd.choice(pieces) for _ in range(rnd.randint(1, longest))) for _ in range(generate)]
     return out
@@ -86,7 +140,8 @@ def fingerprint(cfg: dict, root: Path) -> dict[str, str]:
     if not callable(func):
         raise SystemExit(f"rco fingerprint: {cfg['call']} is not a callable")
     keys = keys_of(cfg)
-    corpus = texts(root, cfg["dir"], cfg["py_strings"], cfg["generate"], cfg["seed"],
+    constants = cfg.get("source_strings", cfg.get("py_strings", False))
+    corpus = texts(root, cfg["dir"], constants, cfg["generate"], cfg["seed"],
                    cfg["pieces"], cfg["max_pieces"])
     out: dict[str, str] = {}
     for name in sorted(keys):

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### changed
+
+- Generalized `rco fingerprint --py-strings` to `--source-strings` (keeping `--py-strings` as a deprecated alias), removed Python-centric phrasing from `rco tests` and `rco touch` help text, extended `rco touch` symbol resolution across non-Python languages (TS/JS, Go, Rust, and other registry extractors), and fixed `rco tests --os` on single-branch/detached-HEAD checkouts (card 1423).
+
 ## 0.3.7 - 2026-12-22
 
 ### added
