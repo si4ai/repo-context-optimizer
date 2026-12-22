@@ -49,3 +49,9 @@ def test_symfony_and_artisan_commands_with_their_options_and_arguments():
 
 def test_a_class_that_names_no_command_gives_nothing():
     assert read("<?php class Plain { function setName($x) {} }") == []
+
+
+def test_a_double_quoted_signature_and_a_long_backslash_run_are_read_in_linear_time():
+    got = read('<?php class FlushCommand extends Command { protected $signature = "mail:flush {--all}"; }')
+    assert shape(got) == [("mail:flush", "", [("--all", {}, "")])]
+    assert read("<?php class A { $signature = '" + "\\a" * 20000 + "x") == []

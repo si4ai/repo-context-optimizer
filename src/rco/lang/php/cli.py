@@ -23,7 +23,7 @@ _NAME_ARG = re.compile(r"\bname\s*:\s*['\"]([^'\"]+)['\"]")
 _DESC_ARG = re.compile(r"\bdescription\s*:\s*['\"]([^'\"]*)['\"]")
 _DEFAULT = re.compile(r"\$defaultName\s*=\s*['\"]([^'\"]+)['\"]")
 _DEFAULT_DESC = re.compile(r"\$(?:defaultDescription|description)\s*=\s*['\"]([^'\"]*)['\"]")
-_SIGNATURE = re.compile(r"\$signature\s*=\s*(['\"])((?:\\.|(?!\1).)*)\1", re.S)
+_SIGNATURE = re.compile(r"\$signature\s*=\s*(?:'((?:\\.|[^'\\])*)'|\"((?:\\.|[^\"\\])*)\")")
 _CALL = re.compile(r"->\s*(setName|setDescription|addOption|addArgument)\s*\(")
 _WORD = re.compile(r"\{\s*(--)?([^}\s:]+)\s*(?::\s*([^}]*))?\}")
 
@@ -56,7 +56,7 @@ def _class_node(s, text_before: str, body_lo: int, body_hi: int) -> Node | None:
     body = s.nc[body_lo:body_hi]
     sm = _SIGNATURE.search(body)
     if sm:
-        name, flags = _signature(sm.group(2))
+        name, flags = _signature(sm.group(1) or sm.group(2) or "")
     dn = _DEFAULT.search(body)
     if dn and not name:
         name = dn.group(1)
