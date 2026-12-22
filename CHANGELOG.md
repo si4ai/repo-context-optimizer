@@ -4,6 +4,8 @@
 
 ### added
 
+- Concept classifier tools: stdlib code-shape feature extractor (`tools/concept_shape.py`, card 1483) and frozen-eval S6 soft-gated hybrid, S8 precision OR-union, and repo-bootstrap CI (`tools/concept_ab.py score-hybrid`, card 1482), plus the frozen `bge-small` + S6 benchmark record in `docs/baseline/concepts.md`.
+
 - `rco tests --os linux|windows|macos` selects, for one OS, only the tests that matter there, with `--explain` giving each test's reason; it composes with diff selection (card 1618).
 
 ### changed
