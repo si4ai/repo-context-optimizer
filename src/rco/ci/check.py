@@ -5,7 +5,6 @@ path; findings are sorted, so output is byte-identical for the same input.
 """
 from __future__ import annotations
 
-import sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass, replace

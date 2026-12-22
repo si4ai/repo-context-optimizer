@@ -187,7 +187,7 @@ def estimate_tokens(text: str) -> int:
         except Exception:
             _enc_failed = True
     method = "tiktoken o200k_base" if _enc is not None else "characters / 3.5"
-    from rco.store.facts import active as facts_active, cached_layer, layer_key
+    from rco.store.facts import active as facts_active, layer_key
     store = facts_active()
     key = None
     if store is not None:

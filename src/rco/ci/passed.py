@@ -45,7 +45,6 @@ or of the `--cautious` selection, records a full pass.
 from __future__ import annotations
 
 import re
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence

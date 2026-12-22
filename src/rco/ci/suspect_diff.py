@@ -13,7 +13,7 @@ from collections import Counter
 from pathlib import Path
 
 from rco.ci import suspect_rules as R
-from rco.ci.suspects import (Finding, Hit, findings_of, matches, readable, scan_text, text_of)
+from rco.ci.suspects import (Finding, Hit, findings_of, matches, readable)
 from rco.core import diff as core_diff, gitread
 
 _AUTH = re.compile(

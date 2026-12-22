@@ -64,7 +64,7 @@ jobs = ["package"]
 paths = [
   "ci/test-select.toml",
   ".github/workflows/ci.yml",
-  "src/rco/ci/suspects.py",
+  "src/rco/ci/suspects/**",
   "src/rco/ci/suspect_diff.py",
   "src/rco/ci/suspect_rules.py",
   "verify/validator/config_tamper.py",

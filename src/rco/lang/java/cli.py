@@ -260,13 +260,10 @@ def _method_commands(s, o: int, close: int, parent: str) -> list[Node]:
         inner = s.nc[p + 1:e]
         # include annotations on params
         for part in _split_commas(inner):
-            pa = re.findall(r"@(\w+)(\([^)]*\))?", part)
             ident_m = re.search(r"(\w+)\s*(?::[^=]+)?$", part.replace("\n", " "))
             ident = ident_m.group(1) if ident_m else ""
             anns_p = []
             # better parse @Option(...) with match - use simple
-            i = 0
-            dummy = type("S", (), {})()
             # reuse _flags from reconstructed
             for mn, inn in re.findall(r"@(Option|Parameters)\s*(\([^)]*\))?", part):
                 inn2 = inn[1:-1] if inn.startswith("(") else inn
@@ -290,7 +287,6 @@ def _commands(s) -> list[Node]:
             m = re.match(r"(?:[\w@.]+\s+)*class\s+(\w+)", s.code[k:])
             if m:
                 typ = m.group(1)
-                cls_at = k + m.start()
             else:
                 continue
         else:
@@ -300,7 +296,6 @@ def _commands(s) -> list[Node]:
             if not mm:
                 continue
             typ = mm.group(1)
-            cls_at = k
         lo = _doc_anchor(s, k)
         anns = _ann_list(s, lo, k + 80)
         cmd = next(((n, i) for n, i in anns if n == "Command"), None)
@@ -315,7 +310,6 @@ def _commands(s) -> list[Node]:
         subs = _sub_types(cmd[1])
         classes.append((typ, name, doc, o, close, subs))
 
-    by_typ = {typ: rec for typ, *rec in [(c[0], c) for c in classes]}
     child_typs = {t for rec in classes for t in rec[5]}
     out: list[Node] = []
     seen: set[str] = set()

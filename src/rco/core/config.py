@@ -34,7 +34,6 @@ runs against itself.
 from __future__ import annotations
 
 import subprocess
-import sys
 import tomllib
 from dataclasses import dataclass, field
 from importlib import metadata

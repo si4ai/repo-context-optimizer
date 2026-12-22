@@ -1,6 +1,5 @@
 """`rco map --preload` and the lazy fill extract through the facts store and the pool."""
 from rco.core import build, fixture, update
-from rco.core.canon import tree_to_obj
 from rco.store.sqlite import SqliteStore
 
 

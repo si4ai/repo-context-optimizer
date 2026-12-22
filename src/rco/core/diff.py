@@ -29,15 +29,12 @@ Output is deterministic: changes sorted by (path, key, op), callers sorted.
 """
 from __future__ import annotations
 
-import ast
 import json
-import sys
 import time
-import warnings
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Iterable, Iterator, Literal, Mapping
+from typing import Iterable, Literal, Mapping
 
 from rco.core import textio, build, canon, gitread
 from rco.core.model import Kind, Map, Node, walk

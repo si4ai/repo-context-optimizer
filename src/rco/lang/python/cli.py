@@ -18,7 +18,6 @@ Command is not one.
 from __future__ import annotations
 
 import ast
-import json
 import warnings
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath

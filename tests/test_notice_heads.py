@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from rco.notice_heads import PrHead, fetch_spec, load_pulls, other_heads
+from rco.notice_heads import fetch_spec, load_pulls, other_heads
 
 
 def _pr(number, sha, ref="card/x", state="open", user="some-bot[bot]"):
