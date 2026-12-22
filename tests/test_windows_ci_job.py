@@ -1,4 +1,4 @@
-"""Windows pytest job: full suite on a fold into main and a v* tag, and it blocks."""
+"""Windows and macOS pytest jobs: the OS-selected tests on a fold into main and a v* tag, and they block."""
 from __future__ import annotations
 
 import re
@@ -96,7 +96,7 @@ def test_pytest_windows_runs_on_every_merge_into_main():
     assert "MQ_BASE_REF:" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
 
-def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
+def test_pytest_windows_job_runs_os_selection_and_blocks_into_main():
     text = CI.read_text(encoding="utf-8")
     jobs = _jobs(text)
     assert "pytest_windows" in jobs
@@ -105,9 +105,15 @@ def test_pytest_windows_job_is_full_suite_and_blocks_into_main():
     assert "continue-on-error" not in body
     assert "shell: bash" in body
     assert 'python-version: "3.12"' in body
-    assert "Run the full Windows suite" in body
-    assert "run: pytest" in body
-    assert "run_selected_tests.py" not in body
+    assert "Run the tests rco tests --os windows selects" in body
+    assert "run: python ci/run_selected_tests.py --os windows" in body
+    # never a bare pytest: an empty selection would make it run the whole suite
+    assert "\n        run: pytest\n" not in body
+    mac = jobs["pytest_macos"]
+    assert "runs-on: macos-latest" in mac
+    assert "continue-on-error" not in mac
+    assert "run: python ci/run_selected_tests.py --os macos" in mac
+    assert "\n        run: pytest\n" not in mac
     assert "needs: select" in body
     assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_windows')" in body
     assert "persist-credentials: false" in body
