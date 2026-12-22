@@ -107,6 +107,17 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
         if rust in files:
             src = change.get(rust, files[rust])
             change[rust] = src.replace(b"String::new()", b"String::from(\"\")")
+        edits = {  # one function body per language, named by the language's fixture test
+            "kotlin/Store.kt": (b"fun get(key: String): String = key", b"fun get(key: String): String = key + \"\""),
+            "csharp/Store.cs": (b"public string Get(string key) => key;", b"public string Get(string key) => key + \"\";"),
+            "swift/Sources/App/Store.swift": (b"-> String { key }", b"-> String { key + \"\" }"),
+            "php/Store.php": (b"return $key;", b"return $key . '';"),
+            "ruby/store.rb": (b"    key\n  end", b"    key.to_s\n  end"),
+            "c/main.c": (b"return a + b;", b"return b + a;"),
+        }
+        for path, (old, new) in edits.items():
+            if path in files:
+                change[path] = change.get(path, files[path]).replace(old, new)
         head = fixture.commit(repo, change)
         for node in affected(repo, sha, head).nodes:
             if "::" in node:

@@ -79,7 +79,7 @@ def _go_type(s: Scan, k: int, name: str, tp: str, eq: bool, rest_at: int) -> Nod
 
 class GoExtractor:
     name: ClassVar[str] = "go"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(GO_EXT)

@@ -23,6 +23,7 @@ from typing import Iterable, Mapping, Sequence
 from rco.lang.c.edges import MANIFEST_SUFFIXES as C_MANIFEST_SUFFIXES
 from rco.lang.c.edges import MANIFESTS as C_MANIFESTS
 from rco.lang.c.edges import TEST_PATTERNS as C_TEST_PATTERNS
+from rco.lang.c.testfns import TEST_FNS as C_TEST_FNS
 from rco.lang.c.edges import _c as c_edges
 from rco.lang.c.edges import index as c_index
 from rco.lang.c import testenv as c_testenv
@@ -30,6 +31,7 @@ from rco.lang.c.extract import C_EXT, CExtractor
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import index as csharp_index
 from rco.lang.csharp.extract import CSharpExtractor
+from rco.lang.csharp.testfns import TEST_FNS as CSHARP_TEST_FNS
 from rco.lang.csharp import testenv as csharp_testenv
 from rco.lang.cobol.edges import TEST_PATTERNS as COBOL_TEST_PATTERNS
 from rco.lang.cobol.edges import _cobol as cobol_edges
@@ -69,10 +71,12 @@ from rco.lang.js.extract import JS_EXT, JsExtractor
 from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import index as kotlin_index
 from rco.lang.kotlin.extract import KotlinExtractor
+from rco.lang.kotlin.testfns import TEST_FNS as KOTLIN_TEST_FNS
 from rco.lang import jvm_testenv
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import index as php_index
 from rco.lang.php.extract import PhpExtractor
+from rco.lang.php.testfns import TEST_FNS as PHP_TEST_FNS
 from rco.lang.proto.edges import _proto as proto_edges
 from rco.lang.proto.edges import index as proto_index
 from rco.lang.proto.env import probe as proto_probe
@@ -93,6 +97,7 @@ from rco.lang.ruby.edges import calls as ruby_calls
 from rco.lang.ruby.edges import index as ruby_index
 from rco.lang.ruby import envprobe as ruby_env
 from rco.lang.ruby.extract import RUBY_EXT, RubyExtractor
+from rco.lang.ruby.testfns import TEST_FNS as RUBY_TEST_FNS
 from rco.lang.rust.edges import _rs as rust_edges
 from rco.lang.rust.edges import index as rust_index
 from rco.lang.rust.env import cargo_config
@@ -114,6 +119,7 @@ from rco.lang.pyi.extract import PYI_EXT, PyiExtractor
 from rco.lang.swift.edges import _swift as swift_edges
 from rco.lang.swift.edges import index as swift_index
 from rco.lang.swift.extract import SWIFT_EXT, SwiftExtractor
+from rco.lang.swift.testfns import TEST_FNS as SWIFT_TEST_FNS
 from rco.lang.swift import testenv as swift_testenv
 from rco.lang.terraform import env as terraform_env
 from rco.lang.terraform.edges import calls as terraform_calls
@@ -194,6 +200,7 @@ _SPECS: tuple[Language, ...] = (
         # headers give the Tree; includes and same-stem files give the edges (rco.lang.c)
         name="c", exts=C_EXT, extractor=CExtractor(), index=c_index, edges=c_edges,
         test_env=C_ENV, manifests=C_MANIFESTS, manifest_suffixes=C_MANIFEST_SUFFIXES,
+        test_fns=C_TEST_FNS,
         is_test=TestPatterns(C_TEST_PATTERNS),
         build_files=("CMakeLists.txt", "*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt",
                      "meson.options", "configure.ac", "Makefile.am", "Makefile.in", "GNUmakefile", "makefile", "*.mk",
@@ -215,6 +222,7 @@ _SPECS: tuple[Language, ...] = (
         name="csharp", exts=(".cs",), extractor=CSharpExtractor(), index=csharp_index,
         test_env=CSHARP_ENV,
         edges=csharp_edges, manifest_suffixes=(".csproj",),
+        test_fns=CSHARP_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "stemsuffix:Fixture", "dirci:test", "dirci:tests",
                               "dirsuffix:.Tests", "dirsuffix:.Test", "dirsuffix:.UnitTests")),
@@ -239,8 +247,8 @@ _SPECS: tuple[Language, ...] = (
         name="go", exts=GO_EXT, extractor=GoExtractor(), extractors=(GoCliExtractor(),),
         index=go_index, edges=go_edges,
         test_env=TestEnv(GO_RUNTIME, ("go.sum",), installed_probe=go_env.installed),
-        manifests=("go.mod",), is_test=TestPatterns(("name:*_test.go",)),
-        build_files=("go.mod", "go.sum"),
+        manifests=("go.mod", "go.work"), is_test=TestPatterns(("name:*_test.go",)),
+        build_files=("go.mod", "go.sum", "go.work"),
         decls=(r"^func\s*(?:\([^)]*\)\s*)?{n}\s*[\[(]",),
         fn_words={"go": "func "}, package_scope=True,
     ),
@@ -269,9 +277,12 @@ _SPECS: tuple[Language, ...] = (
                          ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
                           "bun.lock", "bun.lockb", "deno.lock"),
                          probe=js_env.runtime, installed_probe=js_env.installed),
-        manifests=("package.json",), root_manifests=("package.json",),
+        manifests=("package.json", "tsconfig.json", "jsconfig.json", "tsconfig.base.json", "tsconfig.app.json",
+                   "tsconfig.paths.json"),
+        root_manifests=("package.json",),
         is_test=TestPatterns(("dir:__tests__", "dotpart:-2:test", "dotpart:-2:spec")),
-        build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json"),
+        build_files=("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "tsconfig.json",
+                     "jsconfig.json", "tsconfig.base.json", "tsconfig.app.json", "tsconfig.paths.json"),
         decls=JS_DECLS,
         fn_words={"js": "function ", "ts": "function "},
     ),
@@ -280,6 +291,7 @@ _SPECS: tuple[Language, ...] = (
         extractors=(KotlinCliExtractor(), KotlinHttpExtractor()),
         test_env=JVM_ENV,
         edges=kotlin_edges,
+        test_fns=KOTLIN_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemsuffix:Spec", "dir:test", "dir:tests",
                               "dirsuffix+:Test")),
@@ -296,6 +308,7 @@ _SPECS: tuple[Language, ...] = (
                           "env:PHP_INI_SCAN_DIR", "env:PHPRC", "env:XDEBUG_MODE", "env:XDEBUG_CONFIG"),
                          ("composer.lock",), ("cmd:composer show --no-interaction",)),
         manifests=("composer.json",),
+        test_fns=PHP_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:TestCase",
                               "dir:tests", "dir:test")),
         build_files=("composer.json", "composer.lock", "phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml"),
@@ -335,6 +348,7 @@ _SPECS: tuple[Language, ...] = (
                          ("Gemfile.lock",), probe=ruby_env.runtime, installed_probe=ruby_env.installed),
         manifests=RUBY_MANIFESTS, manifest_suffixes=RUBY_MANIFEST_SUFFIXES,
         # rspec *_spec.rb, minitest *_test.rb / test_*.rb, spec/ and test/
+        test_fns=RUBY_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:_spec", "stemsuffix:_test", "stemprefix:test_", "dir:spec",
                               "dir:test")),
         build_files=("Gemfile", "Gemfile.lock", "*.gemspec", "Rakefile", ".rspec"),
@@ -373,6 +387,7 @@ _SPECS: tuple[Language, ...] = (
                          installed_probe=swift_testenv.resolved),
         manifests=("Package.swift",),
         # SwiftPM Tests/, a *Tests target folder, and *Tests names
+        test_fns=SWIFT_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:Spec", "dir:Tests",
                               "dir:tests", "dir:Test", "dir:test", "dirsuffix:Tests")),
         build_files=("Package.swift", "Package.resolved", "Package@swift-*.swift", "Podfile",

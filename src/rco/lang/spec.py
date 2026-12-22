@@ -12,6 +12,7 @@ which interface:
 - forest: `entry_points` and `side_files` (files outside the code that rule
   reads);
 - affected: `is_test`, `build_files` and `ci_infra`;
+- tests, function level: `test_fns`;
 - lang_of: `names` (file name globs, Docker), then `exts`;
 - tests --record / --passed: `test_env` (what the environment digest reads, rco.ci.env);
 - prose (call graph): `decls` and `calls`;
@@ -28,6 +29,8 @@ import fnmatch
 import re
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar, Mapping, Protocol, Sequence
+
+from rco.lang.testfns import TestFns
 
 from rco.core import textio
 from rco.lang.facts import RepoFacts
@@ -197,6 +200,7 @@ class Language:
     manifest_suffixes: tuple[str, ...] = ()  # file suffixes index reads
     root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
     is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
+    test_fns: TestFns | None = None  # where its test functions are; rco tests narrows a test file to them
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
     test_env: TestEnv | None = None  # None: its tests add nothing to the environment digest
     decls: tuple[str, ...] = ()  # declaration shapes for the call graph; {n} is the name
