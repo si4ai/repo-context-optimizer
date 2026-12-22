@@ -103,7 +103,7 @@ key's sha256:
 
 ```toml
 command = ["rco", "fingerprint", "--call", "pkg.mod:render", "--key", "html", "--key", "text",
-           "--dir", "tests", "--py-strings", "--generate", "2000", "--seed", "1",
+           "--dir", "tests", "--source-strings", "--generate", "2000", "--seed", "1",
            "--pieces-json", "[\"<\", \">\", \"&\", \"a\", \" \"]"]
 ```
 

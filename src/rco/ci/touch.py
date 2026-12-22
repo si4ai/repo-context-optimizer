@@ -26,7 +26,7 @@ class SymbolDef:
     kind: str
     unit_key: str
     import_path: str | None
-    unit: nodes.Unit
+    unit: nodes.Unit | None
 
     def to_obj(self) -> dict:
         return {"file": self.file, "symbol": self.symbol, "kind": self.kind}
@@ -117,6 +117,36 @@ def _index_defs(head_src: Mapping[str, bytes], py_paths: Sequence[str],
     return defs
 
 
+def _walk_extracted(path: str, items: Sequence, prefix: str, out: list[SymbolDef]) -> None:
+    from rco.core.model import CONTAINERS, Kind
+    for node in items:
+        if node.kind in CONTAINERS or node.kind == Kind.FILE:
+            _walk_extracted(path, node.children, prefix, out)
+            continue
+        sym = f"{prefix}.{node.name}" if prefix else node.name
+        if sym:
+            out.append(SymbolDef(path, sym, node.kind.value, f"ext:{node.kind.value}:{sym}", None, None))
+        if node.children:
+            _walk_extracted(path, node.children, sym, out)
+
+
+def _index_extracted_defs(head_src: Mapping[str, bytes], other_paths: Sequence[str]) -> list[SymbolDef]:
+    from rco.core.model import SourceFile
+    from rco.registry import lang_of, pick
+    defs: list[SymbolDef] = []
+    for p in other_paths:
+        lang = lang_of(p)
+        if not lang:
+            continue
+        data = head_src.get(p)
+        if data is None:
+            continue
+        spec = pick(lang)
+        src = SourceFile(path=p, blob="", data=data)
+        _walk_extracted(p, spec.extractor.extract(src), "", defs)
+    return defs
+
+
 def _split_query(query: str) -> tuple[str | None, str]:
     if "::" in query:
         qual, name = query.split("::", 1)
@@ -193,6 +223,8 @@ def _select_and_callers(matched: Sequence[MatchedSymbol], tests: Sequence[str],
         d = ms.defn
         p, key, u = d.file, d.unit_key, d.unit
         seed_unit_keys.add((p, key))
+        if u is None:
+            continue
         if p in tests_set and p in head_src and (m := nodes.parse_in(head_src, p, roots)) is not None:
             local.setdefault(p, set()).update(nodes.taint(u.binds, [m]))
             if key.startswith("class:"):
@@ -400,7 +432,8 @@ def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
 
     # Read-once: fetch every uncached Python blob in one batch.
     nodes.prefetch_parse(head_src, py_paths, roots)
-    defs = _index_defs(head_src, py_paths, roots)
+    other_paths = sorted(p for p in head_src if not affected._python(p))
+    defs = _index_defs(head_src, py_paths, roots) + _index_extracted_defs(head_src, other_paths)
     matched, unmatched, ambiguous = _resolve_queries(symbols, defs)
 
     if not matched:
@@ -430,7 +463,8 @@ def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
             sorted({t for t in s.tests if t in picked} | (picked & set(all_tests))))
         why = tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
 
-    touched_files = tuple(sorted(set(seed_files) | {c.file for c in callers}))
+    non_py_dependents = {f for f in s.files if not affected._python(f) and f not in all_tests}
+    touched_files = tuple(sorted(set(seed_files) | {c.file for c in callers} | non_py_dependents))
     textio.Output.stderr(
         f"rco touch: {counted(len(matched), 'symbol')}, {counted(len(callers), 'caller')}, "
         f"{counted(len(touched_files), 'file')}, {counted(len(tests), 'test')}, "

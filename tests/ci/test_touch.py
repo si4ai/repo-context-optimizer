@@ -163,3 +163,41 @@ def test_touch_read_once_and_facts_cache(tmp_path: Path, monkeypatch):
     res2 = touch.touch(repo, ["leaf"], sha=base)
     assert reads == [], f"warm run read blobs: {reads}"
     assert res1 == res2
+
+
+def test_touch_resolves_symbols_across_ts_go_and_rust(tmp_path):
+    ts_repo, _ = fixture.make_repo(tmp_path / "ts", {
+        "package.json": '{"name": "demo"}\n',
+        "src/util.ts": "export function normPath(p: string): string { return p; }\n",
+        "src/index.ts": 'import { normPath } from "./util";\nexport function run(p: string) { return normPath(p); }\n',
+        "test/index.spec.ts": 'import { run } from "../src/index";\nrun("a");\n',
+        "test/other.spec.ts": 'export const ok = true;\n',
+    })
+    res_ts = touch.touch(ts_repo, ["normPath"])
+    assert len(res_ts.matched) == 1
+    assert res_ts.matched[0].defn.file == "src/util.ts"
+    assert res_ts.matched[0].defn.symbol == "normPath"
+    assert "src/index.ts" in res_ts.files
+    assert "test/index.spec.ts" in res_ts.tests
+    assert "test/other.spec.ts" not in res_ts.tests
+
+    go_repo, _ = fixture.make_repo(tmp_path / "go", {
+        "go.mod": "module example.com/demo\n\ngo 1.22\n",
+        "core.go": "package demo\nfunc MakeID() string { return \"id\" }\n",
+        "core_test.go": "package demo\nimport \"testing\"\nfunc TestMakeID(t *testing.T) { _ = MakeID() }\n",
+    })
+    res_go = touch.touch(go_repo, ["MakeID"])
+    assert len(res_go.matched) == 1
+    assert res_go.matched[0].defn.file == "core.go"
+    assert "core_test.go" in res_go.tests
+
+    rs_repo, _ = fixture.make_repo(tmp_path / "rs", {
+        "Cargo.toml": '[package]\nname = "demo"\nversion = "0.1.0"\n',
+        "src/lib.rs": "pub struct Engine;\nimpl Engine { pub fn check(&self) -> bool { true } }\n",
+        "tests/engine_test.rs": "use demo::Engine;\n#[test] fn t() { assert!(Engine.check()); }\n",
+    })
+    res_rs = touch.touch(rs_repo, ["src/lib.rs:check"])
+    assert len(res_rs.matched) == 1
+    assert res_rs.matched[0].defn.file == "src/lib.rs"
+    assert res_rs.matched[0].defn.symbol == "Engine.check"
+    assert "tests/engine_test.rs" in res_rs.tests
