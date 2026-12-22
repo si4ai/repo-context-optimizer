@@ -5,6 +5,7 @@
 ### changed
 
 - `rco touch` lists callers of a symbol defined in TS/JS, Go, Rust, shell or another non-Python language as reference lines (`file:line`, JSON field `line`) instead of reporting none; the Python caller output is unchanged.
+- `rco map --for`, `rco tests` and the Forest follow Python uses that appear only as string literals (card 1383): `import_module("pkg.mod")`, `importlib.import_module(...)`, `__import__(...)`, a whole-string dotted module name in a module-level table, and a `"pkg.mod:attr"` entry-point string. Literal only; an f-string, a concatenation, a variable or `getattr` adds no edge. The Python extractor version moves to 5, so stored edges are rebuilt.
 - Docs and comments no longer say the macOS job runs on release folds and tags, and the `rco touch` docs use language-neutral symbol names.
 
 ## 0.3.8 - 2026-12-22
