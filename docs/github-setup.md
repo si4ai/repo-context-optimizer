@@ -84,9 +84,10 @@ lands, check that it does not drop setuptools or pip.
 ## Windows tests and the Validator pass on main
 
 Any merge into `main`, whether a release-branch fold or anything else,
-runs the Validator pass. The Windows and macOS test jobs run on a
+runs the Validator pass. The Windows test job runs on a
 release fold into `main` (a pull request from `release/*`) and on a
-`v*` tag, not on every merge into `main`. A Windows failure blocks
+`v*` tag, not on every merge into `main`. The macOS job is dropped from
+the gate plan until it can run reliably on hosted runners. A Windows failure blocks
 that run. Other pull requests into `main`, card PRs, and merge-queue
 runs into `release/**` skip Windows.
 

@@ -57,7 +57,7 @@ TOOLS: dict[str, tuple[str, dict[str, Any], str | None]] = {
         "diff exists (rco touch). Compact Markdown by default.",
         _schema({"symbols": {"type": "array", "items": {"type": "string"},
                              "description": "planned symbol names: fn, Class.method, "
-                                            "path.py:fn or pkg.mod:fn"},
+                                            "path/to/file:name or module:name"},
                  "sha": {"type": "string", "description": "commit to inspect (default: HEAD)"}}),
         "markdown"),
     "rco_tests": (

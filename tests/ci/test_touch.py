@@ -201,3 +201,58 @@ def test_touch_resolves_symbols_across_ts_go_and_rust(tmp_path):
     assert res_rs.matched[0].defn.file == "src/lib.rs"
     assert res_rs.matched[0].defn.symbol == "Engine.check"
     assert "tests/engine_test.rs" in res_rs.tests
+
+
+def test_touch_lists_reference_callers_for_ts_symbol(tmp_path: Path, capsys):
+    repo, _ = fixture.make_repo(tmp_path / "ts", {
+        "package.json": '{"name": "demo"}\n',
+        "src/util.ts": "export function normPath(p: string): string { return p; }\n",
+        "src/index.ts": (
+            'import { normPath } from "./util";\n'
+            "export function run(p: string) {\n"
+            "  return normPath(p);\n"
+            "}\n"
+        ),
+        "src/other.ts": "export const unrelated = 1;\n",
+        "test/index.spec.ts": 'import { normPath } from "../src/util";\nnormPath("a");\n',
+    })
+    res = touch.touch(repo, ["normPath"])
+    assert [(c.file, c.line, c.kind, c.symbol) for c in res.callers] == [
+        ("src/index.ts", 1, "reference", "normPath"),
+        ("src/index.ts", 3, "reference", "normPath"),
+    ]  # the declaration, the test file and the unrelated file are not callers
+
+    assert cli.main(["touch", "normPath", "--repo", str(repo), "--format", "json"]) == Exit.OK
+    out = json.loads(capsys.readouterr().out)
+    assert out["callers"][1] == {"file": "src/index.ts", "symbol": "normPath", "kind": "reference", "line": 3}
+
+    assert cli.main(["touch", "normPath", "--repo", str(repo)]) == Exit.OK
+    md = capsys.readouterr().out
+    assert "- `src/index.ts:3` (reference to `normPath`)" in md
+
+
+def test_touch_lists_reference_callers_for_go_package_and_rust_member(tmp_path: Path):
+    go_repo, _ = fixture.make_repo(tmp_path / "go", {
+        "go.mod": "module example.com/demo\n\ngo 1.22\n",
+        "core.go": 'package demo\nfunc MakeID() string { return "id" }\n',
+        "use.go": "package demo\nfunc Label() string { return MakeID() + \"-x\" }\n",
+        "core_test.go": 'package demo\nimport "testing"\nfunc TestMakeID(t *testing.T) { _ = MakeID() }\n',
+    })
+    res_go = touch.touch(go_repo, ["MakeID"])
+    assert [(c.file, c.line) for c in res_go.callers] == [("use.go", 2)]
+
+    rs_repo, _ = fixture.make_repo(tmp_path / "rs", {
+        "Cargo.toml": '[package]\nname = "demo"\nversion = "0.1.0"\n',
+        "src/lib.rs": "mod run;\npub struct Engine;\nimpl Engine { pub fn check(&self) -> bool { true } }\n",
+        "src/run.rs": "use crate::Engine;\npub fn go(e: &Engine) -> bool {\n    e.check()\n}\n",
+        "tests/engine_test.rs": "use demo::Engine;\n#[test] fn t() { assert!(Engine.check()); }\n",
+    })
+    res_rs = touch.touch(rs_repo, ["src/lib.rs:check"])
+    assert [(c.file, c.line) for c in res_rs.callers] == [("src/run.rs", 3)]
+
+
+def test_touch_python_callers_keep_their_unit_form(tmp_path: Path):
+    repo, _ = _synthetic_repo(tmp_path)
+    res = touch.touch(repo, ["leaf"])
+    assert res.callers and all(c.line == 0 and c.kind != "reference" for c in res.callers)
+    assert all("line" not in c.to_obj() for c in res.callers)

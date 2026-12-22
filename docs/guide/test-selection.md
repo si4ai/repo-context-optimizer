@@ -9,10 +9,11 @@
 
 `rco init --ci-tests` writes a workflow that passes `--cautious`, because that job is
 the only test run and it records the tree green. This repo's own CI uses the direct set,
-because the fold runs the full suite. Windows and macOS run on a release fold into
+because the fold runs the full suite. Windows runs on a release fold into
 main (a pull request from `release/*` whose base is `main`) and on a `v*` tag, not on
-every merge into main: there the full Windows and macOS suites run, and a red run
-fails `ci_gate`. Other pull requests into `main`, merge-queue runs, and card pull
+every merge into main: there the Windows suite runs, and a red run
+fails `ci_gate`. The macOS job is dropped from the gate plan until it can run
+reliably on hosted runners. Other pull requests into `main`, merge-queue runs, and card pull
 requests and merge-queue runs into a release branch skip them. Linux keeps covering
 functionality on every card PR and queue run.
 
