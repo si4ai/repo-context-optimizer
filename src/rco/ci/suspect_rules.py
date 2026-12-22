@@ -208,7 +208,9 @@ RULES: tuple[Rule, ...] = (
     # ---- 1 hidden execution ------------------------------------------------
     Rule("dyn-eval", 1, _rx(r"(?<![\w.$])(?:eval|exec)\s*\(\s*(?![\"'`)])"),
          "eval or exec of a built-up value", "medium", tags=("run",), cap="exec", veto=_defines),
-    Rule("ruby-eval", 1, _rx(r"\.(?:instance_eval|class_eval|module_eval)\s*\(\s*(?![\"')])"),
+    Rule("ruby-eval", 1,
+         _rx(r"\.(?:instance_eval|class_eval|module_eval)\s*\(\s*(?![\"')])|"
+             r"\b(?:\x4bernel|binding)\.eval\s*\(\s*[^\s\"')]|(?<![\w.:$@])eval\s+[A-Za-z_@][\w.@]*\s*(?:$|[;#)}])"),
          "Ruby evaluates a built-up string", "medium", tags=("run",), cap="exec"),
     Rule("eval-callback", 1, _rx(r"[(,]\s*eval\s*[,)]"),
          "eval passed as a callback, so it runs whatever the data holds", "medium", tags=("run",), cap="exec"),
@@ -227,7 +229,10 @@ RULES: tuple[Rule, ...] = (
          "reflection reaches the process-spawning classes by name", "medium", tags=("run",), cap="proc"),
     Rule("dyn-import", 1,
          _rx(r"__import__\(\s*(?![\"'])|importlib\.import_module\(\s*(?![\"'])|"
-             r"\bClass\.forName\(\s*(?!\")|\bAssembly\.(?:Load|LoadFrom|LoadFile)\("),
+             r"\bClass\.forName\(\s*(?!\")|\bAssembly\.(?:Load|LoadFrom|LoadFile)\(|"
+             r"(?<![\w.$])(?:require|import)\(\s*[^\s\"'`)]|"
+             r"\b(?:include|require)(?:_once)?\s*\(?\s*\$\w|"
+             r"\bconst_get(?:\(\s*|\s+)[^\s\"':()]|[\w)\]]\.(?:safe_)?constantize\b"),
          "loads a module or class by a name built at run time", "low", tags=("run",), cap="exec"),
     Rule("globals-lookup", 1, _rx(r"\bglobals\(\)\s*\["),
          "looks a name up in globals() at run time", "low", tags=("run",), cap="exec"),

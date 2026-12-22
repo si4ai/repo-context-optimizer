@@ -9,6 +9,9 @@ from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
 from rco.core.modules import dir_of
 
+# a test script: a bats file, test_x.sh, x_test.sh
+TEST_PATTERNS = ("name:*.bats", "name:test_*.sh", "name:*_test.sh")
+
 _SH_SOURCE = re.compile(r"(?:^|[;&|]\s*|\bthen\s+|\bdo\s+)[ \t]*(?:source|\.)[ \t]+(?P<arg>\S)",
                         re.M)
 # a script run by path: `bash x.sh`, `sh -e ./x.sh`, `./scripts/x.sh`; not `bash -c` and not a bare `x.sh`

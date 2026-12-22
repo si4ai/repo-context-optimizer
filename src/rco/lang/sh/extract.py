@@ -8,7 +8,7 @@ from rco.lang.common import _container, _text, _value
 from rco.lang.engine import Scan, doc_before, line_starts, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile
 
-SH_EXT = (".sh", ".bash", ".ps1")
+SH_EXT = (".sh", ".bash", ".bats", ".ps1")
 
 _SH_FUNC = re.compile(r"(?:function\s+(?P<a>[\w.:-]+)\s*(?:\(\s*\))?|(?P<b>[\w.:-]+)\s*\(\s*\))"
                       r"\s*(?:\{|\(|$)")
@@ -18,7 +18,7 @@ _SH_CONST = re.compile(r"(?:export\s+|readonly\s+|declare\s+-\w+\s+)?(?P<name>[A
 
 class ShellExtractor:
     name: ClassVar[str] = "shell"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SH_EXT)

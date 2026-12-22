@@ -103,6 +103,7 @@ from rco.lang.sfc.blocks import SFC_EXT
 from rco.lang.sfc.edges import _sfc as sfc_edges
 from rco.lang.sfc.edges import index as sfc_index
 from rco.lang.sfc.extract import SfcExtractor
+from rco.lang.sh.edges import TEST_PATTERNS as SH_TEST_PATTERNS
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
@@ -355,7 +356,7 @@ _SPECS: tuple[Language, ...] = (
         name="sh", exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
-        nocase_exts=(".ps1", ".psm1"),
+        nocase_exts=(".ps1", ".psm1"), is_test=TestPatterns(SH_TEST_PATTERNS),
     ),
     Language(
         # Vue, Svelte and Astro components: the JS/TS rules on their script part (rco.lang.sfc).
