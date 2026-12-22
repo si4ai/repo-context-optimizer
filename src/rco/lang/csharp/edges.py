@@ -8,6 +8,7 @@ from typing import Mapping
 from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
+from rco.lang.literals import call_literals
 from rco.lang.resolve_package import pick_nearest
 from rco.core.modules import dir_of
 
@@ -18,6 +19,10 @@ _CS_TYPE = re.compile(rf"\b(?:class|struct|interface|enum|record(?:\s+(?:class|s
 _CS_DELEGATE = re.compile(rf"\bdelegate\b[^;(){{}}]*?\b(?P<name>{_CS_ID})\s*(?:<[^>;(){{}}]*>)?\s*\(")
 _CS_USING = re.compile(rf"\b(?P<g>global\s+)?using\s+(?:(?P<static>static\s+)|(?P<alias>{_CS_ID})\s*=\s*)?"
                        rf"(?P<name>{_CS_ID}(?:\s*\.\s*{_CS_ID})*)\s*;")
+_CS_GET_TYPE = re.compile(r"\bType\s*\.\s*GetType\s*\(")
+_CS_ASM_LOAD = re.compile(r"\bAssembly\s*\.\s*Load\s*\(")
+_CS_TYPE_NAME = re.compile(rf"{_CS_ID}(?:\.{_CS_ID})*(?:`\d+)?(?:\+{_CS_ID}(?:`\d+)?)*")
+_CS_ASM_NAME = re.compile(r"<AssemblyName>\s*(?P<n>[^<\s]+)\s*</AssemblyName>")
 _CS_REF = re.compile(r"<ProjectReference\s[^>]*?Include\s*=\s*\"(?P<p>[^\"]+)\"", re.I)
 
 
@@ -77,6 +82,19 @@ def _cs_project_of(path: str, f: RepoFacts) -> str | None:
     return next((d for d in f.cs_projects if d == "." or path.startswith(d + "/")), None)
 
 
+def _reflected(s) -> tuple[list[tuple[str, str]], list[str]]:
+    """(namespace, type) pairs `Type.GetType("N.T[, Assembly]")` spells out, and the names
+    `Assembly.Load("Name[, ...]")` spells out. Literal only; a nested `T+U` is T."""
+    types: list[tuple[str, str]] = []
+    for lit in call_literals(s, _CS_GET_TYPE):
+        name = lit.split(",", 1)[0].strip()
+        if _CS_TYPE_NAME.fullmatch(name):
+            ns, _, t = name.split("+", 1)[0].split("`", 1)[0].rpartition(".")
+            types.append((ns, t))
+    asms = [lit.split(",", 1)[0].strip() for lit in call_literals(s, _CS_ASM_LOAD)]
+    return types, [a for a in asms if a]
+
+
 def _cs(path: str, text: str, f: RepoFacts) -> set[str]:
     if not f.cs_types:
         return set()
@@ -101,8 +119,8 @@ def _cs(path: str, text: str, f: RepoFacts) -> set[str]:
             visible[name] = None
     hits: set[str] = set()
 
-    def take(files: tuple[str, ...]) -> None:
-        keep = [c for c in files if c != path and (sees is None or _cs_project_of(c, f) is None
+    def take(files: tuple[str, ...], reflected: bool = False) -> None:
+        keep = [c for c in files if c != path and (reflected or sees is None or _cs_project_of(c, f) is None
                                                     or _cs_project_of(c, f) in sees)]
         if not keep:
             return
@@ -121,16 +139,28 @@ def _cs(path: str, text: str, f: RepoFacts) -> set[str]:
         files = f.cs_types.get(ns, {}).get(t)
         if files:
             take(files)
+    s_code = scan(text, "csharp")
+    if "GetType" in text or "Load" in text:  # reflection by a spelled-out name needs no using or project reference
+        types, asms = _reflected(s_code)
+        for ns, t in types:
+            files = f.cs_types.get(ns, {}).get(t)
+            if files:
+                take(files, reflected=True)
+        for a in asms:
+            hits.update(c for c in f.cs_assemblies.get(a, ()) if c != path)
     return hits
 
 
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """Types per namespace, global usings, and .csproj visibility."""
     csproj: dict[str, str] = {}
+    assemblies: dict[str, list[str]] = {}
     for p in sorted(paths):
         if p.rsplit("/", 1)[-1].endswith(".csproj") and p in sources:
             csproj[p] = textio.decode_outside(sources[p], strip_bom=True)
+            am = _CS_ASM_NAME.search(csproj[p])
+            assemblies.setdefault(am.group("n") if am else p.rsplit("/", 1)[-1][:-len(".csproj")], []).append(p)
     cs_types, cs_global = _cs_index(paths, sources)
     cs_projects, cs_visible = _cs_projects(csproj)
     return {"cs_types": cs_types, "cs_global": cs_global, "cs_projects": cs_projects,
-            "cs_visible": cs_visible}
+            "cs_visible": cs_visible, "cs_assemblies": {k: tuple(v) for k, v in assemblies.items()}}

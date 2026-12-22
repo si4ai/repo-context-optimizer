@@ -224,7 +224,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
 
 class JavaExtractor:
     name: ClassVar[str] = "java"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JAVA_EXT)

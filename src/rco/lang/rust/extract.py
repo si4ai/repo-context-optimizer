@@ -126,7 +126,7 @@ def _field_end(s: Scan, i: int) -> int:
 
 class RustExtractor:
     name: ClassVar[str] = "rust"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(RUST_EXT)
