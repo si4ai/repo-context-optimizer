@@ -1,0 +1,6010 @@
+{
+ "names": {
+  "arm": "names",
+  "desc": "lexical names baseline (aux >= 0.3), no model",
+  "cv": {
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.026,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.129
+     ]
+    ],
+    "micro_f1": 0.573,
+    "macro_f1": 0.487,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 15,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.601,
+    "macro_f1": 0.445,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.498,
+    "macro_f1": 0.412,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 0.0,
+   "cached_ms_per_file": 0.0
+  },
+  "artifact_mb": 0.0,
+  "notes": {}
+ },
+ "arm0_frozen_repro": {
+  "arm": "arm0_frozen_repro",
+  "desc": "frozen bge-small + S6, v2-report protocol (val-picked alphas, th 0.625), re-run",
+  "cv": {
+   "val": {
+    "zero_f1_concepts": 9,
+    "supported_concepts": 38,
+    "worst5_sup3_mean": 0.311,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.333
+     ],
+     [
+      "xcut.logging",
+      0.333
+     ],
+     [
+      "layer.api",
+      0.444
+     ],
+     [
+      "net.client",
+      0.444
+     ]
+    ],
+    "micro_f1": 0.652,
+    "macro_f1": 0.56,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "layer.config",
+      0.0
+     ],
+     [
+      "layer.persistence",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ]
+    ],
+    "n": 67
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.04,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.624,
+    "macro_f1": 0.455,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.509,
+    "macro_f1": 0.408,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 61.11,
+   "cached_ms_per_file": 0.042,
+   "embed_ms_cold_1thread": 61.07
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 10.0,
+    "w_sil": 0.15,
+    "th": 0.625,
+    "min_sup": 2
+   },
+   "nonzero_alpha": {
+    "layer.util": 0.25,
+    "net.client": 0.75,
+    "net.http": 1.0,
+    "net.transport": 0.75,
+    "ood.value_object": 0.5,
+    "pattern.adapter": 0.5,
+    "xcut.auth": 0.5,
+    "xcut.caching": 0.75,
+    "xcut.concurrency": 0.5,
+    "xcut.errors": 0.5,
+    "xcut.security": 0.75
+   }
+  }
+ },
+ "arm0_cv_global_s6": {
+  "arm": "arm0_cv_global_s6",
+  "desc": "frozen bge-small LR + S6, CV-tuned global th and alphas",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.113,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.codegen",
+      0.316
+     ]
+    ],
+    "micro_f1": 0.637,
+    "macro_f1": 0.564,
+    "worst5_mean": 0.05,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.087,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.validation",
+      0.211
+     ],
+     [
+      "parse.codegen",
+      0.222
+     ]
+    ],
+    "micro_f1": 0.594,
+    "macro_f1": 0.51,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.473,
+    "macro_f1": 0.283,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.087,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ]
+    ],
+    "micro_f1": 0.621,
+    "macro_f1": 0.469,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.519,
+    "macro_f1": 0.386,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 61.75,
+   "cached_ms_per_file": 0.042,
+   "embed_ms_cold_1thread": 61.71
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.55,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 0.75,
+    "layer.config": 0.75,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 1.0,
+    "layer.util": 0.5,
+    "net.client": 0.75,
+    "net.http": 1.0,
+    "net.transport": 0.5,
+    "ood.interface": 0.5,
+    "ood.value_object": 0.5,
+    "parse.codegen": 1.0,
+    "parse.lexer": 1.0,
+    "parse.parser": 1.0,
+    "pattern.adapter": 0.5,
+    "pattern.chain": 0.75,
+    "pattern.proxy": 0.5,
+    "scm.packaging": 0.75,
+    "xcut.auth": 1.0,
+    "xcut.caching": 0.75,
+    "xcut.concurrency": 0.25,
+    "xcut.security": 1.0,
+    "xcut.validation": 0.5
+   },
+   "per_class_th_changed": 0
+  }
+ },
+ "arm0_cv_perclass_s6": {
+  "arm": "arm0_cv_perclass_s6",
+  "desc": "frozen bge-small LR + S6, CV-tuned per-class th and alphas",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 1,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.19,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.03
+     ],
+     [
+      "pattern.factory",
+      0.056
+     ],
+     [
+      "pattern.observer",
+      0.167
+     ],
+     [
+      "parse.parser",
+      0.345
+     ],
+     [
+      "xcut.validation",
+      0.353
+     ]
+    ],
+    "micro_f1": 0.549,
+    "macro_f1": 0.578,
+    "worst5_mean": 0.119,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.03
+     ],
+     [
+      "pattern.factory",
+      0.056
+     ],
+     [
+      "pattern.observer",
+      0.167
+     ],
+     [
+      "parse.parser",
+      0.345
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.064,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.026
+     ],
+     [
+      "pattern.observer",
+      0.095
+     ],
+     [
+      "pattern.strategy",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.48,
+    "macro_f1": 0.475,
+    "worst5_mean": 0.005,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.026
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.013,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.017
+     ],
+     [
+      "ood.inheritance",
+      0.022
+     ],
+     [
+      "ood.state_machine",
+      0.025
+     ]
+    ],
+    "micro_f1": 0.305,
+    "macro_f1": 0.28,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.107,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.118
+     ],
+     [
+      "ood.value_object",
+      0.182
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ]
+    ],
+    "micro_f1": 0.538,
+    "macro_f1": 0.444,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.command",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.44,
+    "macro_f1": 0.369,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 64.24,
+   "cached_ms_per_file": 0.04,
+   "embed_ms_cold_1thread": 64.2
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "perclass_s6",
+   "global_th": 0.525,
+   "nonzero_alpha": {
+    "arch.plugin": 0.5,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 1.0,
+    "layer.config": 0.75,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 1.0,
+    "layer.util": 0.5,
+    "net.client": 0.75,
+    "net.http": 1.0,
+    "ood.interface": 0.5,
+    "ood.state_machine": 1.0,
+    "ood.value_object": 0.5,
+    "parse.ast": 0.75,
+    "parse.codegen": 1.0,
+    "parse.lexer": 1.0,
+    "parse.parser": 1.0,
+    "pattern.chain": 1.0,
+    "pattern.command": 0.75,
+    "pattern.factory": 1.0,
+    "pattern.observer": 1.0,
+    "pattern.proxy": 0.5,
+    "scm.packaging": 0.75,
+    "scm.vcs": 1.0,
+    "xcut.auth": 1.0,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.5,
+    "xcut.errors": 1.0,
+    "xcut.security": 1.0,
+    "xcut.validation": 0.5
+   },
+   "per_class_th_changed": 54
+  }
+ },
+ "arm0_cv_perclass_nonames": {
+  "arm": "arm0_cv_perclass_nonames",
+  "desc": "frozen bge-small LR, CV-tuned per-class th, no names gate",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.1,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.03
+     ],
+     [
+      "pattern.factory",
+      0.056
+     ],
+     [
+      "arch.mvc",
+      0.09
+     ],
+     [
+      "arch.plugin",
+      0.156
+     ],
+     [
+      "cs.data_structures",
+      0.167
+     ]
+    ],
+    "micro_f1": 0.427,
+    "macro_f1": 0.391,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ],
+     [
+      "se.metrics",
+      0.0
+     ],
+     [
+      "se.release",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.005,
+    "worst5_sup3": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "scm.vcs",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.026
+     ]
+    ],
+    "micro_f1": 0.361,
+    "macro_f1": 0.306,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.013,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.017
+     ],
+     [
+      "ood.inheritance",
+      0.022
+     ],
+     [
+      "ood.state_machine",
+      0.025
+     ]
+    ],
+    "micro_f1": 0.305,
+    "macro_f1": 0.28,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 9,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.054,
+    "worst5_sup3": [
+     [
+      "arch.repository",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.118
+     ],
+     [
+      "layer.io",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.423,
+    "macro_f1": 0.385,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.client_server",
+      0.0
+     ],
+     [
+      "arch.repository",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 17,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.os",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.331,
+    "macro_f1": 0.259,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.os",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 62.98,
+   "cached_ms_per_file": 0.039,
+   "embed_ms_cold_1thread": 62.94
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "perclass",
+   "global_th": 0.525,
+   "nonzero_alpha": {},
+   "per_class_th_changed": 54
+  }
+ },
+ "arm0_cv_perclass_s6_allrows": {
+  "arm": "arm0_cv_perclass_s6_allrows",
+  "desc": "per-class th tuned on all OOF rows (min support 10), alphas on gold OOF",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.085,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.056
+     ],
+     [
+      "layer.api",
+      0.16
+     ],
+     [
+      "parse.parser",
+      0.211
+     ]
+    ],
+    "micro_f1": 0.611,
+    "macro_f1": 0.546,
+    "worst5_mean": 0.011,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.056
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.073,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.154
+     ],
+     [
+      "parse.codegen",
+      0.211
+     ]
+    ],
+    "micro_f1": 0.57,
+    "macro_f1": 0.488,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.019,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.017
+     ],
+     [
+      "cs.data_structures",
+      0.028
+     ],
+     [
+      "ood.inheritance",
+      0.051
+     ]
+    ],
+    "micro_f1": 0.476,
+    "macro_f1": 0.323,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.111,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.118
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ]
+    ],
+    "micro_f1": 0.622,
+    "macro_f1": 0.471,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.command",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.516,
+    "macro_f1": 0.411,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 62.54,
+   "cached_ms_per_file": 0.039,
+   "embed_ms_cold_1thread": 62.5
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "perclass_s6",
+   "global_th": 0.6,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 0.75,
+    "layer.build": 0.5,
+    "layer.cli": 1.0,
+    "layer.config": 0.75,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 1.0,
+    "layer.util": 0.5,
+    "net.client": 0.75,
+    "net.http": 0.75,
+    "ood.interface": 0.5,
+    "ood.value_object": 0.5,
+    "parse.ast": 1.0,
+    "parse.codegen": 1.0,
+    "pattern.chain": 0.75,
+    "pattern.command": 0.75,
+    "pattern.factory": 1.0,
+    "pattern.proxy": 0.5,
+    "xcut.auth": 1.0,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.25,
+    "xcut.errors": 1.0,
+    "xcut.security": 0.75,
+    "xcut.validation": 0.5
+   },
+   "per_class_th_changed": 53
+  }
+ },
+ "arm1_cleanlab_drop": {
+  "arm": "arm1_cleanlab_drop",
+  "desc": "arm0 CV global+S6, cleanlab-flagged train rows dropped (train side only)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.105,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.parser",
+      0.273
+     ]
+    ],
+    "micro_f1": 0.622,
+    "macro_f1": 0.558,
+    "worst5_mean": 0.05,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.092,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.588,
+    "macro_f1": 0.507,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.483,
+    "macro_f1": 0.287,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.06,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.1
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.633,
+    "macro_f1": 0.471,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.502,
+    "macro_f1": 0.357,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 61.87,
+   "cached_ms_per_file": 0.039,
+   "embed_ms_cold_1thread": 61.83
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.5,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 1.0,
+    "layer.config": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 0.75,
+    "layer.util": 0.5,
+    "net.client": 0.75,
+    "net.http": 1.0,
+    "ood.interface": 0.5,
+    "parse.codegen": 1.0,
+    "parse.lexer": 0.75,
+    "parse.parser": 1.0,
+    "pattern.chain": 0.75,
+    "pattern.proxy": 0.5,
+    "xcut.auth": 1.0,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.25,
+    "xcut.security": 0.75,
+    "xcut.validation": 1.0
+   },
+   "per_class_th_changed": 0,
+   "flagged_rows": 410
+  }
+ },
+ "arm1_cleanlab_downweight": {
+  "arm": "arm1_cleanlab_downweight",
+  "desc": "arm0 CV global+S6, cleanlab-flagged train rows at 0.3x weight",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.115,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "layer.api",
+      0.324
+     ]
+    ],
+    "micro_f1": 0.628,
+    "macro_f1": 0.563,
+    "worst5_mean": 0.05,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.031,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.584,
+    "macro_f1": 0.494,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.472,
+    "macro_f1": 0.292,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.078,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.19
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.628,
+    "macro_f1": 0.48,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.51,
+    "macro_f1": 0.348,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 64.1,
+   "cached_ms_per_file": 0.041,
+   "embed_ms_cold_1thread": 64.06
+  },
+  "artifact_mb": 66.6,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.525,
+   "nonzero_alpha": {
+    "arch.plugin": 0.5,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 1.0,
+    "layer.config": 0.75,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 1.0,
+    "layer.util": 0.5,
+    "net.client": 0.75,
+    "net.http": 0.75,
+    "ood.interface": 0.5,
+    "ood.value_object": 0.5,
+    "parse.codegen": 1.0,
+    "parse.lexer": 1.0,
+    "parse.parser": 1.0,
+    "pattern.adapter": 0.5,
+    "pattern.chain": 0.75,
+    "pattern.proxy": 0.5,
+    "scm.packaging": 0.75,
+    "xcut.auth": 1.0,
+    "xcut.caching": 0.75,
+    "xcut.concurrency": 0.25,
+    "xcut.security": 0.75,
+    "xcut.validation": 1.0
+   },
+   "per_class_th_changed": 0,
+   "flagged_rows": 410
+  }
+ },
+ "arm2a_lr_self_struct_names": {
+  "arm": "arm2a_lr_self_struct_names",
+  "desc": "LR on self embedding + 57 structural feats + names scores (no graph)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.138,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.182
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.parser",
+      0.258
+     ]
+    ],
+    "micro_f1": 0.627,
+    "macro_f1": 0.545,
+    "worst5_mean": 0.036,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.182
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.025,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.125
+     ]
+    ],
+    "micro_f1": 0.575,
+    "macro_f1": 0.471,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.036,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.044
+     ],
+     [
+      "ood.inheritance",
+      0.061
+     ],
+     [
+      "pattern.factory",
+      0.074
+     ]
+    ],
+    "micro_f1": 0.578,
+    "macro_f1": 0.395,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.036,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.182
+     ]
+    ],
+    "micro_f1": 0.629,
+    "macro_f1": 0.45,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 9,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.049,
+    "worst5_sup3": [
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "net.client",
+      0.08
+     ],
+     [
+      "layer.api",
+      0.167
+     ]
+    ],
+    "micro_f1": 0.501,
+    "macro_f1": 0.422,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 65.83,
+   "cached_ms_per_file": 0.064,
+   "embed_ms_cold_1thread": 65.77
+  },
+  "artifact_mb": 66.7,
+  "notes": {
+   "cfg": {
+    "C": 10.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.525,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 0.75,
+    "layer.build": 0.25,
+    "layer.cli": 0.5,
+    "layer.config": 0.25,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.75,
+    "layer.tests": 0.25,
+    "layer.ui": 0.5,
+    "layer.util": 0.5,
+    "net.client": 0.25,
+    "net.http": 1.0,
+    "ood.value_object": 0.5,
+    "parse.codegen": 0.75,
+    "parse.parser": 0.75,
+    "pattern.chain": 0.75,
+    "pattern.command": 1.0,
+    "pattern.decorator": 0.5,
+    "pattern.observer": 0.75,
+    "pattern.proxy": 0.5,
+    "pattern.visitor": 0.5,
+    "xcut.auth": 0.5,
+    "xcut.concurrency": 0.75,
+    "xcut.logging": 0.75,
+    "xcut.security": 0.5
+   },
+   "per_class_th_changed": 0,
+   "features": "500 dims"
+  }
+ },
+ "arm2b_lr_graph": {
+  "arm": "arm2b_lr_graph",
+  "desc": "arm2a + mean imported-file embedding + mean importer-file embedding + degree (RCO directed import graph)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.147,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.2
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.codegen",
+      0.286
+     ]
+    ],
+    "micro_f1": 0.632,
+    "macro_f1": 0.55,
+    "worst5_mean": 0.04,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.2
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.072,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.118
+     ],
+     [
+      "parse.parser",
+      0.24
+     ]
+    ],
+    "micro_f1": 0.587,
+    "macro_f1": 0.483,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 8,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.03,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.048
+     ],
+     [
+      "ood.inheritance",
+      0.1
+     ]
+    ],
+    "micro_f1": 0.585,
+    "macro_f1": 0.394,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.04,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.632,
+    "macro_f1": 0.452,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 9,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.047,
+    "worst5_sup3": [
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "net.client",
+      0.08
+     ],
+     [
+      "layer.api",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.522,
+    "macro_f1": 0.433,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 66.39,
+   "cached_ms_per_file": 0.103,
+   "embed_ms_cold_1thread": 66.29
+  },
+  "artifact_mb": 67.0,
+  "notes": {
+   "cfg": {
+    "C": 10.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.475,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 1.0,
+    "layer.build": 0.25,
+    "layer.cli": 0.5,
+    "layer.config": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.75,
+    "layer.tests": 0.25,
+    "layer.ui": 1.0,
+    "layer.util": 0.5,
+    "net.client": 0.25,
+    "net.http": 0.75,
+    "parse.codegen": 0.75,
+    "parse.parser": 0.75,
+    "pattern.chain": 0.75,
+    "pattern.decorator": 0.5,
+    "pattern.observer": 0.75,
+    "pattern.proxy": 0.5,
+    "pattern.visitor": 0.5,
+    "xcut.auth": 1.0,
+    "xcut.concurrency": 0.75
+   },
+   "per_class_th_changed": 0,
+   "features": "1270 dims"
+  }
+ },
+ "arm2c_lr_graph_pass2": {
+  "arm": "arm2c_lr_graph_pass2",
+  "desc": "arm2b + mean first-pass OOF probabilities of imported / importer files",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.107,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.parser",
+      0.286
+     ]
+    ],
+    "micro_f1": 0.636,
+    "macro_f1": 0.541,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.067,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.133
+     ],
+     [
+      "parse.parser",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.591,
+    "macro_f1": 0.484,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 8,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.025,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.054
+     ],
+     [
+      "pattern.factory",
+      0.071
+     ]
+    ],
+    "micro_f1": 0.605,
+    "macro_f1": 0.395,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.04,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.649,
+    "macro_f1": 0.487,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "xcut.concurrency",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.519,
+    "macro_f1": 0.384,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 65.03,
+   "cached_ms_per_file": 0.116,
+   "embed_ms_cold_1thread": 64.91
+  },
+  "artifact_mb": 67.1,
+  "notes": {
+   "cfg": {
+    "C": 10.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.6,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 0.75,
+    "layer.build": 0.25,
+    "layer.cli": 0.5,
+    "layer.config": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.75,
+    "layer.tests": 0.25,
+    "layer.ui": 0.25,
+    "layer.util": 0.5,
+    "net.client": 0.25,
+    "net.http": 1.0,
+    "parse.codegen": 0.75,
+    "parse.parser": 0.75,
+    "pattern.chain": 1.0,
+    "pattern.decorator": 0.75,
+    "pattern.proxy": 0.5,
+    "pattern.visitor": 0.5,
+    "xcut.auth": 0.75,
+    "xcut.concurrency": 0.25,
+    "xcut.security": 0.5,
+    "xcut.validation": 0.5
+   },
+   "per_class_th_changed": 0,
+   "features": "1388 dims"
+  }
+ },
+ "arm2d_lgbm_graph": {
+  "arm": "arm2d_lgbm_graph",
+  "desc": "LightGBM per label on the arm2b feature set (graph embeddings + struct + names)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.081,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.154
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.639,
+    "macro_f1": 0.538,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.053,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.111
+     ],
+     [
+      "parse.codegen",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.6,
+    "macro_f1": 0.504,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 16,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "layer.domain",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.592,
+    "macro_f1": 0.321,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.087,
+    "worst5_sup3": [
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ]
+    ],
+    "micro_f1": 0.622,
+    "macro_f1": 0.461,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "xcut.concurrency",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.535,
+    "macro_f1": 0.404,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 61.54,
+   "cached_ms_per_file": 0.464,
+   "embed_ms_cold_1thread": 61.07
+  },
+  "artifact_mb": 79.3,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.15,
+   "nonzero_alpha": {
+    "arch.plugin": 0.5,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 0.5,
+    "layer.domain": 0.5,
+    "layer.persistence": 0.5,
+    "layer.tests": 0.75,
+    "layer.ui": 0.75,
+    "layer.util": 0.5,
+    "net.client": 1.0,
+    "net.http": 0.75,
+    "net.server": 0.5,
+    "parse.parser": 1.0,
+    "pattern.chain": 1.0,
+    "ser.serialization": 0.5,
+    "xcut.auth": 1.0,
+    "xcut.concurrency": 0.25,
+    "xcut.security": 0.75,
+    "xcut.validation": 0.75
+   },
+   "per_class_th_changed": 0,
+   "features": "1270 dims"
+  }
+ },
+ "arm3a_coderank_lr": {
+  "arm": "arm3a_coderank_lr",
+  "desc": "frozen CodeRankEmbed (137M, MIT) self embedding, LR + S6",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.092,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.651,
+    "macro_f1": 0.563,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.022,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.111
+     ]
+    ],
+    "micro_f1": 0.601,
+    "macro_f1": 0.507,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.53,
+    "macro_f1": 0.328,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.154,
+    "worst5_sup3": [
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ],
+     [
+      "cs.data_structures",
+      0.25
+     ],
+     [
+      "xcut.caching",
+      0.286
+     ]
+    ],
+    "micro_f1": 0.633,
+    "macro_f1": 0.498,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.489,
+    "macro_f1": 0.339,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 166.4,
+   "cached_ms_per_file": 0.062,
+   "embed_gpu_ms_per_file": 2.019,
+   "note": "cold = CodeRankEmbed single-thread CPU ms/text measured on the local GPU workstation CPU (n=60) + head; GPU fp16 ms/text in embed_gpu_ms_per_file; bge-small cold taken from the sandbox CPU run",
+   "embed_cpu_ms_1thread_coderank": 166.3
+  },
+  "artifact_mb": 547.7,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.55,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 0.75,
+    "layer.build": 0.5,
+    "layer.cli": 0.75,
+    "layer.config": 0.75,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.tests": 0.5,
+    "layer.ui": 0.75,
+    "layer.util": 0.75,
+    "net.client": 0.5,
+    "net.http": 1.0,
+    "net.server": 0.75,
+    "net.transport": 0.75,
+    "ood.interface": 0.5,
+    "ood.value_object": 1.0,
+    "parse.codegen": 1.0,
+    "pattern.adapter": 0.5,
+    "pattern.chain": 0.75,
+    "pattern.proxy": 0.5,
+    "scm.packaging": 1.0,
+    "xcut.auth": 0.5,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.25,
+    "xcut.errors": 0.75,
+    "xcut.security": 0.75,
+    "xcut.validation": 1.0
+   },
+   "per_class_th_changed": 0,
+   "encoder_params_m": 136.7,
+   "features": "768 dims",
+   "finalized": true
+  }
+ },
+ "arm3b_coderank_graph": {
+  "arm": "arm3b_coderank_graph",
+  "desc": "CodeRankEmbed self + imported/importer neighbour means + struct + names (LR + S6)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.107,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.parser",
+      0.286
+     ]
+    ],
+    "micro_f1": 0.641,
+    "macro_f1": 0.55,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.029,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.143
+     ]
+    ],
+    "micro_f1": 0.585,
+    "macro_f1": 0.476,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.048,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.061
+     ],
+     [
+      "pattern.factory",
+      0.067
+     ],
+     [
+      "cs.data_structures",
+      0.111
+     ]
+    ],
+    "micro_f1": 0.613,
+    "macro_f1": 0.416,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.031,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.642,
+    "macro_f1": 0.479,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 9,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.052,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "net.client",
+      0.08
+     ],
+     [
+      "ser.serialization",
+      0.182
+     ]
+    ],
+    "micro_f1": 0.536,
+    "macro_f1": 0.435,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 166.5,
+   "cached_ms_per_file": 0.171,
+   "embed_gpu_ms_per_file": 2.019,
+   "note": "cold = CodeRankEmbed single-thread CPU ms/text measured on the local GPU workstation CPU (n=60) + head; GPU fp16 ms/text in embed_gpu_ms_per_file; bge-small cold taken from the sandbox CPU run",
+   "embed_cpu_ms_1thread_coderank": 166.3
+  },
+  "artifact_mb": 548.4,
+  "notes": {
+   "cfg": {
+    "C": 10.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.45,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 0.5,
+    "layer.build": 0.25,
+    "layer.cli": 1.0,
+    "layer.config": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 1.0,
+    "layer.tests": 0.5,
+    "layer.ui": 1.0,
+    "layer.util": 0.5,
+    "net.client": 0.25,
+    "net.http": 0.75,
+    "ood.value_object": 0.5,
+    "parse.codegen": 0.75,
+    "parse.parser": 0.5,
+    "pattern.chain": 0.75,
+    "pattern.decorator": 0.5,
+    "pattern.proxy": 0.5,
+    "pattern.visitor": 0.5,
+    "xcut.auth": 0.5,
+    "xcut.caching": 0.75,
+    "xcut.concurrency": 0.5,
+    "xcut.validation": 0.5
+   },
+   "per_class_th_changed": 0,
+   "encoder_params_m": 136.7,
+   "features": "2422 dims",
+   "finalized": true
+  }
+ },
+ "arm3c_bge_plus_coderank": {
+  "arm": "arm3c_bge_plus_coderank",
+  "desc": "bge-small + CodeRankEmbed concatenated self embeddings (LR + S6)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.098,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.24
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.647,
+    "macro_f1": 0.58,
+    "worst5_mean": 0.048,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.24
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.05,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.095
+     ],
+     [
+      "parse.codegen",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.59,
+    "macro_f1": 0.507,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.visitor",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.516,
+    "macro_f1": 0.341,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.147,
+    "worst5_sup3": [
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ],
+     [
+      "cs.data_structures",
+      0.25
+     ],
+     [
+      "xcut.auth",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.654,
+    "macro_f1": 0.523,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.command",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.507,
+    "macro_f1": 0.362,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 228.1,
+   "cached_ms_per_file": 0.094,
+   "embed_gpu_ms_per_file": 2.019,
+   "note": "cold = CodeRankEmbed single-thread CPU ms/text measured on the local GPU workstation CPU (n=60) + head + bge-small; GPU fp16 ms/text in embed_gpu_ms_per_file; bge-small cold taken from the sandbox CPU run",
+   "embed_cpu_ms_1thread_coderank": 166.3
+  },
+  "artifact_mb": 614.4,
+  "notes": {
+   "cfg": {
+    "C": 1.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.475,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 0.75,
+    "layer.config": 1.0,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.25,
+    "layer.tests": 0.5,
+    "layer.ui": 1.0,
+    "layer.util": 0.75,
+    "net.client": 1.0,
+    "net.http": 0.75,
+    "net.server": 0.5,
+    "net.transport": 0.75,
+    "ood.interface": 0.5,
+    "ood.value_object": 0.75,
+    "parse.codegen": 0.75,
+    "parse.lexer": 0.75,
+    "parse.parser": 0.75,
+    "pattern.chain": 1.0,
+    "pattern.command": 1.0,
+    "pattern.proxy": 0.5,
+    "scm.packaging": 0.75,
+    "xcut.auth": 1.0,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.25,
+    "xcut.errors": 0.75,
+    "xcut.logging": 0.75,
+    "xcut.security": 0.75,
+    "xcut.validation": 1.0
+   },
+   "per_class_th_changed": 0,
+   "encoder_params_m": 136.7,
+   "features": "1152 dims",
+   "finalized": true
+  }
+ },
+ "arm4a_m2v_bce": {
+  "arm": "arm4a_m2v_bce",
+  "desc": "model2vec StaticModelForClassification (potion-base-32M, frozen embeddings, multilabel BCE head)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.092,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.614,
+    "macro_f1": 0.537,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.092,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.582,
+    "macro_f1": 0.51,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.453,
+    "macro_f1": 0.24,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.065,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.125
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.613,
+    "macro_f1": 0.456,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.502,
+    "macro_f1": 0.38,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.client",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 0.014,
+   "cached_ms_per_file": 0.014,
+   "note": "static models embed on the fly; no encoder pass, so cold == cached"
+  },
+  "artifact_mb": 130.6,
+  "notes": {
+   "global_th": 0.15,
+   "train_s_incl_cv": 34.3,
+   "nonzero_alpha": {
+    "arch.plugin": 0.5,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 0.5,
+    "layer.util": 0.5,
+    "net.client": 1.0,
+    "net.http": 0.75,
+    "parse.codegen": 0.75,
+    "pattern.chain": 1.0,
+    "xcut.auth": 1.0,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.25,
+    "xcut.logging": 0.5,
+    "xcut.security": 0.5,
+    "xcut.validation": 0.5
+   }
+  }
+ },
+ "arm4b_m2v_focal": {
+  "arm": "arm4b_m2v_focal",
+  "desc": "model2vec StaticModelForClassification (potion-base-32M, frozen embeddings, focal gamma 2 head)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 4,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.149,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "layer.api",
+      0.286
+     ]
+    ],
+    "micro_f1": 0.628,
+    "macro_f1": 0.554,
+    "worst5_mean": 0.042,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.038,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.19
+     ]
+    ],
+    "micro_f1": 0.586,
+    "macro_f1": 0.502,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.469,
+    "macro_f1": 0.263,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.111,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.118
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ],
+     [
+      "ser.serialization",
+      0.235
+     ]
+    ],
+    "micro_f1": 0.621,
+    "macro_f1": 0.456,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 12,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.507,
+    "macro_f1": 0.393,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 0.014,
+   "cached_ms_per_file": 0.014,
+   "note": "static models embed on the fly; no encoder pass, so cold == cached"
+  },
+  "artifact_mb": 130.6,
+  "notes": {
+   "global_th": 0.325,
+   "train_s_incl_cv": 26.7,
+   "nonzero_alpha": {
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 0.25,
+    "layer.util": 0.5,
+    "net.client": 0.5,
+    "net.http": 0.75,
+    "net.transport": 0.5,
+    "parse.codegen": 1.0,
+    "pattern.adapter": 0.5,
+    "pattern.chain": 0.75,
+    "pattern.observer": 1.0,
+    "pattern.proxy": 0.5,
+    "xcut.auth": 0.75,
+    "xcut.caching": 1.0,
+    "xcut.concurrency": 0.5,
+    "xcut.security": 0.5,
+    "xcut.validation": 0.5
+   }
+  }
+ },
+ "arm4c_potion_asl_head": {
+  "arm": "arm4c_potion_asl_head",
+  "desc": "ASL-loss MLP head on frozen potion-base-32M embeddings",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.083,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "layer.api",
+      0.205
+     ],
+     [
+      "parse.parser",
+      0.211
+     ]
+    ],
+    "micro_f1": 0.621,
+    "macro_f1": 0.545,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.559,
+    "macro_f1": 0.472,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.decorator",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.477,
+    "macro_f1": 0.285,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 14,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.04,
+    "worst5_sup3": [
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.2
+     ]
+    ],
+    "micro_f1": 0.618,
+    "macro_f1": 0.464,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.497,
+    "macro_f1": 0.409,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.ui",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 0.004,
+   "cached_ms_per_file": 0.004,
+   "note": "static models embed on the fly; no encoder pass, so cold == cached"
+  },
+  "artifact_mb": 129.6,
+  "notes": {
+   "global_th": 0.5,
+   "train_s_incl_cv": 40.1,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 1.0,
+    "layer.build": 0.25,
+    "layer.cli": 0.5,
+    "layer.config": 0.25,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.25,
+    "layer.ui": 0.25,
+    "layer.util": 0.5,
+    "net.client": 0.25,
+    "net.http": 0.75,
+    "net.server": 0.5,
+    "parse.codegen": 1.0,
+    "pattern.adapter": 0.5,
+    "pattern.chain": 0.75,
+    "pattern.proxy": 0.5,
+    "scm.vcs": 0.75,
+    "xcut.auth": 0.5,
+    "xcut.security": 0.5,
+    "xcut.validation": 0.5
+   },
+   "artifact_note": "includes ~129 MB potion-base-32M fp32 vectors; MLP head alone is mb - 129"
+  }
+ },
+ "arm4d_potion_bce_head": {
+  "arm": "arm4d_potion_bce_head",
+  "desc": "BCE MLP head on frozen potion-base-32M embeddings (control for 4c)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.092,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.211
+     ],
+     [
+      "parse.ast",
+      0.25
+     ]
+    ],
+    "micro_f1": 0.624,
+    "macro_f1": 0.548,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.038,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "parse.parser",
+      0.19
+     ]
+    ],
+    "micro_f1": 0.591,
+    "macro_f1": 0.511,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 11,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.491,
+    "macro_f1": 0.273,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "cs.data_structures",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 15,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.623,
+    "macro_f1": 0.453,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.0,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "xcut.concurrency",
+      0.0
+     ]
+    ],
+    "micro_f1": 0.505,
+    "macro_f1": 0.416,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "net.http",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 0.005,
+   "cached_ms_per_file": 0.005,
+   "note": "static models embed on the fly; no encoder pass, so cold == cached"
+  },
+  "artifact_mb": 129.6,
+  "notes": {
+   "global_th": 0.2,
+   "train_s_incl_cv": 25.8,
+   "nonzero_alpha": {
+    "arch.plugin": 0.5,
+    "layer.api": 1.0,
+    "layer.build": 0.5,
+    "layer.cli": 0.5,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.5,
+    "layer.ui": 0.5,
+    "layer.util": 0.5,
+    "net.client": 0.5,
+    "net.http": 0.5,
+    "ood.interface": 0.5,
+    "parse.codegen": 0.75,
+    "pattern.chain": 0.75,
+    "scm.vcs": 0.5,
+    "ser.serialization": 0.5,
+    "xcut.auth": 0.5,
+    "xcut.concurrency": 0.25,
+    "xcut.errors": 0.5,
+    "xcut.logging": 0.5,
+    "xcut.security": 0.5,
+    "xcut.validation": 0.5
+   },
+   "artifact_note": "includes ~129 MB potion-base-32M fp32 vectors; MLP head alone is mb - 129"
+  }
+ },
+ "arm3d_bge_coderank_graph": {
+  "arm": "arm3d_bge_coderank_graph",
+  "desc": "bge-small + CodeRankEmbed self + both encoders' imported/importer neighbour means + struct + names (LR + S6)",
+  "cv": {
+   "gold_tuned_in_sample": {
+    "zero_f1_concepts": 5,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.113,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "parse.ast",
+      0.25
+     ],
+     [
+      "parse.codegen",
+      0.316
+     ]
+    ],
+    "micro_f1": 0.649,
+    "macro_f1": 0.554,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "gold": {
+    "zero_f1_concepts": 6,
+    "supported_concepts": 52,
+    "worst5_sup3_mean": 0.027,
+    "worst5_sup3": [
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ],
+     [
+      "xcut.auth",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.133
+     ]
+    ],
+    "micro_f1": 0.591,
+    "macro_f1": 0.479,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "ood.state_machine",
+      0.0
+     ],
+     [
+      "parse.lexer",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "pattern.observer",
+      0.0
+     ]
+    ],
+    "n": 307
+   },
+   "all_rows_oof_raw_th": {
+    "zero_f1_concepts": 7,
+    "supported_concepts": 56,
+    "worst5_sup3_mean": 0.046,
+    "worst5_sup3": [
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.mvc",
+      0.059
+     ],
+     [
+      "pattern.factory",
+      0.077
+     ],
+     [
+      "ood.inheritance",
+      0.093
+     ]
+    ],
+    "micro_f1": 0.619,
+    "macro_f1": 0.421,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "api.conditional_request",
+      0.0
+     ],
+     [
+      "arch.di",
+      0.0
+     ],
+     [
+      "arch.messaging",
+      0.0
+     ],
+     [
+      "arch.pipeline",
+      0.0
+     ],
+     [
+      "pattern.proxy",
+      0.0
+     ]
+    ],
+    "n": 2807
+   }
+  },
+  "heldout": {
+   "heldout_structured": {
+    "zero_f1_concepts": 13,
+    "supported_concepts": 46,
+    "worst5_sup3_mean": 0.029,
+    "worst5_sup3": [
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ],
+     [
+      "pattern.factory",
+      0.0
+     ],
+     [
+      "xcut.caching",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.143
+     ]
+    ],
+    "micro_f1": 0.627,
+    "macro_f1": 0.475,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "arch.mvc",
+      0.0
+     ],
+     [
+      "net.server",
+      0.0
+     ],
+     [
+      "net.transport",
+      0.0
+     ],
+     [
+      "ood.inheritance",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 116
+   },
+   "heldout_flat": {
+    "zero_f1_concepts": 10,
+    "supported_concepts": 36,
+    "worst5_sup3_mean": 0.031,
+    "worst5_sup3": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "pattern.strategy",
+      0.0
+     ],
+     [
+      "net.client",
+      0.154
+     ]
+    ],
+    "micro_f1": 0.531,
+    "macro_f1": 0.418,
+    "worst5_mean": 0.0,
+    "worst5": [
+     [
+      "layer.api",
+      0.0
+     ],
+     [
+      "layer.util",
+      0.0
+     ],
+     [
+      "ood.interface",
+      0.0
+     ],
+     [
+      "ood.value_object",
+      0.0
+     ],
+     [
+      "parse.codegen",
+      0.0
+     ]
+    ],
+    "n": 109
+   }
+  },
+  "timing": {
+   "cold_ms_per_file": 228.2,
+   "cached_ms_per_file": 0.227,
+   "embed_gpu_ms_per_file": 2.019,
+   "note": "cold = CodeRankEmbed single-thread CPU ms/text measured on the local GPU workstation CPU (n=60) + head + bge-small; GPU fp16 ms/text in embed_gpu_ms_per_file; bge-small cold taken from the sandbox CPU run",
+   "embed_cpu_ms_1thread_coderank": 166.3
+  },
+  "artifact_mb": 614.9,
+  "notes": {
+   "cfg": {
+    "C": 10.0,
+    "w_sil": 0.15
+   },
+   "mode": "global_s6",
+   "global_th": 0.375,
+   "nonzero_alpha": {
+    "arch.plugin": 0.25,
+    "layer.api": 0.5,
+    "layer.build": 0.25,
+    "layer.cli": 0.5,
+    "layer.config": 0.75,
+    "layer.domain": 0.5,
+    "layer.io": 0.5,
+    "layer.persistence": 0.75,
+    "layer.tests": 1.0,
+    "layer.ui": 1.0,
+    "layer.util": 0.75,
+    "net.http": 1.0,
+    "net.transport": 0.75,
+    "ood.value_object": 0.5,
+    "parse.codegen": 0.75,
+    "parse.parser": 1.0,
+    "pattern.chain": 0.75,
+    "pattern.decorator": 0.5,
+    "pattern.proxy": 0.5,
+    "pattern.visitor": 0.5,
+    "xcut.auth": 0.5,
+    "xcut.caching": 0.75,
+    "xcut.concurrency": 0.5,
+    "xcut.security": 0.5,
+    "xcut.validation": 0.5
+   },
+   "per_class_th_changed": 0,
+   "encoder_params_m": 136.7,
+   "features": "3574 dims",
+   "finalized": true
+  }
+ }
+}

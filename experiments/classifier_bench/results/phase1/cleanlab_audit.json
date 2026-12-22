@@ -1,0 +1,648 @@
+{
+ "primary_random_5fold_oof": {
+  "rows": 2807,
+  "flagged_rows_union_of_per_class": 410,
+  "flagged_pct": 14.61,
+  "flagged_rows_official_multilabel_call": 410,
+  "flagged_pct_official": 14.61,
+  "rows_with_suspect_false_label": 396,
+  "rows_with_suspect_missing_label": 16,
+  "flagged_gold": 129,
+  "gold_rows": 307,
+  "flagged_gold_pct": 42.02,
+  "flagged_silver": 281,
+  "silver_rows": 2500,
+  "flagged_silver_pct": 11.24,
+  "per_class_issue_cells": 451,
+  "top_concepts": [
+   {
+    "concept": "ser.serialization",
+    "flagged": 31,
+    "suspect_false_pos": 31,
+    "suspect_missing": 0,
+    "train_pos": 113,
+    "flag_rate_of_pos": 0.274
+   },
+   {
+    "concept": "xcut.concurrency",
+    "flagged": 29,
+    "suspect_false_pos": 29,
+    "suspect_missing": 0,
+    "train_pos": 327,
+    "flag_rate_of_pos": 0.089
+   },
+   {
+    "concept": "layer.api",
+    "flagged": 25,
+    "suspect_false_pos": 25,
+    "suspect_missing": 0,
+    "train_pos": 84,
+    "flag_rate_of_pos": 0.298
+   },
+   {
+    "concept": "layer.persistence",
+    "flagged": 23,
+    "suspect_false_pos": 23,
+    "suspect_missing": 0,
+    "train_pos": 125,
+    "flag_rate_of_pos": 0.184
+   },
+   {
+    "concept": "arch.plugin",
+    "flagged": 20,
+    "suspect_false_pos": 20,
+    "suspect_missing": 0,
+    "train_pos": 37,
+    "flag_rate_of_pos": 0.541
+   },
+   {
+    "concept": "layer.tests",
+    "flagged": 18,
+    "suspect_false_pos": 2,
+    "suspect_missing": 16,
+    "train_pos": 662,
+    "flag_rate_of_pos": 0.003
+   },
+   {
+    "concept": "net.http",
+    "flagged": 18,
+    "suspect_false_pos": 18,
+    "suspect_missing": 0,
+    "train_pos": 226,
+    "flag_rate_of_pos": 0.08
+   },
+   {
+    "concept": "ood.value_object",
+    "flagged": 15,
+    "suspect_false_pos": 15,
+    "suspect_missing": 0,
+    "train_pos": 38,
+    "flag_rate_of_pos": 0.395
+   },
+   {
+    "concept": "layer.ui",
+    "flagged": 14,
+    "suspect_false_pos": 14,
+    "suspect_missing": 0,
+    "train_pos": 171,
+    "flag_rate_of_pos": 0.082
+   },
+   {
+    "concept": "parse.parser",
+    "flagged": 13,
+    "suspect_false_pos": 13,
+    "suspect_missing": 0,
+    "train_pos": 47,
+    "flag_rate_of_pos": 0.277
+   },
+   {
+    "concept": "xcut.validation",
+    "flagged": 12,
+    "suspect_false_pos": 12,
+    "suspect_missing": 0,
+    "train_pos": 94,
+    "flag_rate_of_pos": 0.128
+   },
+   {
+    "concept": "ood.interface",
+    "flagged": 11,
+    "suspect_false_pos": 11,
+    "suspect_missing": 0,
+    "train_pos": 99,
+    "flag_rate_of_pos": 0.111
+   },
+   {
+    "concept": "xcut.compat",
+    "flagged": 11,
+    "suspect_false_pos": 11,
+    "suspect_missing": 0,
+    "train_pos": 38,
+    "flag_rate_of_pos": 0.289
+   },
+   {
+    "concept": "layer.config",
+    "flagged": 10,
+    "suspect_false_pos": 10,
+    "suspect_missing": 0,
+    "train_pos": 95,
+    "flag_rate_of_pos": 0.105
+   },
+   {
+    "concept": "pattern.chain",
+    "flagged": 10,
+    "suspect_false_pos": 10,
+    "suspect_missing": 0,
+    "train_pos": 101,
+    "flag_rate_of_pos": 0.099
+   }
+  ],
+  "worst_repos_by_flag_rate": [
+   [
+    "pytest",
+    0.67
+   ],
+   [
+    "gin",
+    0.61
+   ],
+   [
+    "flask",
+    0.56
+   ],
+   [
+    "scrapy",
+    0.56
+   ],
+   [
+    "jinja",
+    0.5
+   ],
+   [
+    "werkzeug",
+    0.5
+   ],
+   [
+    "click",
+    0.44
+   ],
+   [
+    "sqlite-web",
+    0.4
+   ],
+   [
+    "sqlmodel",
+    0.4
+   ],
+   [
+    "attrs",
+    0.38
+   ]
+  ],
+  "gold_examples": [
+   {
+    "id": "gold:aiohttp:file:aiohttp/base_protocol.py",
+    "labels": [
+     "net.transport",
+     "ood.inheritance",
+     "xcut.concurrency"
+    ],
+    "suspect_false": [
+     "ood.inheritance"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:aiohttp/payload.py",
+    "labels": [
+     "net.http",
+     "pattern.factory",
+     "ser.serialization"
+    ],
+    "suspect_false": [
+     "pattern.factory",
+     "ser.serialization"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:fuzzers/http_payload_parser.py",
+    "labels": [
+     "layer.tests",
+     "net.http",
+     "parse.parser"
+    ],
+    "suspect_false": [
+     "parse.parser"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:file:src/attr/setters.py",
+    "labels": [
+     "pattern.observer",
+     "xcut.validation"
+    ],
+    "suspect_false": [
+     "pattern.observer"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:file:tests/test_filters.py",
+    "labels": [
+     "layer.tests",
+     "ser.serialization"
+    ],
+    "suspect_false": [
+     "ser.serialization"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:file:tests/test_import.py",
+    "labels": [
+     "layer.api",
+     "layer.tests"
+    ],
+    "suspect_false": [
+     "layer.api"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:file:typing_tests/defaults.py",
+    "labels": [
+     "layer.tests",
+     "ood.interface",
+     "pattern.decorator"
+    ],
+    "suspect_false": [
+     "pattern.decorator"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:file:typing_tests/mypy.py",
+    "labels": [
+     "arch.plugin",
+     "layer.tests",
+     "ood.interface"
+    ],
+    "suspect_false": [
+     "arch.plugin"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:module:tests",
+    "labels": [
+     "layer.tests",
+     "ood.value_object"
+    ],
+    "suspect_false": [
+     "ood.value_object"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:click:file:src/click/_textwrap.py",
+    "labels": [
+     "layer.ui",
+     "layer.util"
+    ],
+    "suspect_false": [
+     "layer.util"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:click:file:src/click/core.py",
+    "labels": [
+     "layer.cli",
+     "layer.domain",
+     "pattern.command"
+    ],
+    "suspect_false": [
+     "layer.domain"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:click:file:src/click/types.py",
+    "labels": [
+     "ood.inheritance",
+     "ood.interface",
+     "xcut.validation"
+    ],
+    "suspect_false": [
+     "xcut.validation"
+    ],
+    "suspect_missing": []
+   }
+  ]
+ },
+ "secondary_repo_grouped_oof": {
+  "rows": 2807,
+  "flagged_rows_union_of_per_class": 962,
+  "flagged_pct": 34.27,
+  "flagged_rows_official_multilabel_call": 962,
+  "flagged_pct_official": 34.27,
+  "rows_with_suspect_false_label": 949,
+  "rows_with_suspect_missing_label": 21,
+  "flagged_gold": 217,
+  "gold_rows": 307,
+  "flagged_gold_pct": 70.68,
+  "flagged_silver": 745,
+  "silver_rows": 2500,
+  "flagged_silver_pct": 29.8,
+  "per_class_issue_cells": 1197,
+  "top_concepts": [
+   {
+    "concept": "xcut.auth",
+    "flagged": 107,
+    "suspect_false_pos": 107,
+    "suspect_missing": 0,
+    "train_pos": 136,
+    "flag_rate_of_pos": 0.787
+   },
+   {
+    "concept": "layer.persistence",
+    "flagged": 105,
+    "suspect_false_pos": 105,
+    "suspect_missing": 0,
+    "train_pos": 125,
+    "flag_rate_of_pos": 0.84
+   },
+   {
+    "concept": "cs.ml",
+    "flagged": 98,
+    "suspect_false_pos": 98,
+    "suspect_missing": 0,
+    "train_pos": 128,
+    "flag_rate_of_pos": 0.766
+   },
+   {
+    "concept": "pattern.chain",
+    "flagged": 77,
+    "suspect_false_pos": 77,
+    "suspect_missing": 0,
+    "train_pos": 101,
+    "flag_rate_of_pos": 0.762
+   },
+   {
+    "concept": "layer.config",
+    "flagged": 46,
+    "suspect_false_pos": 46,
+    "suspect_missing": 0,
+    "train_pos": 95,
+    "flag_rate_of_pos": 0.484
+   },
+   {
+    "concept": "scm.vcs",
+    "flagged": 43,
+    "suspect_false_pos": 43,
+    "suspect_missing": 0,
+    "train_pos": 51,
+    "flag_rate_of_pos": 0.843
+   },
+   {
+    "concept": "xcut.concurrency",
+    "flagged": 43,
+    "suspect_false_pos": 43,
+    "suspect_missing": 0,
+    "train_pos": 327,
+    "flag_rate_of_pos": 0.131
+   },
+   {
+    "concept": "scm.packaging",
+    "flagged": 41,
+    "suspect_false_pos": 41,
+    "suspect_missing": 0,
+    "train_pos": 97,
+    "flag_rate_of_pos": 0.423
+   },
+   {
+    "concept": "ser.serialization",
+    "flagged": 39,
+    "suspect_false_pos": 39,
+    "suspect_missing": 0,
+    "train_pos": 113,
+    "flag_rate_of_pos": 0.345
+   },
+   {
+    "concept": "layer.ui",
+    "flagged": 38,
+    "suspect_false_pos": 38,
+    "suspect_missing": 0,
+    "train_pos": 171,
+    "flag_rate_of_pos": 0.222
+   },
+   {
+    "concept": "net.http",
+    "flagged": 38,
+    "suspect_false_pos": 38,
+    "suspect_missing": 0,
+    "train_pos": 226,
+    "flag_rate_of_pos": 0.168
+   },
+   {
+    "concept": "xcut.validation",
+    "flagged": 29,
+    "suspect_false_pos": 29,
+    "suspect_missing": 0,
+    "train_pos": 94,
+    "flag_rate_of_pos": 0.309
+   },
+   {
+    "concept": "layer.api",
+    "flagged": 25,
+    "suspect_false_pos": 25,
+    "suspect_missing": 0,
+    "train_pos": 84,
+    "flag_rate_of_pos": 0.298
+   },
+   {
+    "concept": "layer.tests",
+    "flagged": 23,
+    "suspect_false_pos": 2,
+    "suspect_missing": 21,
+    "train_pos": 662,
+    "flag_rate_of_pos": 0.003
+   },
+   {
+    "concept": "ood.value_object",
+    "flagged": 22,
+    "suspect_false_pos": 22,
+    "suspect_missing": 0,
+    "train_pos": 38,
+    "flag_rate_of_pos": 0.579
+   }
+  ],
+  "worst_repos_by_flag_rate": [
+   [
+    "sqlmodel",
+    0.95
+   ],
+   [
+    "peewee",
+    0.88
+   ],
+   [
+    "jinja",
+    0.86
+   ],
+   [
+    "gin",
+    0.83
+   ],
+   [
+    "sqlite-web",
+    0.8
+   ],
+   [
+    "pytest",
+    0.79
+   ],
+   [
+    "peft",
+    0.78
+   ],
+   [
+    "alembic",
+    0.77
+   ],
+   [
+    "attrs",
+    0.75
+   ],
+   [
+    "rich",
+    0.75
+   ]
+  ],
+  "gold_examples": [
+   {
+    "id": "gold:aiohttp:file:aiohttp/base_protocol.py",
+    "labels": [
+     "net.transport",
+     "ood.inheritance",
+     "xcut.concurrency"
+    ],
+    "suspect_false": [
+     "net.transport",
+     "ood.inheritance"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:aiohttp/multipart.py",
+    "labels": [
+     "net.http",
+     "parse.parser",
+     "ser.serialization"
+    ],
+    "suspect_false": [
+     "net.http",
+     "parse.parser"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:aiohttp/payload.py",
+    "labels": [
+     "net.http",
+     "pattern.factory",
+     "ser.serialization"
+    ],
+    "suspect_false": [
+     "net.http",
+     "pattern.factory",
+     "ser.serialization"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:fuzzers/http_payload_parser.py",
+    "labels": [
+     "layer.tests",
+     "net.http",
+     "parse.parser"
+    ],
+    "suspect_false": [
+     "parse.parser"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:fuzzers/payload_url.py",
+    "labels": [
+     "layer.tests",
+     "net.http"
+    ],
+    "suspect_false": [
+     "net.http"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:tests/test_compression_utils.py",
+    "labels": [
+     "layer.tests",
+     "ser.serialization"
+    ],
+    "suspect_false": [
+     "ser.serialization"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:tools/check_changes.py",
+    "labels": [
+     "layer.build"
+    ],
+    "suspect_false": [
+     "layer.build"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:file:tools/gen.py",
+    "labels": [
+     "layer.build",
+     "parse.codegen"
+    ],
+    "suspect_false": [
+     "layer.build",
+     "parse.codegen"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:module:aiohttp/_websocket",
+    "labels": [
+     "net.http",
+     "net.transport",
+     "parse.parser"
+    ],
+    "suspect_false": [
+     "net.transport",
+     "parse.parser"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:module:fuzzers",
+    "labels": [
+     "layer.tests",
+     "net.http",
+     "parse.parser"
+    ],
+    "suspect_false": [
+     "parse.parser"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:aiohttp:module:tools",
+    "labels": [
+     "layer.build"
+    ],
+    "suspect_false": [
+     "layer.build"
+    ],
+    "suspect_missing": []
+   },
+   {
+    "id": "gold:attrs:file:src/attr/_cmp.py",
+    "labels": [
+     "ood.value_object",
+     "parse.codegen"
+    ],
+    "suspect_false": [
+     "ood.value_object"
+    ],
+    "suspect_missing": []
+   }
+  ]
+ }
+}
