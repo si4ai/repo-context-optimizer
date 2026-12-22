@@ -29,6 +29,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import random
 import sys
 import time
 from collections import Counter
@@ -644,15 +646,389 @@ def run_check(dirpath: Path, features_path: Path, names_path: Path, run_path: Pa
     return errs
 
 
+
+DEFAULT_SOFT_GATE_ALPHAS = (0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0)
+DEFAULT_OR_UNION_GRID = (0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)
+
+
+def sigmoid(x: float) -> float:
+    """logistic sigmoid."""
+    if x >= 0.0:
+        return 1.0 / (1.0 + math.exp(-x))
+    ex = math.exp(x)
+    return ex / (1.0 + ex)
+
+
+def soft_gate_fit(
+    val_gold: dict[tuple[str, str, str], set[str]],
+    model_scores: dict[tuple[str, str, str], dict[str, float]],
+    model_threshold: float,
+    names_scores: dict[tuple[str, str, str], dict[str, float]],
+    names_threshold: float,
+    concept_ids: list[str],
+    alphas: tuple[float, ...] = DEFAULT_SOFT_GATE_ALPHAS,
+    min_sup: int = 2,
+    slope: float = 8.0,
+) -> dict[str, float]:
+    """Per-concept 2-feature soft gating (S6), fitted on validation only.
+
+    It combines calibrated model and names sigmoids:
+      alpha * sigmoid(slope * (model - th_m)) + (1 - alpha) * sigmoid(slope * (names - th_n))
+    Concepts with fewer than min_sup validation positives stay at alpha=0.0 (names).
+    Any tie breaks toward the smaller alpha (toward names).
+    """
+    keys = list(val_gold.keys())
+    sup: Counter[str] = Counter()
+    for g in val_gold.values():
+        for cid in g:
+            sup[cid] += 1
+    chosen: dict[str, float] = {}
+    for cid in concept_ids:
+        if sup[cid] < min_sup:
+            chosen[cid] = 0.0
+            continue
+        best_a = 0.0
+        best_f1 = -1.0
+        for a in alphas:
+            tp = fp = fn = 0
+            for k in keys:
+                nv = float(names_scores.get(k, {}).get(cid, 0.0))
+                if a == 0.0:
+                    pred = nv >= names_threshold
+                else:
+                    mv = float(model_scores.get(k, {}).get(cid, 0.0))
+                    ns = sigmoid(slope * (nv - names_threshold))
+                    ms = sigmoid(slope * (mv - model_threshold))
+                    pred = (a * ms + (1.0 - a) * ns) >= 0.5
+                truth = cid in val_gold[k]
+                if pred and truth:
+                    tp += 1
+                elif pred and not truth:
+                    fp += 1
+                elif not pred and truth:
+                    fn += 1
+            denom = 2 * tp + fp + fn
+            f1 = (2.0 * tp / denom) if denom else 0.0
+            if f1 > best_f1 + 1e-12:
+                best_f1 = f1
+                best_a = float(a)
+        chosen[cid] = best_a
+    return chosen
+
+
+def soft_gate_apply(
+    alphas: dict[str, float],
+    model_scores: dict[tuple[str, str, str], dict[str, float]],
+    model_threshold: float,
+    names_scores: dict[tuple[str, str, str], dict[str, float]],
+    names_threshold: float,
+    keys: list[tuple[str, str, str]],
+    concept_ids: list[str],
+    slope: float = 8.0,
+) -> dict[tuple[str, str, str], dict[str, float]]:
+    """Apply frozen per-concept S6 soft-gate alphas (threshold at 0.5)."""
+    out: dict[tuple[str, str, str], dict[str, float]] = {}
+    for k in keys:
+        nmap = names_scores.get(k, {})
+        mmap = model_scores.get(k, {})
+        row: dict[str, float] = {}
+        for cid in concept_ids:
+            a = float(alphas.get(cid, 0.0))
+            nv = float(nmap.get(cid, 0.0))
+            if a == 0.0:
+                row[cid] = 1.0 if nv >= names_threshold else 0.0
+            else:
+                mv = float(mmap.get(cid, 0.0))
+                ns = sigmoid(slope * (nv - names_threshold))
+                ms = sigmoid(slope * (mv - model_threshold))
+                row[cid] = a * ms + (1.0 - a) * ns
+        out[k] = row
+    return out
+
+
+def or_union_fit(
+    val_gold: dict[tuple[str, str, str], set[str]],
+    model_scores: dict[tuple[str, str, str], dict[str, float]],
+    names_scores: dict[tuple[str, str, str], dict[str, float]],
+    names_threshold: float,
+    concept_ids: list[str],
+    th_grid: tuple[float, ...] = DEFAULT_OR_UNION_GRID,
+    min_sup: int = 2,
+    min_gain: float = 0.02,
+) -> dict[str, float | None]:
+    """Precision-first OR-union (S8), fitted on validation only.
+
+    Keeps names >= names_threshold intact; adds model >= th_c only if
+    val support >= min_sup and val F1 improves by at least min_gain.
+    It keeps the higher threshold on a tie.
+    """
+    keys = list(val_gold.keys())
+    sup: Counter[str] = Counter()
+    for g in val_gold.values():
+        for cid in g:
+            sup[cid] += 1
+    add_th: dict[str, float | None] = {}
+    for cid in concept_ids:
+        if sup[cid] < min_sup:
+            add_th[cid] = None
+            continue
+        tp0 = fp0 = fn0 = 0
+        for k in keys:
+            pred = float(names_scores.get(k, {}).get(cid, 0.0)) >= names_threshold
+            truth = cid in val_gold[k]
+            if pred and truth:
+                tp0 += 1
+            elif pred and not truth:
+                fp0 += 1
+            elif not pred and truth:
+                fn0 += 1
+        d0 = 2 * tp0 + fp0 + fn0
+        f1_base = (2.0 * tp0 / d0) if d0 else 0.0
+        best_th: float | None = None
+        best_f1 = f1_base + min_gain - 1e-12
+        for th in reversed(th_grid):
+            tp = fp = fn = 0
+            for k in keys:
+                pred = (
+                    float(names_scores.get(k, {}).get(cid, 0.0)) >= names_threshold
+                    or float(model_scores.get(k, {}).get(cid, 0.0)) >= th
+                )
+                truth = cid in val_gold[k]
+                if pred and truth:
+                    tp += 1
+                elif pred and not truth:
+                    fp += 1
+                elif not pred and truth:
+                    fn += 1
+            d = 2 * tp + fp + fn
+            f1 = (2.0 * tp / d) if d else 0.0
+            if f1 > best_f1 + 1e-12:
+                best_f1 = f1
+                best_th = float(th)
+        add_th[cid] = best_th
+    return add_th
+
+
+def or_union_apply(
+    add_th: dict[str, float | None],
+    model_scores: dict[tuple[str, str, str], dict[str, float]],
+    names_scores: dict[tuple[str, str, str], dict[str, float]],
+    names_threshold: float,
+    keys: list[tuple[str, str, str]],
+    concept_ids: list[str],
+) -> dict[tuple[str, str, str], dict[str, float]]:
+    """Apply frozen per-concept S8 OR-union thresholds (threshold at 0.5)."""
+    out: dict[tuple[str, str, str], dict[str, float]] = {}
+    for k in keys:
+        nmap = names_scores.get(k, {})
+        mmap = model_scores.get(k, {})
+        row: dict[str, float] = {}
+        for cid in concept_ids:
+            pred = float(nmap.get(cid, 0.0)) >= names_threshold
+            th = add_th.get(cid)
+            if (not pred) and (th is not None) and (float(mmap.get(cid, 0.0)) >= th):
+                pred = True
+            row[cid] = 1.0 if pred else 0.0
+        out[k] = row
+    return out
+
+
+def repo_bootstrap_ci(
+    gold: dict[tuple[str, str, str], set[str]],
+    scores_arm: dict[tuple[str, str, str], dict[str, float]],
+    th_arm: float,
+    scores_base: dict[tuple[str, str, str], dict[str, float]],
+    th_base: float,
+    concept_ids: list[str],
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """paired bootstrap 95% CI across repos on micro F1 delta (arm - base)."""
+    by_repo: dict[str, list[tuple[str, str, str]]] = {}
+    for k in gold:
+        by_repo.setdefault(k[0], []).append(k)
+    repos = sorted(by_repo)
+    if not repos:
+        return {"diff": 0.0, "lo": 0.0, "hi": 0.0}
+
+    def _repo_counts(scores: dict, th: float) -> dict[str, tuple[int, int, int]]:
+        counts: dict[str, tuple[int, int, int]] = {}
+        for r in repos:
+            tp = fp = fn = 0
+            for k in by_repo[r]:
+                smap = scores.get(k, {})
+                gset = gold[k]
+                for cid in concept_ids:
+                    p = float(smap.get(cid, 0.0)) >= th
+                    t = cid in gset
+                    if p and t:
+                        tp += 1
+                    elif p and not t:
+                        fp += 1
+                    elif not p and t:
+                        fn += 1
+            counts[r] = (tp, fp, fn)
+        return counts
+
+    c_arm = _repo_counts(scores_arm, th_arm)
+    c_base = _repo_counts(scores_base, th_base)
+
+    def _micro_f1(counts: dict[str, tuple[int, int, int]], sample: list[str]) -> float:
+        tp = sum(counts[r][0] for r in sample)
+        fp = sum(counts[r][1] for r in sample)
+        fn = sum(counts[r][2] for r in sample)
+        d = 2 * tp + fp + fn
+        return (2.0 * tp / d) if d else 0.0
+
+    obs = _micro_f1(c_arm, repos) - _micro_f1(c_base, repos)
+    rng = random.Random(seed)
+    n_r = len(repos)
+    diffs: list[float] = []
+    for _ in range(n_boot):
+        sample = [repos[rng.randrange(n_r)] for _ in range(n_r)]
+        diffs.append(_micro_f1(c_arm, sample) - _micro_f1(c_base, sample))
+    diffs.sort()
+    lo_idx = max(0, int(0.025 * (n_boot - 1)))
+    hi_idx = min(n_boot - 1, int(0.975 * (n_boot - 1)))
+    return {
+        "diff": round(obs, 3),
+        "lo": round(diffs[lo_idx], 3),
+        "hi": round(diffs[hi_idx], 3),
+    }
+
+
+def load_external_scores(path: Path) -> dict[tuple[str, str, str], dict[str, float]]:
+    """Load external model scores from a JSON file in ab-names-scores item format."""
+    blob = json.loads(path.read_text(encoding="utf-8"))
+    items = blob["items"] if isinstance(blob, dict) and "items" in blob else blob
+    out: dict[tuple[str, str, str], dict[str, float]] = {}
+    for row in items:
+        key = (row["repo"], row["kind"], row["path"])
+        out[key] = {k: float(v) for k, v in row["scores"].items()}
+    return out
+
+
+def evaluate_hybrid_arm(
+    dirpath: Path,
+    model_scores: dict[tuple[str, str, str], dict[str, float]],
+    model_threshold: float = 0.5,
+    mode: str = "soft-gate",
+    names_path: Path | None = None,
+    min_sup: int = 2,
+    min_gain: float = 0.02,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> dict:
+    """Frozen #98 evaluation: fit hybrid gate on val only, score held-out once."""
+    tax, corpus, labels = cb.load(dirpath)
+    trained = sorted(
+        c["id"] for c in tax["concepts"] if c.get("status") == "trained"
+    )
+    train_repos = sorted(r["id"] for r in corpus["repos"] if r["split"] == "train")
+    val_repos = val_repo_ids(train_repos)
+    hs_repos = sorted(r["id"] for r in corpus["repos"] if r["split"] == "heldout_structured")
+    hf_repos = sorted(r["id"] for r in corpus["repos"] if r["split"] == "heldout_flat")
+
+    names_file = names_path or (dirpath / NAMES_SCORES_NAME)
+    names_blob = json.loads(names_file.read_text(encoding="utf-8"))
+    names_scores = {
+        (r["repo"], r["kind"], r["path"]): {k: float(v) for k, v in r["scores"].items()}
+        for r in names_blob["items"]
+    }
+    names_th = float(names_blob.get("threshold", 0.3))
+
+    val_gold = cb.gold_of(labels, val_repos)
+    hs_gold = cb.gold_of(labels, hs_repos)
+    hf_gold = cb.gold_of(labels, hf_repos)
+    all_keys = list(val_gold.keys()) + list(hs_gold.keys()) + list(hf_gold.keys())
+
+    gate_info: dict = {}
+    if mode == "soft-gate":
+        alphas = soft_gate_fit(
+            val_gold, model_scores, model_threshold, names_scores, names_th, trained, min_sup=min_sup
+        )
+        hybrid_scores = soft_gate_apply(
+            alphas, model_scores, model_threshold, names_scores, names_th, all_keys, trained
+        )
+        gate_info = {"nonzero_alphas": {k: v for k, v in sorted(alphas.items()) if v > 0.0}}
+    elif mode == "or-union":
+        add_th = or_union_fit(
+            val_gold, model_scores, names_scores, names_th, trained, min_sup=min_sup, min_gain=min_gain
+        )
+        hybrid_scores = or_union_apply(
+            add_th, model_scores, names_scores, names_th, all_keys, trained
+        )
+        gate_info = {"add_thresholds": {k: v for k, v in sorted(add_th.items()) if v is not None}}
+    elif mode == "switch":
+        choice = hybrid_choice(val_gold, model_scores, model_threshold, names_scores, names_th, trained)
+        hybrid_scores = apply_hybrid(
+            model_scores, model_threshold, names_scores, names_th, choice, all_keys, concept_ids=trained
+        )
+        gate_info = {"model_concepts": sorted(k for k, v in choice.items() if v == "model")}
+    else:
+        raise ValueError(f"unknown hybrid mode: {mode}")
+
+    splits: dict[str, dict] = {}
+    for name, gold in (("val", val_gold), ("heldout_structured", hs_gold), ("heldout_flat", hf_gold)):
+        ev_arm = cb.evaluate(gold, hybrid_scores, 0.5, trained)
+        ev_names = cb.evaluate(gold, names_scores, names_th, trained)
+        ci = repo_bootstrap_ci(
+            gold, hybrid_scores, 0.5, names_scores, names_th, trained, n_boot=n_boot, seed=seed
+        )
+        splits[name] = {
+            "micro_f1": round(ev_arm["micro"]["f1"], 3),
+            "macro_f1": round(ev_arm["macro"]["f1"], 3),
+            "names_micro_f1": round(ev_names["micro"]["f1"], 3),
+            "names_macro_f1": round(ev_names["macro"]["f1"], 3),
+            "ci_vs_names": ci,
+        }
+
+    return {
+        "mode": mode,
+        "model_threshold": model_threshold,
+        "names_threshold": names_th,
+        "val_repos": val_repos,
+        "gate": gate_info,
+        "splits": splits,
+    }
+
+
+def format_hybrid_md(report: dict) -> str:
+    """Format a frozen-eval hybrid report as compact Markdown."""
+    lines = [
+        f"hybrid mode: {report['mode']} (model th={report['model_threshold']}, names th={report['names_threshold']})",
+        "",
+        "| split | hybrid micro | hybrid macro | names micro | names macro | 95% ci vs names |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for name in ("val", "heldout_structured", "heldout_flat"):
+        sp = report["splits"][name]
+        ci = sp["ci_vs_names"]
+        ci_str = f"[{ci['lo']:+.3f}, {ci['hi']:+.3f}]"
+        lines.append(
+            f"| {name} | {sp['micro_f1']:.3f} | {sp['macro_f1']:.3f} "
+            f"| {sp['names_micro_f1']:.3f} | {sp['names_macro_f1']:.3f} | {ci_str} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["extract-names", "run", "check"])
+    ap.add_argument("cmd", choices=["extract-names", "run", "check", "score-hybrid"])
     ap.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     ap.add_argument("--clones", type=Path)
     ap.add_argument("--features", type=Path)
     ap.add_argument("--names-scores", type=Path)
     ap.add_argument("--run", type=Path)
     ap.add_argument("--model", type=Path)
+    ap.add_argument("--model-scores", type=Path, help="external model probability JSON for score-hybrid")
+    ap.add_argument("--model-threshold", type=float, default=0.5)
+    ap.add_argument("--mode", choices=["soft-gate", "or-union", "switch"], default="soft-gate")
+    ap.add_argument("--min-sup", type=int, default=2)
+    ap.add_argument("--min-gain", type=float, default=0.02)
+    ap.add_argument("--n-boot", type=int, default=1000)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--format", choices=["md", "json"], default="md")
     a = ap.parse_args(argv)
     features_path = a.features or (a.dir / FEATURES_NAME)
     names_path = a.names_scores or (a.dir / NAMES_SCORES_NAME)
@@ -703,6 +1079,26 @@ def main(argv: list[str] | None = None) -> int:
         errs = run_check(a.dir, features_path, names_path, run_path)
         print(json.dumps({"ok": not errs, "errors": errs}, indent=1))
         return 1 if errs else 0
+    if a.cmd == "score-hybrid":
+        if a.model_scores is None:
+            ap.error("score-hybrid needs --model-scores")
+        ext = load_external_scores(a.model_scores)
+        rep = evaluate_hybrid_arm(
+            a.dir,
+            ext,
+            model_threshold=a.model_threshold,
+            mode=a.mode,
+            names_path=names_path,
+            min_sup=a.min_sup,
+            min_gain=a.min_gain,
+            n_boot=a.n_boot,
+            seed=a.seed,
+        )
+        if a.format == "json":
+            print(json.dumps(rep, indent=1, sort_keys=True))
+        else:
+            print(format_hybrid_md(rep), end="")
+        return 0
     return 2
 
 
