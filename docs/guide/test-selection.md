@@ -182,3 +182,7 @@ and they stay: shared code changes rarely, and a change there should run what us
 `rco tests --format json` has `"cautious": true` or `false`, `tests` (the test files
 that run), `nodes` (the test IDs), `whole` (each file that runs whole, with why) and
 `why` (each test's reason: the changed names it uses, or the import path to the change).
+
+## Tests that matter on one OS
+
+`rco tests --os linux|windows|macos` keeps, for one OS, only the tests that matter there, so Windows and macOS jobs need not rerun OS-independent tests. See [OS test selection](os-test-selection.md).

@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.3.6 and its twelve commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint` and `init`. All twelve are in the 0.3.6 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
+Written against rco 0.3.7 and its thirteen commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. All thirteen are in the 0.3.7 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
@@ -34,10 +34,12 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
                     # add --ci-tests for CI that runs only the tests that matter, once per tree
 ```
 
+Output formats: `rco map --for` and `rco map --preload` print Markdown by default; the other commands, `rco init` included, print JSON by default. Add `--format md` when you want to read the whole report yourself.
+
 `rco init` writes only files that are not there yet, and reports each one as wrote or kept:
 
 - `rco.toml`: every setting commented out, so the defaults apply until you edit a line.
-- `.github/workflows/rco.yml`: one job, `ubuntu-latest`, Python 3.12, actions pinned to full SHAs, `fetch-depth: 0`, and `permissions: contents: read, pull-requests: read`. It installs `repo-context-optimizer==` the version that wrote it.
+- `.github/workflows/rco.yml`: one job, `ubuntu-latest`, Python 3.12, actions pinned to full SHAs, `fetch-depth: 0`, and `permissions: contents: read, pull-requests: read, checks: write` (the last one lets the job post its `rco-report` check run). It installs `repo-context-optimizer==` the version that wrote it.
   - On `pull_request`: base = `git merge-base` of the PR base and head. It runs `rco diff`, `rco tests`, then `rco merge-check` against the other open PRs into the same base branch (listed with `gh api` and fetched as `pr-N`). The step fails only if one of them exits 2 or 3.
   - On `push` to the default branch: `rco map --preload --name <branch>`, with `.rco/` kept in `actions/cache`.
 - With `--hooks`: a `post-merge` hook that runs `rco map --preload --name <branch>` in the background and always exits 0. `--remove-hooks` deletes it only if rco wrote it.
@@ -115,9 +117,9 @@ Details: [test selection](test-selection.md#scope-not-language) and [`rco finger
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.3.6 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.3.7 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
-### shipped in 0.3.6
+### shipped in 0.3.7
 
 | Code | Command | what it answers | Exit codes |
 |---|---|---|---|
@@ -294,8 +296,35 @@ For agents that start from a fresh checkout (Cursor, Codex, Devin and the like),
 | Will my branch break against the target? | `rco merge-check <branch> --onto <target>` |
 | Which tests should I run for my change? | `rco tests --worktree` |
 
+## cold adoption pass on md2xarticle
+
+A cold pass on 2026-12-21 (PT) followed this guide on `si4ai/md2xarticle` at `6c1f5ce`, the commit before that repository adopted rco, with `repo-context-optimizer` 0.3.6 from the package index in a fresh virtualenv and only this guide and `rco --help` as instructions.
+
+| step | command | result |
+|---|---|---|
+| install | `pip install repo-context-optimizer==0.3.6` | `rco 0.3.6`; `rco --help` lists 13 commands, `mcp` included |
+| T0 | `rco init` | wrote `rco.toml` and `.github/workflows/rco.yml`; the report is JSON |
+| T1 | `rco forest`, `rco map --preload` | forest is JSON; preload printed a Markdown summary in 0.4 s and added `.rco/` to `.git/info/exclude` |
+| T2 | `rco map --for src/md2xarticle/pipeline.py` | Markdown; stderr `rco: map 1k tok vs 2.7k (1 files)` |
+| T3 | `rco diff HEAD~4 HEAD~3 --format md`, `rco tests HEAD~4 HEAD~3` | 32 contract changes and 1 doc-only change; `rco: tests 18/28` |
+| agents | `rco init --agents` | wrote `AGENTS.md` and `.mcp.json`; kept `rco.toml` and the workflow |
+| tests | the repository's own `pytest` | 444 passed |
+
+Guesses and fixes made here:
+
+- The command count: the guide said twelve, and `rco --help` lists thirteen. Fixed above.
+- The workflow permissions: the guide left out `checks: write`, which the generated workflow sets. Fixed above.
+- Output format: `rco init`, `rco forest`, `rco diff`, `rco tests` and `rco baseline` printed JSON, and the guide did not say so. The formats line under [setup](#setup-t0-rco-init) now says it.
+- The preload summary says `queued for prose`, although prose generation is off. No step needed it; left as is.
+
+No step needed the rco repository: this guide is linked from the README and the wheel metadata.
+
 ## known issues
 
 - `rco diff` with no arguments fails in a detached CI checkout that has no `main`, and `HEAD~1` fails in a shallow clone. Use `fetch-depth: 0` and explicit SHAs, as the `rco init` workflow does.
 - The package needs Python 3.12+. Repos that test on 3.10 or 3.11 need a separate 3.12 job for rco. The `rco init` workflow is one.
 - On a private repository, the cross-PR step in the `rco init` workflow cannot fetch other PR heads while the checkout drops its token; see [setup](#setup-t0-rco-init).
+
+## OS jobs
+
+A repository that runs its tests on Linux, Windows and macOS can run, on Windows and macOS, only the tests that matter there: `rco tests --os windows --list` and `rco tests --os macos --list`. See [OS test selection](os-test-selection.md).

@@ -138,3 +138,121 @@ def test_ab_check_matches_committed_accuracy():
     out = json.loads(proc.stdout)
     assert out["ok"] is True
     assert out["errors"] == []
+
+
+def test_soft_gate_respects_min_sup_and_ties_go_to_names():
+    gold = {
+        ("r1", "file", "a"): {"x", "rare"},
+        ("r1", "file", "b"): {"x"},
+        ("r2", "file", "c"): set(),
+    }
+    names = {
+        ("r1", "file", "a"): {"x": 0.9, "rare": 0.0},
+        ("r1", "file", "b"): {"x": 0.1, "rare": 0.0},
+        ("r2", "file", "c"): {"x": 0.0, "rare": 0.0},
+    }
+    model = {
+        ("r1", "file", "a"): {"x": 0.9, "rare": 0.95},
+        ("r1", "file", "b"): {"x": 0.85, "rare": 0.05},
+        ("r2", "file", "c"): {"x": 0.05, "rare": 0.05},
+    }
+    alphas = ab.soft_gate_fit(gold, model, 0.5, names, 0.3, ["x", "rare"], min_sup=2)
+    # rare has only 1 positive (< min_sup=2), so it stays at 0.0 (names)
+    assert alphas["rare"] == 0.0
+    # x rescues item b while keeping a true and c false
+    assert alphas["x"] > 0.0
+    applied = ab.soft_gate_apply(alphas, model, 0.5, names, 0.3, list(gold.keys()), ["x", "rare"])
+    assert applied[("r1", "file", "a")]["x"] >= 0.5
+    assert applied[("r1", "file", "b")]["x"] >= 0.5
+    assert applied[("r2", "file", "c")]["x"] < 0.5
+
+
+def test_or_union_keeps_names_and_adds_high_confidence_model_hits():
+    gold = {
+        ("r1", "file", "a"): {"x"},
+        ("r1", "file", "b"): {"x"},
+        ("r2", "file", "c"): set(),
+    }
+    names = {
+        ("r1", "file", "a"): {"x": 0.8},
+        ("r1", "file", "b"): {"x": 0.0},
+        ("r2", "file", "c"): {"x": 0.0},
+    }
+    model = {
+        ("r1", "file", "a"): {"x": 0.1},
+        ("r1", "file", "b"): {"x": 0.85},
+        ("r2", "file", "c"): {"x": 0.2},
+    }
+    add_th = ab.or_union_fit(gold, model, names, 0.3, ["x"], min_sup=2, min_gain=0.02)
+    assert add_th["x"] is not None and add_th["x"] >= 0.8
+    out = ab.or_union_apply(add_th, model, names, 0.3, list(gold.keys()), ["x"])
+    assert out[("r1", "file", "a")]["x"] == 1.0
+    assert out[("r1", "file", "b")]["x"] == 1.0
+    assert out[("r2", "file", "c")]["x"] == 0.0
+
+
+def test_repo_bootstrap_ci_deterministic_and_directional():
+    gold = {
+        ("r1", "file", "a"): {"x"},
+        ("r2", "file", "b"): {"x"},
+        ("r3", "file", "c"): {"x"},
+    }
+    base = {k: {"x": 0.0} for k in gold}
+    arm = {k: {"x": 1.0} for k in gold}
+    same = ab.repo_bootstrap_ci(gold, base, 0.5, base, 0.5, ["x"], n_boot=200, seed=7)
+    assert same == {"diff": 0.0, "lo": 0.0, "hi": 0.0}
+    better = ab.repo_bootstrap_ci(gold, arm, 0.5, base, 0.5, ["x"], n_boot=200, seed=7)
+    assert better["diff"] == 1.0 and better["lo"] == 1.0 and better["hi"] == 1.0
+
+
+def test_score_hybrid_cli_markdown_default_and_json(tmp_path):
+    # Using ab-names-scores.json itself as model scores verifies end-to-end frozen eval
+    names_file = DATA / "ab-names-scores.json"
+    md = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "concept_ab.py"),
+            "score-hybrid",
+            "--dir",
+            str(DATA),
+            "--model-scores",
+            str(names_file),
+            "--model-threshold",
+            "0.3",
+            "--n-boot",
+            "100",
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert md.returncode == 0, md.stderr
+    assert "| split | hybrid micro | hybrid macro | names micro | names macro | 95% ci vs names |" in md.stdout
+    assert "| heldout_structured |" in md.stdout
+
+    js = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "concept_ab.py"),
+            "score-hybrid",
+            "--dir",
+            str(DATA),
+            "--model-scores",
+            str(names_file),
+            "--model-threshold",
+            "0.3",
+            "--n-boot",
+            "100",
+            "--format",
+            "json",
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert js.returncode == 0, js.stderr
+    rep = json.loads(js.stdout)
+    assert rep["mode"] == "soft-gate"
+    assert rep["splits"]["heldout_structured"]["micro_f1"] == rep["splits"]["heldout_structured"]["names_micro_f1"]

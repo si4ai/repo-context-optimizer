@@ -645,3 +645,55 @@ The first trained model (card 1376) does not beat `names`. Follow-ups:
   after an A/B test that shows token value despite a lower F1.
 - Step 4 (its own card): optional embeddings, if the linear model still
   cannot beat `names`.
+
+### Code-shape features and soft-gated embedding hybrid (cards 1482, 1483)
+
+Two stdlib-only tools extend the offline classifier harness without adding
+any runtime dependency to `src/rco`:
+
+- `tools/concept_shape.py` (card 1483): extracts deterministic code-shape
+  signals from Python, Go, and JS/TS files (stdlib/package imports, Python
+  AST base classes, decorators, async/visitor/exception/ABC/dataclass/route/
+  fixture/cache/CLI/validator/test/benchmark flags, and structural path
+  roles). It prints compact Markdown by default (`--format md`) or JSON
+  (`--format json`).
+- `tools/concept_ab.py score-hybrid` (card 1482): evaluates any external
+  model probability table under the frozen `#98` split (`val`-only gate
+  selection on `gin`, `redis-py`, `werkzeug`; single frozen evaluation on
+  `heldout_structured` and `heldout_flat`), with three gating modes:
+  - `soft-gate` (S6): per-concept 2-feature blend
+    `alpha * sigmoid(8 * (model - th)) + (1 - alpha) * sigmoid(8 * (names - 0.3))`
+    with `min_sup` guard and ties breaking toward `names` (`alpha = 0.0`).
+  - `or-union` (S8): keeps `names >= 0.3` intact and adds high-confidence
+    model predictions only when validation support and F1 gain clear their
+    thresholds.
+  - `switch` (A3): all-or-nothing per-concept choice.
+  Repo-clustered paired bootstrap 95% confidence intervals vs `names` are
+  reported alongside micro and macro F1, defaulting to compact Markdown
+  (`--format md`) with `--format json` available.
+
+#### Frozen embedding hybrid benchmark (curated v2 silver corpus)
+
+A curated v2 silver corpus (38 public repos, 2,500 items, zero overlap with
+any `#98` repo or any val/held-out GitHub org; `0.872` micro precision on
+the 240-item inner-train audit) was used to train linear probes on frozen
+`bge-small-en-v1.5` embeddings and evaluate full fine-tuning on a GPU
+workstation under the exact frozen `#98` protocol:
+
+| arm | val micro / macro | hs micro / macro | hs 95% ci vs names | hf micro / macro | hf 95% ci vs names |
+|---|---|---|---|---|---|
+| names (baseline) | 0.579 / 0.483 | 0.601 / 0.445 | [+0.000, +0.000] | 0.498 / 0.412 | [+0.000, +0.000] |
+| A3 (tfidf + switch) | 0.613 / 0.517 | 0.579 / 0.433 | - | 0.508 / 0.408 | - |
+| S6 (frozen bge-small + v2 silver + soft gate) | 0.652 / 0.560 | 0.624 / 0.455 | [+0.001, +0.050] | 0.509 / 0.408 | [+0.000, +0.032] |
+| S8 (frozen bge-small + v2 silver + or-union) | 0.652 / 0.554 | 0.620 / 0.468 | [+0.008, +0.031] | 0.497 / 0.412 | [-0.003, +0.000] |
+| fine-tuned bge-small + S6 (GPU workstation) | - | 0.619 / 0.461 | - | 0.501 / 0.429 | - |
+
+Why S6 beat all-or-nothing switching: replacing `names` outright on small
+validation wins caused held-out flat regressions (`0.488` vs `0.498`),
+whereas 2-feature soft gating keeps sharp lexical concepts anchored to
+`names` while letting `bge-small` recover conceptual misses on both
+`heldout_structured` (+0.023 micro, strictly positive 95% CI) and
+`heldout_flat` (+0.011 micro). Full fine-tuning of `bge-small-en-v1.5`
+(2,807 rows, 160.1 s train, 134.3 MB, 1.39 ms/file; standalone `0.564 / 0.303`
+HS, `0.448 / 0.230` HF) did not beat frozen `bge-small` + S6, so frozen
+`bge-small` + S6 stays the best arm.

@@ -87,11 +87,25 @@ class Tests(ReportCommand):
                        help="widen the selection wherever rco is unsure (also [tests] cautious = "
                             "true in rco.toml); without it, only the tests that directly reach "
                             "the change (docs/guide/test-selection.md)")
+        a.add_argument("--os", dest="os_name", choices=("linux", "windows", "macos"), default=None,
+                       help="keep only the tests that matter on this OS: linux keeps every test not "
+                            "marked for Windows or macOS only; windows and macos keep OS-sensitive "
+                            "tests plus tests marked for that OS. Alone, it reads every test at HEAD; "
+                            "with BASE, HEAD, --staged, --worktree or --passed it intersects the "
+                            "change's selection (docs/guide/os-test-selection.md)")
+        a.add_argument("--explain", action="store_true",
+                       help="with --os and --format markdown: the reason each test was kept "
+                            "(marker, file name, annotation, direct OS API, or the test-side import "
+                            "chain to one); JSON always has why")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
         from rco.core import config
         repo = repo_of(args)
+        from rco.ci import os_select
+        os_report = os_select.from_args(args, repo)  # --os: None when --os is not given
+        if os_report is not None:
+            return os_report
         if args.record:
             from rco.ci import passed
             return passed.record_report(repo, args.head or args.base or "HEAD", args.snapshot,
