@@ -9,6 +9,7 @@
 ### changed
 
 - adopting guide: lists all thirteen commands (`mcp` included), the generated workflow's `checks: write` permission and the default output formats, and records a cold adoption pass on md2xarticle (card 1230).
+- docs: `docs/measure/docsync-vs-grep.md` records the scenario 7 status (cold runs not made yet) and the share of doc sections and contracts with no exact doc link, per language (card 1499).
 - CI: `pytest_windows` and `pytest_macos` run on a release fold into `main` and on a `v*` tag, not on every merge into `main`. Dependabot groups pip updates into one pull request (#429).
 
 ## 0.3.6 - 2026-12-21
