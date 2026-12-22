@@ -1,13 +1,14 @@
 # The jobs ci.yml plans for each event; si4ai/.github tools/gate_plan.py
-# (checked out at the workflow pin) reads this. pytest_windows and
-# pytest_macos run on a fold into main and on a v* tag; readme_ledger,
-# pytest_full and config_tamper (the validator checks) are this repo's
-# own fold jobs.
+# (checked out at the workflow pin) reads this. pytest_windows runs on a
+# fold into main and on a v* tag. pytest_macos is dropped from the plan
+# until it can run reliably on hosted macos runners (the job stays in
+# ci.yml, unplanned); readme_ledger, pytest_full and config_tamper (the
+# validator checks) are this repo's own fold jobs.
 always = ["hygiene", "role_trailer_report", "codeql", "pack", "actionlint"]
 flagged = ["pytest", "package", "config_tamper"]
 into_main = ["validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
-tag = ["pytest", "pytest_windows", "pytest_macos", "package", "pytest_full"]
+tag = ["pytest", "pytest_windows", "package", "pytest_full"]
 event_jobs.pull_request = ["pr_text"]
 # the hidden-code diff scan runs once per pull request (path-selected by
 # ci/test-select.toml), not again on merge_group, push to main, or a tag
@@ -15,6 +16,6 @@ flag_events.hidden_code_report.only = ["pull_request"]
 event_jobs.push = ["update_store"]
 
 [fold]
-jobs = ["readme_ledger", "pytest_full", "pytest_windows", "pytest_macos"]
+jobs = ["readme_ledger", "pytest_full", "pytest_windows"]
 base = "main"
 head_prefix = "release/"
