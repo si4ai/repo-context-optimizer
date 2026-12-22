@@ -69,8 +69,8 @@ class Tests(ReportCommand):
         a.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                        help="changed paths no test reads (repeatable)")
         a.add_argument("--list", dest="as_list", action="store_true",
-                       help="print only the selected tests, one per line: path::node lines, or a bare path for a "
-                            "file selected whole (every test file when run_all); "
+                       help="print only the selected tests, one per line (test file paths, or file::node IDs "
+                            "where node selection applies; every test file when run_all); "
                             "plain text whatever --format says")
         a.add_argument("--passed", action="append", default=None, metavar="RECORD",
                        help="a tree already tested green, as `rco tests --record` printed it "
@@ -319,8 +319,9 @@ class FingerprintCmd(ReportCommand):
                        help="hash these attributes of each result, not its repr")
         f.add_argument("--dir", default="", metavar="DIR",
                        help="corpus: every readable text file under DIR (200000 bytes at most)")
-        f.add_argument("--py-strings", action="store_true",
-                       help="corpus: also the string constants of the Python files under --dir")
+        f.add_argument("--source-strings", "--py-strings", dest="source_strings", action="store_true",
+                       help="corpus: also the string literals of source files under --dir "
+                            "(--py-strings is a deprecated alias)")
         f.add_argument("--generate", type=int, default=0, metavar="N",
                        help="corpus: N random texts joined from the pieces")
         f.add_argument("--seed", type=int, default=0, help="seed of the random texts (default 0)")
@@ -343,8 +344,8 @@ class TouchCmd(ReportCommand):
 
     def add_arguments(self, t: argparse.ArgumentParser) -> None:
         t.add_argument("symbols", nargs="*", metavar="SYMBOL",
-                       help="planned function, method (Class.method), class or qualified "
-                            "(path.py:name or pkg.mod:name) symbol names")
+                       help="planned function, method (Type.method), type/class or qualified "
+                            "(path:name or module:name) symbol names")
         t.add_argument("--from-file", type=Path, default=None, metavar="FILE",
                        help="read planned symbol names from FILE, one per line (# comments ignored)")
         t.add_argument("--sha", default=None,

@@ -133,6 +133,14 @@ On a pull request, add the change to intersect:
 `pytest $(rco tests BASE HEAD --os windows --list)`. Check `select` in the
 JSON when the list may be empty: an empty list makes `pytest` run everything.
 
+This repository's own CI uses `ci/run_selected_tests.py --os windows` and
+`--os macos` in `pytest_windows` and `pytest_macos` (a release fold into
+`main` and a `v*` tag). The runner reads the JSON report, runs only the
+selected files, runs no tests when the list is empty, and falls back to the
+whole suite only when `rco tests --os` fails. Measured on `release/0.3.8` at
+`aef2872`: Windows 46 of 294 test files (966 of 2,720 collected tests),
+macOS 46 of 294.
+
 ## Limits
 
 - signals are static text matches. An OS check built at run time, or an API

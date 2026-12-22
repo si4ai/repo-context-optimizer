@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.3.7 and its thirteen commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. All thirteen are in the 0.3.7 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
+Written against rco 0.3.8 and its thirteen commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. All thirteen are in the 0.3.8 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
@@ -98,7 +98,7 @@ Shared code (a parser, a scanner, a renderer) is reached by the tests of every m
 paths = ["src/pkg/render.py"]                 # the scope: a module, a subtree, any globs
 own = ["tests/test_render.py"]                # the scope's own tests, always run
 command = ["rco", "fingerprint", "--path", "src", "--call", "pkg.render:render",
-           "--key", "html", "--key", "text", "--dir", "tests", "--py-strings",
+           "--key", "html", "--key", "text", "--dir", "tests", "--source-strings",
            "--generate", "2000", "--seed", "1", "--pieces-json", "[\"<\", \"&\", \"a\", \" \"]"]
 entry = ["render"]                            # optional: what the command calls
 ```
@@ -117,9 +117,9 @@ Details: [test selection](test-selection.md#scope-not-language) and [`rco finger
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.3.7 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.3.8 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
-### shipped in 0.3.7
+### shipped in 0.3.8
 
 | Code | Command | what it answers | Exit codes |
 |---|---|---|---|
