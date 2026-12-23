@@ -95,6 +95,23 @@ def _reflected(s) -> tuple[list[tuple[str, str]], list[str]]:
     return types, [a for a in asms if a]
 
 
+_CS_FRAMEWORK = frozenset({"System", "Microsoft"})
+
+
+def _cs_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Namespace heads a C# file's usings name that the repo declares no namespace under: the first
+    three segments under System or Microsoft (System.Net.Http), the first two otherwise. The usings
+    are the ones _cs_file_facts already read for the edges."""
+    declared = f.derived("cs_namespaces", lambda: frozenset(f.cs_types))
+    out: set[str] = set()
+    for _g, _kind, _alias, name in _cs_file_facts(text)[2]:
+        parts = name.split(".")
+        if any(".".join(parts[:i]) in declared for i in range(len(parts), 0, -1)):
+            continue
+        out.add(".".join(parts[: 3 if parts[0] in _CS_FRAMEWORK else 2]))
+    return out
+
+
 def _cs(path: str, text: str, f: RepoFacts) -> set[str]:
     if not f.cs_types:
         return set()

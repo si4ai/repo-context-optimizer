@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import block_end, find_term, skip_ws
+from rco.lang.brace import block_end, decorators_attr, find_term, skip_ws, with_decorators
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile
@@ -176,6 +176,8 @@ def _members(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node]) -> None:
             p += 1
             continue
         q = _skip_attrs(code, p, hi)
+        deco = decorators_attr(s, p, q, "hash")
+        before = len(nodes)
         mods, q = _mods(code, q, hi)
         if q >= hi:
             break
@@ -191,6 +193,7 @@ def _members(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node]) -> None:
             else:  # trait use, or a stray `case`
                 e = find_term(code, q, hi, ";{")
                 p = hi if e < 0 else (block_end(code, e) if code[e] == "{" else e + 1)
+            with_decorators(nodes, before, deco)
             p = max(p, start + 1)
             continue
         if q < hi and code[q] == "{":
@@ -212,6 +215,7 @@ def _scope(s: Scan, lo: int, hi: int, nodes: list[Node], info: dict) -> None:
             p += 1
             continue
         q = _skip_attrs(code, p, hi)
+        deco = decorators_attr(s, p, q, "hash")
         m = _NAMESPACE.match(code, q, hi)
         if m:
             if m.group("name") and "namespace" not in info:
@@ -238,12 +242,14 @@ def _scope(s: Scan, lo: int, hi: int, nodes: list[Node], info: dict) -> None:
             kids: list[Node] = []
             _members(s, o + 1, close - 1, kind, kids)
             nodes.append(Node(Kind.CLASS, m.group("name"), sig=_tidy(s.nc[m.end():o]),
-                              doc=doc_before(s, start), attrs=_attrs(kind, mods),
-                              children=tuple(kids)))
+                              doc=doc_before(s, start),
+                              attrs=tuple(sorted(_attrs(kind, mods) + deco)), children=tuple(kids)))
             p = close
             continue
         if re.compile(r"function(?![\w$])").match(code, q, hi):
+            before = len(nodes)
             p = max(_function(s, q, hi, mods, "top", start, nodes), start + 1)
+            with_decorators(nodes, before, deco)
             continue
         if re.compile(r"const(?![\w$])").match(code, q, hi):
             p = max(_const(s, q, hi, mods, "top", start, nodes), start + 1)
@@ -262,7 +268,7 @@ def _scope(s: Scan, lo: int, hi: int, nodes: list[Node], info: dict) -> None:
 
 class PhpExtractor:
     name: ClassVar[str] = "php"
-    version: ClassVar[str] = "5"
+    version: ClassVar[str] = "6"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PHP_EXT)

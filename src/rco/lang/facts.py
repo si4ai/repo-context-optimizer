@@ -4,7 +4,8 @@ from __future__ import annotations
 import posixpath
 import re
 from dataclasses import dataclass, field
-from typing import Mapping
+from functools import cached_property
+from typing import Callable, Mapping
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,18 @@ class RepoFacts:
     pyi_files: tuple[str, ...] = ()  # every .pyi, for a file that runs a type checker
     gql_generated: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # codegen output -> .graphql inputs
     tf_decls: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)  # Terraform dir -> address -> files
+
+    @cached_property
+    def _derived(self) -> dict[str, object]:
+        return {}
+
+    def derived(self, key: str, build: Callable[[], object]) -> object:
+        """build() once per RepoFacts: a set or index an external-import rule derives from a field,
+        so it is not rebuilt for every file."""
+        got = self._derived
+        if key not in got:
+            got[key] = build()
+        return got[key]
 
 
 def _norm(path: str) -> str | None:

@@ -15,6 +15,7 @@ so a change to one language's rules is a change to that language's files.
 """
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 
@@ -207,23 +208,43 @@ def norm(s: str, limit: int = SIG_MAX) -> str:
 _DOC_STRIP = re.compile(r"^\s*(?:/\*\*?|\*/|\*|///?|//!|#+|<#|#>)?\s?")
 
 
-def comment_line(text: str) -> str:
-    """First non-empty content line of a comment, markers stripped."""
+_XML_SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.S)
+_XML_TAG = re.compile(r"<[^>]*>")
+
+
+def xml_doc_text(text: str) -> str:
+    """The text of an XML doc comment (C#): the `<summary>` body when there is one, tags dropped, entities decoded."""
+    m = _XML_SUMMARY.search(text)
+    if m:
+        text = m.group(1)
+    return html.unescape(_XML_TAG.sub("", text))
+
+
+def comment_line(text: str, xml: bool = False) -> str:
+    """First non-empty content line of a comment, markers stripped (xml: an XML doc comment's text, not its tags)."""
     body = text
     if body.endswith("*/"):
         body = body[:-2]
     if body.endswith("#>"):
         body = body[:-2]
+    lines = []
     for raw in body.splitlines():
         line = _DOC_STRIP.sub("", raw, count=1).strip()
-        line = line.lstrip("!*/ ").strip()
+        lines.append(line.lstrip("!*/ ").strip())
+    if xml:
+        lines = xml_doc_text("\n".join(lines)).splitlines()
+    for line in lines:
+        line = line.strip()
         if line and not set(line) <= set("-=*#~_/"):
             return line
     return ""
 
 
-def doc_before(s: Scan, start: int) -> str:
-    """Doc line from the comment block that ends right before start (blank space only between)."""
+def doc_before(s: Scan, start: int, xml: bool = False, own_line: bool = False) -> str:
+    """Doc line from the comment block that ends right before start (blank space only between).
+
+    own_line: a comment that follows code on its line (a trailing comment) is not a doc comment.
+    """
     block: list[tuple[int, int]] = []
     pos = start
     for a, b in reversed(s.comments):
@@ -232,16 +253,19 @@ def doc_before(s: Scan, start: int) -> str:
         gap = s.text[b:pos]
         if gap.strip() or gap.count("\n") > 1:
             break
-        block.append((a, b))
-        pos = a
         # a comment that starts mid-line (trailing comment) ends the block
         ls = s.text.rfind("\n", 0, a) + 1
-        if s.text[ls:a].strip():
+        mid_line = bool(s.text[ls:a].strip())
+        if mid_line and own_line:
+            break
+        block.append((a, b))
+        pos = a
+        if mid_line:
             break
     if not block:
         return ""
     block.reverse()
-    return comment_line("\n".join(s.text[a:b] for a, b in block))
+    return comment_line("\n".join(s.text[a:b] for a, b in block), xml)
 
 
 def header_doc(s: Scan) -> str:

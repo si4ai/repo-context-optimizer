@@ -16,6 +16,11 @@ comment or docstring is prose, and a file that builds no path inside the
 repo names in a dict key or after a parameter (`tmp_path / "README.md"`)
 the files it writes, not ours.
 
+A changed non-code file is also read by a code file that holds a glob literal it matches
+("verify/*.json"; any language but Python: rco.ci.data_readers), by a Python walk or glob with a
+file-kind pattern, and by a [[tests.readers]] rule of rco.toml (card 1626). A manifest change that
+touches only metadata keys (version, description ...) is a data file, not test config.
+
 A changed file is also read by every Python file that walks or globs the
 repo directory it lies in (`SRC.rglob("*.py")`; rco.ci.nodes.tree_scans),
 so a new module selects the test that checks every module. A scan only
@@ -84,7 +89,7 @@ from typing import TYPE_CHECKING, Iterable, Mapping, Sequence
 from rco.ci.nodes import Nodes, code_text, reads_repo, scanned, select_nodes, tree_scans, tree_scans_in
 from rco.core.reader import BaseReader, GitSource
 from rco.core import gitread, imports, textio
-from rco.ci import fingerprint
+from rco.ci import data_readers, fingerprint
 from rco.core.modules import dir_of, glob_regex
 from rco.core.output import Exit, counted
 from rco.registry import LANGUAGES, lang_of, pick
@@ -92,7 +97,7 @@ from rco.registry import LANGUAGES, lang_of, pick
 if TYPE_CHECKING:  # rco.ci.passed is imported only when --passed is given
     from rco.ci.env import Env
     from rco.ci.passed import Passed
-    from rco.core.config import Fingerprint
+    from rco.core.config import Fingerprint, Readers
 
 SCHEMA_TESTS = "rco.tests/1"
 _TEST_DIRS = {"tests", "test"}
@@ -460,6 +465,7 @@ class Selection:
     docs: tuple[str, ...] = ()  # changed docs no code file names: they select nothing
     scans: tuple[tuple[str, tuple[str, ...]], ...] = ()  # changed path -> files that walk its directory
     why: tuple[tuple[str, str], ...] = ()  # selected test file -> how it reaches a change (card 1414)
+    declared: tuple[tuple[str, str], ...] = ()  # test file -> the [[tests.readers]] rule that names it
 
 
 @dataclass(frozen=True, slots=True)
@@ -511,33 +517,78 @@ def _package_mates(graphs: Iterable[Mapping[str, tuple[str, ...]]]) -> dict[str,
     return {p: files - {p} for files in dirs.values() for p in files}
 
 
+def inert_manifests(changed: Sequence[str], be: Sequence[gitread.Entry], he: Sequence[gitread.Entry],
+                    texts: Sequence[Mapping[str, bytes]], reader: BaseReader) -> frozenset[str]:
+    """The changed manifests (pyproject.toml, Cargo.toml, package.json, composer.json) whose change
+    touches only metadata keys (data_readers.inert_change). The verdict is kept by the two blob
+    ids, so a warm run reads neither; a manifest the code sources hold is not read again."""
+    names = data_readers.METADATA_MANIFESTS
+    cand = [p for p in changed if p.rsplit("/", 1)[-1] in names]
+    if not cand:
+        return frozenset()
+    blobs = ({e.path: e.blob for e in be}, {e.path: e.blob for e in he})
+    cand = [p for p in cand if p in blobs[0] and p in blobs[1]]
+    data: dict[str, bytes] = {}
+
+    def prefetch(items: list) -> None:  # the manifests the code sources do not hold: one batch
+        data.update(reader.read([blobs[i][p] for p in items for i in (0, 1) if p not in texts[i]]))
+
+    def build(p: str) -> bool:
+        got = [texts[i][p] if p in texts[i] else data[blobs[i][p]] for i in (0, 1)]
+        return data_readers.inert_change(p, got[0], got[1])
+
+    verdicts = reader.views("inert_manifest", {p: [p, blobs[0][p], blobs[1][p]] for p in cand}, build,
+                            (data_readers.__name__,), prefetch)
+    return frozenset(p for p, v in verdicts.items() if v)
+
+
 def selection(changed: Sequence[str], head_paths: Sequence[str],
               graphs: Sequence[Mapping[str, tuple[str, ...]]], ignore: Sequence[str] = (),
-              sources: Sequence[Mapping[str, bytes]] = (), ci: bytes = b"") -> Selection:
+              sources: Sequence[Mapping[str, bytes]] = (), ci: bytes = b"",
+              readers: Sequence["Readers"] = (), inert: frozenset[str] = frozenset()) -> Selection:
     """Select tests for changed paths; pure, for tests. sources: code text read by path;
-    ci: the CI config and Makefile text at HEAD (is_ci)."""
+    ci: the CI config and Makefile text at HEAD (is_ci); readers: [[tests.readers]] and inert:
+    manifests with a metadata-only change (card 1626)."""
     pats = [glob_regex(g) for g in ignore]
     kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
     rev = _reverse(graphs)
     by_path = readers_by_path(kept, sources, head_paths)
     scans = scanners(kept, sources[-1]) if sources else {}
+    # a glob or a file-kind scan reads a data file: it stands in for the file's readers (card 1626)
+    vouched = data_readers.vouching_readers(kept, sources[-1]) if sources else {}
+    for p, rs in vouched.items():
+        scans[p] = tuple(sorted({*scans.get(p, ()), *rs}))
     at_head = set(head_paths)
+    head_tests = sorted(t for t in at_head if is_test(t))
     tests: set[str] = set()
     reasons, docs = [], []
     work = [p for p in kept if is_code(p)]
     # how each file was reached: (the file it was reached from, or "", and the root reason)
     via: dict[str, tuple[str, str]] = {p: ("", "changed") for p in work}
     conf: dict[str, str] = {}
+    declared: dict[str, str] = {}
     for p in kept:
         for r in by_path.get(p, ()):
             via.setdefault(r, ("", f"names {p} by path"))
+        for r in vouched.get(p, ()):
+            via.setdefault(r, ("", f"globs for {p}"))
         for r in scans.get(p, ()):
             via.setdefault(r, ("", f"walks the directory of {p}"))
         work.extend(by_path.get(p, ()))
         work.extend(scans.get(p, ()))  # only adds: a scan cannot vouch for a file's other readers
         name = p.rsplit("/", 1)[-1]
-        if is_infra(p):
+        infra = is_infra(p) and p not in inert
+        # a declared reader never narrows test config or infra, nor rco.toml itself
+        decl, dtests, problem = ((False, set(), "") if infra or p == "rco.toml"
+                                 else data_readers.declared_tests(p, readers, head_tests))
+        if infra:
             reasons.append(f"{p}: test config or infra, so every test may see it")
+        elif problem:
+            reasons.append(f"{p}: {problem}, so its readers are unknown")
+        elif decl:
+            tests |= dtests
+            declared.update({t: f"{p} is declared read by it ([[tests.readers]])" for t in dtests})
+            conf.update(declared)
         elif name == "conftest.py":
             d = dir_of(p)
             under = {t for t in at_head if is_test(t) and (d == "." or t.startswith(d + "/"))}
@@ -548,7 +599,7 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
         elif unread_contract(p, rev):
             reasons.append(f"{p}: a contract no code of another language reaches, so its generated code's "
                            "readers are unknown")
-        elif is_code(p) or p in by_path:
+        elif is_code(p) or p in by_path or p in vouched:
             pass
         elif is_doc(p):
             if p not in scans:
@@ -569,7 +620,7 @@ def selection(changed: Sequence[str], head_paths: Sequence[str],
     why = {t: _why(t, via) if t in seen else conf[t] for t in tests}
     return Selection(tuple(sorted(seen)), tuple(sorted(tests)), bool(reasons),
                      tuple(sorted(reasons)), tuple(by_path.items()), tuple(sorted(docs)),
-                     tuple(scans.items()), tuple(sorted(why.items())))
+                     tuple(scans.items()), tuple(sorted(why.items())), tuple(sorted(declared.items())))
 
 
 def _why(test: str, via: Mapping[str, tuple[str, str]]) -> str:
@@ -593,22 +644,23 @@ def select(changed: Sequence[str], head_paths: Sequence[str],
     return s.files, s.tests, s.run_all, s.reasons
 
 
-def _select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans, head_paths, cautious):
+def _select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans, head_paths, cautious,
+                  declared):
     """select_nodes, kept by the blob ids of both source sets and every input that is not text
     (card 1582): a warm run of the same change reads no file."""
     import hashlib
     from rco.core.sources import Sources, paths_key
     if not (isinstance(base_src, Sources) and isinstance(head_src, Sources)):
         return select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
-                            head_paths, cautious)
+                            head_paths, cautious, declared)
     rest = hashlib.sha256(textio.key_bytes(repr([sorted(kept), list(tests), list(files),
                                                  sorted((k, sorted(v)) for k, v in rev.items()),
                                                  sorted(by_path.items()), sorted(scans.items()),
-                                                 cautious]))).hexdigest()
+                                                 cautious, sorted(declared.items())]))).hexdigest()
 
     def compute() -> dict:
         n = select_nodes(kept, tests, files, base_src, head_src, rev, by_path, scans,
-                         head_paths, cautious)
+                         head_paths, cautious, declared)
         return {"nodes": list(n.nodes), "whole": [list(w) for w in n.whole],
                 "why": [list(w) for w in n.why]}
 
@@ -655,7 +707,8 @@ def ci_text(repo: Path, entries: Sequence[gitread.Entry]) -> bytes:
 def affected(repo: Path, base: str | None, head: str | None, snapshot: str | None = None,
              ignore: Sequence[str] = (), passed: Sequence[str] | None = None,
              env: "Env | None" = None, cautious: bool = False,
-             fingerprints: Sequence["Fingerprint"] = ()) -> Affected:
+             fingerprints: Sequence["Fingerprint"] = (),
+             readers: Sequence["Readers"] = ()) -> Affected:
     """Tests for BASE..HEAD. With passed (records of trees already tested green,
     rco.ci.passed), the diff starts at the nearest green tree instead of BASE:
     none when HEAD's tree passed, BASE when no record is usable. Only records
@@ -663,15 +716,18 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
     from rco.core import memo
     if not memo.active():  # base and head are mostly the same blobs: parse each once
         with memo.scope():
-            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints,
+                            readers)
     from rco.store.facts import active as facts_active, scope as facts_scope
     if facts_active() is None:  # one facts store for the run: the cut modules and edges kept by blob
         with facts_scope():
-            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints,
+                            readers)
     facts = facts_active()
     if not facts.in_batch():  # one commit for the run's puts, not one per file
         with facts.batch():
-            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints)
+            return affected(repo, base, head, snapshot, ignore, passed, env, cautious, fingerprints,
+                            readers)
     from rco.core.diff import changed_paths, resolve_range
     t0 = time.perf_counter()
     base_sha, head_sha = resolve_range(repo, base, head, snapshot)
@@ -690,7 +746,8 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         graphs.append(imports.file_graph(paths, sources, local=True))
         texts.append(sources)
     head_paths = [e.path for e in he]
-    s = selection(changed, head_paths, graphs, ignore, texts, ci_text(repo, he))
+    s = selection(changed, head_paths, graphs, ignore, texts, ci_text(repo, he), readers,
+                  inert_manifests(changed, be, he, texts, texts[1].reader))
     all_tests = tuple(sorted(p for p in head_paths if is_test(p)))
     if s.run_all:
         sel = Nodes(all_tests, ())
@@ -698,7 +755,8 @@ def affected(repo: Path, base: str | None, head: str | None, snapshot: str | Non
         pats = [glob_regex(g) for g in ignore]
         kept = [p for p in changed if not any(r.fullmatch(p) for r in pats)]
         sel = _select_nodes(kept, s.tests, s.files, texts[0], texts[1], _reverse(graphs),
-                            dict(s.by_path), dict(s.scans), head_paths, cautious)
+                            dict(s.by_path), dict(s.scans), head_paths, cautious,
+                            dict(s.declared))
         if cautious:
             sel = _cover_tests(sel, s.tests)
         elif fingerprints:

@@ -1,4 +1,5 @@
 /** A store of items. */
+@Injectable()
 export class Store {
   limit: number = 1;
   protected tag: string = "";

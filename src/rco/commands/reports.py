@@ -67,7 +67,9 @@ class Tests(ReportCommand):
         snap.add_argument("--worktree", dest="snapshot", action="store_const", const="worktree",
                           help="HEAD is the working tree; BASE defaults to HEAD")
         a.add_argument("--ignore", action="append", default=[], metavar="GLOB",
-                       help="changed paths no test reads (repeatable)")
+                       help="changed paths no test reads (repeatable); a data or config file "
+                            "with readers rco cannot see is declared in rco.toml as "
+                            "[[tests.readers]] (paths, tests), else it runs every test")
         a.add_argument("--list", dest="as_list", action="store_true",
                        help="print only the selected tests, one per line (test file paths, or file::node IDs "
                             "where node selection applies; every test file when run_all); "
@@ -89,10 +91,13 @@ class Tests(ReportCommand):
                             "the change (docs/guide/test-selection.md)")
         a.add_argument("--os", dest="os_name", choices=("linux", "windows", "macos"), default=None,
                        help="keep only the tests that matter on this OS: linux keeps every test not "
-                            "marked for Windows or macOS only; windows and macos keep OS-sensitive "
-                            "tests plus tests marked for that OS. Alone, it reads every test at HEAD; "
-                            "with BASE, HEAD, --staged, --worktree or --passed it intersects the "
-                            "change's selection (docs/guide/os-test-selection.md)")
+                            "marked for Windows or macOS only; windows and macos keep the tests that "
+                            "touch an OS boundary themselves (not a plain program spawn) or are marked "
+                            "for that OS, plus the [tests] os_smoke set in rco.toml, and widen to the "
+                            "spawn tests a change selects only when the change touches an OS-boundary "
+                            "file. Alone, it reads every test at HEAD; with BASE, HEAD, --staged, "
+                            "--worktree or --passed it intersects the change's selection "
+                            "(docs/guide/os-test-selection.md)")
         a.add_argument("--explain", action="store_true",
                        help="with --os and --format markdown: the reason each test was kept "
                             "(marker, file name, annotation, direct OS API, or the test-side import "
@@ -116,7 +121,7 @@ class Tests(ReportCommand):
         ignore = (*cfg.tests_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed,
                                 cautious=args.cautious or cfg.tests_cautious,
-                                fingerprints=cfg.tests_fingerprints)
+                                fingerprints=cfg.tests_fingerprints, readers=cfg.tests_readers)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:

@@ -8,7 +8,7 @@ from typing import Mapping
 from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
-from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick, class_for_name
+from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick, class_for_name, jvm_external
 from rco.lang.resolve_package import source_root
 from rco.core.modules import dir_of
 
@@ -45,6 +45,13 @@ def _kt_file_facts(text: str) -> tuple[str, tuple[str, ...], tuple[tuple[str, bo
     from rco.core import memo
     from rco.store.facts import cached_facts
     return memo.cached("kt_facts", text, lambda: cached_facts("kt_facts", text, compute))
+
+
+def _kt_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Package heads (jvm_external) a Kotlin file imports that the repo does not declare; the
+    imports are the ones _kt_file_facts already read for the edges."""
+    names = (jvm_external(name, f) for name, _star, _alias in _kt_file_facts(text)[2])
+    return {n for n in names if n}
 
 
 def _kt(path: str, text: str, f: RepoFacts) -> set[str]:

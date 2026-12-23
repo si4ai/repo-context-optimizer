@@ -39,6 +39,64 @@ def strip_annotations(text: str) -> str:
     return _ANNO_TEXT.sub("", text)
 
 
+_ARG_CAP = 120
+_USE_SITE = r"(?:(?:file|get|set|field|param|property|receiver|setparam|delegate)\s*:\s*)?"
+_DECO = re.compile(rf"@\s*(?!interface\b){_USE_SITE}(?P<name>{IDENT}(?:\s*\.\s*{IDENT})*)")
+_ATTR_OPEN = {"bracket": "[", "hash": "#["}
+
+
+def decorators_attr(s, i: int, j: int, style: str = "at", drop: frozenset[str] = frozenset()
+                    ) -> tuple[tuple[str, str], ...]:
+    """The annotations s.code[i:j] holds, as the attrs.decorators pair a Python decorator list
+    already has (card 1623): their source text, comma separated, without the marker.
+
+    style: "at" reads @Name and @Name(args) (Java, Kotlin, Swift, JS and TS); "bracket" reads
+    C# [A, B(x)] lists; "hash" reads PHP #[A, B(x)] lists. A name in drop (Override, a
+    compiler hint) is left out; each entry is cut at 120 characters. () when there are none.
+    """
+    code, nc = s.code, s.nc
+    out: list[str] = []
+    while True:
+        i = skip_ws(code, i, j)
+        if i >= j:
+            break
+        if style == "at":
+            m = _DECO.match(code, i, j)
+            if not m:
+                break
+            name, k = re.sub(r"\s+", "", m.group("name")), skip_ws(code, m.end(), j)
+            end = match_paren(code, k) + 1 if k < j and code[k] == "(" else m.end()
+            entries = [(name, norm(nc[k:end]) if end > m.end() else "")]
+        else:
+            if not code.startswith(_ATTR_OPEN[style], i):
+                break
+            end = match_paren(code, i + len(_ATTR_OPEN[style]) - 1, "[", "]") + 1
+            entries = []
+            for part in split_top(nc[i + len(_ATTR_OPEN[style]):end - 1]):
+                pm = re.match(rf"\s*({IDENT}(?:\s*[.\\]\s*{IDENT})*)\s*(\(.*)?$", part, re.S)
+                if pm:
+                    entries.append((re.sub(r"\s+", "", pm.group(1)), norm(pm.group(2) or "")))
+        i = end
+        for name, args in entries:
+            if name.rsplit(".", 1)[-1] not in drop:
+                text = name + args
+                out.append(text if len(text) <= _ARG_CAP else text[:_ARG_CAP - 3] + "...")
+    return (("decorators", ", ".join(out)),) if out else ()
+
+
+def with_decorators(nodes: list, before: int, attrs: tuple[tuple[str, str], ...]) -> None:
+    """Give attrs to the classes, functions and methods nodes[before:] holds (the declaration
+    just read); a field or constant keeps none."""
+    if not attrs:
+        return
+    from dataclasses import replace
+
+    from rco.core.model import Kind
+    for k in range(before, len(nodes)):
+        if nodes[k].kind in (Kind.CLASS, Kind.FUNCTION, Kind.METHOD):
+            nodes[k] = replace(nodes[k], attrs=tuple(sorted(nodes[k].attrs + attrs)))
+
+
 def read_mods(code: str, i: int, hi: int, words: Iterable[str],
               bracket: bool = False) -> tuple[list[str], int]:
     """The modifier keywords at i; `@Name` annotations (or, with bracket, `[Attr]` lists)
@@ -145,6 +203,6 @@ def block_end(code: str, i: int) -> int:
     return min(match_brace(code, i) + 1, len(code))
 
 
-__all__ = ["IDENT", "block_end", "find_term", "find_term_generic", "norm", "read_mods",
+__all__ = ["IDENT", "block_end", "decorators_attr", "with_decorators", "find_term", "find_term_generic", "norm", "read_mods",
            "skip_angles", "skip_annotations", "skip_brackets", "skip_ws", "split_top",
            "strip_annotations", "strip_bracket_attrs"]

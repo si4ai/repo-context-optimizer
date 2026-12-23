@@ -111,6 +111,45 @@ class LangReader(BaseReader):
         return out
 
 
+    def file_externals(self, names: Sequence[str], sources, facts, digest) -> dict[str, tuple[str, ...]]:
+        """The normalized external imports of each path of a Sources (card 1623), kept by blob id,
+        path, the repo facts digest and the rule version, beside file_edges_blob: a file with its
+        names stored is not read, and facts() is called only when some file is missing."""
+        from rco.core.canon import canonical_json
+        from rco.core.edges import EXTERNALS_VERSION, edges_versions, file_externals, has_externals
+        from rco.core.sources import SCHEMA
+        from rco.store import StoreConflict
+        from rco.store.facts import active as facts_active, layer_key
+        wanted = [p for p in names if has_externals(p)]
+        out: dict[str, tuple[str, ...]] = {p: () for p in names}
+        store = facts_active()
+        if store is None:
+            sources.fetch(wanted)
+            f = facts() if wanted else None
+            return {**out, **{p: file_externals(p, sources[p], f) for p in wanted}}
+        dg = digest() if wanted else ""
+        vers = [list(v) for v in edges_versions()]
+        keys = {p: layer_key("file_externals_blob", SCHEMA, p, sources.blob(p), dg, vers, EXTERNALS_VERSION)
+                for p in wanted}
+        missing: list[str] = []
+        for p in wanted:
+            hit = store.get_layer("file_externals_blob", keys[p])
+            if hit is None:
+                missing.append(p)
+            else:
+                out[p] = tuple(json.loads(bytes(hit)))
+        if missing:
+            sources.fetch(missing)
+            f = facts()
+            for p in missing:
+                out[p] = file_externals(p, sources[p], f)
+                try:
+                    store.put_layer("file_externals_blob", keys[p], canonical_json(list(out[p])))
+                except StoreConflict:
+                    pass
+        return out
+
+
 class LayoutReader(BaseReader):
     """The module layout of a commit, from its override file and manifests (core/modules.py)."""
 

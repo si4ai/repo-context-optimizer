@@ -114,6 +114,20 @@ def _php_file_facts(text: str):
     return memo.cached("php_facts", text, lambda: cached_facts("php_facts", text, compute))
 
 
+def _php_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Namespace heads (vendor and package; the vendor alone for a two-segment name; a global class as written) a PHP file's use lines name
+    that no PSR-4 prefix or declaration of the repo answers to. The uses are the ones
+    _php_file_facts already read for the edges."""
+    own = f.derived("php_roots", lambda: frozenset(
+        [p.strip("\\").split("\\")[0] for p, _d in f.php_psr4] + [k.split("\\")[0] for k in f.php_decls]))
+    out: set[str] = set()
+    for _kind, _alias, fq in _php_file_facts(text)[2]:
+        parts = fq.strip("\\").split("\\")
+        if parts[0] not in own:
+            out.add("\\".join(parts[: 2 if len(parts) > 2 else 1]))
+    return out
+
+
 def _class_string(quote: str, body: str) -> str | None:
     """The class a whole string spells: 'App\\Foo\\Bar' or "App\\\\Foo\\\\Bar"; None for any other string."""
     if quote == '"' and not _PHP_PLAIN_DQ.fullmatch(body):

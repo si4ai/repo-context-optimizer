@@ -17,3 +17,16 @@ def test_common_dirs_and_token_overlap_rank_twins():
 def test_an_empty_repo_has_empty_facts_for_every_language():
     f = repo_facts(frozenset(), {})
     assert f == RepoFacts(frozenset())
+
+
+def test_derived_builds_a_repo_wide_index_once_per_facts_object():
+    f = RepoFacts(frozenset({"a.py"}))
+    calls = []
+
+    def build():
+        calls.append(1)
+        return {"a"}
+
+    assert f.derived("roots", build) == {"a"} and f.derived("roots", build) == {"a"}
+    assert len(calls) == 1
+    assert f.derived("other", lambda: 5) == 5 and len(calls) == 1

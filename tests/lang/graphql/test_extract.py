@@ -49,3 +49,40 @@ def test_types_show_their_fields_and_enums_show_their_values():
     got = {n.name: [(f.name, f.sig) for f in n.children] for n in definitions(src)}
     assert got["Filter"] == [("name", "String"), ("age", "Int")]
     assert got["Q"] == [("search", "(q: String!, n: Int = 1) [User!]!")]
+
+
+DESCRIBED = '''#import "./types.graphql"
+"""
+The root query.
+More text.
+"""
+type Query {
+  "The current user."
+  me: User
+  """
+  Find one.
+  """
+  find(id: ID!): User
+  plain: Int
+}
+"An enum."
+enum Role {
+  "Everything."
+  ADMIN
+  USER
+}
+'''
+
+
+def test_descriptions_are_the_doc_and_an_import_directive_is_not_the_file_doc():
+    (mod,) = GraphqlExtractor().extract(SourceFile("schema.graphql", "0", DESCRIBED.encode()))
+    assert mod.doc == ""
+    query, role = mod.children
+    assert query.doc == "The root query."
+    assert [(f.name, f.doc) for f in query.children] == [("me", "The current user."), ("find", "Find one."), ("plain", "")]
+    assert role.doc == "An enum." and [(v.name, v.doc) for v in role.children] == [("ADMIN", "Everything."), ("USER", "")]
+
+
+def test_a_comment_after_the_import_directive_is_still_the_file_doc():
+    (mod,) = GraphqlExtractor().extract(SourceFile("s.graphql", "0", b'#import "./t.graphql"\n# Shapes.\ntype A { x: Int }\n'))
+    assert mod.doc == "Shapes."

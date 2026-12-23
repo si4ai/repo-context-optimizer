@@ -47,6 +47,7 @@ def reads(monkeypatch):
 
 COMMANDS = [
     ["map", "--preload"], ["map"], ["map", "--for", "pkg/core.py"], ["map", "--doc-refs"],
+    ["map", "--imports"], ["map", "--imports", "--for", "pkg/core.py"],
     ["tree"], ["forest"], ["diff", "main", "topic"], ["tests", "main", "topic"],
     ["merge-check", "topic", "--onto", "main"], ["merge-check", "--order", "topic", "other", "--onto", "main"],
     ["suspects", "HEAD"], ["baseline"],

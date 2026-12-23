@@ -164,6 +164,40 @@ def file_imports(path: str, data: bytes, index: Mapping[str, str],
     return tuple(sorted(hits))
 
 
+def _repo_roots(f: RepoFacts) -> frozenset[str]:
+    """First dotted component of every in-repo Python module (and stub-only module)."""
+    return f.derived("py_roots", lambda: frozenset(
+        k.split(".")[0] for table in (f.py_index, f.pyi_index) for k in table))  # type: ignore[return-value]
+
+
+def file_externals(path: str, data: bytes, f: RepoFacts) -> set[str]:
+    """Top-level names a Python file imports that no in-repo module (or sibling file) answers to.
+
+    Read from the same import statements as the edges (_import_refs, one parse of the
+    bytes); relative imports and `__future__` are not external.
+    """
+    refs = _import_refs(path, data)
+    if refs is None:
+        return set()
+    roots = _repo_roots(f)
+    here = path.rpartition("/")[0]
+    out: set[str] = set()
+    for ref in refs:
+        if ref[0] == "import":
+            names: tuple[str, ...] = ref[1]
+        elif ref[0] == "from" and not ref[1] and ref[2]:
+            names = (ref[2],)
+        else:
+            continue
+        for name in names:
+            top = name.split(".")[0]
+            sibling = f"{here}/{top}" if here else top
+            if (top and top != "__future__" and top not in roots
+                    and f"{sibling}.py" not in f.paths and f"{sibling}/__init__.py" not in f.paths):
+                out.add(top)
+    return out
+
+
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
     """The dotted index of the Python files that have sources: RepoFacts.py_index."""
     return {"py_index": _dotted_index([p for p in paths if p in sources])}
