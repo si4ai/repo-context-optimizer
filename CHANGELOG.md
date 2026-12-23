@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.10 - 2026-12-22
+
+### added
+
+- `rco map --imports` prints the normalized external imports (packages, crates, namespaces) of each code file, as JSON by default and as compact Markdown with `--for`, for every language that imports a package (Python, JS/TS, Vue/Svelte/Astro, Go, Rust, Java, Kotlin, C#, Swift, PHP, Ruby, C/C++). The names are kept in the facts store by blob id, and the default map does not grow (card 1623, #453).
+
+### changed
+
+- Sig and doc parity across the language backends (card 1622, #451): a C# doc line reads an XML doc comment as its summary text; a C or C++ source file shows the functions, types and members it defines, with sig and doc; Vue, Svelte and Astro component nodes carry the file's leading comment as their doc and props carry the comment above them; a shell function sig lists the positional parameters its body reads; a Ruby `attr_*` field has that macro as its sig; the comment above a Protocol Buffers or Dockerfile node is its doc; GraphQL descriptions are doc lines, and a `#import` line is no longer the file doc.
+- `attrs.decorators` now covers JS/TS, Java, Kotlin, C#, Swift and PHP, dropping compiler-hint noise (card 1623, #453).
+- `rco tests --os windows|macos` treats a plain program spawn as a weak spawn signal instead of an OS-sensitive one; such a test is kept by the `[tests] os_smoke` set in rco.toml, or when the change touches an OS-boundary file. A shell spawn stays OS-sensitive, and a test that imports another test file is no longer tainted by it (card 1625, #452).
+- `rco tests`: a changed data or config file no longer runs every test when something reads it. Readers are a code file with a glob literal the file matches (any language but Python, a bare glob in shell too), a Python walk or glob with a file-kind pattern, or a `[[tests.readers]]` rule in rco.toml (`tests = []` for files only a CI job reads). A manifest change that touches only metadata keys (pyproject.toml, Cargo.toml, package.json, composer.json) counts as a data file. A file with no reader keeps the full-suite fallback (card 1626, #454).
+
 ## 0.3.9 - 2026-12-22
 
 ### changed
