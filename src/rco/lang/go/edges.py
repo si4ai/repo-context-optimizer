@@ -16,13 +16,31 @@ _GO_IMPORT_ONE = re.compile(r"\bimport\s+(?:[\w.]+\s+)?\"(?P<path>[^\"]+)\"")
 _GO_PATH = re.compile(r"\"([^\"]+)\"")
 
 
-def _go(path: str, text: str, f: RepoFacts) -> set[str]:
+def _specs(text: str) -> list[str]:
+    """The import paths of a Go file: the one pass the edge rule and the external-import rule both read."""
     s = scan(text, "go")
     specs: list[str] = []
     for m in _GO_IMPORT_BLOCK.finditer(s.code):
         specs += _GO_PATH.findall(s.nc[m.start("body"):m.end("body")])
     for m in _GO_IMPORT_ONE.finditer(s.code):
         specs.append(s.nc[m.start("path"):m.end("path")])
+    return specs
+
+
+def _go_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Import paths outside the repo's modules: the standard library as written (`net/http`), anything
+    else as host/owner/repo (`github.com/gin-gonic/gin`)."""
+    out: set[str] = set()
+    for spec in _specs(text):
+        if spec == "C" or any(spec == mod or spec.startswith(mod + "/") for mod, _ in f.go_modules):
+            continue
+        parts = spec.split("/")
+        out.add(spec if "." not in parts[0] else "/".join(parts[:3]))
+    return out
+
+
+def _go(path: str, text: str, f: RepoFacts) -> set[str]:
+    specs = _specs(text)
     hits: set[str] = set()
     for spec in specs:
         for mod, d in f.go_modules:

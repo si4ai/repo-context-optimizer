@@ -7,7 +7,7 @@ import re
 from typing import Mapping
 
 from rco.core import textio
-from rco.lang.engine import scan
+from rco.lang.engine import Scan, scan
 from rco.lang.facts import RepoFacts, _norm
 from rco.core.modules import dir_of
 from rco.lang.js.extract import JS_EXT
@@ -138,12 +138,42 @@ def _glob_targets(path: str, pattern: str, f: RepoFacts) -> list[str]:
                   and (not fixed or p.startswith(fixed + "/")) and rx.match(p))
 
 
-def _js(path: str, text: str, f: RepoFacts) -> set[str]:
+def _specs(text: str) -> tuple[Scan, list[str]]:
+    """The scan of a JS/TS file and the module specifiers it names: the one pass the edge rule
+    and the external-import rule both read (scan is kept per run, rco.core.memo)."""
     s = scan(text, "js")
-    hits: set[str] = set()
     specs = [m.group("spec") for m in _JS_SPEC.finditer(s.nc) if s.code[m.start()] == s.nc[m.start()]]
     if "mock" in text or "requireActual" in text:  # jest.mock("./x"), vi.mock("./x"): the module a test replaces
         specs += call_literals(s, _JS_MOCK, quotes="\"'")
+    return s, specs
+
+
+def package_name(spec: str) -> str:
+    """The package a bare specifier names: `@scope/pkg` or `pkg` (`node:fs` as written); "" for a path,
+    an alias or a URL."""
+    if spec.startswith((".", "/", "#", "~", "@/", "$")) or "://" in spec or spec.startswith(("data:", "virtual:")):
+        return ""
+    if spec.startswith("node:"):
+        return spec
+    parts = spec.split("/")
+    name = "/".join(parts[:2]) if spec.startswith("@") and len(parts) > 1 else parts[0]
+    return name if re.match(r"@?[\w.-]", name) else ""
+
+
+def _js_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Packages a JS/TS file imports that resolve to no file or workspace package of the repo."""
+    _, specs = _specs(text)
+    out: set[str] = set()
+    for spec in specs:
+        name = package_name(spec)
+        if name and name not in f.js_packages and not _spec_target(path, spec, f):
+            out.add(name)
+    return out
+
+
+def _js(path: str, text: str, f: RepoFacts) -> set[str]:
+    s, specs = _specs(text)
+    hits: set[str] = set()
     for spec in specs:
         hit = _spec_target(path, spec, f)
         if hit:

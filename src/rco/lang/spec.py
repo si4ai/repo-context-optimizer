@@ -8,6 +8,8 @@ which interface:
 - forest, pack, affected, impact, replay: `index` and `edges` or
   `byte_edges` (import edges, through `file_edges`), with `manifests` and
   `manifest_suffixes` as the files `index` reads;
+- map --imports: `externals` or `byte_externals` (the normalized external imports, through
+  `file_externals`, reading the same scan as `edges`);
 - modules: `root_manifests` (a package.json or Cargo.toml directory is a module);
 - forest: `entry_points` and `side_files` (files outside the code that rule
   reads);
@@ -66,6 +68,19 @@ class ByteEdgeRule(Protocol):
     """In-repo paths one file imports, read from its bytes; local also tries the file's directory."""
 
     def __call__(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]: ...
+
+
+class ExternalRule(Protocol):
+    """Normalized names of what one file imports from outside the repo (card 1623): a package,
+    a crate, a module or a namespace head, from the same scanned code its edge rule reads."""
+
+    def __call__(self, path: str, text: str, f: RepoFacts) -> set[str]: ...
+
+
+class ByteExternalRule(Protocol):
+    """ExternalRule for a language whose parser reads the bytes (Python)."""
+
+    def __call__(self, path: str, data: bytes, f: RepoFacts) -> set[str]: ...
 
 
 class EntryRule(Protocol):
@@ -197,6 +212,8 @@ class Language:
     index: FactIndex
     edges: EdgeRule | None = None  # from the decoded text; or byte_edges
     byte_edges: ByteEdgeRule | None = None  # from the bytes (the parser reads the encoding)
+    externals: ExternalRule | None = None  # normalized out-of-repo imports, from the decoded text
+    byte_externals: ByteExternalRule | None = None  # the same, from the bytes
     extractors: tuple[Extractor, ...] = ()  # more extractors for the same files (frameworks)
     manifests: tuple[str, ...] = ()  # file names index reads
     manifest_suffixes: tuple[str, ...] = ()  # file suffixes index reads
@@ -227,6 +244,19 @@ class Language:
     # file of another language selects every test, since its stubs are built where rco cannot see
     contract: bool = False
     ci_infra_why: str = "the tests may run in the image it builds"  # the run_all reason ci_infra gives
+
+    @property
+    def externals_rule(self) -> bool:
+        """True when the language has an external-import rule."""
+        return self.externals is not None or self.byte_externals is not None
+
+    def file_externals(self, path: str, data: bytes, f: RepoFacts) -> tuple[str, ...]:
+        """Sorted normalized names the file imports from outside the repo; () for a language with no rule."""
+        if self.byte_externals is not None:
+            return tuple(sorted(self.byte_externals(path, data, f)))
+        if self.externals is None:
+            return ()
+        return tuple(sorted(self.externals(path, textio.decode_outside(data, strip_bom=True), f)))
 
     def file_edges(self, path: str, data: bytes, f: RepoFacts, local: bool = False) -> tuple[str, ...]:
         """In-repo paths the file imports, sorted, itself excluded."""

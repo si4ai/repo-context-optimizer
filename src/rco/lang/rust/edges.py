@@ -405,6 +405,21 @@ def _rs(path: str, text: str, f: RepoFacts) -> set[str]:
     return _rs_uses(path, s, f) | (_includes(path, s, f.paths) if "include" in text else set())
 
 
+_CRATE_NAME = re.compile(r"[a-z_][a-z0-9_]*")
+
+
+def _rs_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Crates a Rust file names in `use` or `extern crate`: the first segment of each use path that is
+    no `crate`/`self`/`super`, no module this file declares and no crate of the repo (`std` stays)."""
+    s = scan(text, "rust")
+    own = {m.group(1) for m in _RS_MOD.finditer(s.code)}
+    out = {m.group("name") for m in _RS_EXTERN.finditer(s.code)}
+    for _pos, _pub, leaves in _use_trees(s):
+        out.update(segs[0] for segs, _glob, _alias in leaves if segs)
+    return {n for n in out if _CRATE_NAME.fullmatch(n) and n not in ("crate", "self", "super")
+            and n not in own and n not in f.rust_crates}
+
+
 def _rs_uses(path: str, s: Scan, f: RepoFacts) -> set[str]:
     if path not in f.rust_mods:
         return _fallback(path, s, f)
