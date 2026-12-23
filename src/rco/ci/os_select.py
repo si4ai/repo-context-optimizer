@@ -1,4 +1,4 @@
-"""OS-dependent test selection: rco tests --os linux|windows|macos (card 1618).
+"""OS-dependent test selection: rco tests --os linux|windows|macos (cards 1618 and 1625).
 
 Every test file at HEAD gets OS facts:
 
@@ -7,24 +7,28 @@ Every test file at HEAD gets OS facts:
   cfg, a file name such as foo_windows.go or test_darwin.py, or the
   annotation rco:os=windows|macos|linux|unix). Markers on the test file win
   over everything else.
-- sensitive: the test uses, or reaches through test-side files, an API whose
+- sensitive: the test uses, or reaches through test-side helpers, an API whose
   behavior differs by OS, or carries rco:os=sensitive or
   pytest.mark.os_sensitive. A production file that is built for some OS only
   makes the test-side files that import it directly OS-sensitive too.
+- spawn: the test only starts a program without a shell. It is the weak tier:
+  on windows and macos it is kept only by the rco.toml [tests] os_smoke set, or
+  when the change itself touches an OS-boundary file (_weak_picks).
 
-Propagation is bounded: OS-API use spreads only from test-side files (test
-files, conftest.py, files under tests/ or test/) to the test-side files that
-import them. A conftest.py fixture runs around many tests, and its own OS
-branches (a timeout watchdog, a temp-dir choice) are part of the harness, not
-of the test, so conftest signals do not spread to the tests under it.
-A production module that spawns processes (git, for one) does
-not make every test that imports it OS-sensitive.
+Propagation is bounded: OS-API use spreads only from test-side helpers (files
+under tests/ or test/ that are not tests) to the test-side files that import
+them. A test that imports another test file is not tainted by it. A
+conftest.py fixture runs around many tests, and its own OS branches (a timeout
+watchdog, a temp-dir choice) are part of the harness, not of the test, so
+conftest signals do not spread to the tests under it. A production module that
+spawns processes (git, for one) does not make every test that imports it
+OS-sensitive.
 
 Target OS:
 - linux: every test not marked windows-only or macos-only (OS-independent,
   OS-sensitive, linux-only and unix tests).
 - windows: OS-sensitive tests, windows-only tests, and tests marked for a set
-  that holds windows; never linux-only, macos-only or unix tests.
+  that holds windows, plus the smoke set; never linux-only, macos-only or unix tests.
 - macos: the same with macos.
 
 With BASE, HEAD, --staged, --worktree or --passed, the OS set is intersected
@@ -42,7 +46,7 @@ from rco.ci.affected import is_code, is_test
 from rco.core import gitread, imports, textio
 from rco.core.output import Exit
 from rco.core.reader import BaseReader
-from rco.lang.os_signals import ALL, LINUX, MACOS, UNIX, WINDOWS, scan
+from rco.lang.os_signals import ALL, LINUX, MACOS, UNIX, WINDOWS, scan, scan_spawn
 from rco.registry import lang_of
 
 OSES = (LINUX, WINDOWS, MACOS)
@@ -83,7 +87,7 @@ class OsSignalReader(BaseReader):
     """The view of one file that OS selection needs: its own OS signals, kept by blob id and path."""
 
     name = "os_signals"
-    version = "1"
+    version = "2"
     code = (__name__, "rco.lang.os_signals")
 
     def parts(self, sources, path):
@@ -93,6 +97,7 @@ class OsSignalReader(BaseReader):
         text = textio.decode_outside(data, strip_bom=True)
         lang = lang_of(path)
         sens, only = scan(lang, text) if lang else ([], [])
+        spawn = scan_spawn(lang, text) if lang else []
         sets = [sorted(s) for s, _ in only]
         reasons = [r for _, r in only]
         named = _name_only(path)
@@ -106,12 +111,13 @@ class OsSignalReader(BaseReader):
             else:
                 sets.append(sorted(_NAME_OS[tag]))
                 reasons.append(f"rco:os={tag}")
-        return {"sensitive": sens, "only": sets, "only_why": reasons}
+        return {"sensitive": sens, "spawn": spawn, "only": sets, "only_why": reasons}
 
 
 @dataclass
 class OsFacts:
     sensitive: dict[str, str] = field(default_factory=dict)  # file -> reason
+    spawn: dict[str, str] = field(default_factory=dict)  # file -> reason: spawns a program, no stronger signal
     only: dict[str, tuple[frozenset[str], str]] = field(default_factory=dict)  # file -> (OS set, reason)
 
 
@@ -126,6 +132,8 @@ def file_facts(sources, paths: Sequence[str]) -> OsFacts:
     for p, v in got.items():
         if v["sensitive"]:
             out.sensitive[p] = v["sensitive"][0]
+        if v["spawn"]:
+            out.spawn[p] = v["spawn"][0]
         if v["only"]:
             s = ALL.intersection(*(frozenset(x) for x in v["only"]))
             if not s:  # markers that contradict each other: treat as OS-sensitive
@@ -141,9 +149,15 @@ class TestOs:
     only: frozenset[str] | None  # None: not restricted
     why_only: str
     sensitive: str  # "" when not OS-sensitive
+    spawn: str = ""  # "" unless the test only spawns a program, with no stronger OS signal
+
+    def fits(self, os_name: str) -> bool:
+        """False for a test marked for other systems only."""
+        return self.only is None or os_name in self.only
 
     def runs_on(self, os_name: str) -> bool:
-        if self.only is not None and os_name not in self.only:
+        """Runs on os_name by its own OS facts: a boundary test or a marked one (not a spawn-only test)."""
+        if not self.fits(os_name):
             return False
         if os_name == LINUX:
             return True
@@ -156,7 +170,9 @@ class TestOs:
             if len(self.only) == 1:
                 return f"{next(iter(self.only))}-only"
             return "unix"
-        return "os-sensitive" if self.sensitive else "os-independent"
+        if self.sensitive:
+            return "os-sensitive"
+        return "os-spawn" if self.spawn else "os-independent"
 
 
 def classify(paths: Sequence[str], graph: Mapping[str, tuple[str, ...]], facts: OsFacts) -> list[TestOs]:
@@ -180,21 +196,24 @@ def classify(paths: Sequence[str], graph: Mapping[str, tuple[str, ...]], facts: 
             if imp in side and imp not in seeds:
                 seeds[imp] = f"imports {p} ({why})"
     reached: dict[str, str] = dict(seeds)
-    stack = sorted(seeds)
+    # only a helper spreads: a test that imports another test file is not tainted by it (card 1625)
+    stack = sorted(p for p in seeds if not is_test(p))
     while stack:
         x = stack.pop()
         for y in sorted(rev.get(x, ())):
             if y in side and y not in reached:
                 reached[y] = (f"imports {x} ({seeds[x]})" if x in seeds
                               else f"imports {x}, which {reached[x]}")
-                stack.append(y)
+                if not is_test(y):
+                    stack.append(y)
     out = []
     for t in sorted(p for p in paths if is_test(p)):
         only = facts.only.get(t)
         sens = ""
         if t in reached:
             sens = reached[t] if reached[t].startswith("imports") else f"direct: {reached[t]}"
-        out.append(TestOs(t, only[0] if only else None, only[1] if only else "", sens))
+        out.append(TestOs(t, only[0] if only else None, only[1] if only else "", sens,
+                          facts.spawn.get(t, "") if not sens else ""))
     return out
 
 
@@ -204,6 +223,8 @@ def _why(t: TestOs) -> str:
         return base + (f"; {t.sensitive}" if t.sensitive else "")
     if t.sensitive:
         return f"os-sensitive: {t.sensitive}"
+    if t.spawn:
+        return f"os-spawn: {t.spawn}"
     return "os-independent"
 
 
@@ -219,6 +240,8 @@ class OsResult:
     diff: dict | None = None
     explain: bool = False
     as_list: bool = False
+    smoke: tuple[str, ...] = ()  # the configured smoke tests this run kept
+    widened_by: tuple[str, ...] = ()  # changed OS-boundary files that widened the selection
 
     def to_obj(self) -> dict:
         obj = {"schema": SCHEMA_OS, "os": self.os, "head": self.head,
@@ -226,6 +249,9 @@ class OsResult:
                "select": "tests" if self.tests else "none",
                "all_tests": list(self.all_tests), "counts": dict(self.counts),
                "why": dict(self.why)}
+        if self.os != LINUX:
+            obj["smoke"] = list(self.smoke)
+            obj["widened_by"] = list(self.widened_by)
         if self.diff is not None:
             obj["diff"] = self.diff
         return obj
@@ -239,10 +265,14 @@ class OsResult:
                + (" (intersected with the change)" if self.diff is not None else "") + ".", "",
                "classes over all test files: "
                + ", ".join(f"{k} {c.get(k, 0)}" for k in (
-                   "os-independent", "os-sensitive", "linux-only", "windows-only", "macos-only", "unix"))
+                   "os-independent", "os-spawn", "os-sensitive", "linux-only", "windows-only", "macos-only", "unix"))
                + ".", ""]
         if self.diff is not None and self.diff.get("run_all"):
             out += ["The change makes rco tests run every test, so every test of this OS is listed.", ""]
+        if self.os != LINUX:
+            out += [f"smoke set kept: {len(self.smoke)}.", ""]
+            if self.widened_by:
+                out += ["widened by the changed OS-boundary files: " + ", ".join(self.widened_by) + ".", ""]
         out += [f"## tests ({len(self.tests)})", ""]
         for t in self.tests:
             out.append(f"- {t}" + (f": {self.why[t]}" if self.explain and t in self.why else ""))
@@ -254,24 +284,53 @@ class OsResult:
         return Exit.OK
 
 
+def _weak_picks(classes, picked, os_name, smoke_globs, changed, facts, diff_tests):
+    """Tests added to the boundary set on Windows or macOS: ({path: reason}, smoke paths, widening files).
+
+    Two kinds, nothing else (card 1625):
+    - the smoke set: tests named by [tests] os_smoke, kept whenever the run has any test to run
+      (always without a change; with a change, when the change selects a test);
+    - the spawn tests the change selects, when the change itself touches an OS-boundary file
+      (a file with an OS signal of its own, a test or not). Without a change there is no widening.
+    """
+    from rco.core.modules import glob_regex
+    kept = {t.path for t in picked}
+    rxs = [glob_regex(g) for g in smoke_globs]
+    runs = diff_tests is None or bool(diff_tests)
+    boundary = tuple(sorted(p for p in changed if p in facts.sensitive or p in facts.spawn or p in facts.only))
+    extra: dict[str, str] = {}
+    smoke: list[str] = []
+    for t in classes:
+        if t.path in kept or not t.fits(os_name):
+            continue
+        if runs and any(rx.fullmatch(t.path) for rx in rxs):
+            extra[t.path] = "smoke set ([tests] os_smoke)"
+            smoke.append(t.path)
+        elif t.spawn and boundary and diff_tests is not None and t.path in diff_tests:
+            extra[t.path] = f"the change touches OS-boundary {boundary[0]}"
+    smoke += [p for p in kept if any(rx.fullmatch(p) for rx in rxs)]
+    widened = boundary if any(v.startswith("the change") for v in extra.values()) else ()
+    return extra, tuple(sorted(set(smoke))), widened
+
+
 def os_select(repo: Path, os_name: str, base: str | None, head: str | None, snapshot: str | None,
               ignore: Sequence[str], passed, cautious: bool, fingerprints,
-              compose: bool, explain: bool, as_list: bool) -> OsResult:
+              compose: bool, explain: bool, as_list: bool, smoke: Sequence[str] = ()) -> OsResult:
     from rco.core import memo
     from rco.store.facts import active as facts_active, scope as facts_scope
     if not memo.active():
         with memo.scope():
             return os_select(repo, os_name, base, head, snapshot, ignore, passed, cautious,
-                             fingerprints, compose, explain, as_list)
+                             fingerprints, compose, explain, as_list, smoke)
     if facts_active() is None:
         with facts_scope():
             return os_select(repo, os_name, base, head, snapshot, ignore, passed, cautious,
-                             fingerprints, compose, explain, as_list)
+                             fingerprints, compose, explain, as_list, smoke)
     store = facts_active()
     if not store.in_batch():
         with store.batch():
             return os_select(repo, os_name, base, head, snapshot, ignore, passed, cautious,
-                             fingerprints, compose, explain, as_list)
+                             fingerprints, compose, explain, as_list, smoke)
     from rco.ci import affected
     from rco.core.diff import resolve_range
     from rco.core.sources import Sources
@@ -280,12 +339,14 @@ def os_select(repo: Path, os_name: str, base: str | None, head: str | None, snap
     diff_tests: set[str] | None = None
     diff_nodes: tuple[str, ...] | None = None
     run_all = False
+    changed: tuple[str, ...] = ()
     if compose:
         res = affected.affected(repo, base, head, snapshot, ignore, passed, cautious=cautious,
                                 fingerprints=fingerprints)
         head_sha = res.head
         diff_obj = affected.AffectedReport(res).to_obj()
         run_all = res.run_all
+        changed = res.changed
         diff_tests = set(res.all_tests if res.run_all else res.tests)
         diff_nodes = tuple(res.all_tests if res.run_all else res.nodes)
     else:
@@ -304,17 +365,26 @@ def os_select(repo: Path, os_name: str, base: str | None, head: str | None, snap
     picked = [t for t in classes if t.runs_on(os_name)]
     if diff_tests is not None and not run_all:
         picked = [t for t in picked if t.path in diff_tests]
+    why = {t.path: _why(t) for t in picked}
+    smoke_set, widened_by = (), ()
+    if os_name != LINUX:
+        extra, smoke_set, widened_by = _weak_picks(classes, picked, os_name, smoke, changed, facts,
+                                                   diff_tests)
+        picked = [t for t in classes if t in picked or t.path in extra]
+        why.update({p: f"{_why(t)}; kept: {extra[p]}" for t in picked if (p := t.path) in extra})
     tests = tuple(t.path for t in picked)
     if diff_nodes is not None and not run_all:
         keep = set(tests)
         nodes = tuple(n for n in diff_nodes if n.split("::", 1)[0] in keep)
+        seen = {n.split("::", 1)[0] for n in nodes}
+        nodes += tuple(p for p in tests if p not in seen)
     else:
         nodes = tests
-    why = {t.path: _why(t) for t in picked}
     all_tests = tuple(t.path for t in classes)
     textio.Output.stderr(f"rco tests: --os {os_name}, {len(tests)}/{len(all_tests)} test files "
                          f"in {time.perf_counter() - t0:.3f}s")
-    return OsResult(os_name, head_sha, tests, nodes, all_tests, why, counts, diff_obj, explain, as_list)
+    return OsResult(os_name, head_sha, tests, nodes, all_tests, why, counts, diff_obj, explain, as_list,
+                    smoke_set, widened_by)
 
 
 def from_args(args, repo: Path) -> "OsResult | None":
@@ -332,4 +402,4 @@ def from_args(args, repo: Path) -> "OsResult | None":
     return os_select(repo, args.os_name, args.base, args.head, args.snapshot,
                      (*cfg.tests_ignore, *args.ignore), args.passed,
                      args.cautious or cfg.tests_cautious, cfg.tests_fingerprints,
-                     compose, args.explain, args.as_list)
+                     compose, args.explain, args.as_list, cfg.tests_os_smoke)

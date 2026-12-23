@@ -89,10 +89,13 @@ class Tests(ReportCommand):
                             "the change (docs/guide/test-selection.md)")
         a.add_argument("--os", dest="os_name", choices=("linux", "windows", "macos"), default=None,
                        help="keep only the tests that matter on this OS: linux keeps every test not "
-                            "marked for Windows or macOS only; windows and macos keep OS-sensitive "
-                            "tests plus tests marked for that OS. Alone, it reads every test at HEAD; "
-                            "with BASE, HEAD, --staged, --worktree or --passed it intersects the "
-                            "change's selection (docs/guide/os-test-selection.md)")
+                            "marked for Windows or macOS only; windows and macos keep the tests that "
+                            "touch an OS boundary themselves (not a plain program spawn) or are marked "
+                            "for that OS, plus the [tests] os_smoke set in rco.toml, and widen to the "
+                            "spawn tests a change selects only when the change touches an OS-boundary "
+                            "file. Alone, it reads every test at HEAD; with BASE, HEAD, --staged, "
+                            "--worktree or --passed it intersects the change's selection "
+                            "(docs/guide/os-test-selection.md)")
         a.add_argument("--explain", action="store_true",
                        help="with --os and --format markdown: the reason each test was kept "
                             "(marker, file name, annotation, direct OS API, or the test-side import "

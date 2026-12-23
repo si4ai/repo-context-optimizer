@@ -1,4 +1,4 @@
-"""Card 1618: rco tests --os linux|windows|macos, OS-dependent test selection for every language."""
+"""Cards 1618 and 1625: rco tests --os linux|windows|macos, OS-dependent test selection for every language."""
 import collections
 import json
 
@@ -18,6 +18,11 @@ FILES = {
     "tests/test_pure.py": "from pkg.pure import add\nfrom pkg.proc import run\n\n\ndef test_add():\n    assert add(1, 2) == 3\n",
     "tests/test_proc.py": "import subprocess\n\n\ndef test_run():\n    assert subprocess.run\n",
     "tests/helpers.py": "import socket\n",
+    "tests/test_chmod.py": "import os\n\n\ndef test_c():\n    os.chmod('x', 0o600)\n",
+    "tests/test_shell.py": "import subprocess\n\n\ndef test_s():\n    subprocess.run('ls', shell=True)\n",
+    "tests/test_uses_test.py": "from tests.test_chmod import test_c\n\n\ndef test_u():\n    assert test_c\n",
+    "tests/test_runner.py": "import subprocess\nfrom pkg.proc import run\nfrom pkg.pure import add\n\n\n"
+                            "def test_r():\n    assert run and add and subprocess\n",
     "tests/test_helper.py": "from tests.helpers import socket\n\n\ndef test_h():\n    assert socket\n",
     "tests/test_win.py": "import pytest\n\n\npytestmark = pytest.mark.windows_only\ndef test_w():\n    assert True\n",
     "tests/test_mac.py": "# rco:os=macos\ndef test_m():\n    assert True\n",
@@ -78,13 +83,16 @@ def test_windows_and_macos_keep_os_sensitive_tests_only(tmp_path, capsys):
     lin = _json(root, "--os", "linux", capsys=capsys)
     assert "tests/test_marked.py" not in win["tests"]  # module pytestmark skipif nt: unix
     for d in (win, mac):
-        assert "tests/test_proc.py" in d["tests"]  # direct subprocess
+        assert "tests/test_shell.py" in d["tests"]  # direct subprocess through a shell
+        assert "tests/test_chmod.py" in d["tests"]  # direct file mode
+        assert "tests/test_uses_test.py" not in d["tests"]  # imports a test file: no spread from tests
+        for weak in ("tests/test_proc.py", "tests/test_runner.py"):
+            assert weak not in d["tests"]  # spawns a program only: the smoke set covers it
         assert "tests/test_helper.py" in d["tests"]  # imports a test-side helper that imports socket
         assert "tests/test_annot.py" in d["tests"]  # rco:os=sensitive
         assert "tests/test_skip.py" in d["tests"]  # a function skipif on os.name: OS-sensitive, not unix
-        assert "calc/exec_test.go" in d["tests"]
-        assert "crates/c/tests/cmd.rs" in d["tests"]
-        assert "web/spawn.test.js" in d["tests"]
+        for weak in ("calc/exec_test.go", "crates/c/tests/cmd.rs", "web/spawn.test.js"):
+            assert weak not in d["tests"]  # os/exec, std::process, child_process: spawn only
         assert PY_PLAIN not in d["tests"]  # imports a production module that spawns: not spread
         assert "calc/add_test.go" not in d["tests"]
         assert "crates/c/tests/plain.rs" not in d["tests"]
@@ -95,6 +103,7 @@ def test_windows_and_macos_keep_os_sensitive_tests_only(tmp_path, capsys):
     assert "tests/test_winimpl.py" in win["tests"]  # imports a production file named _windows
     # linux keeps everything but windows-only and macos-only tests
     assert PY_PLAIN in lin["tests"] and "tests/test_marked.py" in lin["tests"]
+    assert "tests/test_proc.py" in lin["tests"] and "calc/exec_test.go" in lin["tests"]
     assert "tests/test_win.py" not in lin["tests"] and "tests/test_mac.py" not in lin["tests"]
     assert "calc/unix_test.go" in lin["tests"] and "calc/unix_test.go" in mac["tests"]
     assert "calc/unix_test.go" not in win["tests"]
@@ -106,7 +115,8 @@ def test_why_names_the_marker_api_or_chain(tmp_path, capsys):
     root = _repo(tmp_path)
     d = _json(root, "--os", "windows", capsys=capsys)
     why = d["why"]
-    assert why["tests/test_proc.py"] == "os-sensitive: direct: import subprocess"
+    assert why["tests/test_shell.py"] == "os-sensitive: direct: shell=True"
+    assert "tests/test_proc.py" not in why
     assert why["tests/test_helper.py"].startswith("os-sensitive: imports tests/helpers.py")
     assert "windows-only" in why["tests/test_win.py"] and "pytest.mark.windows_only" in why["tests/test_win.py"]
     assert "rco:os=macos" in _json(root, "--os", "macos", capsys=capsys)["why"]["tests/test_mac.py"]
@@ -114,10 +124,77 @@ def test_why_names_the_marker_api_or_chain(tmp_path, capsys):
     assert why["tests/test_winimpl.py"].startswith("os-sensitive: imports src/pkg/fs_windows.py")
     lin = _json(root, "--os", "linux", capsys=capsys)
     assert lin["why"][PY_PLAIN] == "os-independent"
+    assert lin["why"]["tests/test_proc.py"] == "os-spawn: import subprocess"
+    assert lin["why"]["calc/exec_test.go"].startswith("os-spawn: ")
     code, out, _ = _run(root, "--os", "windows", "--format", "markdown", "--explain", capsys=capsys)
-    assert code == 0 and "tests/test_proc.py: os-sensitive: direct: import subprocess" in out
+    assert code == 0 and "tests/test_shell.py: os-sensitive: direct: shell=True" in out
     code, out, _ = _run(root, "--os", "windows", "--format", "markdown", capsys=capsys)
-    assert "direct: import subprocess" not in out
+    assert "direct: shell=True" not in out
+
+
+def _smoke_repo(tmp_path, smoke="\"tests/test_proc.py\", \"calc/exec_test.go\", \"tests/test_mac.py\""):
+    root, _ = fixture.make_repo(tmp_path / "s", {**FILES, "rco.toml": f"[tests]\nos_smoke = [{smoke}]\n"})
+    return root
+
+
+def test_the_smoke_set_is_kept_on_windows_and_macos_only_when_the_test_fits(tmp_path, capsys):
+    root = _smoke_repo(tmp_path)
+    win = _json(root, "--os", "windows", capsys=capsys)
+    mac = _json(root, "--os", "macos", capsys=capsys)
+    assert win["smoke"] == ["calc/exec_test.go", "tests/test_proc.py"]
+    assert mac["smoke"] == ["calc/exec_test.go", "tests/test_mac.py", "tests/test_proc.py"]
+    for d in (win, mac):
+        assert "tests/test_proc.py" in d["tests"]
+        assert d["why"]["tests/test_proc.py"] == "os-spawn: import subprocess; kept: smoke set ([tests] os_smoke)"
+        assert "tests/test_runner.py" not in d["tests"]  # spawn only and not in the smoke set
+        assert d["widened_by"] == []
+    assert "tests/test_mac.py" in mac["tests"] and "tests/test_mac.py" not in win["tests"]  # marked macOS only
+    lin = _json(root, "--os", "linux", capsys=capsys)
+    assert "smoke" not in lin and "tests/test_proc.py" in lin["tests"]
+    code, out, _ = _run(root, "--os", "windows", "--format", "markdown", capsys=capsys)
+    assert code == 0 and "smoke set kept: " in out
+
+
+def test_no_smoke_config_keeps_no_smoke_tests(tmp_path, capsys):
+    d = _json(_repo(tmp_path), "--os", "windows", capsys=capsys)
+    assert d["smoke"] == [] and d["widened_by"] == []
+
+
+def test_smoke_set_skips_a_change_that_selects_no_test(tmp_path, capsys):
+    root = _smoke_repo(tmp_path)
+    base = gitread.resolve(root, "HEAD")
+    fixture.commit(root, {"README.md": "docs only\n"})
+    d = _json(root, base, "HEAD", "--os", "windows", capsys=capsys)
+    assert d["tests"] == [] and d["select"] == "none" and d["smoke"] == []
+    fixture.commit(root, {"src/pkg/pure.py": "def add(a, b):\n    return b + a\n"})
+    d = _json(root, "HEAD~1", "HEAD", "--os", "windows", capsys=capsys)
+    assert "tests/test_proc.py" in d["tests"]  # the change selects a test: the smoke set rides along
+    assert "tests/test_proc.py" in d["nodes"]
+    assert d["widened_by"] == [] and "tests/test_runner.py" not in d["tests"]
+
+
+def test_a_changed_os_boundary_file_widens_to_the_spawn_tests_the_change_selects(tmp_path, capsys):
+    root = _repo(tmp_path)
+    base = gitread.resolve(root, "HEAD")
+    fixture.commit(root, {"src/pkg/pure.py": "def add(a, b):\n    return b + a\n"})
+    d = _json(root, base, "HEAD", "--os", "windows", capsys=capsys)
+    assert "tests/test_runner.py" not in d["tests"] and d["widened_by"] == []  # pure.py has no OS signal
+    mid = gitread.resolve(root, "HEAD")
+    fixture.commit(root, {"src/pkg/proc.py": "import subprocess\n\n\ndef run(cmd):\n    return subprocess.run(cmd, text=True)\n"})
+    for os_name in ("windows", "macos"):
+        w = _json(root, mid, "HEAD", "--os", os_name, capsys=capsys)
+        assert w["widened_by"] == ["src/pkg/proc.py"]
+        assert "tests/test_runner.py" in w["tests"] and "tests/test_runner.py::test_r" in w["nodes"]
+        assert w["why"]["tests/test_runner.py"] == (
+            "os-spawn: import subprocess; kept: the change touches OS-boundary src/pkg/proc.py")
+        assert "tests/test_proc.py" not in w["tests"]  # the change does not select it
+        assert PY_PLAIN not in w["tests"]  # OS-independent tests never widen in
+    # a changed test file with its own OS signal is a boundary file too
+    fixture.commit(root, {"tests/test_runner.py": FILES["tests/test_runner.py"] + "\n\ndef test_r2():\n    assert subprocess\n"})
+    w = _json(root, "HEAD~1", "HEAD", "--os", "windows", capsys=capsys)
+    assert w["widened_by"] == ["tests/test_runner.py"] and "tests/test_runner.py" in w["tests"]
+    # without a change there is nothing to widen by
+    assert _json(root, "--os", "windows", capsys=capsys)["widened_by"] == []
 
 
 def test_list_is_one_path_per_line_and_json_is_default(tmp_path, capsys):
