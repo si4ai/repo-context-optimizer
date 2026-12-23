@@ -9,6 +9,7 @@ product, and no corpus is committed.
 Phase 1 results: see RESULTS_PHASE1.md. Raw outputs: results/phase1/.
 Phase 1.5 (LoRA fine-tuning on a GPU host): RESULTS_PHASE1_5.md, results/phase15/.
 Phase 2 (permissive public-repo mining): RESULTS_PHASE2.md, results/phase2/.
+RCO 0.3.10 facts (frozen CodeRankEmbed + graph, sig/doc/externals/decorators): RESULTS_V0310.md, results/v0310/.
 
 ## Layout
 
@@ -36,6 +37,8 @@ Phase 2 (permissive public-repo mining): RESULTS_PHASE2.md, results/phase2/.
 | mine_select.py | GitHub search with SPDX license verification, pinned shas, held-out exclusion |
 | mine_extract.py | shallow clone, row extraction, immediate clone deletion (GPU host or box) |
 | mine_collect_texts.py | writes the distinct mined texts for GPU embedding |
+| build_texts_v0310.py | rebuilds corpus and graph-pool texts with the RCO 0.3.10 facts (sig, doc, externals, decorators) |
+| import_v0310_emb.py | seeds a cache dir so run_phase1.py scores the new CodeRankEmbed vectors unchanged |
 | phase2.py | dedup, names + teacher agreement labelling, and the with / without mined-rows evaluation |
 
 ## Data pack (not committed)

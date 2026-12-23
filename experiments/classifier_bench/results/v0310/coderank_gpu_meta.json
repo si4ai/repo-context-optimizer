@@ -1,0 +1,11 @@
+{
+ "model": "nomic-ai/CodeRankEmbed",
+ "tag": "coderank",
+ "texts": 6615,
+ "dim": 768,
+ "gpu_seconds": 23.73,
+ "gpu_ms_per_text": 3.588,
+ "peak_vram_mib": 856,
+ "device": "NVIDIA GeForce RTX 3070 Laptop GPU",
+ "params_m": 136.7
+}
