@@ -7,6 +7,8 @@ the office-functions classifier in the-mill. This is an experiment: nothing here
 product, and no corpus is committed.
 
 Phase 1 results: see RESULTS_PHASE1.md. Raw outputs: results/phase1/.
+Phase 1.5 (LoRA fine-tuning on a GPU host): RESULTS_PHASE1_5.md, results/phase15/.
+Phase 2 (permissive public-repo mining): RESULTS_PHASE2.md, results/phase2/.
 
 ## Layout
 
@@ -25,6 +27,16 @@ Phase 1 results: see RESULTS_PHASE1.md. Raw outputs: results/phase1/.
 | gpu_cpu_time.py | single-thread CPU ms per text for the same encoder |
 | run_phase1.py | runs the arms (names, arm0 .. arm4) and writes results.json / results.md |
 | finalize_phase1.py | folds GPU-host CPU timing and full artifact sizes into the results |
+| export_ft_pack.py | exports the locked splits, labels and side features for fine-tuning (phase 1.5) |
+| ft_train.py | LoRA trainer (bce_w, focal, asl losses; alone and graph variants), run on a GPU host |
+| eval_ft.py | assembles out-of-fold predictions, picks the epoch by nested CV, scores held-out, bootstraps |
+| ft_latency.py | merged-adapter GPU and one-thread CPU latency, adapter size |
+| bench/boot.py | repo-grouped paired bootstrap for held-out micro and macro F1 |
+| bench/mine_text.py | multi-language structured row text for mined repos (phase 2) |
+| mine_select.py | GitHub search with SPDX license verification, pinned shas, held-out exclusion |
+| mine_extract.py | shallow clone, row extraction, immediate clone deletion (GPU host or box) |
+| mine_collect_texts.py | writes the distinct mined texts for GPU embedding |
+| phase2.py | dedup, names + teacher agreement labelling, and the with / without mined-rows evaluation |
 
 ## Data pack (not committed)
 

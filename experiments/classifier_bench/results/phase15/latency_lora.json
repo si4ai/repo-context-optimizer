@@ -1,0 +1,12 @@
+{
+ "model": "nomic-ai/CodeRankEmbed",
+ "adapter": "out_coderank/coderank_asl_alone/adapter",
+ "adapter_mb": 12.41,
+ "params_m": 136.7,
+ "merged_fp32_mb": 546.9,
+ "merged_fp16_mb": 273.5,
+ "cpu_1thread_fp32_ms_per_text": 276.2,
+ "gpu_fp16_ms_per_text_batch32": 5.33,
+ "gpu_fp16_peak_vram_mib": 735,
+ "gpu_fp16_ms_per_text_batch1": 16.57
+}
