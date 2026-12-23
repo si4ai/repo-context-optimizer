@@ -81,13 +81,15 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                  rev: Mapping[str, set[str]],
                  by_path: Mapping[str, Sequence[str]] = {},
                  scans: Mapping[str, Sequence[str]] = {},
-                 paths: Sequence[str] = (), cautious: bool = False) -> Nodes:
+                 paths: Sequence[str] = (), cautious: bool = False,
+                 declared: Mapping[str, str] = {}) -> Nodes:
     """Narrow the selected test files to node IDs; pure, for tests.
 
     files: changed files plus everything that imports them (the file-level reach).
     rev: imported path -> paths that import it, at BASE and HEAD.
     scans: changed path -> Python files that walk or glob its directory (tree_scans).
     paths: every path at HEAD (cautious reads the test data a test names for keys).
+    declared: test file -> why a [[tests.readers]] rule names it; it runs whole (card 1626).
     cautious: widen where the name match is unsure (see docs/guide/test-selection.md):
     a plugin entry with no key of its own reaches every user of its table, a test
     matches a key also through the data files it names, and an autouse fixture's
@@ -316,6 +318,8 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 reason = greason or "not a Python test file"
             else:
                 reason = "not a Python test file"
+        elif t in declared:
+            reason = declared[t]
         elif t in scan_whole:
             reason = scan_whole[t]
         elif t in blind:

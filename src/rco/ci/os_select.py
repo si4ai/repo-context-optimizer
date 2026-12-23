@@ -315,22 +315,23 @@ def _weak_picks(classes, picked, os_name, smoke_globs, changed, facts, diff_test
 
 def os_select(repo: Path, os_name: str, base: str | None, head: str | None, snapshot: str | None,
               ignore: Sequence[str], passed, cautious: bool, fingerprints,
-              compose: bool, explain: bool, as_list: bool, smoke: Sequence[str] = ()) -> OsResult:
+              compose: bool, explain: bool, as_list: bool, smoke: Sequence[str] = (),
+              readers: Sequence = ()) -> OsResult:
     from rco.core import memo
     from rco.store.facts import active as facts_active, scope as facts_scope
     if not memo.active():
         with memo.scope():
             return os_select(repo, os_name, base, head, snapshot, ignore, passed, cautious,
-                             fingerprints, compose, explain, as_list, smoke)
+                             fingerprints, compose, explain, as_list, smoke, readers)
     if facts_active() is None:
         with facts_scope():
             return os_select(repo, os_name, base, head, snapshot, ignore, passed, cautious,
-                             fingerprints, compose, explain, as_list, smoke)
+                             fingerprints, compose, explain, as_list, smoke, readers)
     store = facts_active()
     if not store.in_batch():
         with store.batch():
             return os_select(repo, os_name, base, head, snapshot, ignore, passed, cautious,
-                             fingerprints, compose, explain, as_list, smoke)
+                             fingerprints, compose, explain, as_list, smoke, readers)
     from rco.ci import affected
     from rco.core.diff import resolve_range
     from rco.core.sources import Sources
@@ -342,7 +343,7 @@ def os_select(repo: Path, os_name: str, base: str | None, head: str | None, snap
     changed: tuple[str, ...] = ()
     if compose:
         res = affected.affected(repo, base, head, snapshot, ignore, passed, cautious=cautious,
-                                fingerprints=fingerprints)
+                                fingerprints=fingerprints, readers=readers)
         head_sha = res.head
         diff_obj = affected.AffectedReport(res).to_obj()
         run_all = res.run_all
@@ -402,4 +403,4 @@ def from_args(args, repo: Path) -> "OsResult | None":
     return os_select(repo, args.os_name, args.base, args.head, args.snapshot,
                      (*cfg.tests_ignore, *args.ignore), args.passed,
                      args.cautious or cfg.tests_cautious, cfg.tests_fingerprints,
-                     compose, args.explain, args.as_list, cfg.tests_os_smoke)
+                     compose, args.explain, args.as_list, cfg.tests_os_smoke, cfg.tests_readers)

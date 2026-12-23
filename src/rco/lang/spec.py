@@ -18,6 +18,7 @@ which interface:
 - tests --record / --passed: `test_env` (what the environment digest reads, rco.ci.env);
 - prose (call graph): `decls` and `calls`;
 - refs: `member_sep`, `package_scope`, `paren_decl` and `nocase_exts`;
+- rco tests, data files read by glob: `bare_globs`;
 - refs, prose and the replay meter: `dotted` languages resolve names by
   dotted module path (`module_name`, `module_index`, `package_of`).
 
@@ -213,6 +214,7 @@ class Language:
     package_scope: bool = False  # importers write pkg.Name; files of one directory see each other
     paren_decl: bool = False  # `name()` at the start of a line declares name
     nocase_exts: tuple[str, ...] = ()  # suffixes whose names match without case
+    bare_globs: bool = False  # a script writes a glob with no quotes (for f in data/*.json)
     entry_points: EntryRule | None = None
     side_files: tuple[str, ...] = ()  # repo paths outside the code that entry_points read
     dotted: bool = False  # imports and references resolve by dotted module path

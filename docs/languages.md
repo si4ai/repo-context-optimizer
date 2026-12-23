@@ -32,6 +32,28 @@ Token density per language (node kinds, `sig`, `doc`, `lines`, and what each com
 
 **What `--passed` always keys on.** 0.1.9 keyed a record on the git tree only. Since 0.2.0 a record also carries a digest of the test environment: os, arch, libc, os version, container image (`none` outside a container; inside one rco needs `RCO_CONTAINER_IMAGE` or podman's image id, else every test runs), the CI matrix leg, `TZ`, `LC_ALL` and `LANG`, plus the per-language parts in the table. A record from another environment, an old record with no digest, or an environment rco cannot read gives the usual selection and skips nothing. Python, Go, JS/TS and Rust narrow to test functions (`path::name`) when a test names a changed function, measured on the selection fixtures at `3ff9844` (2026-12-05, America/Los_Angeles; the same at `f48a51e`); Kotlin, C#, Swift, PHP, Ruby, and C and C++ do too since 0.3.9 (not measured on those fixtures); Java narrows in a probe but no fixture mutation reaches it. Every other language selects whole test files.
 
+## Data and config files by language
+
+How `rco tests` finds the readers of a changed data or config file (`.txt`, `.json`, `.tsv`, `.csv`, `.yaml`, `.toml` and the like), by language of the reader. Details: [data and config files](guide/test-selection.md#data-and-config-files).
+
+| Language | By name in code | By glob literal | By a scan resolved with the AST | Metadata-only manifest change |
+|---|---|---|---|---|
+| Python | yes (comments and docstrings are prose) | no: the AST scan reads the walk or glob instead | yes: `glob`, `rglob` and `glob.glob` with a file-kind pattern (`verify/*.json`) stand in for the file's readers; `iterdir`, `os.walk` and `os.listdir` (every file) add their tests but do not | `pyproject.toml` `[project]` keys |
+| JavaScript and TypeScript | yes | yes: `glob.sync("verify/*.json")`, `fast-glob`, `minimatch` literals | no | `package.json` top-level keys |
+| Go | yes | yes: `filepath.Match("verify/*.json", name)` | no | none: `go.mod` runs every test |
+| Java | yes | yes: `getPathMatcher("glob:...")`, `newDirectoryStream(dir, "*.json")` | no | none: `pom.xml`, `build.gradle` run every test |
+| C# | yes | yes: `Directory.GetFiles(dir, "*.json")` | no | none: `*.csproj` runs every test |
+| Kotlin | yes | yes | no | none: `build.gradle.kts` runs every test |
+| PHP | yes | yes: `glob('verify/*.json')` | no | `composer.json` top-level keys |
+| Ruby | yes | yes: `Dir.glob("verify/*.json")` | no | none: `Gemfile` runs every test |
+| Rust | yes | yes: `glob::glob("verify/*.json")` | no | `Cargo.toml` `[package]` keys |
+| Swift | yes | yes | no | none: `Package.swift` runs every test |
+| shell, PowerShell | yes | shell: yes, also a bare `for f in verify/*.json` (`bare_globs` in the registry); PowerShell: quoted literals | no | n/a |
+| C and C++ | yes | yes | no | none: `CMakeLists.txt` runs every test |
+| any other language with a registry entry | yes | yes: quoted literals | no | n/a |
+
+A repo declares what none of these see in `rco.toml`: `[[tests.readers]]` (`paths`, `tests`; `tests = []` for files only a CI job reads). It works for every language of the reader. A data file with no reader keeps the full-suite fallback.
+
 ## Commands by language
 
 Every map node has `kind`, `name` and `path`, plus `sig`, `doc` and `children` where the language has them. `lines` is only for Python and stub files (`.pyi`) today. `rco map --for FILE` puts each file's nodes in `parts`. `rco baseline` uses those outlined parts for every language with an extractor. `rco init --ci-tests` writes a pytest workflow. `unknown` means not verified. Command cells (map, tree, forest, diff, tests, verify, merge-check, baseline) were measured fresh on rco `3ff9844`, 2026-12-05 (America/Los_Angeles; every cell matched the 0.2.2 run at `f48a51e`): on a small polyglot sample repo (one class, function and test per language, plus a two-branch `merge-check`), on the contract fixtures and on pinned repositories. Savings cells were remeasured only for languages with a pinned repository in the 0.2.3 set; the rest keep their earlier figures and say why. Per-cell numbers, sources and the cells that could not be measured: [rco 0.2.3 remeasure](baseline/rel-023-measure.md) (the 0.2.2 run: [rco 0.2.2 remeasure](baseline/rel-022-measure.md)). The limits below, and how the digest is built: [support matrix](support-matrix.md#commands-by-language) and [test environments](guide/test-environments.md). Savings shas: [support matrix](support-matrix.md).
