@@ -1,0 +1,4538 @@
+{
+ "arms": {
+  "coderank_graph_nostruct": {
+   "arm": "coderank_graph_nostruct",
+   "desc": "coderank self + names + neighbour means (no struct), LR + S6, original train rows",
+   "cv": {
+    "gold": {
+     "zero_f1_concepts": 6,
+     "supported_concepts": 52,
+     "worst5_sup3_mean": 0.031,
+     "worst5_sup3": [
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ],
+      [
+       "xcut.auth",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.154
+      ]
+     ],
+     "micro_f1": 0.597,
+     "macro_f1": 0.493,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.pipeline",
+       0.0
+      ],
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "parse.lexer",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "api.conditional_request": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "arch.client_server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 8,
+       "fn": 0
+      },
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.545,
+       "support": 6,
+       "tp": 3,
+       "fp": 2,
+       "fn": 3
+      },
+      "arch.pipeline": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 4,
+       "fn": 2
+      },
+      "arch.plugin": {
+       "f1": 0.381,
+       "support": 13,
+       "tp": 4,
+       "fp": 4,
+       "fn": 9
+      },
+      "arch.repository": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "cs.data_structures": {
+       "f1": 0.588,
+       "support": 10,
+       "tp": 5,
+       "fp": 2,
+       "fn": 5
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 4,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.343,
+       "support": 23,
+       "tp": 6,
+       "fp": 6,
+       "fn": 17
+      },
+      "layer.build": {
+       "f1": 0.667,
+       "support": 18,
+       "tp": 15,
+       "fp": 12,
+       "fn": 3
+      },
+      "layer.cli": {
+       "f1": 0.458,
+       "support": 24,
+       "tp": 11,
+       "fp": 13,
+       "fn": 13
+      },
+      "layer.config": {
+       "f1": 0.8,
+       "support": 25,
+       "tp": 20,
+       "fp": 5,
+       "fn": 5
+      },
+      "layer.domain": {
+       "f1": 0.593,
+       "support": 12,
+       "tp": 8,
+       "fp": 7,
+       "fn": 4
+      },
+      "layer.io": {
+       "f1": 0.56,
+       "support": 16,
+       "tp": 7,
+       "fp": 2,
+       "fn": 9
+      },
+      "layer.os": {
+       "f1": 0.762,
+       "support": 11,
+       "tp": 8,
+       "fp": 2,
+       "fn": 3
+      },
+      "layer.persistence": {
+       "f1": 0.4,
+       "support": 14,
+       "tp": 4,
+       "fp": 2,
+       "fn": 10
+      },
+      "layer.tests": {
+       "f1": 0.944,
+       "support": 95,
+       "tp": 85,
+       "fp": 0,
+       "fn": 10
+      },
+      "layer.ui": {
+       "f1": 0.571,
+       "support": 22,
+       "tp": 10,
+       "fp": 3,
+       "fn": 12
+      },
+      "layer.util": {
+       "f1": 0.5,
+       "support": 13,
+       "tp": 6,
+       "fp": 5,
+       "fn": 7
+      },
+      "net.client": {
+       "f1": 0.348,
+       "support": 16,
+       "tp": 4,
+       "fp": 3,
+       "fn": 12
+      },
+      "net.http": {
+       "f1": 0.673,
+       "support": 59,
+       "tp": 36,
+       "fp": 12,
+       "fn": 23
+      },
+      "net.server": {
+       "f1": 0.556,
+       "support": 12,
+       "tp": 5,
+       "fp": 1,
+       "fn": 7
+      },
+      "net.transport": {
+       "f1": 0.6,
+       "support": 11,
+       "tp": 6,
+       "fp": 3,
+       "fn": 5
+      },
+      "ood.inheritance": {
+       "f1": 0.4,
+       "support": 12,
+       "tp": 3,
+       "fp": 0,
+       "fn": 9
+      },
+      "ood.interface": {
+       "f1": 0.8,
+       "support": 18,
+       "tp": 14,
+       "fp": 3,
+       "fn": 4
+      },
+      "ood.state_machine": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 2,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.387,
+       "support": 18,
+       "tp": 6,
+       "fp": 7,
+       "fn": 12
+      },
+      "parse.ast": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "parse.codegen": {
+       "f1": 0.154,
+       "support": 12,
+       "tp": 1,
+       "fp": 0,
+       "fn": 11
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "parse.parser": {
+       "f1": 0.19,
+       "support": 17,
+       "tp": 2,
+       "fp": 2,
+       "fn": 15
+      },
+      "pattern.adapter": {
+       "f1": 0.5,
+       "support": 9,
+       "tp": 4,
+       "fp": 3,
+       "fn": 5
+      },
+      "pattern.chain": {
+       "f1": 0.353,
+       "support": 7,
+       "tp": 3,
+       "fp": 7,
+       "fn": 4
+      },
+      "pattern.command": {
+       "f1": 0.69,
+       "support": 17,
+       "tp": 10,
+       "fp": 2,
+       "fn": 7
+      },
+      "pattern.decorator": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 2,
+       "fn": 5
+      },
+      "pattern.observer": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 0,
+       "fn": 4
+      },
+      "pattern.proxy": {
+       "f1": 0.667,
+       "support": 2,
+       "tp": 2,
+       "fp": 2,
+       "fn": 0
+      },
+      "pattern.strategy": {
+       "f1": 0.4,
+       "support": 8,
+       "tp": 2,
+       "fp": 0,
+       "fn": 6
+      },
+      "pattern.visitor": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "scm.packaging": {
+       "f1": 0.706,
+       "support": 19,
+       "tp": 12,
+       "fp": 3,
+       "fn": 7
+      },
+      "scm.vcs": {
+       "f1": 0.5,
+       "support": 3,
+       "tp": 1,
+       "fp": 0,
+       "fn": 2
+      },
+      "se.metrics": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "se.release": {
+       "f1": 0.667,
+       "support": 1,
+       "tp": 1,
+       "fp": 1,
+       "fn": 0
+      },
+      "se.test_fixture": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "ser.serialization": {
+       "f1": 0.526,
+       "support": 25,
+       "tp": 10,
+       "fp": 3,
+       "fn": 15
+      },
+      "xcut.auth": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.caching": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.compat": {
+       "f1": 0.5,
+       "support": 9,
+       "tp": 3,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.concurrency": {
+       "f1": 0.651,
+       "support": 21,
+       "tp": 14,
+       "fp": 8,
+       "fn": 7
+      },
+      "xcut.errors": {
+       "f1": 0.667,
+       "support": 16,
+       "tp": 8,
+       "fp": 0,
+       "fn": 8
+      },
+      "xcut.i18n": {
+       "f1": 0.667,
+       "support": 10,
+       "tp": 5,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.logging": {
+       "f1": 0.625,
+       "support": 11,
+       "tp": 5,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.security": {
+       "f1": 0.571,
+       "support": 5,
+       "tp": 2,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.validation": {
+       "f1": 0.235,
+       "support": 12,
+       "tp": 2,
+       "fp": 3,
+       "fn": 10
+      }
+     },
+     "n": 307
+    }
+   },
+   "heldout": {
+    "heldout_structured": {
+     "zero_f1_concepts": 14,
+     "supported_concepts": 46,
+     "worst5_sup3_mean": 0.04,
+     "worst5_sup3": [
+      [
+       "net.server",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "xcut.caching",
+       0.0
+      ],
+      [
+       "ood.value_object",
+       0.2
+      ]
+     ],
+     "micro_f1": 0.638,
+     "macro_f1": 0.463,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.mvc",
+       0.0
+      ],
+      [
+       "net.server",
+       0.0
+      ],
+      [
+       "net.transport",
+       0.0
+      ],
+      [
+       "ood.inheritance",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 2,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "arch.repository": {
+       "f1": 0.667,
+       "support": 3,
+       "tp": 2,
+       "fp": 1,
+       "fn": 1
+      },
+      "cs.data_structures": {
+       "f1": 0.25,
+       "support": 5,
+       "tp": 1,
+       "fp": 2,
+       "fn": 4
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.375,
+       "support": 10,
+       "tp": 3,
+       "fp": 3,
+       "fn": 7
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.632,
+       "support": 13,
+       "tp": 6,
+       "fp": 0,
+       "fn": 7
+      },
+      "layer.config": {
+       "f1": 0.727,
+       "support": 5,
+       "tp": 4,
+       "fp": 2,
+       "fn": 1
+      },
+      "layer.domain": {
+       "f1": 0.75,
+       "support": 5,
+       "tp": 3,
+       "fp": 0,
+       "fn": 2
+      },
+      "layer.io": {
+       "f1": 0.857,
+       "support": 4,
+       "tp": 3,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.os": {
+       "f1": 0.8,
+       "support": 4,
+       "tp": 4,
+       "fp": 2,
+       "fn": 0
+      },
+      "layer.tests": {
+       "f1": 0.984,
+       "support": 32,
+       "tp": 31,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.ui": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 2,
+       "fn": 0
+      },
+      "layer.util": {
+       "f1": 0.667,
+       "support": 11,
+       "tp": 6,
+       "fp": 1,
+       "fn": 5
+      },
+      "net.client": {
+       "f1": 0.364,
+       "support": 7,
+       "tp": 2,
+       "fp": 2,
+       "fn": 5
+      },
+      "net.http": {
+       "f1": 0.692,
+       "support": 32,
+       "tp": 18,
+       "fp": 2,
+       "fn": 14
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "net.transport": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.inheritance": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.interface": {
+       "f1": 0.333,
+       "support": 4,
+       "tp": 1,
+       "fp": 1,
+       "fn": 3
+      },
+      "ood.value_object": {
+       "f1": 0.2,
+       "support": 8,
+       "tp": 1,
+       "fp": 1,
+       "fn": 7
+      },
+      "parse.ast": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "parse.parser": {
+       "f1": 0.778,
+       "support": 11,
+       "tp": 7,
+       "fp": 0,
+       "fn": 4
+      },
+      "pattern.chain": {
+       "f1": 0.923,
+       "support": 7,
+       "tp": 6,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.command": {
+       "f1": 0.857,
+       "support": 8,
+       "tp": 6,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.decorator": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 2,
+       "fn": 3
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.visitor": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "scm.packaging": {
+       "f1": 0.615,
+       "support": 16,
+       "tp": 8,
+       "fp": 2,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.235,
+       "support": 15,
+       "tp": 2,
+       "fp": 0,
+       "fn": 13
+      },
+      "xcut.auth": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.caching": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.compat": {
+       "f1": 0.889,
+       "support": 5,
+       "tp": 4,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.concurrency": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "xcut.errors": {
+       "f1": 0.941,
+       "support": 9,
+       "tp": 8,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.i18n": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.logging": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.validation": {
+       "f1": 0.286,
+       "support": 5,
+       "tp": 1,
+       "fp": 1,
+       "fn": 4
+      }
+     },
+     "n": 116
+    },
+    "heldout_flat": {
+     "zero_f1_concepts": 12,
+     "supported_concepts": 36,
+     "worst5_sup3_mean": 0.0,
+     "worst5_sup3": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.ui",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ]
+     ],
+     "micro_f1": 0.492,
+     "macro_f1": 0.398,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.ui",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.plugin": {
+       "f1": 0.6,
+       "support": 14,
+       "tp": 6,
+       "fp": 0,
+       "fn": 8
+      },
+      "cs.ml": {
+       "f1": 0.543,
+       "support": 43,
+       "tp": 19,
+       "fp": 8,
+       "fn": 24
+      },
+      "layer.api": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 5,
+       "fn": 5
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.364,
+       "support": 23,
+       "tp": 6,
+       "fp": 4,
+       "fn": 17
+      },
+      "layer.config": {
+       "f1": 0.545,
+       "support": 15,
+       "tp": 6,
+       "fp": 1,
+       "fn": 9
+      },
+      "layer.domain": {
+       "f1": 0.571,
+       "support": 3,
+       "tp": 2,
+       "fp": 2,
+       "fn": 1
+      },
+      "layer.io": {
+       "f1": 0.333,
+       "support": 5,
+       "tp": 1,
+       "fp": 0,
+       "fn": 4
+      },
+      "layer.os": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "layer.persistence": {
+       "f1": 0.486,
+       "support": 22,
+       "tp": 9,
+       "fp": 6,
+       "fn": 13
+      },
+      "layer.tests": {
+       "f1": 1.0,
+       "support": 31,
+       "tp": 31,
+       "fp": 0,
+       "fn": 0
+      },
+      "layer.ui": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 2,
+       "fn": 5
+      },
+      "layer.util": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "net.client": {
+       "f1": 0.154,
+       "support": 7,
+       "tp": 2,
+       "fp": 17,
+       "fn": 5
+      },
+      "net.http": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 0,
+       "fn": 4
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "ood.inheritance": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "ood.interface": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 1,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 1,
+       "fn": 1
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 4,
+       "fn": 1
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.command": {
+       "f1": 0.2,
+       "support": 3,
+       "tp": 1,
+       "fp": 6,
+       "fn": 2
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 1,
+       "fn": 2
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 9,
+       "tp": 0,
+       "fp": 0,
+       "fn": 9
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.182,
+       "support": 9,
+       "tp": 1,
+       "fp": 1,
+       "fn": 8
+      },
+      "xcut.concurrency": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.logging": {
+       "f1": 0.8,
+       "support": 3,
+       "tp": 2,
+       "fp": 0,
+       "fn": 1
+      }
+     },
+     "n": 109
+    }
+   },
+   "timing": {},
+   "artifact_mb": null,
+   "notes": {
+    "C": 10.0,
+    "mined_rows": 0,
+    "w_mined": 0.15,
+    "global_th": 0.65
+   }
+  },
+  "coderank_graph_nostruct_plus_mined": {
+   "arm": "coderank_graph_nostruct_plus_mined",
+   "desc": "coderank_graph_nostruct plus 1843 mined silver rows at weight 0.15",
+   "cv": {
+    "gold": {
+     "zero_f1_concepts": 6,
+     "supported_concepts": 52,
+     "worst5_sup3_mean": 0.026,
+     "worst5_sup3": [
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ],
+      [
+       "xcut.auth",
+       0.0
+      ],
+      [
+       "layer.api",
+       0.129
+      ]
+     ],
+     "micro_f1": 0.6,
+     "macro_f1": 0.495,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.pipeline",
+       0.0
+      ],
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "parse.lexer",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "api.conditional_request": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "arch.client_server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 8,
+       "fn": 0
+      },
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.545,
+       "support": 6,
+       "tp": 3,
+       "fp": 2,
+       "fn": 3
+      },
+      "arch.pipeline": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 4,
+       "fn": 2
+      },
+      "arch.plugin": {
+       "f1": 0.381,
+       "support": 13,
+       "tp": 4,
+       "fp": 4,
+       "fn": 9
+      },
+      "arch.repository": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "cs.data_structures": {
+       "f1": 0.588,
+       "support": 10,
+       "tp": 5,
+       "fp": 2,
+       "fn": 5
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 4,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.129,
+       "support": 23,
+       "tp": 2,
+       "fp": 6,
+       "fn": 21
+      },
+      "layer.build": {
+       "f1": 0.667,
+       "support": 18,
+       "tp": 15,
+       "fp": 12,
+       "fn": 3
+      },
+      "layer.cli": {
+       "f1": 0.51,
+       "support": 24,
+       "tp": 13,
+       "fp": 14,
+       "fn": 11
+      },
+      "layer.config": {
+       "f1": 0.833,
+       "support": 25,
+       "tp": 20,
+       "fp": 3,
+       "fn": 5
+      },
+      "layer.domain": {
+       "f1": 0.64,
+       "support": 12,
+       "tp": 8,
+       "fp": 5,
+       "fn": 4
+      },
+      "layer.io": {
+       "f1": 0.609,
+       "support": 16,
+       "tp": 7,
+       "fp": 0,
+       "fn": 9
+      },
+      "layer.os": {
+       "f1": 0.762,
+       "support": 11,
+       "tp": 8,
+       "fp": 2,
+       "fn": 3
+      },
+      "layer.persistence": {
+       "f1": 0.381,
+       "support": 14,
+       "tp": 4,
+       "fp": 3,
+       "fn": 10
+      },
+      "layer.tests": {
+       "f1": 0.939,
+       "support": 95,
+       "tp": 84,
+       "fp": 0,
+       "fn": 11
+      },
+      "layer.ui": {
+       "f1": 0.5,
+       "support": 22,
+       "tp": 9,
+       "fp": 5,
+       "fn": 13
+      },
+      "layer.util": {
+       "f1": 0.522,
+       "support": 13,
+       "tp": 6,
+       "fp": 4,
+       "fn": 7
+      },
+      "net.client": {
+       "f1": 0.417,
+       "support": 16,
+       "tp": 5,
+       "fp": 3,
+       "fn": 11
+      },
+      "net.http": {
+       "f1": 0.673,
+       "support": 59,
+       "tp": 37,
+       "fp": 14,
+       "fn": 22
+      },
+      "net.server": {
+       "f1": 0.556,
+       "support": 12,
+       "tp": 5,
+       "fp": 1,
+       "fn": 7
+      },
+      "net.transport": {
+       "f1": 0.737,
+       "support": 11,
+       "tp": 7,
+       "fp": 1,
+       "fn": 4
+      },
+      "ood.inheritance": {
+       "f1": 0.4,
+       "support": 12,
+       "tp": 3,
+       "fp": 0,
+       "fn": 9
+      },
+      "ood.interface": {
+       "f1": 0.8,
+       "support": 18,
+       "tp": 14,
+       "fp": 3,
+       "fn": 4
+      },
+      "ood.state_machine": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 2,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.452,
+       "support": 18,
+       "tp": 7,
+       "fp": 6,
+       "fn": 11
+      },
+      "parse.ast": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "parse.codegen": {
+       "f1": 0.154,
+       "support": 12,
+       "tp": 1,
+       "fp": 0,
+       "fn": 11
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "parse.parser": {
+       "f1": 0.211,
+       "support": 17,
+       "tp": 2,
+       "fp": 0,
+       "fn": 15
+      },
+      "pattern.adapter": {
+       "f1": 0.444,
+       "support": 9,
+       "tp": 4,
+       "fp": 5,
+       "fn": 5
+      },
+      "pattern.chain": {
+       "f1": 0.353,
+       "support": 7,
+       "tp": 3,
+       "fp": 7,
+       "fn": 4
+      },
+      "pattern.command": {
+       "f1": 0.69,
+       "support": 17,
+       "tp": 10,
+       "fp": 2,
+       "fn": 7
+      },
+      "pattern.decorator": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 2,
+       "fn": 5
+      },
+      "pattern.observer": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 0,
+       "fn": 4
+      },
+      "pattern.proxy": {
+       "f1": 0.667,
+       "support": 2,
+       "tp": 2,
+       "fp": 2,
+       "fn": 0
+      },
+      "pattern.strategy": {
+       "f1": 0.4,
+       "support": 8,
+       "tp": 2,
+       "fp": 0,
+       "fn": 6
+      },
+      "pattern.visitor": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "scm.packaging": {
+       "f1": 0.667,
+       "support": 19,
+       "tp": 11,
+       "fp": 3,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.5,
+       "support": 3,
+       "tp": 1,
+       "fp": 0,
+       "fn": 2
+      },
+      "se.metrics": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "se.release": {
+       "f1": 0.667,
+       "support": 1,
+       "tp": 1,
+       "fp": 1,
+       "fn": 0
+      },
+      "se.test_fixture": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "ser.serialization": {
+       "f1": 0.526,
+       "support": 25,
+       "tp": 10,
+       "fp": 3,
+       "fn": 15
+      },
+      "xcut.auth": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.caching": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.compat": {
+       "f1": 0.5,
+       "support": 9,
+       "tp": 3,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.concurrency": {
+       "f1": 0.696,
+       "support": 21,
+       "tp": 16,
+       "fp": 9,
+       "fn": 5
+      },
+      "xcut.errors": {
+       "f1": 0.667,
+       "support": 16,
+       "tp": 8,
+       "fp": 0,
+       "fn": 8
+      },
+      "xcut.i18n": {
+       "f1": 0.667,
+       "support": 10,
+       "tp": 5,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.logging": {
+       "f1": 0.625,
+       "support": 11,
+       "tp": 5,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.security": {
+       "f1": 0.444,
+       "support": 5,
+       "tp": 2,
+       "fp": 2,
+       "fn": 3
+      },
+      "xcut.validation": {
+       "f1": 0.333,
+       "support": 12,
+       "tp": 3,
+       "fp": 3,
+       "fn": 9
+      }
+     },
+     "n": 307
+    }
+   },
+   "heldout": {
+    "heldout_structured": {
+     "zero_f1_concepts": 13,
+     "supported_concepts": 46,
+     "worst5_sup3_mean": 0.08,
+     "worst5_sup3": [
+      [
+       "parse.codegen",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "xcut.caching",
+       0.0
+      ],
+      [
+       "ood.value_object",
+       0.167
+      ],
+      [
+       "ser.serialization",
+       0.235
+      ]
+     ],
+     "micro_f1": 0.637,
+     "macro_f1": 0.477,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.mvc",
+       0.0
+      ],
+      [
+       "net.transport",
+       0.0
+      ],
+      [
+       "ood.inheritance",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ],
+      [
+       "parse.lexer",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 2,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "arch.repository": {
+       "f1": 0.667,
+       "support": 3,
+       "tp": 2,
+       "fp": 1,
+       "fn": 1
+      },
+      "cs.data_structures": {
+       "f1": 0.25,
+       "support": 5,
+       "tp": 1,
+       "fp": 2,
+       "fn": 4
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.429,
+       "support": 10,
+       "tp": 3,
+       "fp": 1,
+       "fn": 7
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.632,
+       "support": 13,
+       "tp": 6,
+       "fp": 0,
+       "fn": 7
+      },
+      "layer.config": {
+       "f1": 0.727,
+       "support": 5,
+       "tp": 4,
+       "fp": 2,
+       "fn": 1
+      },
+      "layer.domain": {
+       "f1": 0.75,
+       "support": 5,
+       "tp": 3,
+       "fp": 0,
+       "fn": 2
+      },
+      "layer.io": {
+       "f1": 0.857,
+       "support": 4,
+       "tp": 3,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.os": {
+       "f1": 0.8,
+       "support": 4,
+       "tp": 4,
+       "fp": 2,
+       "fn": 0
+      },
+      "layer.persistence": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 3,
+       "fn": 0
+      },
+      "layer.tests": {
+       "f1": 0.984,
+       "support": 32,
+       "tp": 31,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.ui": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 5,
+       "fn": 0
+      },
+      "layer.util": {
+       "f1": 0.737,
+       "support": 11,
+       "tp": 7,
+       "fp": 1,
+       "fn": 4
+      },
+      "net.client": {
+       "f1": 0.364,
+       "support": 7,
+       "tp": 2,
+       "fp": 2,
+       "fn": 5
+      },
+      "net.http": {
+       "f1": 0.714,
+       "support": 32,
+       "tp": 20,
+       "fp": 4,
+       "fn": 12
+      },
+      "net.server": {
+       "f1": 0.5,
+       "support": 3,
+       "tp": 1,
+       "fp": 0,
+       "fn": 2
+      },
+      "net.transport": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.inheritance": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.interface": {
+       "f1": 0.333,
+       "support": 4,
+       "tp": 1,
+       "fp": 1,
+       "fn": 3
+      },
+      "ood.value_object": {
+       "f1": 0.167,
+       "support": 8,
+       "tp": 1,
+       "fp": 3,
+       "fn": 7
+      },
+      "parse.ast": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "parse.parser": {
+       "f1": 0.842,
+       "support": 11,
+       "tp": 8,
+       "fp": 0,
+       "fn": 3
+      },
+      "pattern.chain": {
+       "f1": 0.923,
+       "support": 7,
+       "tp": 6,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.command": {
+       "f1": 0.857,
+       "support": 8,
+       "tp": 6,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.decorator": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 2,
+       "fn": 3
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.visitor": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "scm.packaging": {
+       "f1": 0.615,
+       "support": 16,
+       "tp": 8,
+       "fp": 2,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.235,
+       "support": 15,
+       "tp": 2,
+       "fp": 0,
+       "fn": 13
+      },
+      "xcut.auth": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.caching": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.compat": {
+       "f1": 0.889,
+       "support": 5,
+       "tp": 4,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.concurrency": {
+       "f1": 0.308,
+       "support": 4,
+       "tp": 2,
+       "fp": 7,
+       "fn": 2
+      },
+      "xcut.errors": {
+       "f1": 0.941,
+       "support": 9,
+       "tp": 8,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.i18n": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.logging": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.validation": {
+       "f1": 0.5,
+       "support": 5,
+       "tp": 2,
+       "fp": 1,
+       "fn": 3
+      }
+     },
+     "n": 116
+    },
+    "heldout_flat": {
+     "zero_f1_concepts": 13,
+     "supported_concepts": 36,
+     "worst5_sup3_mean": 0.0,
+     "worst5_sup3": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.ui",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ]
+     ],
+     "micro_f1": 0.487,
+     "macro_f1": 0.362,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.ui",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.plugin": {
+       "f1": 0.6,
+       "support": 14,
+       "tp": 6,
+       "fp": 0,
+       "fn": 8
+      },
+      "cs.ml": {
+       "f1": 0.543,
+       "support": 43,
+       "tp": 19,
+       "fp": 8,
+       "fn": 24
+      },
+      "layer.api": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 5,
+       "fn": 5
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.4,
+       "support": 23,
+       "tp": 7,
+       "fp": 5,
+       "fn": 16
+      },
+      "layer.config": {
+       "f1": 0.583,
+       "support": 15,
+       "tp": 7,
+       "fp": 2,
+       "fn": 8
+      },
+      "layer.domain": {
+       "f1": 0.571,
+       "support": 3,
+       "tp": 2,
+       "fp": 2,
+       "fn": 1
+      },
+      "layer.io": {
+       "f1": 0.333,
+       "support": 5,
+       "tp": 1,
+       "fp": 0,
+       "fn": 4
+      },
+      "layer.os": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "layer.persistence": {
+       "f1": 0.486,
+       "support": 22,
+       "tp": 9,
+       "fp": 6,
+       "fn": 13
+      },
+      "layer.tests": {
+       "f1": 1.0,
+       "support": 31,
+       "tp": 31,
+       "fp": 0,
+       "fn": 0
+      },
+      "layer.ui": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 3,
+       "fn": 5
+      },
+      "layer.util": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "net.client": {
+       "f1": 0.154,
+       "support": 7,
+       "tp": 2,
+       "fp": 17,
+       "fn": 5
+      },
+      "net.http": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 0,
+       "fn": 4
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "ood.inheritance": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "ood.interface": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 1,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 3,
+       "fn": 1
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 4,
+       "fn": 1
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "parse.parser": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.chain": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.command": {
+       "f1": 0.2,
+       "support": 3,
+       "tp": 1,
+       "fp": 6,
+       "fn": 2
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 1,
+       "fn": 2
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 9,
+       "tp": 0,
+       "fp": 0,
+       "fn": 9
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.182,
+       "support": 9,
+       "tp": 1,
+       "fp": 1,
+       "fn": 8
+      },
+      "xcut.concurrency": {
+       "f1": 0.4,
+       "support": 3,
+       "tp": 1,
+       "fp": 1,
+       "fn": 2
+      },
+      "xcut.logging": {
+       "f1": 0.8,
+       "support": 3,
+       "tp": 2,
+       "fp": 0,
+       "fn": 1
+      }
+     },
+     "n": 109
+    }
+   },
+   "timing": {},
+   "artifact_mb": null,
+   "notes": {
+    "C": 10.0,
+    "mined_rows": 1843,
+    "w_mined": 0.15,
+    "global_th": 0.55
+   }
+  },
+  "bge_graph_nostruct": {
+   "arm": "bge_graph_nostruct",
+   "desc": "bge-small self + names + neighbour means (no struct), LR + S6, original train rows",
+   "cv": {
+    "gold": {
+     "zero_f1_concepts": 5,
+     "supported_concepts": 52,
+     "worst5_sup3_mean": 0.065,
+     "worst5_sup3": [
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.143
+      ],
+      [
+       "parse.parser",
+       0.182
+      ]
+     ],
+     "micro_f1": 0.597,
+     "macro_f1": 0.501,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.pipeline",
+       0.0
+      ],
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "parse.lexer",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "api.conditional_request": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "arch.client_server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 8,
+       "fn": 0
+      },
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.545,
+       "support": 6,
+       "tp": 3,
+       "fp": 2,
+       "fn": 3
+      },
+      "arch.pipeline": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 4,
+       "fn": 2
+      },
+      "arch.plugin": {
+       "f1": 0.381,
+       "support": 13,
+       "tp": 4,
+       "fp": 4,
+       "fn": 9
+      },
+      "arch.repository": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "cs.data_structures": {
+       "f1": 0.588,
+       "support": 10,
+       "tp": 5,
+       "fp": 2,
+       "fn": 5
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 4,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.364,
+       "support": 23,
+       "tp": 6,
+       "fp": 4,
+       "fn": 17
+      },
+      "layer.build": {
+       "f1": 0.667,
+       "support": 18,
+       "tp": 15,
+       "fp": 12,
+       "fn": 3
+      },
+      "layer.cli": {
+       "f1": 0.417,
+       "support": 24,
+       "tp": 10,
+       "fp": 14,
+       "fn": 14
+      },
+      "layer.config": {
+       "f1": 0.8,
+       "support": 25,
+       "tp": 20,
+       "fp": 5,
+       "fn": 5
+      },
+      "layer.domain": {
+       "f1": 0.593,
+       "support": 12,
+       "tp": 8,
+       "fp": 7,
+       "fn": 4
+      },
+      "layer.io": {
+       "f1": 0.56,
+       "support": 16,
+       "tp": 7,
+       "fp": 2,
+       "fn": 9
+      },
+      "layer.os": {
+       "f1": 0.762,
+       "support": 11,
+       "tp": 8,
+       "fp": 2,
+       "fn": 3
+      },
+      "layer.persistence": {
+       "f1": 0.381,
+       "support": 14,
+       "tp": 4,
+       "fp": 3,
+       "fn": 10
+      },
+      "layer.tests": {
+       "f1": 0.927,
+       "support": 95,
+       "tp": 82,
+       "fp": 0,
+       "fn": 13
+      },
+      "layer.ui": {
+       "f1": 0.424,
+       "support": 22,
+       "tp": 7,
+       "fp": 4,
+       "fn": 15
+      },
+      "layer.util": {
+       "f1": 0.583,
+       "support": 13,
+       "tp": 7,
+       "fp": 4,
+       "fn": 6
+      },
+      "net.client": {
+       "f1": 0.417,
+       "support": 16,
+       "tp": 5,
+       "fp": 3,
+       "fn": 11
+      },
+      "net.http": {
+       "f1": 0.745,
+       "support": 59,
+       "tp": 38,
+       "fp": 5,
+       "fn": 21
+      },
+      "net.server": {
+       "f1": 0.556,
+       "support": 12,
+       "tp": 5,
+       "fp": 1,
+       "fn": 7
+      },
+      "net.transport": {
+       "f1": 0.5,
+       "support": 11,
+       "tp": 5,
+       "fp": 4,
+       "fn": 6
+      },
+      "ood.inheritance": {
+       "f1": 0.4,
+       "support": 12,
+       "tp": 3,
+       "fp": 0,
+       "fn": 9
+      },
+      "ood.interface": {
+       "f1": 0.765,
+       "support": 18,
+       "tp": 13,
+       "fp": 3,
+       "fn": 5
+      },
+      "ood.state_machine": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 2,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.387,
+       "support": 18,
+       "tp": 6,
+       "fp": 7,
+       "fn": 12
+      },
+      "parse.ast": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "parse.codegen": {
+       "f1": 0.143,
+       "support": 12,
+       "tp": 1,
+       "fp": 1,
+       "fn": 11
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "parse.parser": {
+       "f1": 0.182,
+       "support": 17,
+       "tp": 2,
+       "fp": 3,
+       "fn": 15
+      },
+      "pattern.adapter": {
+       "f1": 0.471,
+       "support": 9,
+       "tp": 4,
+       "fp": 4,
+       "fn": 5
+      },
+      "pattern.chain": {
+       "f1": 0.353,
+       "support": 7,
+       "tp": 3,
+       "fp": 7,
+       "fn": 4
+      },
+      "pattern.command": {
+       "f1": 0.593,
+       "support": 17,
+       "tp": 8,
+       "fp": 2,
+       "fn": 9
+      },
+      "pattern.decorator": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 2,
+       "fn": 5
+      },
+      "pattern.observer": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 2,
+       "fn": 4
+      },
+      "pattern.proxy": {
+       "f1": 0.667,
+       "support": 2,
+       "tp": 2,
+       "fp": 2,
+       "fn": 0
+      },
+      "pattern.strategy": {
+       "f1": 0.4,
+       "support": 8,
+       "tp": 2,
+       "fp": 0,
+       "fn": 6
+      },
+      "pattern.visitor": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "scm.packaging": {
+       "f1": 0.667,
+       "support": 19,
+       "tp": 11,
+       "fp": 3,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.5,
+       "support": 3,
+       "tp": 1,
+       "fp": 0,
+       "fn": 2
+      },
+      "se.metrics": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "se.release": {
+       "f1": 0.667,
+       "support": 1,
+       "tp": 1,
+       "fp": 1,
+       "fn": 0
+      },
+      "se.test_fixture": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "ser.serialization": {
+       "f1": 0.667,
+       "support": 25,
+       "tp": 14,
+       "fp": 3,
+       "fn": 11
+      },
+      "xcut.auth": {
+       "f1": 0.444,
+       "support": 5,
+       "tp": 2,
+       "fp": 2,
+       "fn": 3
+      },
+      "xcut.caching": {
+       "f1": 0.462,
+       "support": 7,
+       "tp": 3,
+       "fp": 3,
+       "fn": 4
+      },
+      "xcut.compat": {
+       "f1": 0.5,
+       "support": 9,
+       "tp": 3,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.concurrency": {
+       "f1": 0.667,
+       "support": 21,
+       "tp": 13,
+       "fp": 5,
+       "fn": 8
+      },
+      "xcut.errors": {
+       "f1": 0.786,
+       "support": 16,
+       "tp": 11,
+       "fp": 1,
+       "fn": 5
+      },
+      "xcut.i18n": {
+       "f1": 0.462,
+       "support": 10,
+       "tp": 3,
+       "fp": 0,
+       "fn": 7
+      },
+      "xcut.logging": {
+       "f1": 0.667,
+       "support": 11,
+       "tp": 6,
+       "fp": 1,
+       "fn": 5
+      },
+      "xcut.security": {
+       "f1": 0.6,
+       "support": 5,
+       "tp": 3,
+       "fp": 2,
+       "fn": 2
+      },
+      "xcut.validation": {
+       "f1": 0.353,
+       "support": 12,
+       "tp": 3,
+       "fp": 2,
+       "fn": 9
+      }
+     },
+     "n": 307
+    }
+   },
+   "heldout": {
+    "heldout_structured": {
+     "zero_f1_concepts": 14,
+     "supported_concepts": 46,
+     "worst5_sup3_mean": 0.083,
+     "worst5_sup3": [
+      [
+       "net.server",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "ood.value_object",
+       0.182
+      ],
+      [
+       "ser.serialization",
+       0.235
+      ]
+     ],
+     "micro_f1": 0.642,
+     "macro_f1": 0.451,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.mvc",
+       0.0
+      ],
+      [
+       "net.server",
+       0.0
+      ],
+      [
+       "net.transport",
+       0.0
+      ],
+      [
+       "ood.inheritance",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 2,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "arch.repository": {
+       "f1": 0.667,
+       "support": 3,
+       "tp": 2,
+       "fp": 1,
+       "fn": 1
+      },
+      "cs.data_structures": {
+       "f1": 0.25,
+       "support": 5,
+       "tp": 1,
+       "fp": 2,
+       "fn": 4
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.4,
+       "support": 10,
+       "tp": 3,
+       "fp": 2,
+       "fn": 7
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.818,
+       "support": 13,
+       "tp": 9,
+       "fp": 0,
+       "fn": 4
+      },
+      "layer.config": {
+       "f1": 0.667,
+       "support": 5,
+       "tp": 4,
+       "fp": 3,
+       "fn": 1
+      },
+      "layer.domain": {
+       "f1": 0.75,
+       "support": 5,
+       "tp": 3,
+       "fp": 0,
+       "fn": 2
+      },
+      "layer.io": {
+       "f1": 0.857,
+       "support": 4,
+       "tp": 3,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.os": {
+       "f1": 0.8,
+       "support": 4,
+       "tp": 4,
+       "fp": 2,
+       "fn": 0
+      },
+      "layer.persistence": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 3,
+       "fn": 0
+      },
+      "layer.tests": {
+       "f1": 0.984,
+       "support": 32,
+       "tp": 31,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.ui": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 3,
+       "fn": 0
+      },
+      "layer.util": {
+       "f1": 0.7,
+       "support": 11,
+       "tp": 7,
+       "fp": 2,
+       "fn": 4
+      },
+      "net.client": {
+       "f1": 0.364,
+       "support": 7,
+       "tp": 2,
+       "fp": 2,
+       "fn": 5
+      },
+      "net.http": {
+       "f1": 0.727,
+       "support": 32,
+       "tp": 20,
+       "fp": 3,
+       "fn": 12
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "net.transport": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.inheritance": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.interface": {
+       "f1": 0.333,
+       "support": 4,
+       "tp": 1,
+       "fp": 1,
+       "fn": 3
+      },
+      "ood.value_object": {
+       "f1": 0.182,
+       "support": 8,
+       "tp": 1,
+       "fp": 2,
+       "fn": 7
+      },
+      "parse.ast": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 1,
+       "fn": 3
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "parse.parser": {
+       "f1": 0.762,
+       "support": 11,
+       "tp": 8,
+       "fp": 2,
+       "fn": 3
+      },
+      "pattern.chain": {
+       "f1": 0.923,
+       "support": 7,
+       "tp": 6,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.command": {
+       "f1": 0.857,
+       "support": 8,
+       "tp": 6,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.decorator": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 2,
+       "fn": 3
+      },
+      "pattern.observer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.visitor": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "scm.packaging": {
+       "f1": 0.593,
+       "support": 16,
+       "tp": 8,
+       "fp": 3,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.235,
+       "support": 15,
+       "tp": 2,
+       "fp": 0,
+       "fn": 13
+      },
+      "xcut.auth": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.caching": {
+       "f1": 0.286,
+       "support": 5,
+       "tp": 1,
+       "fp": 1,
+       "fn": 4
+      },
+      "xcut.compat": {
+       "f1": 0.889,
+       "support": 5,
+       "tp": 4,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.concurrency": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "xcut.errors": {
+       "f1": 0.941,
+       "support": 9,
+       "tp": 8,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.i18n": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.logging": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.validation": {
+       "f1": 0.286,
+       "support": 5,
+       "tp": 1,
+       "fp": 1,
+       "fn": 4
+      }
+     },
+     "n": 116
+    },
+    "heldout_flat": {
+     "zero_f1_concepts": 11,
+     "supported_concepts": 36,
+     "worst5_sup3_mean": 0.0,
+     "worst5_sup3": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ],
+      [
+       "pattern.strategy",
+       0.0
+      ]
+     ],
+     "micro_f1": 0.484,
+     "macro_f1": 0.403,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ],
+      [
+       "ood.value_object",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.plugin": {
+       "f1": 0.6,
+       "support": 14,
+       "tp": 6,
+       "fp": 0,
+       "fn": 8
+      },
+      "cs.ml": {
+       "f1": 0.543,
+       "support": 43,
+       "tp": 19,
+       "fp": 8,
+       "fn": 24
+      },
+      "layer.api": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 6,
+       "fn": 5
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.364,
+       "support": 23,
+       "tp": 6,
+       "fp": 4,
+       "fn": 17
+      },
+      "layer.config": {
+       "f1": 0.643,
+       "support": 15,
+       "tp": 9,
+       "fp": 4,
+       "fn": 6
+      },
+      "layer.domain": {
+       "f1": 0.571,
+       "support": 3,
+       "tp": 2,
+       "fp": 2,
+       "fn": 1
+      },
+      "layer.io": {
+       "f1": 0.333,
+       "support": 5,
+       "tp": 1,
+       "fp": 0,
+       "fn": 4
+      },
+      "layer.os": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "layer.persistence": {
+       "f1": 0.412,
+       "support": 22,
+       "tp": 7,
+       "fp": 5,
+       "fn": 15
+      },
+      "layer.tests": {
+       "f1": 1.0,
+       "support": 31,
+       "tp": 31,
+       "fp": 0,
+       "fn": 0
+      },
+      "layer.ui": {
+       "f1": 0.25,
+       "support": 5,
+       "tp": 1,
+       "fp": 2,
+       "fn": 4
+      },
+      "layer.util": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 1,
+       "fn": 5
+      },
+      "net.client": {
+       "f1": 0.08,
+       "support": 7,
+       "tp": 1,
+       "fp": 17,
+       "fn": 6
+      },
+      "net.http": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 0,
+       "fn": 4
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "ood.inheritance": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "ood.interface": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 1,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 3,
+       "fn": 1
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 8,
+       "fn": 1
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.command": {
+       "f1": 0.2,
+       "support": 3,
+       "tp": 1,
+       "fp": 6,
+       "fn": 2
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 1,
+       "fn": 2
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 9,
+       "tp": 0,
+       "fp": 1,
+       "fn": 9
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.182,
+       "support": 9,
+       "tp": 1,
+       "fp": 1,
+       "fn": 8
+      },
+      "xcut.concurrency": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.logging": {
+       "f1": 0.8,
+       "support": 3,
+       "tp": 2,
+       "fp": 0,
+       "fn": 1
+      }
+     },
+     "n": 109
+    }
+   },
+   "timing": {},
+   "artifact_mb": null,
+   "notes": {
+    "C": 10.0,
+    "mined_rows": 0,
+    "w_mined": 0.15,
+    "global_th": 0.575
+   }
+  },
+  "bge_graph_nostruct_plus_mined": {
+   "arm": "bge_graph_nostruct_plus_mined",
+   "desc": "bge_graph_nostruct plus 1843 mined silver rows at weight 0.15",
+   "cv": {
+    "gold": {
+     "zero_f1_concepts": 6,
+     "supported_concepts": 52,
+     "worst5_sup3_mean": 0.026,
+     "worst5_sup3": [
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ],
+      [
+       "xcut.auth",
+       0.0
+      ],
+      [
+       "layer.api",
+       0.129
+      ]
+     ],
+     "micro_f1": 0.592,
+     "macro_f1": 0.495,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.pipeline",
+       0.0
+      ],
+      [
+       "ood.state_machine",
+       0.0
+      ],
+      [
+       "parse.lexer",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "pattern.observer",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "api.conditional_request": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "arch.client_server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 8,
+       "fn": 0
+      },
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.545,
+       "support": 6,
+       "tp": 3,
+       "fp": 2,
+       "fn": 3
+      },
+      "arch.pipeline": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 4,
+       "fn": 2
+      },
+      "arch.plugin": {
+       "f1": 0.381,
+       "support": 13,
+       "tp": 4,
+       "fp": 4,
+       "fn": 9
+      },
+      "arch.repository": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "cs.data_structures": {
+       "f1": 0.5,
+       "support": 10,
+       "tp": 4,
+       "fp": 2,
+       "fn": 6
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 4,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.129,
+       "support": 23,
+       "tp": 2,
+       "fp": 6,
+       "fn": 21
+      },
+      "layer.build": {
+       "f1": 0.667,
+       "support": 18,
+       "tp": 15,
+       "fp": 12,
+       "fn": 3
+      },
+      "layer.cli": {
+       "f1": 0.408,
+       "support": 24,
+       "tp": 10,
+       "fp": 15,
+       "fn": 14
+      },
+      "layer.config": {
+       "f1": 0.833,
+       "support": 25,
+       "tp": 20,
+       "fp": 3,
+       "fn": 5
+      },
+      "layer.domain": {
+       "f1": 0.583,
+       "support": 12,
+       "tp": 7,
+       "fp": 5,
+       "fn": 5
+      },
+      "layer.io": {
+       "f1": 0.609,
+       "support": 16,
+       "tp": 7,
+       "fp": 0,
+       "fn": 9
+      },
+      "layer.os": {
+       "f1": 0.762,
+       "support": 11,
+       "tp": 8,
+       "fp": 2,
+       "fn": 3
+      },
+      "layer.persistence": {
+       "f1": 0.348,
+       "support": 14,
+       "tp": 4,
+       "fp": 5,
+       "fn": 10
+      },
+      "layer.tests": {
+       "f1": 0.927,
+       "support": 95,
+       "tp": 82,
+       "fp": 0,
+       "fn": 13
+      },
+      "layer.ui": {
+       "f1": 0.541,
+       "support": 22,
+       "tp": 10,
+       "fp": 5,
+       "fn": 12
+      },
+      "layer.util": {
+       "f1": 0.64,
+       "support": 13,
+       "tp": 8,
+       "fp": 4,
+       "fn": 5
+      },
+      "net.client": {
+       "f1": 0.4,
+       "support": 16,
+       "tp": 5,
+       "fp": 4,
+       "fn": 11
+      },
+      "net.http": {
+       "f1": 0.74,
+       "support": 59,
+       "tp": 37,
+       "fp": 4,
+       "fn": 22
+      },
+      "net.server": {
+       "f1": 0.471,
+       "support": 12,
+       "tp": 4,
+       "fp": 1,
+       "fn": 8
+      },
+      "net.transport": {
+       "f1": 0.526,
+       "support": 11,
+       "tp": 5,
+       "fp": 3,
+       "fn": 6
+      },
+      "ood.inheritance": {
+       "f1": 0.4,
+       "support": 12,
+       "tp": 3,
+       "fp": 0,
+       "fn": 9
+      },
+      "ood.interface": {
+       "f1": 0.765,
+       "support": 18,
+       "tp": 13,
+       "fp": 3,
+       "fn": 5
+      },
+      "ood.state_machine": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 2,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.452,
+       "support": 18,
+       "tp": 7,
+       "fp": 6,
+       "fn": 11
+      },
+      "parse.ast": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "parse.codegen": {
+       "f1": 0.143,
+       "support": 12,
+       "tp": 1,
+       "fp": 1,
+       "fn": 11
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "parse.parser": {
+       "f1": 0.211,
+       "support": 17,
+       "tp": 2,
+       "fp": 0,
+       "fn": 15
+      },
+      "pattern.adapter": {
+       "f1": 0.471,
+       "support": 9,
+       "tp": 4,
+       "fp": 4,
+       "fn": 5
+      },
+      "pattern.chain": {
+       "f1": 0.353,
+       "support": 7,
+       "tp": 3,
+       "fp": 7,
+       "fn": 4
+      },
+      "pattern.command": {
+       "f1": 0.593,
+       "support": 17,
+       "tp": 8,
+       "fp": 2,
+       "fn": 9
+      },
+      "pattern.decorator": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 2,
+       "fn": 5
+      },
+      "pattern.observer": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 3,
+       "fn": 4
+      },
+      "pattern.proxy": {
+       "f1": 0.667,
+       "support": 2,
+       "tp": 2,
+       "fp": 2,
+       "fn": 0
+      },
+      "pattern.strategy": {
+       "f1": 0.4,
+       "support": 8,
+       "tp": 2,
+       "fp": 0,
+       "fn": 6
+      },
+      "pattern.visitor": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "scm.packaging": {
+       "f1": 0.667,
+       "support": 19,
+       "tp": 11,
+       "fp": 3,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.5,
+       "support": 3,
+       "tp": 1,
+       "fp": 0,
+       "fn": 2
+      },
+      "se.metrics": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "se.release": {
+       "f1": 0.667,
+       "support": 1,
+       "tp": 1,
+       "fp": 1,
+       "fn": 0
+      },
+      "se.test_fixture": {
+       "f1": 1.0,
+       "support": 1,
+       "tp": 1,
+       "fp": 0,
+       "fn": 0
+      },
+      "ser.serialization": {
+       "f1": 0.564,
+       "support": 25,
+       "tp": 11,
+       "fp": 3,
+       "fn": 14
+      },
+      "xcut.auth": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.caching": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.compat": {
+       "f1": 0.5,
+       "support": 9,
+       "tp": 3,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.concurrency": {
+       "f1": 0.667,
+       "support": 21,
+       "tp": 12,
+       "fp": 3,
+       "fn": 9
+      },
+      "xcut.errors": {
+       "f1": 0.667,
+       "support": 16,
+       "tp": 9,
+       "fp": 2,
+       "fn": 7
+      },
+      "xcut.i18n": {
+       "f1": 0.667,
+       "support": 10,
+       "tp": 5,
+       "fp": 0,
+       "fn": 5
+      },
+      "xcut.logging": {
+       "f1": 0.625,
+       "support": 11,
+       "tp": 5,
+       "fp": 0,
+       "fn": 6
+      },
+      "xcut.security": {
+       "f1": 0.889,
+       "support": 5,
+       "tp": 4,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.validation": {
+       "f1": 0.353,
+       "support": 12,
+       "tp": 3,
+       "fp": 2,
+       "fn": 9
+      }
+     },
+     "n": 307
+    }
+   },
+   "heldout": {
+    "heldout_structured": {
+     "zero_f1_concepts": 15,
+     "supported_concepts": 46,
+     "worst5_sup3_mean": 0.04,
+     "worst5_sup3": [
+      [
+       "net.server",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ],
+      [
+       "pattern.factory",
+       0.0
+      ],
+      [
+       "xcut.caching",
+       0.0
+      ],
+      [
+       "ood.value_object",
+       0.2
+      ]
+     ],
+     "micro_f1": 0.648,
+     "macro_f1": 0.443,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "arch.mvc",
+       0.0
+      ],
+      [
+       "net.server",
+       0.0
+      ],
+      [
+       "net.transport",
+       0.0
+      ],
+      [
+       "ood.inheritance",
+       0.0
+      ],
+      [
+       "parse.codegen",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.messaging": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 2,
+       "fn": 0
+      },
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "arch.repository": {
+       "f1": 0.667,
+       "support": 3,
+       "tp": 2,
+       "fp": 1,
+       "fn": 1
+      },
+      "cs.data_structures": {
+       "f1": 0.25,
+       "support": 5,
+       "tp": 1,
+       "fp": 2,
+       "fn": 4
+      },
+      "cs.ml": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "layer.api": {
+       "f1": 0.533,
+       "support": 10,
+       "tp": 4,
+       "fp": 1,
+       "fn": 6
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.818,
+       "support": 13,
+       "tp": 9,
+       "fp": 0,
+       "fn": 4
+      },
+      "layer.config": {
+       "f1": 0.667,
+       "support": 5,
+       "tp": 4,
+       "fp": 3,
+       "fn": 1
+      },
+      "layer.domain": {
+       "f1": 0.75,
+       "support": 5,
+       "tp": 3,
+       "fp": 0,
+       "fn": 2
+      },
+      "layer.io": {
+       "f1": 0.857,
+       "support": 4,
+       "tp": 3,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.os": {
+       "f1": 0.8,
+       "support": 4,
+       "tp": 4,
+       "fp": 2,
+       "fn": 0
+      },
+      "layer.persistence": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 3,
+       "fn": 0
+      },
+      "layer.tests": {
+       "f1": 0.984,
+       "support": 32,
+       "tp": 31,
+       "fp": 0,
+       "fn": 1
+      },
+      "layer.ui": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 3,
+       "fn": 0
+      },
+      "layer.util": {
+       "f1": 0.7,
+       "support": 11,
+       "tp": 7,
+       "fp": 2,
+       "fn": 4
+      },
+      "net.client": {
+       "f1": 0.364,
+       "support": 7,
+       "tp": 2,
+       "fp": 2,
+       "fn": 5
+      },
+      "net.http": {
+       "f1": 0.727,
+       "support": 32,
+       "tp": 20,
+       "fp": 3,
+       "fn": 12
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "net.transport": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.inheritance": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ood.interface": {
+       "f1": 0.333,
+       "support": 4,
+       "tp": 1,
+       "fp": 1,
+       "fn": 3
+      },
+      "ood.value_object": {
+       "f1": 0.2,
+       "support": 8,
+       "tp": 1,
+       "fp": 1,
+       "fn": 7
+      },
+      "parse.ast": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "parse.parser": {
+       "f1": 0.842,
+       "support": 11,
+       "tp": 8,
+       "fp": 0,
+       "fn": 3
+      },
+      "pattern.chain": {
+       "f1": 0.923,
+       "support": 7,
+       "tp": 6,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.command": {
+       "f1": 0.857,
+       "support": 8,
+       "tp": 6,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.decorator": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 2,
+       "fn": 3
+      },
+      "pattern.observer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.visitor": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "scm.packaging": {
+       "f1": 0.615,
+       "support": 16,
+       "tp": 8,
+       "fp": 2,
+       "fn": 8
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.235,
+       "support": 15,
+       "tp": 2,
+       "fp": 0,
+       "fn": 13
+      },
+      "xcut.auth": {
+       "f1": 0.4,
+       "support": 4,
+       "tp": 1,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.caching": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 1,
+       "fn": 5
+      },
+      "xcut.compat": {
+       "f1": 0.889,
+       "support": 5,
+       "tp": 4,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.concurrency": {
+       "f1": 0.571,
+       "support": 4,
+       "tp": 2,
+       "fp": 1,
+       "fn": 2
+      },
+      "xcut.errors": {
+       "f1": 0.941,
+       "support": 9,
+       "tp": 8,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.i18n": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.logging": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "xcut.validation": {
+       "f1": 0.286,
+       "support": 5,
+       "tp": 1,
+       "fp": 1,
+       "fn": 4
+      }
+     },
+     "n": 116
+    },
+    "heldout_flat": {
+     "zero_f1_concepts": 12,
+     "supported_concepts": 36,
+     "worst5_sup3_mean": 0.0,
+     "worst5_sup3": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ],
+      [
+       "pattern.strategy",
+       0.0
+      ]
+     ],
+     "micro_f1": 0.5,
+     "macro_f1": 0.391,
+     "worst5_mean": 0.0,
+     "worst5": [
+      [
+       "layer.api",
+       0.0
+      ],
+      [
+       "layer.util",
+       0.0
+      ],
+      [
+       "net.http",
+       0.0
+      ],
+      [
+       "ood.interface",
+       0.0
+      ],
+      [
+       "ood.value_object",
+       0.0
+      ]
+     ],
+     "per_concept": {
+      "arch.mvc": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "arch.plugin": {
+       "f1": 0.6,
+       "support": 14,
+       "tp": 6,
+       "fp": 0,
+       "fn": 8
+      },
+      "cs.ml": {
+       "f1": 0.543,
+       "support": 43,
+       "tp": 19,
+       "fp": 8,
+       "fn": 24
+      },
+      "layer.api": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 5,
+       "fn": 5
+      },
+      "layer.build": {
+       "f1": 0.615,
+       "support": 6,
+       "tp": 4,
+       "fp": 3,
+       "fn": 2
+      },
+      "layer.cli": {
+       "f1": 0.364,
+       "support": 23,
+       "tp": 6,
+       "fp": 4,
+       "fn": 17
+      },
+      "layer.config": {
+       "f1": 0.667,
+       "support": 15,
+       "tp": 9,
+       "fp": 3,
+       "fn": 6
+      },
+      "layer.domain": {
+       "f1": 0.571,
+       "support": 3,
+       "tp": 2,
+       "fp": 2,
+       "fn": 1
+      },
+      "layer.io": {
+       "f1": 0.333,
+       "support": 5,
+       "tp": 1,
+       "fp": 0,
+       "fn": 4
+      },
+      "layer.os": {
+       "f1": 0.444,
+       "support": 7,
+       "tp": 2,
+       "fp": 0,
+       "fn": 5
+      },
+      "layer.persistence": {
+       "f1": 0.412,
+       "support": 22,
+       "tp": 7,
+       "fp": 5,
+       "fn": 15
+      },
+      "layer.tests": {
+       "f1": 1.0,
+       "support": 31,
+       "tp": 31,
+       "fp": 0,
+       "fn": 0
+      },
+      "layer.ui": {
+       "f1": 0.222,
+       "support": 5,
+       "tp": 1,
+       "fp": 3,
+       "fn": 4
+      },
+      "layer.util": {
+       "f1": 0.0,
+       "support": 5,
+       "tp": 0,
+       "fp": 0,
+       "fn": 5
+      },
+      "net.client": {
+       "f1": 0.2,
+       "support": 7,
+       "tp": 1,
+       "fp": 2,
+       "fn": 6
+      },
+      "net.http": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 0,
+       "fn": 4
+      },
+      "net.server": {
+       "f1": 0.0,
+       "support": 0,
+       "tp": 0,
+       "fp": 1,
+       "fn": 0
+      },
+      "ood.inheritance": {
+       "f1": 0.25,
+       "support": 7,
+       "tp": 1,
+       "fp": 0,
+       "fn": 6
+      },
+      "ood.interface": {
+       "f1": 0.0,
+       "support": 4,
+       "tp": 0,
+       "fp": 1,
+       "fn": 4
+      },
+      "ood.value_object": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 2,
+       "fn": 1
+      },
+      "parse.codegen": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 8,
+       "fn": 1
+      },
+      "parse.lexer": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "pattern.chain": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 0,
+       "fn": 2
+      },
+      "pattern.command": {
+       "f1": 0.2,
+       "support": 3,
+       "tp": 1,
+       "fp": 6,
+       "fn": 2
+      },
+      "pattern.factory": {
+       "f1": 0.0,
+       "support": 2,
+       "tp": 0,
+       "fp": 1,
+       "fn": 2
+      },
+      "pattern.strategy": {
+       "f1": 0.0,
+       "support": 9,
+       "tp": 0,
+       "fp": 1,
+       "fn": 9
+      },
+      "scm.vcs": {
+       "f1": 0.0,
+       "support": 1,
+       "tp": 0,
+       "fp": 0,
+       "fn": 1
+      },
+      "ser.serialization": {
+       "f1": 0.182,
+       "support": 9,
+       "tp": 1,
+       "fp": 1,
+       "fn": 8
+      },
+      "xcut.concurrency": {
+       "f1": 0.0,
+       "support": 3,
+       "tp": 0,
+       "fp": 0,
+       "fn": 3
+      },
+      "xcut.logging": {
+       "f1": 0.8,
+       "support": 3,
+       "tp": 2,
+       "fp": 0,
+       "fn": 1
+      }
+     },
+     "n": 109
+    }
+   },
+   "timing": {},
+   "artifact_mb": null,
+   "notes": {
+    "C": 10.0,
+    "mined_rows": 1843,
+    "w_mined": 0.15,
+    "global_th": 0.625
+   }
+  }
+ },
+ "bootstrap": {
+  "coderank_graph_nostruct_plus_mined": {
+   "heldout_structured": {
+    "micro": 0.637,
+    "macro": 0.477,
+    "micro_ci": [
+     0.574,
+     0.702
+    ],
+    "macro_ci": [
+     0.403,
+     0.558
+    ],
+    "vs": {
+     "coderank_graph_nostruct": {
+      "d_micro": -0.002,
+      "d_micro_ci": [
+       -0.022,
+       0.021
+      ],
+      "d_macro": 0.014,
+      "d_macro_ci": [
+       -0.008,
+       0.047
+      ],
+      "p_micro_gt0": 0.434
+     }
+    }
+   },
+   "heldout_flat": {
+    "micro": 0.487,
+    "macro": 0.362,
+    "micro_ci": [
+     0.38,
+     0.588
+    ],
+    "macro_ci": [
+     0.237,
+     0.43
+    ],
+    "vs": {
+     "coderank_graph_nostruct": {
+      "d_micro": -0.005,
+      "d_micro_ci": [
+       -0.019,
+       0.01
+      ],
+      "d_macro": -0.036,
+      "d_macro_ci": [
+       -0.059,
+       0.017
+      ],
+      "p_micro_gt0": 0.241
+     }
+    }
+   }
+  },
+  "coderank_graph_nostruct": {
+   "heldout_structured": {
+    "micro": 0.638,
+    "macro": 0.463,
+    "micro_ci": [
+     0.562,
+     0.721
+    ],
+    "macro_ci": [
+     0.381,
+     0.545
+    ],
+    "vs": {}
+   },
+   "heldout_flat": {
+    "micro": 0.492,
+    "macro": 0.398,
+    "micro_ci": [
+     0.383,
+     0.595
+    ],
+    "macro_ci": [
+     0.269,
+     0.439
+    ],
+    "vs": {}
+   }
+  },
+  "bge_graph_nostruct_plus_mined": {
+   "heldout_structured": {
+    "micro": 0.648,
+    "macro": 0.443,
+    "micro_ci": [
+     0.578,
+     0.714
+    ],
+    "macro_ci": [
+     0.361,
+     0.524
+    ],
+    "vs": {
+     "bge_graph_nostruct": {
+      "d_micro": 0.005,
+      "d_micro_ci": [
+       0.002,
+       0.009
+      ],
+      "d_macro": -0.008,
+      "d_macro_ci": [
+       -0.028,
+       0.01
+      ],
+      "p_micro_gt0": 0.997
+     }
+    }
+   },
+   "heldout_flat": {
+    "micro": 0.5,
+    "macro": 0.391,
+    "micro_ci": [
+     0.39,
+     0.616
+    ],
+    "macro_ci": [
+     0.266,
+     0.452
+    ],
+    "vs": {
+     "bge_graph_nostruct": {
+      "d_micro": 0.016,
+      "d_micro_ci": [
+       -0.01,
+       0.054
+      ],
+      "d_macro": -0.013,
+      "d_macro_ci": [
+       -0.039,
+       0.025
+      ],
+      "p_micro_gt0": 0.686
+     }
+    }
+   }
+  },
+  "bge_graph_nostruct": {
+   "heldout_structured": {
+    "micro": 0.642,
+    "macro": 0.451,
+    "micro_ci": [
+     0.574,
+     0.707
+    ],
+    "macro_ci": [
+     0.362,
+     0.528
+    ],
+    "vs": {}
+   },
+   "heldout_flat": {
+    "micro": 0.484,
+    "macro": 0.403,
+    "micro_ci": [
+     0.399,
+     0.577
+    ],
+    "macro_ci": [
+     0.293,
+     0.429
+    ],
+    "vs": {}
+   }
+  }
+ }
+}

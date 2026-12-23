@@ -1,0 +1,1973 @@
+[
+ {
+  "repo": "99designs/gqlgen",
+  "sha": "40f92fff168a62b897c411b717aaee2245930eb8",
+  "license": "MIT",
+  "language": "go",
+  "stars": 10772,
+  "rows_kept": 19,
+  "url": "https://github.com/99designs/gqlgen"
+ },
+ {
+  "repo": "ahmadhassan-bted/threadrace",
+  "sha": "6a30b9094aec3c541b16f0fce83e60077ad48de1",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 4594,
+  "rows_kept": 4,
+  "url": "https://github.com/ahmadhassan-bted/threadrace"
+ },
+ {
+  "repo": "arthursonzogni/diagon",
+  "sha": "18dbc8acc68b6779c96c744875c81104266af2f1",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 2240,
+  "rows_kept": 1,
+  "url": "https://github.com/arthursonzogni/diagon"
+ },
+ {
+  "repo": "asynchttpclient/async-http-client",
+  "sha": "7153a2ca3cfa1f0875a49e3e68fb9f6e9c9ed568",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 6396,
+  "rows_kept": 14,
+  "url": "https://github.com/asynchttpclient/async-http-client"
+ },
+ {
+  "repo": "azure-samples/cloud-design-patterns",
+  "sha": "67704230a03a743f5ae3c4a339c715805d26e4eb",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 857,
+  "rows_kept": 5,
+  "url": "https://github.com/azure-samples/cloud-design-patterns"
+ },
+ {
+  "repo": "designpatternsphp/designpatternsphp",
+  "sha": "54254e0f2a59e27280f81304bce9218e12f97a03",
+  "license": "MIT",
+  "language": "php",
+  "stars": 22168,
+  "rows_kept": 16,
+  "url": "https://github.com/designpatternsphp/designpatternsphp"
+ },
+ {
+  "repo": "ecsrx/ecsrx",
+  "sha": "3ebe1b9d01761da2f8eb9c5e45e2de0f3167ab59",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 541,
+  "rows_kept": 12,
+  "url": "https://github.com/ecsrx/ecsrx"
+ },
+ {
+  "repo": "eutropicai/final2x",
+  "sha": "0544fe643b4f71d7e7d1abae48e5ae5ce1458930",
+  "license": "BSD-3-Clause",
+  "language": "typescript",
+  "stars": 7422,
+  "rows_kept": 3,
+  "url": "https://github.com/eutropicai/final2x"
+ },
+ {
+  "repo": "evil0ctal/douyin_tiktok_download_api",
+  "sha": "f8333fe68d088d99df334adf1153df94c632d892",
+  "license": "Apache-2.0",
+  "language": "python",
+  "stars": 22082,
+  "rows_kept": 6,
+  "url": "https://github.com/evil0ctal/douyin_tiktok_download_api"
+ },
+ {
+  "repo": "fredriknoren/ungit",
+  "sha": "b1df1a168b9208766342070ebd42782036dfd18d",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 10620,
+  "rows_kept": 11,
+  "url": "https://github.com/fredriknoren/ungit"
+ },
+ {
+  "repo": "habrador/unity-programming-patterns",
+  "sha": "b7b1b0d0715fa354be9ab4d049ca39824665a5d5",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 2104,
+  "rows_kept": 7,
+  "url": "https://github.com/habrador/unity-programming-patterns"
+ },
+ {
+  "repo": "huachao/vscode-restclient",
+  "sha": "0773d56b65d9e7033259519e99eef8f752f6ba6e",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 6064,
+  "rows_kept": 10,
+  "url": "https://github.com/huachao/vscode-restclient"
+ },
+ {
+  "repo": "juststeveking/laravel-transporter",
+  "sha": "4118514194e5e7c3d9863bd57a2391206f3e0f69",
+  "license": "MIT",
+  "language": "php",
+  "stars": 478,
+  "rows_kept": 2,
+  "url": "https://github.com/juststeveking/laravel-transporter"
+ },
+ {
+  "repo": "kludex/uvicorn",
+  "sha": "2a9369d442e16d565f51f70d3520dfd7cfcbc87b",
+  "license": "BSD-3-Clause",
+  "language": "python",
+  "stars": 11227,
+  "rows_kept": 9,
+  "url": "https://github.com/kludex/uvicorn"
+ },
+ {
+  "repo": "leaverou/bliss",
+  "sha": "497bd7b9c21774e5c154209a45d8ceb168715e03",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 2391,
+  "rows_kept": 1,
+  "url": "https://github.com/leaverou/bliss"
+ },
+ {
+  "repo": "mariocarrion/todo-api-microservice-example",
+  "sha": "acb6a31ae934170a6231f1dc631f6ad1a5eb92b1",
+  "license": "MIT",
+  "language": "go",
+  "stars": 1342,
+  "rows_kept": 5,
+  "url": "https://github.com/mariocarrion/todo-api-microservice-example"
+ },
+ {
+  "repo": "mobilenativefoundation/store",
+  "sha": "4f97cb02365eeed9002638306e713f2bc794fc7c",
+  "license": "Apache-2.0",
+  "language": "kotlin",
+  "stars": 3435,
+  "rows_kept": 9,
+  "url": "https://github.com/mobilenativefoundation/store"
+ },
+ {
+  "repo": "ocramius/proxymanager",
+  "sha": "04e124d526b8c513ec7afa0e8b063984a719d20b",
+  "license": "MIT",
+  "language": "php",
+  "stars": 4931,
+  "rows_kept": 10,
+  "url": "https://github.com/ocramius/proxymanager"
+ },
+ {
+  "repo": "openfeign/feign",
+  "sha": "c28c9fddde0e11a4bb0029ddc1b3bf3a845b635d",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 9795,
+  "rows_kept": 14,
+  "url": "https://github.com/openfeign/feign"
+ },
+ {
+  "repo": "packtpublishing/node.js-design-patterns-fourth-edition",
+  "sha": "7a2816fde6f5753ffc4c3a6c2909c49b111ab1c5",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 181,
+  "rows_kept": 13,
+  "url": "https://github.com/packtpublishing/node.js-design-patterns-fourth-edition"
+ },
+ {
+  "repo": "rafalwilinski/express-status-monitor",
+  "sha": "8ff29e7c4a98e2adffa27689b3b80b2f33ea8b0f",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 3606,
+  "rows_kept": 6,
+  "url": "https://github.com/rafalwilinski/express-status-monitor"
+ },
+ {
+  "repo": "railseventstore/rails_event_store",
+  "sha": "06576408620104426144e2495c5b9d7a5f23ede4",
+  "license": "MIT",
+  "language": "ruby",
+  "stars": 1558,
+  "rows_kept": 12,
+  "url": "https://github.com/railseventstore/rails_event_store"
+ },
+ {
+  "repo": "sairyss/domain-driven-hexagon",
+  "sha": "5c2d15a7e2d69e83dfddf28468ee9f30e02c30de",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 15077,
+  "rows_kept": 18,
+  "url": "https://github.com/sairyss/domain-driven-hexagon"
+ },
+ {
+  "repo": "seldaek/monolog",
+  "sha": "b68d165f6e9fe355967ea5d59da48cb0985b25bd",
+  "license": "MIT",
+  "language": "php",
+  "stars": 21390,
+  "rows_kept": 10,
+  "url": "https://github.com/seldaek/monolog"
+ },
+ {
+  "repo": "selleo/pattern",
+  "sha": "fda5fdf0ef29ec81789388dcc26b261af436816b",
+  "license": "MIT",
+  "language": "ruby",
+  "stars": 722,
+  "rows_kept": 1,
+  "url": "https://github.com/selleo/pattern"
+ },
+ {
+  "repo": "swiftybeaver/swiftybeaver",
+  "sha": "0b2a00871a15a80407273412fd39967713ead7d3",
+  "license": "MIT",
+  "language": "swift",
+  "stars": 6039,
+  "rows_kept": 5,
+  "url": "https://github.com/swiftybeaver/swiftybeaver"
+ },
+ {
+  "repo": "tencent/biny",
+  "sha": "f3de12d5def7d4212cd1921c015a8e9b2d14e2c9",
+  "license": "BSD-3-Clause",
+  "language": "php",
+  "stars": 1683,
+  "rows_kept": 9,
+  "url": "https://github.com/tencent/biny"
+ },
+ {
+  "repo": "thedan64/inkwell",
+  "sha": "7ffe77424dfa218a80798effd482105153a26eb9",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 3064,
+  "rows_kept": 6,
+  "url": "https://github.com/thedan64/inkwell"
+ },
+ {
+  "repo": "threedotslabs/wild-workouts-go-ddd-example",
+  "sha": "8ecfcdf05b1462c4757bd2dcac9086c78e9f7791",
+  "license": "MIT",
+  "language": "go",
+  "stars": 6514,
+  "rows_kept": 6,
+  "url": "https://github.com/threedotslabs/wild-workouts-go-ddd-example"
+ },
+ {
+  "repo": "vinzent03/obsidian-git",
+  "sha": "71599f0064a66865c00a08bb0e0e46e6bb28e7c1",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 12476,
+  "rows_kept": 13,
+  "url": "https://github.com/vinzent03/obsidian-git"
+ },
+ {
+  "repo": "ysgstudyhards/dotnetguide",
+  "sha": "ea6b8acb9d8414c123f1792167ea5f4054ee43e7",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 11202,
+  "rows_kept": 3,
+  "url": "https://github.com/ysgstudyhards/dotnetguide"
+ },
+ {
+  "repo": "ziggycreatures/fusioncache",
+  "sha": "413ffa0da55824c25e0ac8e449d9182ad6b66140",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 3981,
+  "rows_kept": 19,
+  "url": "https://github.com/ziggycreatures/fusioncache"
+ },
+ {
+  "repo": "adonisjs/core",
+  "sha": "d24ffd2c963e84028006856f8a917d45836042fe",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 19211,
+  "rows_kept": 10,
+  "url": "https://github.com/adonisjs/core"
+ },
+ {
+  "repo": "alecthomas/participle",
+  "sha": "45edeaf37058c854eb1c78ab5a10db5f0fab70bf",
+  "license": "MIT",
+  "language": "go",
+  "stars": 3906,
+  "rows_kept": 15,
+  "url": "https://github.com/alecthomas/participle"
+ },
+ {
+  "repo": "alibaba/tengine",
+  "sha": "92fa65f10a494e89098918631871f7a2c0330283",
+  "license": "BSD-2-Clause",
+  "language": "c",
+  "stars": 13471,
+  "rows_kept": 14,
+  "url": "https://github.com/alibaba/tengine"
+ },
+ {
+  "repo": "allegro/bigcache",
+  "sha": "25d034f110c52a44735d537dcf633b35c98a48b7",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 8171,
+  "rows_kept": 6,
+  "url": "https://github.com/allegro/bigcache"
+ },
+ {
+  "repo": "amantinband/clean-architecture",
+  "sha": "582281115489ac69d048e47c7363c7832e5b425a",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 1932,
+  "rows_kept": 5,
+  "url": "https://github.com/amantinband/clean-architecture"
+ },
+ {
+  "repo": "amitshekhariitbhu/go-backend-clean-architecture",
+  "sha": "8a8bf00d4936b325baed89ceb631faae3122d1b5",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 6176,
+  "rows_kept": 6,
+  "url": "https://github.com/amitshekhariitbhu/go-backend-clean-architecture"
+ },
+ {
+  "repo": "apple/pkl",
+  "sha": "7aa945e20a804a9462a28903fbe3b31882b79fa3",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 11612,
+  "rows_kept": 15,
+  "url": "https://github.com/apple/pkl"
+ },
+ {
+  "repo": "aralroca/next-translate",
+  "sha": "8dcfa2ee862442040b4491611fe1ecb948092b3b",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 2725,
+  "rows_kept": 1,
+  "url": "https://github.com/aralroca/next-translate"
+ },
+ {
+  "repo": "ardalis/cleanarchitecture",
+  "sha": "8956739b6fcc7449a3f5dafacabf065479a24775",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 18577,
+  "rows_kept": 5,
+  "url": "https://github.com/ardalis/cleanarchitecture"
+ },
+ {
+  "repo": "arvimal/oop_with_python",
+  "sha": "2ed3706e111763946140d22817e21880bbe8dd34",
+  "license": "MIT",
+  "language": "python",
+  "stars": 372,
+  "rows_kept": 6,
+  "url": "https://github.com/arvimal/oop_with_python"
+ },
+ {
+  "repo": "aspnetrun/run-aspnetcore",
+  "sha": "4b02c651fb109a4d17c6cec63f96d9b71afe5727",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 593,
+  "rows_kept": 3,
+  "url": "https://github.com/aspnetrun/run-aspnetcore"
+ },
+ {
+  "repo": "bashly-framework/bashly",
+  "sha": "ede42b850b981d022f35fe627ff003781fd070ed",
+  "license": "MIT",
+  "language": "ruby",
+  "stars": 2467,
+  "rows_kept": 4,
+  "url": "https://github.com/bashly-framework/bashly"
+ },
+ {
+  "repo": "bitloops/ddd-hexagonal-cqrs-es-eda",
+  "sha": "11100016452b0e164e3ebb9b9026f99b901b0b47",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 1454,
+  "rows_kept": 7,
+  "url": "https://github.com/bitloops/ddd-hexagonal-cqrs-es-eda"
+ },
+ {
+  "repo": "blackboxo/cleanmywechat",
+  "sha": "de53f7cf96be97e66001161c0783d55b9f0bcce0",
+  "license": "MIT",
+  "language": "python",
+  "stars": 5647,
+  "rows_kept": 4,
+  "url": "https://github.com/blackboxo/cleanmywechat"
+ },
+ {
+  "repo": "brocoders/nestjs-boilerplate",
+  "sha": "9620f159eefe38f47747d02ab162852367c5472c",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 4437,
+  "rows_kept": 2,
+  "url": "https://github.com/brocoders/nestjs-boilerplate"
+ },
+ {
+  "repo": "cginternals/globjects",
+  "sha": "10c1ce98944212656805a2c0533e5b29ded9bc14",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 567,
+  "rows_kept": 10,
+  "url": "https://github.com/cginternals/globjects"
+ },
+ {
+  "repo": "chimurai/http-proxy-middleware",
+  "sha": "72aa66f28c0cace0aa2467b0b50f158f5bcc7edc",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 11130,
+  "rows_kept": 9,
+  "url": "https://github.com/chimurai/http-proxy-middleware"
+ },
+ {
+  "repo": "codingcommons/typesafe-i18n",
+  "sha": "462f71180c896a4062c9f8d12d86d9c30c51cfbd",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 2478,
+  "rows_kept": 5,
+  "url": "https://github.com/codingcommons/typesafe-i18n"
+ },
+ {
+  "repo": "commitizen/cz-cli",
+  "sha": "a9ecf86c73a0ce3308e2eb6bfcbe927809c63f70",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 17502,
+  "rows_kept": 11,
+  "url": "https://github.com/commitizen/cz-cli"
+ },
+ {
+  "repo": "conventional-changelog/commitlint",
+  "sha": "bc516a168a1408506ed7873479fc7428ffdcd6ed",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 18879,
+  "rows_kept": 4,
+  "url": "https://github.com/conventional-changelog/commitlint"
+ },
+ {
+  "repo": "corcel/corcel",
+  "sha": "83506aa195ddaa4a404ac12a56dbc51b906505fc",
+  "license": "MIT",
+  "language": "php",
+  "stars": 4762,
+  "rows_kept": 1,
+  "url": "https://github.com/corcel/corcel"
+ },
+ {
+  "repo": "csstree/csstree",
+  "sha": "f8980154f79110833bf56c391cd45fe5f9205752",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 2136,
+  "rows_kept": 29,
+  "url": "https://github.com/csstree/csstree"
+ },
+ {
+  "repo": "cweill/gotests",
+  "sha": "5f33eb0a89799f438566a037e99db04b8ce261be",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 5355,
+  "rows_kept": 3,
+  "url": "https://github.com/cweill/gotests"
+ },
+ {
+  "repo": "danielgtaylor/huma",
+  "sha": "3a34cf11d17e010adf5ae64e394d6a70d430cd4a",
+  "license": "MIT",
+  "language": "go",
+  "stars": 4627,
+  "rows_kept": 3,
+  "url": "https://github.com/danielgtaylor/huma"
+ },
+ {
+  "repo": "daohainam/microservice-patterns",
+  "sha": "cb07bf588761cb6c766c5e0c3e35d01a9127bd87",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 332,
+  "rows_kept": 10,
+  "url": "https://github.com/daohainam/microservice-patterns"
+ },
+ {
+  "repo": "dave/jennifer",
+  "sha": "4987fa6d656affe299fce066e9fc38fd1099930f",
+  "license": "MIT",
+  "language": "go",
+  "stars": 3641,
+  "rows_kept": 1,
+  "url": "https://github.com/dave/jennifer"
+ },
+ {
+  "repo": "deepstreamio/deepstream.io",
+  "sha": "d7b24108803173d42d5a9f972ab745101e8647fd",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 7174,
+  "rows_kept": 18,
+  "url": "https://github.com/deepstreamio/deepstream.io"
+ },
+ {
+  "repo": "deptrac/deptrac",
+  "sha": "51f6a91f850241daf258f0c3def610db55b40bc2",
+  "license": "MIT",
+  "language": "php",
+  "stars": 3064,
+  "rows_kept": 7,
+  "url": "https://github.com/deptrac/deptrac"
+ },
+ {
+  "repo": "desenvolvedor-io/dev-store",
+  "sha": "8e88a0c4b836d7f43f2c11bb47bab5650ce74763",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 1131,
+  "rows_kept": 3,
+  "url": "https://github.com/desenvolvedor-io/dev-store"
+ },
+ {
+  "repo": "dgraph-io/ristretto",
+  "sha": "a56a38ebeec716a0da3d20a46b417ca2ab7c81f4",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 7022,
+  "rows_kept": 2,
+  "url": "https://github.com/dgraph-io/ristretto"
+ },
+ {
+  "repo": "django-commons/django-silk",
+  "sha": "a501655813cd213a29023c1474ba66562efda7eb",
+  "license": "MIT",
+  "language": "python",
+  "stars": 5005,
+  "rows_kept": 12,
+  "url": "https://github.com/django-commons/django-silk"
+ },
+ {
+  "repo": "docmd-io/docmd",
+  "sha": "52a79b6efe3f1474f0094bce3d99832e84ade06c",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 2599,
+  "rows_kept": 19,
+  "url": "https://github.com/docmd-io/docmd"
+ },
+ {
+  "repo": "downdemo/design-patterns-in-cpp17",
+  "sha": "c631ce7b1594d86e3ed91b1711577e48ec3e8cff",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 336,
+  "rows_kept": 4,
+  "url": "https://github.com/downdemo/design-patterns-in-cpp17"
+ },
+ {
+  "repo": "dqbd/tiktokenizer",
+  "sha": "d71e128430579078c9342b9268073356cc751787",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 1745,
+  "rows_kept": 4,
+  "url": "https://github.com/dqbd/tiktokenizer"
+ },
+ {
+  "repo": "drogonframework/drogon",
+  "sha": "5f833c2020ad9cd642fe3ff47518363b990c51ae",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 14511,
+  "rows_kept": 22,
+  "url": "https://github.com/drogonframework/drogon"
+ },
+ {
+  "repo": "ducaale/xh",
+  "sha": "b3b204a438e1e28c51df1627c464504dbf9ec50f",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 8329,
+  "rows_kept": 2,
+  "url": "https://github.com/ducaale/xh"
+ },
+ {
+  "repo": "eko/gocache",
+  "sha": "5bb637f88f93ec0db993c8777764ee948945c6e3",
+  "license": "MIT",
+  "language": "go",
+  "stars": 2892,
+  "rows_kept": 16,
+  "url": "https://github.com/eko/gocache"
+ },
+ {
+  "repo": "ekzhang/bore",
+  "sha": "00a735a89917642df62d84336a90d9476fa175b5",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 11684,
+  "rows_kept": 2,
+  "url": "https://github.com/ekzhang/bore"
+ },
+ {
+  "repo": "elbywan/wretch",
+  "sha": "cc9de66a0805ad04515c0ccb5b39729f9076d1da",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 5177,
+  "rows_kept": 6,
+  "url": "https://github.com/elbywan/wretch"
+ },
+ {
+  "repo": "emmett-framework/granian",
+  "sha": "391f27f959ff2e5250c2f80553f4f801ffaca721",
+  "license": "BSD-3-Clause",
+  "language": "python",
+  "stars": 5851,
+  "rows_kept": 13,
+  "url": "https://github.com/emmett-framework/granian"
+ },
+ {
+  "repo": "erebe/wstunnel",
+  "sha": "5824834c0227e7f911206e7614799eb61b8f0ebf",
+  "license": "BSD-3-Clause",
+  "language": "rust",
+  "stars": 7275,
+  "rows_kept": 19,
+  "url": "https://github.com/erebe/wstunnel"
+ },
+ {
+  "repo": "esoxjem/movieguide",
+  "sha": "dc1f20fbf42b111b0575b98210e543b781e10cc3",
+  "license": "MIT",
+  "language": "java",
+  "stars": 2592,
+  "rows_kept": 4,
+  "url": "https://github.com/esoxjem/movieguide"
+ },
+ {
+  "repo": "evolutionary-architecture/evolutionary-architecture-by-example",
+  "sha": "441a7cd94d3acfbac7d210a95ea8e78429fc9f47",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 3585,
+  "rows_kept": 6,
+  "url": "https://github.com/evolutionary-architecture/evolutionary-architecture-by-example"
+ },
+ {
+  "repo": "evrone/go-clean-template",
+  "sha": "6ec2e3ed3d22a209b88561a203dc8567c84b3962",
+  "license": "MIT",
+  "language": "go",
+  "stars": 7739,
+  "rows_kept": 8,
+  "url": "https://github.com/evrone/go-clean-template"
+ },
+ {
+  "repo": "expressjs/session",
+  "sha": "0c0badc3596a839dfabc7f651eb312e7edd6be9f",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 6358,
+  "rows_kept": 3,
+  "url": "https://github.com/expressjs/session"
+ },
+ {
+  "repo": "expressots/expressots",
+  "sha": "6a75a33f47dd0f3520c061224bbac075ea3e9078",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 1845,
+  "rows_kept": 15,
+  "url": "https://github.com/expressots/expressots"
+ },
+ {
+  "repo": "facing-dev/vue-facing-decorator",
+  "sha": "30ff36d848002d94c31117b7de9f9188f5747d12",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 400,
+  "rows_kept": 1,
+  "url": "https://github.com/facing-dev/vue-facing-decorator"
+ },
+ {
+  "repo": "ferdikoomen/openapi-typescript-codegen",
+  "sha": "3a680b0187752ee6e771df72734c7e01ffeec6c8",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 3377,
+  "rows_kept": 3,
+  "url": "https://github.com/ferdikoomen/openapi-typescript-codegen"
+ },
+ {
+  "repo": "fjodor-rybakov/discord-nestjs",
+  "sha": "0268cf7742df790f1262229967bba53920f8ee63",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 277,
+  "rows_kept": 22,
+  "url": "https://github.com/fjodor-rybakov/discord-nestjs"
+ },
+ {
+  "repo": "flipped-aurora/gin-vue-admin",
+  "sha": "882042d0de697161a87a277a31346b9ee304ba21",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 25188,
+  "rows_kept": 8,
+  "url": "https://github.com/flipped-aurora/gin-vue-admin"
+ },
+ {
+  "repo": "fluent/fluentd",
+  "sha": "211cfbba982d5bb7ca95767dcaec0dea3bf072ce",
+  "license": "Apache-2.0",
+  "language": "ruby",
+  "stars": 13654,
+  "rows_kept": 11,
+  "url": "https://github.com/fluent/fluentd"
+ },
+ {
+  "repo": "fullstackhero/dotnet-starter-kit",
+  "sha": "7d4ba8fb6d86f9c20b6419e6b48ff47f94a9cdb7",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 6888,
+  "rows_kept": 12,
+  "url": "https://github.com/fullstackhero/dotnet-starter-kit"
+ },
+ {
+  "repo": "funkygao/cp-ddd-framework",
+  "sha": "e05b620ec4fc1aa636ee455e31001c5c9065403c",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 1155,
+  "rows_kept": 11,
+  "url": "https://github.com/funkygao/cp-ddd-framework"
+ },
+ {
+  "repo": "gabrielanhaia/php-design-patterns",
+  "sha": "646a47497831e9782b175e25c817e0f79d6b9441",
+  "license": "MIT",
+  "language": "php",
+  "stars": 313,
+  "rows_kept": 12,
+  "url": "https://github.com/gabrielanhaia/php-design-patterns"
+ },
+ {
+  "repo": "globalizejs/globalize",
+  "sha": "4259f1528b2a918693ef3997ddb2f800b00e2d10",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 4836,
+  "rows_kept": 1,
+  "url": "https://github.com/globalizejs/globalize"
+ },
+ {
+  "repo": "go-chi/chi",
+  "sha": "7a71d40988a63728d8a700c0667325ed29fd3933",
+  "license": "MIT",
+  "language": "go",
+  "stars": 23335,
+  "rows_kept": 24,
+  "url": "https://github.com/go-chi/chi"
+ },
+ {
+  "repo": "go-ego/gse",
+  "sha": "f2c8cfa244f2e326fa66a80bfff9356913c76b65",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 2856,
+  "rows_kept": 3,
+  "url": "https://github.com/go-ego/gse"
+ },
+ {
+  "repo": "go-git/go-git",
+  "sha": "fbc7276a924ced83560e1fbfea964c282b87372e",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 7882,
+  "rows_kept": 15,
+  "url": "https://github.com/go-git/go-git"
+ },
+ {
+  "repo": "go-jet/jet",
+  "sha": "84fc7c4501e4cc9fa97c1bb8430c8cb025ca82a3",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 3847,
+  "rows_kept": 16,
+  "url": "https://github.com/go-jet/jet"
+ },
+ {
+  "repo": "go-resty/resty",
+  "sha": "884689b629453cb9d5d279663c70303ed98aa8cc",
+  "license": "MIT",
+  "language": "go",
+  "stars": 11836,
+  "rows_kept": 7,
+  "url": "https://github.com/go-resty/resty"
+ },
+ {
+  "repo": "gofr-dev/gofr",
+  "sha": "a5fb03cd72e6d1f42f2a28d240a597c9487da433",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 20746,
+  "rows_kept": 14,
+  "url": "https://github.com/gofr-dev/gofr"
+ },
+ {
+  "repo": "gorilla/websocket",
+  "sha": "e064f32e3674d9d79a8fd417b5bc06fa5c6cad8f",
+  "license": "BSD-2-Clause",
+  "language": "go",
+  "stars": 24887,
+  "rows_kept": 3,
+  "url": "https://github.com/gorilla/websocket"
+ },
+ {
+  "repo": "grpc-ecosystem/grpc-gateway",
+  "sha": "e846e8b5e1159bf9ca5d8be7c4d77ae99485f10e",
+  "license": "BSD-3-Clause",
+  "language": "go",
+  "stars": 20020,
+  "rows_kept": 3,
+  "url": "https://github.com/grpc-ecosystem/grpc-gateway"
+ },
+ {
+  "repo": "guzzle/guzzle",
+  "sha": "fbc5dc33a2e3acbac915b72caa9a61340c4103e4",
+  "license": "MIT",
+  "language": "php",
+  "stars": 23445,
+  "rows_kept": 14,
+  "url": "https://github.com/guzzle/guzzle"
+ },
+ {
+  "repo": "hagopj13/node-express-boilerplate",
+  "sha": "179ae84efec61b14206d0305d941daed6c6d07f9",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 7665,
+  "rows_kept": 5,
+  "url": "https://github.com/hagopj13/node-express-boilerplate"
+ },
+ {
+  "repo": "helmetjs/helmet",
+  "sha": "6a011e7678f6e9f373b0057c57d8f4be880a87a9",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 10755,
+  "rows_kept": 2,
+  "url": "https://github.com/helmetjs/helmet"
+ },
+ {
+  "repo": "holoviz/param",
+  "sha": "c3b91877c76c9f35d90969fe6f75c205d3c35524",
+  "license": "BSD-3-Clause",
+  "language": "python",
+  "stars": 527,
+  "rows_kept": 1,
+  "url": "https://github.com/holoviz/param"
+ },
+ {
+  "repo": "http-party/http-server",
+  "sha": "0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 14245,
+  "rows_kept": 3,
+  "url": "https://github.com/http-party/http-server"
+ },
+ {
+  "repo": "i18next/react-i18next",
+  "sha": "e4109d643d363f104cffaf28414d4a7cfb0a2879",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 10076,
+  "rows_kept": 3,
+  "url": "https://github.com/i18next/react-i18next"
+ },
+ {
+  "repo": "iayti/cleanarchitecture",
+  "sha": "199363fa5d4547f2c64feb34a8d8be7dec2fc6aa",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 744,
+  "rows_kept": 6,
+  "url": "https://github.com/iayti/cleanarchitecture"
+ },
+ {
+  "repo": "ibob/dynamix",
+  "sha": "260c0b0efbaf650b652bc83ccb2e341e75e8a7a7",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 693,
+  "rows_kept": 2,
+  "url": "https://github.com/ibob/dynamix"
+ },
+ {
+  "repo": "igorwojda/android-showcase",
+  "sha": "7ecb2102aa409c8adff05da295b8ef1ebf388cad",
+  "license": "MIT",
+  "language": "kotlin",
+  "stars": 6812,
+  "rows_kept": 3,
+  "url": "https://github.com/igorwojda/android-showcase"
+ },
+ {
+  "repo": "imroc/req",
+  "sha": "2affd4787737e8315ff3ffd61a3388eda32d0755",
+  "license": "MIT",
+  "language": "go",
+  "stars": 4885,
+  "rows_kept": 11,
+  "url": "https://github.com/imroc/req"
+ },
+ {
+  "repo": "ithewei/libhv",
+  "sha": "7ed167ce83faab614f6cdc0b37280714ce329490",
+  "license": "BSD-3-Clause",
+  "language": "c",
+  "stars": 7584,
+  "rows_kept": 22,
+  "url": "https://github.com/ithewei/libhv"
+ },
+ {
+  "repo": "itsgoingd/clockwork",
+  "sha": "88b790affc24ddaf21446b8ecfe6895449168548",
+  "license": "MIT",
+  "language": "php",
+  "stars": 5938,
+  "rows_kept": 9,
+  "url": "https://github.com/itsgoingd/clockwork"
+ },
+ {
+  "repo": "ivanpaulovich/clean-architecture-manga",
+  "sha": "68b1d5869dd9a7730c58eb0daf5051309eaf09a4",
+  "license": "Apache-2.0",
+  "language": "c#",
+  "stars": 4386,
+  "rows_kept": 13,
+  "url": "https://github.com/ivanpaulovich/clean-architecture-manga"
+ },
+ {
+  "repo": "j178/prek",
+  "sha": "093fa42f08c39b4eed943dacd102c697e8457190",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 8984,
+  "rows_kept": 15,
+  "url": "https://github.com/j178/prek"
+ },
+ {
+  "repo": "jasontaylordev/cleanarchitecture",
+  "sha": "daf46a6d250f85cf27e0489229f05cd3ccdde891",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 20768,
+  "rows_kept": 7,
+  "url": "https://github.com/jasontaylordev/cleanarchitecture"
+ },
+ {
+  "repo": "javalin/javalin",
+  "sha": "8718275150171fcc38dfeb3f3abc962cb18e1ae7",
+  "license": "Apache-2.0",
+  "language": "kotlin",
+  "stars": 8388,
+  "rows_kept": 8,
+  "url": "https://github.com/javalin/javalin"
+ },
+ {
+  "repo": "joblib/joblib",
+  "sha": "ecd62cea7a258be05bc8460d2674ad5c62e97215",
+  "license": "BSD-3-Clause",
+  "language": "python",
+  "stars": 4428,
+  "rows_kept": 2,
+  "url": "https://github.com/joblib/joblib"
+ },
+ {
+  "repo": "jpillora/chisel",
+  "sha": "4122ed214b54d35464f6a3c4827af13bba6b54ee",
+  "license": "MIT",
+  "language": "go",
+  "stars": 16921,
+  "rows_kept": 10,
+  "url": "https://github.com/jpillora/chisel"
+ },
+ {
+  "repo": "kataras/iris",
+  "sha": "68db0679e4aa5ca4634e2f06cbcae07abea882db",
+  "license": "BSD-3-Clause",
+  "language": "go",
+  "stars": 25542,
+  "rows_kept": 15,
+  "url": "https://github.com/kataras/iris"
+ },
+ {
+  "repo": "katef/libfsm",
+  "sha": "37b963d314dce9c63dbcddb821b85c0d1157259d",
+  "license": "BSD-2-Clause",
+  "language": "c",
+  "stars": 990,
+  "rows_kept": 17,
+  "url": "https://github.com/katef/libfsm"
+ },
+ {
+  "repo": "kean/nuke",
+  "sha": "e548f7a430834410469ca4fb76d2b2bbb761f28d",
+  "license": "MIT",
+  "language": "swift",
+  "stars": 8704,
+  "rows_kept": 18,
+  "url": "https://github.com/kean/nuke"
+ },
+ {
+  "repo": "kelvins/design-patterns-python",
+  "sha": "25fbe1ff95aff0b636fcd402f2d6ead4d1e9b1cf",
+  "license": "Apache-2.0",
+  "language": "python",
+  "stars": 531,
+  "rows_kept": 8,
+  "url": "https://github.com/kelvins/design-patterns-python"
+ },
+ {
+  "repo": "kgrzybek/modular-monolith-with-ddd",
+  "sha": "91c8ef24b4cb6ef558c95d8267fa07d68c7059f8",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 14184,
+  "rows_kept": 15,
+  "url": "https://github.com/kgrzybek/modular-monolith-with-ddd"
+ },
+ {
+  "repo": "kousiknath/lowleveldesign",
+  "sha": "03b726436dc0c94f05171364fdd0ab70774490fc",
+  "license": "MIT",
+  "language": "java",
+  "stars": 527,
+  "rows_kept": 14,
+  "url": "https://github.com/kousiknath/lowleveldesign"
+ },
+ {
+  "repo": "ladjs/lad",
+  "sha": "bc0f9722c3dd0af690be8a34e02751ce091a7891",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 2280,
+  "rows_kept": 10,
+  "url": "https://github.com/ladjs/lad"
+ },
+ {
+  "repo": "leafsphp/leaf",
+  "sha": "668636f1bcde5bb3c3d2a86498f9fa63a195a6bb",
+  "license": "MIT",
+  "language": "php",
+  "stars": 1345,
+  "rows_kept": 4,
+  "url": "https://github.com/leafsphp/leaf"
+ },
+ {
+  "repo": "levkk/rwf",
+  "sha": "4e84b6d6fd3f86f5b00f845ca2f808aa3177e570",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 1070,
+  "rows_kept": 14,
+  "url": "https://github.com/levkk/rwf"
+ },
+ {
+  "repo": "lexiforest/curl_cffi",
+  "sha": "0eeb84ea60b4dff29acab72837ebb2f5d58af305",
+  "license": "MIT",
+  "language": "python",
+  "stars": 7044,
+  "rows_kept": 6,
+  "url": "https://github.com/lexiforest/curl_cffi"
+ },
+ {
+  "repo": "lint-staged/lint-staged",
+  "sha": "ef74d6e77fb09ddc3cd7f85e0bdddb90002108b4",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 14769,
+  "rows_kept": 11,
+  "url": "https://github.com/lint-staged/lint-staged"
+ },
+ {
+  "repo": "liukuo362573/yishaadmin",
+  "sha": "d125ca59df1bfa377a57140072abefe80c009440",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 2579,
+  "rows_kept": 15,
+  "url": "https://github.com/liukuo362573/yishaadmin"
+ },
+ {
+  "repo": "lokalise/i18n-ally",
+  "sha": "4c504c93cec6c4697134eca379f1476d0eb1c9f6",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 4896,
+  "rows_kept": 8,
+  "url": "https://github.com/lokalise/i18n-ally"
+ },
+ {
+  "repo": "looplab/eventhorizon",
+  "sha": "b4c7c132e519d8a73ac3bee014652977fb170c29",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 1683,
+  "rows_kept": 3,
+  "url": "https://github.com/looplab/eventhorizon"
+ },
+ {
+  "repo": "louislam/dockge",
+  "sha": "0329dabb5003f206d4fd9f7403a6af26d7138497",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 25041,
+  "rows_kept": 10,
+  "url": "https://github.com/louislam/dockge"
+ },
+ {
+  "repo": "mac-cain13/r.swift",
+  "sha": "f0a0d531686138e9f7ad4c2b6bf6115149aeb08b",
+  "license": "MIT",
+  "language": "swift",
+  "stars": 9544,
+  "rows_kept": 4,
+  "url": "https://github.com/mac-cain13/r.swift"
+ },
+ {
+  "repo": "maciejhirsz/logos",
+  "sha": "1235c888aca150b8ff2a9aa1978d65bc5dadd592",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 3611,
+  "rows_kept": 5,
+  "url": "https://github.com/maciejhirsz/logos"
+ },
+ {
+  "repo": "makenotion/notion-sdk-js",
+  "sha": "ed3fc7e80108357e3f8cb07ff4d1fff663a53259",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 5698,
+  "rows_kept": 4,
+  "url": "https://github.com/makenotion/notion-sdk-js"
+ },
+ {
+  "repo": "marcelroed/gigatoken",
+  "sha": "cd5ee648c6202f9e51ac75a2bf9d86cb68d9ba67",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 4174,
+  "rows_kept": 9,
+  "url": "https://github.com/marcelroed/gigatoken"
+ },
+ {
+  "repo": "marcobambini/gravity",
+  "sha": "fd28a7383e996c083b85774c3858d7ab4d6b3070",
+  "license": "MIT",
+  "language": "c",
+  "stars": 4601,
+  "rows_kept": 7,
+  "url": "https://github.com/marcobambini/gravity"
+ },
+ {
+  "repo": "matryer/moq",
+  "sha": "d6948c4fcb07969cbca909b899401a89f3ce48d3",
+  "license": "MIT",
+  "language": "go",
+  "stars": 2205,
+  "rows_kept": 2,
+  "url": "https://github.com/matryer/moq"
+ },
+ {
+  "repo": "medevorg/nodetskeleton",
+  "sha": "5021642b75ed3479247cb9f529726d54f2b61260",
+  "license": "BSD-3-Clause",
+  "language": "typescript",
+  "stars": 304,
+  "rows_kept": 12,
+  "url": "https://github.com/medevorg/nodetskeleton"
+ },
+ {
+  "repo": "mehdihadeli/go-food-delivery-microservices",
+  "sha": "4a59535f2f5432b3a1a4d28fe0a1767a66dd16f9",
+  "license": "MIT",
+  "language": "go",
+  "stars": 1137,
+  "rows_kept": 8,
+  "url": "https://github.com/mehdihadeli/go-food-delivery-microservices"
+ },
+ {
+  "repo": "meticha/jetpack-compose-design-patterns",
+  "sha": "e939d7d42da9aeaaf8254c00d04a49530b7781fe",
+  "license": "MIT",
+  "language": "kotlin",
+  "stars": 242,
+  "rows_kept": 22,
+  "url": "https://github.com/meticha/jetpack-compose-design-patterns"
+ },
+ {
+  "repo": "microsoft/faster",
+  "sha": "332ea7da532a688acf648ee60c4f63a1caeaf1f7",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 6639,
+  "rows_kept": 13,
+  "url": "https://github.com/microsoft/faster"
+ },
+ {
+  "repo": "miguelgrinberg/python-socketio",
+  "sha": "807ff1f7779f8942ff2bdc834381cb4d609605ff",
+  "license": "MIT",
+  "language": "python",
+  "stars": 4368,
+  "rows_kept": 11,
+  "url": "https://github.com/miguelgrinberg/python-socketio"
+ },
+ {
+  "repo": "mikestefanello/pagoda",
+  "sha": "b409a09614ff08b63caa6abb65a3f0d40dd5ea78",
+  "license": "MIT",
+  "language": "go",
+  "stars": 2965,
+  "rows_kept": 6,
+  "url": "https://github.com/mikestefanello/pagoda"
+ },
+ {
+  "repo": "moka-rs/moka",
+  "sha": "661777ee0d7aeffc8b05c019fa1c558457f01ef6",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 2774,
+  "rows_kept": 13,
+  "url": "https://github.com/moka-rs/moka"
+ },
+ {
+  "repo": "moshowgame/springbootcodegenerator",
+  "sha": "09bf6d8cdd5d55f04ed3a1c7f8b64bba93957d50",
+  "license": "MIT",
+  "language": "java",
+  "stars": 2197,
+  "rows_kept": 8,
+  "url": "https://github.com/moshowgame/springbootcodegenerator"
+ },
+ {
+  "repo": "nalexn/clean-architecture-swiftui",
+  "sha": "9eca97b8cfff96a14084b564b1fefd949c93d232",
+  "license": "MIT",
+  "language": "swift",
+  "stars": 6607,
+  "rows_kept": 6,
+  "url": "https://github.com/nalexn/clean-architecture-swiftui"
+ },
+ {
+  "repo": "nextify-limited/saasfly",
+  "sha": "49f7e28f69eae9cd9eed84221e13a3dbae87da67",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 2972,
+  "rows_kept": 6,
+  "url": "https://github.com/nextify-limited/saasfly"
+ },
+ {
+  "repo": "nguyenphuc22/design-patterns",
+  "sha": "88eff3b446dc6cd0b12147be085f2f2d980fcef0",
+  "license": "MIT",
+  "language": "java",
+  "stars": 321,
+  "rows_kept": 1,
+  "url": "https://github.com/nguyenphuc22/design-patterns"
+ },
+ {
+  "repo": "ngx-translate/core",
+  "sha": "40c8aee3415fc2a3bd67a4831626bc633a1c061d",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 4658,
+  "rows_kept": 4,
+  "url": "https://github.com/ngx-translate/core"
+ },
+ {
+  "repo": "nicksnyder/go-i18n",
+  "sha": "93061b1f8a26732db0079c195b3927291f3e72c0",
+  "license": "MIT",
+  "language": "go",
+  "stars": 3556,
+  "rows_kept": 11,
+  "url": "https://github.com/nicksnyder/go-i18n"
+ },
+ {
+  "repo": "niieani/gpt-tokenizer",
+  "sha": "785c2695acbda31ae31ef8ab6343bcd7f1dde72f",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 861,
+  "rows_kept": 4,
+  "url": "https://github.com/niieani/gpt-tokenizer"
+ },
+ {
+  "repo": "node-fetch/node-fetch",
+  "sha": "8b3320d2a7c07bce4afc6b2bf6c3bbddda85b01f",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 8842,
+  "rows_kept": 3,
+  "url": "https://github.com/node-fetch/node-fetch"
+ },
+ {
+  "repo": "nytimes/gizmo",
+  "sha": "07c338b522c458c77cdb85b42b961bb11b743153",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 3767,
+  "rows_kept": 8,
+  "url": "https://github.com/nytimes/gizmo"
+ },
+ {
+  "repo": "oapi-codegen/oapi-codegen",
+  "sha": "12768ea21d6c5e4e949570b6f685fd310c6bbf23",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 8712,
+  "rows_kept": 15,
+  "url": "https://github.com/oapi-codegen/oapi-codegen"
+ },
+ {
+  "repo": "olric-data/olric",
+  "sha": "f38ce84e1c82746a8e336469a88b44bbb7340660",
+  "license": "Apache-2.0",
+  "language": "go",
+  "stars": 3507,
+  "rows_kept": 4,
+  "url": "https://github.com/olric-data/olric"
+ },
+ {
+  "repo": "onevcat/kingfisher",
+  "sha": "cc82a37d97fb340b72253fffa74d2c92de6e3b79",
+  "license": "MIT",
+  "language": "swift",
+  "stars": 24431,
+  "rows_kept": 15,
+  "url": "https://github.com/onevcat/kingfisher"
+ },
+ {
+  "repo": "orhanobut/logger",
+  "sha": "0a0e922ee40ae0904bf29e56b81094920c09a485",
+  "license": "Apache-2.0",
+  "language": "kotlin",
+  "stars": 13817,
+  "rows_kept": 10,
+  "url": "https://github.com/orhanobut/logger"
+ },
+ {
+  "repo": "orhun/git-cliff",
+  "sha": "39ddd9234954db36a1eedcba2233392c1d07b619",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 12503,
+  "rows_kept": 4,
+  "url": "https://github.com/orhun/git-cliff"
+ },
+ {
+  "repo": "pgorecki/python-ddd",
+  "sha": "429cd4b1ffed571ccd845e64f05b484f4f8c52ac",
+  "license": "MIT",
+  "language": "python",
+  "stars": 1043,
+  "rows_kept": 1,
+  "url": "https://github.com/pgorecki/python-ddd"
+ },
+ {
+  "repo": "pinojs/pino",
+  "sha": "1cb7c3aeab6883cfa5b7ecdfc1cff6ecd590da40",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 18346,
+  "rows_kept": 4,
+  "url": "https://github.com/pinojs/pino"
+ },
+ {
+  "repo": "pre-commit/pre-commit",
+  "sha": "e2d26b6868e6eeb7cced42d72e49efb5530876d4",
+  "license": "MIT",
+  "language": "python",
+  "stars": 15747,
+  "rows_kept": 18,
+  "url": "https://github.com/pre-commit/pre-commit"
+ },
+ {
+  "repo": "prest/prest",
+  "sha": "b01d533fe45d5df4d15a7b661b057cac74e2ec35",
+  "license": "MIT",
+  "language": "go",
+  "stars": 4644,
+  "rows_kept": 9,
+  "url": "https://github.com/prest/prest"
+ },
+ {
+  "repo": "pyeventsourcing/eventsourcing",
+  "sha": "a6a7b311da6c881cac46dd4dbb8e3fc89d299d72",
+  "license": "BSD-3-Clause",
+  "language": "python",
+  "stars": 1694,
+  "rows_kept": 4,
+  "url": "https://github.com/pyeventsourcing/eventsourcing"
+ },
+ {
+  "repo": "python-cachier/cachier",
+  "sha": "e5fd990d646b05764977fe20f3e846c9e3d59076",
+  "license": "MIT",
+  "language": "python",
+  "stars": 667,
+  "rows_kept": 2,
+  "url": "https://github.com/python-cachier/cachier"
+ },
+ {
+  "repo": "rabbal/dntframeworkcore",
+  "sha": "d554f8849c3d05a37727cef3e6c704bc791b5371",
+  "license": "Apache-2.0",
+  "language": "c#",
+  "stars": 314,
+  "rows_kept": 12,
+  "url": "https://github.com/rabbal/dntframeworkcore"
+ },
+ {
+  "repo": "rafaelfgx/architecture",
+  "sha": "b0112af6d56c6d23a68bd1f06d7503301bdda158",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 3274,
+  "rows_kept": 6,
+  "url": "https://github.com/rafaelfgx/architecture"
+ },
+ {
+  "repo": "rameshsunkara/go-rest-api-example",
+  "sha": "282c3a17f7e92c96965d7b382ee524d036bccc4b",
+  "license": "MIT",
+  "language": "go",
+  "stars": 437,
+  "rows_kept": 9,
+  "url": "https://github.com/rameshsunkara/go-rest-api-example"
+ },
+ {
+  "repo": "redux-saga/redux-saga",
+  "sha": "d070f8dd15287d4b3cd50eadb9c409f739290e36",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 22393,
+  "rows_kept": 7,
+  "url": "https://github.com/redux-saga/redux-saga"
+ },
+ {
+  "repo": "release-it/release-it",
+  "sha": "12c6a5923eb8f68d8427e6e72e4a1b39d2fdaf46",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 9087,
+  "rows_kept": 11,
+  "url": "https://github.com/release-it/release-it"
+ },
+ {
+  "repo": "rest-assured/rest-assured",
+  "sha": "e1e7cfae0726b5514b904f7bc8199f1c2d66f1a8",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 7150,
+  "rows_kept": 3,
+  "url": "https://github.com/rest-assured/rest-assured"
+ },
+ {
+  "repo": "restify/node-restify",
+  "sha": "71e09da528112619ec42b600a2bbab240e3eff60",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 10699,
+  "rows_kept": 4,
+  "url": "https://github.com/restify/node-restify"
+ },
+ {
+  "repo": "roshan-research/hazm",
+  "sha": "a399c8293c5165544aaef76ead78bda9f4275888",
+  "license": "MIT",
+  "language": "python",
+  "stars": 1445,
+  "rows_kept": 5,
+  "url": "https://github.com/roshan-research/hazm"
+ },
+ {
+  "repo": "rs/zerolog",
+  "sha": "dd2dc84a02da50a7832b3a628655ac9df9c1b847",
+  "license": "MIT",
+  "language": "go",
+  "stars": 12545,
+  "rows_kept": 8,
+  "url": "https://github.com/rs/zerolog"
+ },
+ {
+  "repo": "rust-lang/rust-bindgen",
+  "sha": "a2f8322f88b31c651c2bb57c066a9c52a9e6d695",
+  "license": "BSD-3-Clause",
+  "language": "rust",
+  "stars": 5332,
+  "rows_kept": 13,
+  "url": "https://github.com/rust-lang/rust-bindgen"
+ },
+ {
+  "repo": "salvo-rs/salvo",
+  "sha": "c57e9e497dfa1ea15eee6ed69fd668ebea4237ad",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 4487,
+  "rows_kept": 7,
+  "url": "https://github.com/salvo-rs/salvo"
+ },
+ {
+  "repo": "samchon/nestia",
+  "sha": "fa44d417aa2fd723e01c09c4eb40f451f6606dd8",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 2186,
+  "rows_kept": 13,
+  "url": "https://github.com/samchon/nestia"
+ },
+ {
+  "repo": "sanic-org/sanic",
+  "sha": "5ffc7b3710838eaf016d2f9612a86a08626915e5",
+  "license": "MIT",
+  "language": "python",
+  "stars": 18639,
+  "rows_kept": 16,
+  "url": "https://github.com/sanic-org/sanic"
+ },
+ {
+  "repo": "seanmonstar/reqwest",
+  "sha": "963798d8293fd3036017d015bdb264c868070a7a",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 12047,
+  "rows_kept": 11,
+  "url": "https://github.com/seanmonstar/reqwest"
+ },
+ {
+  "repo": "shadowwalker/next-pwa",
+  "sha": "2f21bc2922e9df78ccc72fbfb566b18745e3ac61",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 4074,
+  "rows_kept": 3,
+  "url": "https://github.com/shadowwalker/next-pwa"
+ },
+ {
+  "repo": "simov/grant",
+  "sha": "500ab2066e177f14856fd50bf0b507651111692b",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 4163,
+  "rows_kept": 6,
+  "url": "https://github.com/simov/grant"
+ },
+ {
+  "repo": "sindresorhus/ky",
+  "sha": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 17269,
+  "rows_kept": 5,
+  "url": "https://github.com/sindresorhus/ky"
+ },
+ {
+  "repo": "sirmalloc/ccstatusline",
+  "sha": "0c94df755665ed7794f082863821fd5f428cdf60",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 13830,
+  "rows_kept": 17,
+  "url": "https://github.com/sirmalloc/ccstatusline"
+ },
+ {
+  "repo": "sirupsen/logrus",
+  "sha": "4d34fabd0cbaa2c5a8b0d2cb21ad7adc7ffc23f8",
+  "license": "MIT",
+  "language": "go",
+  "stars": 25790,
+  "rows_kept": 5,
+  "url": "https://github.com/sirupsen/logrus"
+ },
+ {
+  "repo": "sklinkert/go-ddd",
+  "sha": "1df4ad06ac924b6c6c37b1ca759b56668180258f",
+  "license": "MIT",
+  "language": "go",
+  "stars": 834,
+  "rows_kept": 5,
+  "url": "https://github.com/sklinkert/go-ddd"
+ },
+ {
+  "repo": "smarie/python-pytest-cases",
+  "sha": "d495c03c1beffd03dfa893acad70c6af6d5bf906",
+  "license": "BSD-3-Clause",
+  "language": "python",
+  "stars": 377,
+  "rows_kept": 1,
+  "url": "https://github.com/smarie/python-pytest-cases"
+ },
+ {
+  "repo": "snchimata/tokenfold",
+  "sha": "597dc8e689943e486e38847fe2028d919341aaca",
+  "license": "Apache-2.0",
+  "language": "rust",
+  "stars": 857,
+  "rows_kept": 6,
+  "url": "https://github.com/snchimata/tokenfold"
+ },
+ {
+  "repo": "sockjs/sockjs-client",
+  "sha": "fd2dd09cf63fe9e959b1411c300fb12fdea79000",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 8501,
+  "rows_kept": 11,
+  "url": "https://github.com/sockjs/sockjs-client"
+ },
+ {
+  "repo": "sparckles/robyn",
+  "sha": "352ddc596b91061c1b913fbd5d465f4b5fe1a4c9",
+  "license": "BSD-2-Clause",
+  "language": "python",
+  "stars": 7430,
+  "rows_kept": 11,
+  "url": "https://github.com/sparckles/robyn"
+ },
+ {
+  "repo": "spatie/laravel-responsecache",
+  "sha": "ed486b2ebfb1020b40e521e7553c19f5ce391051",
+  "license": "MIT",
+  "language": "php",
+  "stars": 2829,
+  "rows_kept": 17,
+  "url": "https://github.com/spatie/laravel-responsecache"
+ },
+ {
+  "repo": "springdoc/springdoc-openapi",
+  "sha": "a51f7f2dc413ac4cfc3eca1cbdab231e5e319dad",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 3760,
+  "rows_kept": 6,
+  "url": "https://github.com/springdoc/springdoc-openapi"
+ },
+ {
+  "repo": "sqlc-dev/sqlc",
+  "sha": "3b51bc5999fa5e696075a7cfea6f8faadd4a35da",
+  "license": "MIT",
+  "language": "go",
+  "stars": 18643,
+  "rows_kept": 21,
+  "url": "https://github.com/sqlc-dev/sqlc"
+ },
+ {
+  "repo": "study8677/awesome-architecture",
+  "sha": "e6b153f03670990bd23ca87bea2053cc8faf74ff",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 2634,
+  "rows_kept": 1,
+  "url": "https://github.com/study8677/awesome-architecture"
+ },
+ {
+  "repo": "svenstaro/miniserve",
+  "sha": "e62a928ed29f6dd418a48bf84c9395f19bc4a17e",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 8264,
+  "rows_kept": 1,
+  "url": "https://github.com/svenstaro/miniserve"
+ },
+ {
+  "repo": "swagger-api/swagger-core",
+  "sha": "900fa56ffd31d98898d1574ac27969c128849d5f",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 7547,
+  "rows_kept": 5,
+  "url": "https://github.com/swagger-api/swagger-core"
+ },
+ {
+  "repo": "symfony/cache",
+  "sha": "9567d7726451c59cebdcce1978e6bdaacde700ef",
+  "license": "MIT",
+  "language": "php",
+  "stars": 4151,
+  "rows_kept": 17,
+  "url": "https://github.com/symfony/cache"
+ },
+ {
+  "repo": "tech-notes-hub/tech-notes",
+  "sha": "3b284f16b2e1776e17968a9ae850f66b7abd9f1c",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 163,
+  "rows_kept": 19,
+  "url": "https://github.com/tech-notes-hub/tech-notes"
+ },
+ {
+  "repo": "techschool/simplebank",
+  "sha": "97f000fe58ad01a0774179ffa8884ac7784cf263",
+  "license": "MIT",
+  "language": "go",
+  "stars": 7052,
+  "rows_kept": 9,
+  "url": "https://github.com/techschool/simplebank"
+ },
+ {
+  "repo": "telegraf/telegraf",
+  "sha": "4fb0a27b994cdc8e01148c333d772e7c1ced0631",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 9222,
+  "rows_kept": 5,
+  "url": "https://github.com/telegraf/telegraf"
+ },
+ {
+  "repo": "tempestphp/tempest-framework",
+  "sha": "54b2aa8a9bf4d3cc9b555945f333da0ff4b263ee",
+  "license": "MIT",
+  "language": "php",
+  "stars": 2285,
+  "rows_kept": 14,
+  "url": "https://github.com/tempestphp/tempest-framework"
+ },
+ {
+  "repo": "thedmd/imgui-node-editor",
+  "sha": "1e0e494f1a86885eb332ca518543108ccd88d13e",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 4576,
+  "rows_kept": 1,
+  "url": "https://github.com/thedmd/imgui-node-editor"
+ },
+ {
+  "repo": "thepirat000/audit.net",
+  "sha": "fb678ae0cc589cbd0e5eaed7877f07847734a292",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 2666,
+  "rows_kept": 12,
+  "url": "https://github.com/thepirat000/audit.net"
+ },
+ {
+  "repo": "tokio-rs/tracing",
+  "sha": "b468573d7ac93b47c4f1ae6d306abe77e64d8429",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 7103,
+  "rows_kept": 13,
+  "url": "https://github.com/tokio-rs/tracing"
+ },
+ {
+  "repo": "tower-rs/tower",
+  "sha": "df06d70dbea345facbffb5881fe8647f53bf424d",
+  "license": "MIT",
+  "language": "rust",
+  "stars": 4444,
+  "rows_kept": 7,
+  "url": "https://github.com/tower-rs/tower"
+ },
+ {
+  "repo": "traccar/traccar",
+  "sha": "fa9e6b2b173216882dda9a062cc4447c8bae5b30",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 8387,
+  "rows_kept": 5,
+  "url": "https://github.com/traccar/traccar"
+ },
+ {
+  "repo": "tsl0922/ttyd",
+  "sha": "2922cb89f518bae4d0fcf4d757a7419638fc71fc",
+  "license": "MIT",
+  "language": "c",
+  "stars": 12752,
+  "rows_kept": 4,
+  "url": "https://github.com/tsl0922/ttyd"
+ },
+ {
+  "repo": "uber-go/zap",
+  "sha": "4892335e05f14bce8a98a69a577fcf3844a42623",
+  "license": "MIT",
+  "language": "go",
+  "stars": 24731,
+  "rows_kept": 7,
+  "url": "https://github.com/uber-go/zap"
+ },
+ {
+  "repo": "uber/ribs",
+  "sha": "d1da82772c389d2d167ff641dfb41e95e8e600aa",
+  "license": "Apache-2.0",
+  "language": "kotlin",
+  "stars": 7963,
+  "rows_kept": 11,
+  "url": "https://github.com/uber/ribs"
+ },
+ {
+  "repo": "udndc/x.pagedlist",
+  "sha": "d8addadf88580301449d5e39a2d84d1a361ec397",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 926,
+  "rows_kept": 4,
+  "url": "https://github.com/udndc/x.pagedlist"
+ },
+ {
+  "repo": "uhop/stream-json",
+  "sha": "a098238ce7391c0455a11c500cd1df190c1fcfc7",
+  "license": "BSD-3-Clause",
+  "language": "javascript",
+  "stars": 1210,
+  "rows_kept": 3,
+  "url": "https://github.com/uhop/stream-json"
+ },
+ {
+  "repo": "vitalik/django-ninja",
+  "sha": "c9dd485c63f08192823dba5ee8bbe5bdc0a032eb",
+  "license": "MIT",
+  "language": "python",
+  "stars": 9269,
+  "rows_kept": 3,
+  "url": "https://github.com/vitalik/django-ninja"
+ },
+ {
+  "repo": "vkhorikov/csharpfunctionalextensions",
+  "sha": "e0fc908ecf0b006b0b5fdfea1d028137c9e5c5ae",
+  "license": "MIT",
+  "language": "c#",
+  "stars": 2829,
+  "rows_kept": 10,
+  "url": "https://github.com/vkhorikov/csharpfunctionalextensions"
+ },
+ {
+  "repo": "walkor/workerman",
+  "sha": "8e453a58efea842c9ec2db5ca93e68f6fef4a597",
+  "license": "MIT",
+  "language": "php",
+  "stars": 11562,
+  "rows_kept": 12,
+  "url": "https://github.com/walkor/workerman"
+ },
+ {
+  "repo": "wangyu-/udp2raw",
+  "sha": "bc148ce0c736450cb52f05475122bad32f230192",
+  "license": "MIT",
+  "language": "c++",
+  "stars": 8611,
+  "rows_kept": 6,
+  "url": "https://github.com/wangyu-/udp2raw"
+ },
+ {
+  "repo": "xiongwilee/gracejs",
+  "sha": "152c96f222e99c3524998725b78be48bbb4b6a85",
+  "license": "MIT",
+  "language": "javascript",
+  "stars": 1381,
+  "rows_kept": 10,
+  "url": "https://github.com/xiongwilee/gracejs"
+ },
+ {
+  "repo": "xmolecules/jmolecules",
+  "sha": "68628c71d99363162f37b71aca6ed18d745f1bae",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 1579,
+  "rows_kept": 5,
+  "url": "https://github.com/xmolecules/jmolecules"
+ },
+ {
+  "repo": "xo/dbtpl",
+  "sha": "c47b36cb9c52d47dd2b4248824ea31ccf64cdebf",
+  "license": "MIT",
+  "language": "go",
+  "stars": 3900,
+  "rows_kept": 2,
+  "url": "https://github.com/xo/dbtpl"
+ },
+ {
+  "repo": "xpinjection/design-patterns",
+  "sha": "c35bff7755d08f0f10c4ea8719ff4597f3d1bbe8",
+  "license": "MIT",
+  "language": "java",
+  "stars": 158,
+  "rows_kept": 14,
+  "url": "https://github.com/xpinjection/design-patterns"
+ },
+ {
+  "repo": "xuxueli/xxl-crawler",
+  "sha": "2088dd10212f42a9741a6d7b59526400d8317237",
+  "license": "Apache-2.0",
+  "language": "java",
+  "stars": 756,
+  "rows_kept": 4,
+  "url": "https://github.com/xuxueli/xxl-crawler"
+ },
+ {
+  "repo": "ydj515/ui-pattern-atlas",
+  "sha": "6aa88491dfd9c09bff333b88ccf42396b3375064",
+  "license": "MIT",
+  "language": "typescript",
+  "stars": 340,
+  "rows_kept": 14,
+  "url": "https://github.com/ydj515/ui-pattern-atlas"
+ },
+ {
+  "repo": "yegor256/cactoos",
+  "sha": "f2a3d3ef6861a962f3eee471575bf7798806508f",
+  "license": "MIT",
+  "language": "java",
+  "stars": 778,
+  "rows_kept": 2,
+  "url": "https://github.com/yegor256/cactoos"
+ },
+ {
+  "repo": "yudai/gotty",
+  "sha": "a080c85cbc59226c94c6941ad8c395232d72d517",
+  "license": "MIT",
+  "language": "go",
+  "stars": 19551,
+  "rows_kept": 6,
+  "url": "https://github.com/yudai/gotty"
+ },
+ {
+  "repo": "zyantific/zydis",
+  "sha": "4dccded0896c210b605fad30e14548870aa27ff3",
+  "license": "MIT",
+  "language": "c",
+  "stars": 4459,
+  "rows_kept": 2,
+  "url": "https://github.com/zyantific/zydis"
+ }
+]

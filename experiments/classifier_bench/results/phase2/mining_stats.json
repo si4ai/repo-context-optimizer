@@ -1,0 +1,713 @@
+{
+ "repos_selected": 240,
+ "repos_contributing": 219,
+ "licenses_selected": {
+  "MIT": 180,
+  "Apache-2.0": 40,
+  "BSD-3-Clause": 16,
+  "BSD-2-Clause": 4
+ },
+ "licenses_contributing": {
+  "MIT": 161,
+  "Apache-2.0": 39,
+  "BSD-3-Clause": 15,
+  "BSD-2-Clause": 4
+ },
+ "languages_contributing_repos": {
+  "go": 42,
+  "c++": 8,
+  "java": 16,
+  "c#": 23,
+  "php": 15,
+  "typescript": 32,
+  "python": 20,
+  "javascript": 25,
+  "kotlin": 6,
+  "ruby": 4,
+  "swift": 5,
+  "rust": 17,
+  "c": 6
+ },
+ "languages_kept_rows": {
+  "js": 472,
+  "go": 355,
+  "c": 120,
+  "java": 132,
+  "csharp": 189,
+  "php": 155,
+  "python": 138,
+  "kotlin": 57,
+  "ruby": 28,
+  "swift": 48,
+  "rust": 149
+ },
+ "dedup": {
+  "rows_extracted": 6096,
+  "dup_blob": 12,
+  "empty": 23,
+  "near_dup_vs_corpus": 0,
+  "near_dup_within_mined": 8,
+  "rows_after_dedup": 6053,
+  "rows_kept": 1843
+ },
+ "targets_zero_f1": [
+  "arch.mvc",
+  "layer.api",
+  "layer.ui",
+  "net.client",
+  "net.http",
+  "net.server",
+  "net.transport",
+  "ood.inheritance",
+  "ood.interface",
+  "ood.value_object",
+  "parse.codegen",
+  "parse.lexer",
+  "pattern.chain",
+  "pattern.decorator",
+  "pattern.factory",
+  "pattern.strategy",
+  "pattern.visitor",
+  "scm.vcs",
+  "xcut.auth",
+  "xcut.caching",
+  "xcut.concurrency",
+  "xcut.i18n",
+  "xcut.logging"
+ ],
+ "agreement_rule": "names >= 0.3 and teacher >= 0.650",
+ "caps": {
+  "per_concept": 120,
+  "per_repo": 30,
+  "language_share": 0.5
+ },
+ "teacher_heldout": {
+  "heldout_structured": {
+   "micro_f1": 0.638,
+   "macro_f1": 0.463,
+   "zero_f1_concepts": 14
+  },
+  "heldout_flat": {
+   "micro_f1": 0.492,
+   "macro_f1": 0.398,
+   "zero_f1_concepts": 12
+  }
+ },
+ "per_concept": {
+  "api.conditional_request": {
+   "names_pos": 0,
+   "teacher_pos": 0,
+   "agreed": 0,
+   "kept": 0,
+   "gold_train": 1,
+   "silver_train": 0,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "arch.client_server": {
+   "names_pos": 417,
+   "teacher_pos": 0,
+   "agreed": 0,
+   "kept": 0,
+   "gold_train": 0,
+   "silver_train": 0,
+   "heldout_support": 1,
+   "target_zero_f1": false
+  },
+  "arch.di": {
+   "names_pos": 41,
+   "teacher_pos": 23,
+   "agreed": 23,
+   "kept": 1,
+   "gold_train": 0,
+   "silver_train": 4,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "arch.messaging": {
+   "names_pos": 53,
+   "teacher_pos": 4,
+   "agreed": 4,
+   "kept": 0,
+   "gold_train": 0,
+   "silver_train": 13,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "arch.mvc": {
+   "names_pos": 506,
+   "teacher_pos": 186,
+   "agreed": 162,
+   "kept": 125,
+   "gold_train": 6,
+   "silver_train": 12,
+   "heldout_support": 2,
+   "target_zero_f1": true
+  },
+  "arch.pipeline": {
+   "names_pos": 72,
+   "teacher_pos": 0,
+   "agreed": 0,
+   "kept": 0,
+   "gold_train": 2,
+   "silver_train": 0,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "arch.plugin": {
+   "names_pos": 195,
+   "teacher_pos": 38,
+   "agreed": 38,
+   "kept": 5,
+   "gold_train": 13,
+   "silver_train": 24,
+   "heldout_support": 16,
+   "target_zero_f1": false
+  },
+  "arch.repository": {
+   "names_pos": 197,
+   "teacher_pos": 0,
+   "agreed": 0,
+   "kept": 0,
+   "gold_train": 0,
+   "silver_train": 0,
+   "heldout_support": 3,
+   "target_zero_f1": false
+  },
+  "cs.data_structures": {
+   "names_pos": 95,
+   "teacher_pos": 64,
+   "agreed": 56,
+   "kept": 12,
+   "gold_train": 10,
+   "silver_train": 9,
+   "heldout_support": 5,
+   "target_zero_f1": false
+  },
+  "cs.ml": {
+   "names_pos": 150,
+   "teacher_pos": 8,
+   "agreed": 6,
+   "kept": 1,
+   "gold_train": 0,
+   "silver_train": 128,
+   "heldout_support": 43,
+   "target_zero_f1": false
+  },
+  "layer.api": {
+   "names_pos": 696,
+   "teacher_pos": 681,
+   "agreed": 495,
+   "kept": 208,
+   "gold_train": 23,
+   "silver_train": 61,
+   "heldout_support": 15,
+   "target_zero_f1": true
+  },
+  "layer.build": {
+   "names_pos": 116,
+   "teacher_pos": 115,
+   "agreed": 49,
+   "kept": 8,
+   "gold_train": 18,
+   "silver_train": 21,
+   "heldout_support": 12,
+   "target_zero_f1": false
+  },
+  "layer.cli": {
+   "names_pos": 371,
+   "teacher_pos": 156,
+   "agreed": 129,
+   "kept": 18,
+   "gold_train": 24,
+   "silver_train": 186,
+   "heldout_support": 36,
+   "target_zero_f1": false
+  },
+  "layer.config": {
+   "names_pos": 262,
+   "teacher_pos": 187,
+   "agreed": 181,
+   "kept": 16,
+   "gold_train": 25,
+   "silver_train": 70,
+   "heldout_support": 20,
+   "target_zero_f1": false
+  },
+  "layer.domain": {
+   "names_pos": 521,
+   "teacher_pos": 47,
+   "agreed": 47,
+   "kept": 8,
+   "gold_train": 12,
+   "silver_train": 0,
+   "heldout_support": 8,
+   "target_zero_f1": false
+  },
+  "layer.io": {
+   "names_pos": 167,
+   "teacher_pos": 125,
+   "agreed": 119,
+   "kept": 20,
+   "gold_train": 16,
+   "silver_train": 13,
+   "heldout_support": 9,
+   "target_zero_f1": false
+  },
+  "layer.os": {
+   "names_pos": 82,
+   "teacher_pos": 16,
+   "agreed": 16,
+   "kept": 3,
+   "gold_train": 11,
+   "silver_train": 12,
+   "heldout_support": 11,
+   "target_zero_f1": false
+  },
+  "layer.persistence": {
+   "names_pos": 224,
+   "teacher_pos": 87,
+   "agreed": 51,
+   "kept": 8,
+   "gold_train": 14,
+   "silver_train": 111,
+   "heldout_support": 22,
+   "target_zero_f1": false
+  },
+  "layer.tests": {
+   "names_pos": 1250,
+   "teacher_pos": 1186,
+   "agreed": 1154,
+   "kept": 308,
+   "gold_train": 95,
+   "silver_train": 567,
+   "heldout_support": 63,
+   "target_zero_f1": false
+  },
+  "layer.ui": {
+   "names_pos": 197,
+   "teacher_pos": 166,
+   "agreed": 126,
+   "kept": 120,
+   "gold_train": 22,
+   "silver_train": 149,
+   "heldout_support": 5,
+   "target_zero_f1": true
+  },
+  "layer.util": {
+   "names_pos": 583,
+   "teacher_pos": 39,
+   "agreed": 39,
+   "kept": 0,
+   "gold_train": 13,
+   "silver_train": 0,
+   "heldout_support": 16,
+   "target_zero_f1": false
+  },
+  "net.client": {
+   "names_pos": 243,
+   "teacher_pos": 221,
+   "agreed": 162,
+   "kept": 127,
+   "gold_train": 16,
+   "silver_train": 51,
+   "heldout_support": 14,
+   "target_zero_f1": true
+  },
+  "net.http": {
+   "names_pos": 499,
+   "teacher_pos": 533,
+   "agreed": 342,
+   "kept": 195,
+   "gold_train": 59,
+   "silver_train": 167,
+   "heldout_support": 36,
+   "target_zero_f1": true
+  },
+  "net.server": {
+   "names_pos": 422,
+   "teacher_pos": 208,
+   "agreed": 186,
+   "kept": 139,
+   "gold_train": 12,
+   "silver_train": 41,
+   "heldout_support": 3,
+   "target_zero_f1": true
+  },
+  "net.transport": {
+   "names_pos": 296,
+   "teacher_pos": 190,
+   "agreed": 144,
+   "kept": 125,
+   "gold_train": 11,
+   "silver_train": 49,
+   "heldout_support": 1,
+   "target_zero_f1": true
+  },
+  "ood.inheritance": {
+   "names_pos": 180,
+   "teacher_pos": 26,
+   "agreed": 24,
+   "kept": 24,
+   "gold_train": 12,
+   "silver_train": 0,
+   "heldout_support": 8,
+   "target_zero_f1": true
+  },
+  "ood.interface": {
+   "names_pos": 491,
+   "teacher_pos": 343,
+   "agreed": 317,
+   "kept": 169,
+   "gold_train": 18,
+   "silver_train": 81,
+   "heldout_support": 8,
+   "target_zero_f1": true
+  },
+  "ood.state_machine": {
+   "names_pos": 30,
+   "teacher_pos": 15,
+   "agreed": 14,
+   "kept": 2,
+   "gold_train": 4,
+   "silver_train": 23,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "ood.value_object": {
+   "names_pos": 193,
+   "teacher_pos": 174,
+   "agreed": 86,
+   "kept": 86,
+   "gold_train": 18,
+   "silver_train": 20,
+   "heldout_support": 9,
+   "target_zero_f1": true
+  },
+  "parse.ast": {
+   "names_pos": 59,
+   "teacher_pos": 10,
+   "agreed": 8,
+   "kept": 0,
+   "gold_train": 7,
+   "silver_train": 10,
+   "heldout_support": 4,
+   "target_zero_f1": false
+  },
+  "parse.codegen": {
+   "names_pos": 230,
+   "teacher_pos": 163,
+   "agreed": 124,
+   "kept": 120,
+   "gold_train": 12,
+   "silver_train": 33,
+   "heldout_support": 4,
+   "target_zero_f1": true
+  },
+  "parse.lexer": {
+   "names_pos": 119,
+   "teacher_pos": 92,
+   "agreed": 91,
+   "kept": 91,
+   "gold_train": 2,
+   "silver_train": 35,
+   "heldout_support": 2,
+   "target_zero_f1": true
+  },
+  "parse.parser": {
+   "names_pos": 64,
+   "teacher_pos": 76,
+   "agreed": 54,
+   "kept": 12,
+   "gold_train": 17,
+   "silver_train": 30,
+   "heldout_support": 12,
+   "target_zero_f1": false
+  },
+  "pattern.adapter": {
+   "names_pos": 121,
+   "teacher_pos": 100,
+   "agreed": 49,
+   "kept": 27,
+   "gold_train": 9,
+   "silver_train": 14,
+   "heldout_support": 2,
+   "target_zero_f1": false
+  },
+  "pattern.chain": {
+   "names_pos": 316,
+   "teacher_pos": 145,
+   "agreed": 114,
+   "kept": 114,
+   "gold_train": 7,
+   "silver_train": 94,
+   "heldout_support": 9,
+   "target_zero_f1": true
+  },
+  "pattern.command": {
+   "names_pos": 190,
+   "teacher_pos": 168,
+   "agreed": 155,
+   "kept": 32,
+   "gold_train": 17,
+   "silver_train": 28,
+   "heldout_support": 11,
+   "target_zero_f1": false
+  },
+  "pattern.decorator": {
+   "names_pos": 98,
+   "teacher_pos": 77,
+   "agreed": 61,
+   "kept": 61,
+   "gold_train": 4,
+   "silver_train": 19,
+   "heldout_support": 1,
+   "target_zero_f1": true
+  },
+  "pattern.factory": {
+   "names_pos": 311,
+   "teacher_pos": 71,
+   "agreed": 70,
+   "kept": 70,
+   "gold_train": 5,
+   "silver_train": 8,
+   "heldout_support": 5,
+   "target_zero_f1": true
+  },
+  "pattern.iterator": {
+   "names_pos": 16,
+   "teacher_pos": 0,
+   "agreed": 0,
+   "kept": 0,
+   "gold_train": 0,
+   "silver_train": 0,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "pattern.observer": {
+   "names_pos": 181,
+   "teacher_pos": 177,
+   "agreed": 138,
+   "kept": 24,
+   "gold_train": 4,
+   "silver_train": 59,
+   "heldout_support": 3,
+   "target_zero_f1": false
+  },
+  "pattern.proxy": {
+   "names_pos": 57,
+   "teacher_pos": 22,
+   "agreed": 22,
+   "kept": 7,
+   "gold_train": 2,
+   "silver_train": 0,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "pattern.strategy": {
+   "names_pos": 157,
+   "teacher_pos": 145,
+   "agreed": 43,
+   "kept": 43,
+   "gold_train": 8,
+   "silver_train": 9,
+   "heldout_support": 11,
+   "target_zero_f1": true
+  },
+  "pattern.visitor": {
+   "names_pos": 21,
+   "teacher_pos": 9,
+   "agreed": 7,
+   "kept": 7,
+   "gold_train": 4,
+   "silver_train": 30,
+   "heldout_support": 2,
+   "target_zero_f1": true
+  },
+  "scm.packaging": {
+   "names_pos": 234,
+   "teacher_pos": 60,
+   "agreed": 39,
+   "kept": 5,
+   "gold_train": 19,
+   "silver_train": 78,
+   "heldout_support": 17,
+   "target_zero_f1": false
+  },
+  "scm.vcs": {
+   "names_pos": 227,
+   "teacher_pos": 228,
+   "agreed": 208,
+   "kept": 127,
+   "gold_train": 3,
+   "silver_train": 48,
+   "heldout_support": 2,
+   "target_zero_f1": true
+  },
+  "se.metrics": {
+   "names_pos": 10,
+   "teacher_pos": 7,
+   "agreed": 7,
+   "kept": 1,
+   "gold_train": 1,
+   "silver_train": 0,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "se.microbenchmark": {
+   "names_pos": 16,
+   "teacher_pos": 27,
+   "agreed": 16,
+   "kept": 1,
+   "gold_train": 0,
+   "silver_train": 31,
+   "heldout_support": 2,
+   "target_zero_f1": false
+  },
+  "se.release": {
+   "names_pos": 6,
+   "teacher_pos": 3,
+   "agreed": 3,
+   "kept": 0,
+   "gold_train": 1,
+   "silver_train": 0,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "se.test_fixture": {
+   "names_pos": 8,
+   "teacher_pos": 7,
+   "agreed": 7,
+   "kept": 1,
+   "gold_train": 1,
+   "silver_train": 50,
+   "heldout_support": 2,
+   "target_zero_f1": false
+  },
+  "ser.serialization": {
+   "names_pos": 158,
+   "teacher_pos": 272,
+   "agreed": 125,
+   "kept": 30,
+   "gold_train": 25,
+   "silver_train": 88,
+   "heldout_support": 24,
+   "target_zero_f1": false
+  },
+  "xcut.auth": {
+   "names_pos": 0,
+   "teacher_pos": 93,
+   "agreed": 0,
+   "kept": 0,
+   "gold_train": 5,
+   "silver_train": 131,
+   "heldout_support": 4,
+   "target_zero_f1": true
+  },
+  "xcut.caching": {
+   "names_pos": 192,
+   "teacher_pos": 198,
+   "agreed": 168,
+   "kept": 127,
+   "gold_train": 7,
+   "silver_train": 50,
+   "heldout_support": 7,
+   "target_zero_f1": true
+  },
+  "xcut.compat": {
+   "names_pos": 14,
+   "teacher_pos": 12,
+   "agreed": 11,
+   "kept": 1,
+   "gold_train": 9,
+   "silver_train": 29,
+   "heldout_support": 5,
+   "target_zero_f1": false
+  },
+  "xcut.concurrency": {
+   "names_pos": 212,
+   "teacher_pos": 356,
+   "agreed": 153,
+   "kept": 131,
+   "gold_train": 21,
+   "silver_train": 306,
+   "heldout_support": 7,
+   "target_zero_f1": true
+  },
+  "xcut.errors": {
+   "names_pos": 87,
+   "teacher_pos": 96,
+   "agreed": 75,
+   "kept": 18,
+   "gold_train": 16,
+   "silver_train": 88,
+   "heldout_support": 11,
+   "target_zero_f1": false
+  },
+  "xcut.i18n": {
+   "names_pos": 64,
+   "teacher_pos": 24,
+   "agreed": 23,
+   "kept": 23,
+   "gold_train": 10,
+   "silver_train": 6,
+   "heldout_support": 1,
+   "target_zero_f1": true
+  },
+  "xcut.logging": {
+   "names_pos": 192,
+   "teacher_pos": 184,
+   "agreed": 174,
+   "kept": 126,
+   "gold_train": 11,
+   "silver_train": 55,
+   "heldout_support": 4,
+   "target_zero_f1": true
+  },
+  "xcut.security": {
+   "names_pos": 44,
+   "teacher_pos": 55,
+   "agreed": 33,
+   "kept": 9,
+   "gold_train": 5,
+   "silver_train": 46,
+   "heldout_support": 0,
+   "target_zero_f1": false
+  },
+  "xcut.validation": {
+   "names_pos": 82,
+   "teacher_pos": 113,
+   "agreed": 64,
+   "kept": 11,
+   "gold_train": 12,
+   "silver_train": 82,
+   "heldout_support": 7,
+   "target_zero_f1": false
+  }
+ },
+ "rows_added_for_zero_f1_concepts": {
+  "arch.mvc": 125,
+  "layer.api": 208,
+  "layer.ui": 120,
+  "net.client": 127,
+  "net.http": 195,
+  "net.server": 139,
+  "net.transport": 125,
+  "ood.inheritance": 24,
+  "ood.interface": 169,
+  "ood.value_object": 86,
+  "parse.codegen": 120,
+  "parse.lexer": 91,
+  "pattern.chain": 114,
+  "pattern.decorator": 61,
+  "pattern.factory": 70,
+  "pattern.strategy": 43,
+  "pattern.visitor": 7,
+  "scm.vcs": 127,
+  "xcut.auth": 0,
+  "xcut.caching": 127,
+  "xcut.concurrency": 131,
+  "xcut.i18n": 23,
+  "xcut.logging": 126
+ }
+}
