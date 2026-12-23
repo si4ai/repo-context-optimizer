@@ -79,3 +79,28 @@ def test_astro_props_interface_and_destructuring():
 
 def test_markup_only_file_shows_by_path():
     assert _tree("Plain.vue", "<template><p>it's here</p></template>\n") == ["module Plain.vue (vue)"]
+
+
+def _members(path, text):
+    mod = SfcExtractor().extract(SourceFile(path, "", text.encode()))[0]
+    return mod, [c for c in mod.children if c.kind is not Kind.CLASS], next(c for c in mod.children if c.kind is Kind.CLASS)
+
+
+def test_vue_component_and_prop_docs_and_script_block_function_docs():
+    text = ('<script setup lang="ts">\n/** The row component. */\nimport Item from "./Item.vue";\n'
+            'defineProps<{\n  /** The row label. */\n  label: string\n  size?: number\n}>()\n'
+            '/** Count rows. */\nexport function count(rows: string[]): number { return rows.length }\n</script>\n')
+    mod, rest, comp = _members("ui/Row.vue", text)
+    assert mod.doc == comp.doc == "The row component."
+    assert [(c.name, c.sig, c.doc) for c in comp.children] == [("label", "string", "The row label."), ("size", "number", "")]
+    assert [(n.name, n.sig, n.doc) for n in rest if n.kind is Kind.FUNCTION] == [
+        ("count", "(rows: string[]): number", "Count rows.")]
+
+
+def test_svelte_export_let_and_astro_props_docs():
+    svelte = '<script>\n  /** The text shown. */\n  export let text = "";\n  export let plain;\n</script>\n'
+    _, _, comp = _members("Box.svelte", svelte)
+    assert [(c.name, c.doc) for c in comp.children] == [("plain", ""), ("text", "The text shown.")]
+    astro = '---\n/** The card. */\ninterface Props {\n  /** Title text. */\n  title: string\n}\nconst { title } = Astro.props\n---\n<h1>{title}</h1>\n'
+    mod, _, comp = _members("Card.astro", astro)
+    assert comp.doc == "The card." and [(c.name, c.doc) for c in comp.children] == [("title", "Title text.")]

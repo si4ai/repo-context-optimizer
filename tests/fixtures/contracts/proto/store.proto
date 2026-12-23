@@ -1,4 +1,8 @@
 syntax = "proto3";
 package shop;
 import "types.proto";
-service Store { rpc Get (Item) returns (Item); }
+// The item store.
+service Store {
+  // Get one item by key.
+  rpc Get (Item) returns (Item);
+}

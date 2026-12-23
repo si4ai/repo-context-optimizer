@@ -24,7 +24,8 @@ from rco.lang.brace import (IDENT, block_end, find_term, find_term_generic, read
                                skip_brackets, skip_ws, split_top,
                                strip_bracket_attrs)
 from rco.lang.common import _container, _text
-from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
+from rco.lang.engine import Scan, match_paren, norm, scan
+from rco.lang.engine import doc_before as _doc_before
 from rco.core.model import Kind, Node, SourceFile
 
 CS_EXT = (".cs",)
@@ -40,6 +41,11 @@ _OPERATOR = re.compile(r"(?P<ret>.*?)\boperator\s*(?P<sym>[^\s(]+)\s*$", re.S)
 _KEEP = ("abstract", "sealed", "static", "virtual", "override", "readonly", "event", "implicit",
          "explicit", "partial")
 _ACCESS = re.compile(r"(?P<mods>(?:(?:private|protected|internal)\s+)*)(?P<kw>get|set|init)\b")
+
+
+def doc_before(s: Scan, start: int) -> str:
+    """The doc line before start: an XML doc comment (`<summary>`) reads as its text."""
+    return _doc_before(s, start, xml=True)
 
 
 def _attrs(kind: str | None, mods: list[str], extra: tuple[tuple[str, str], ...] = ()):
@@ -327,7 +333,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
 
 class CSharpExtractor:
     name: ClassVar[str] = "csharp"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(CS_EXT)

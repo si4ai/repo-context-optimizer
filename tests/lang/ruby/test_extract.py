@@ -168,7 +168,7 @@ def test_signatures_follow_the_public_contract():
     assert "class RuboCop::Cop::Style::ParallelAssignment::AssignmentSorter" in out
     assert "def initialize(assignments)" in out
     assert "class RuboCop::Cop::Style::ParallelAssignment::GenericCorrector" in out
-    assert ["node", "rhs", "rescue_result", "config"] == [x for x in out if x in ("node", "rhs", "rescue_result", "config")]
+    assert ["node", "rhs", "rescue_result", "config"] == [x.split(":")[0] for x in out if x.split(":")[0] in ("node", "rhs", "rescue_result", "config")]
     assert "class RuboCop::Cop::Style::ParallelAssignment::RescueCorrector < GenericCorrector" in out
     assert not any(x.startswith("module RuboCop") and "(ruby)" not in x for x in out)  # namespaces add no node
 
@@ -280,3 +280,12 @@ def test_struct_new_is_a_struct_class_with_its_fields():
     assert [(c.kind, c.name) for c in kids["Pair"].children] == [
         (Kind.FIELD, "a"), (Kind.FIELD, "b"), (Kind.METHOD, "sum")]
     assert kids["PI"].kind is Kind.CONSTANT
+
+
+def test_attr_fields_carry_the_macro_as_their_sig():
+    text = "class A\n  attr_reader :node\n  attr_writer :w\n  attr_accessor :v, :u\nend\n"
+    (mod,) = RubyExtractor().extract(SourceFile("a.rb", "0", text.encode()))
+    cls = mod.children[0]
+    assert [(f.name, f.sig, dict(f.attrs)["access"]) for f in cls.children] == [
+        ("node", "attr_reader", "reader"), ("w", "attr_writer", "writer"),
+        ("v", "attr_accessor", "accessor"), ("u", "attr_accessor", "accessor")]

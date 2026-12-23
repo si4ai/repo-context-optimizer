@@ -144,7 +144,7 @@ def _body(s: Scan, blocks, lo: int, hi: int, depth: int, singleton: bool, out: _
         if am:
             extra = (("vis", "protected"),) if vis == "protected" else ()
             for nm in _sym_names(s.nc[am.start("rest"):le]):
-                out.kids.append(Node(Kind.FIELD, nm, doc=doc_before(s, k),
+                out.kids.append(Node(Kind.FIELD, nm, sig=f"attr_{am.group('kind')}", doc=doc_before(s, k),
                                      attrs=(("access", am.group("kind")),) + extra))
             continue
         al = _ALIAS.match(s.nc, k, le)
@@ -255,7 +255,7 @@ def _type(s: Scan, blocks, at: int, open_end: int, close: int, outer: str, depth
 
 class RubyExtractor:
     name: ClassVar[str] = "ruby"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(RUBY_EXT)
