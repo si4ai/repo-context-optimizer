@@ -23,7 +23,7 @@ flowchart LR
 | `rco diff` | added, removed and changed signatures, flags, columns and routes between two commits, with callers | reviewing what a change does to its contract |
 | `--staged` / `--worktree` | diffs the index or the working tree against `HEAD` | checking edits before you commit |
 | `rco touch` | callers (a calling unit in Python, a reference line in other languages), files and selected tests for a planned list of symbols (`SYMBOL...`, `--from-file FILE`, `--sha REF`, `--ignore GLOB`, `--list`, `--cautious`), compact Markdown by default (`--format json` for JSON) | turning a planned fix into facts before writing code |
-| `rco tests` | the tests that can see the changes between two commits, through imports and file names | running only the tests a change can affect |
+| `rco tests` | the tests that can see the changes between two commits, through imports, file names, globs in any language and `[[tests.readers]]` declared in `rco.toml` (data and config files too) | running only the tests a change can affect |
 | `--staged` / `--worktree` | uses the index or working tree as the head | picking tests before you commit |
 | `--ignore GLOB` | drops changed paths no test reads (repeatable) | keeping data-only changes from running everything |
 | `--list` | the pytest node IDs a change reaches (or whole test files), one per line | feeding `pytest` in CI |

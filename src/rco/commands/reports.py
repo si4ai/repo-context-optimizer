@@ -67,7 +67,9 @@ class Tests(ReportCommand):
         snap.add_argument("--worktree", dest="snapshot", action="store_const", const="worktree",
                           help="HEAD is the working tree; BASE defaults to HEAD")
         a.add_argument("--ignore", action="append", default=[], metavar="GLOB",
-                       help="changed paths no test reads (repeatable)")
+                       help="changed paths no test reads (repeatable); a data or config file "
+                            "with readers rco cannot see is declared in rco.toml as "
+                            "[[tests.readers]] (paths, tests), else it runs every test")
         a.add_argument("--list", dest="as_list", action="store_true",
                        help="print only the selected tests, one per line (test file paths, or file::node IDs "
                             "where node selection applies; every test file when run_all); "
@@ -119,7 +121,7 @@ class Tests(ReportCommand):
         ignore = (*cfg.tests_ignore, *args.ignore)
         res = affected.affected(repo, args.base, args.head, args.snapshot, ignore, args.passed,
                                 cautious=args.cautious or cfg.tests_cautious,
-                                fingerprints=cfg.tests_fingerprints)
+                                fingerprints=cfg.tests_fingerprints, readers=cfg.tests_readers)
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:

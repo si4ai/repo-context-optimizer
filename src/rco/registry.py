@@ -413,7 +413,7 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"\bfn\s+{n}\b",), fn_words={"rust": "fn "}, member_sep=r"(?:\.|::)",
     ),
     Language(
-        name="sh", exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
+        name="sh", bare_globs=True, exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
         doc_comments=DOC_STYLES["sh"],
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,

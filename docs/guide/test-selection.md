@@ -63,6 +63,26 @@ table says which ones `--cautious` covers and which only a full run covers.
    contains `Test` or ends in `Case` (such as Django's `SimpleTestCase`). An autouse fixture, hook or `pytestmark` in a `conftest.py` above a test
    runs every test under it when its code reaches the change.
 
+## Data and config files
+
+A changed file that is not code has no import edges, so rco finds its readers by what the code says about it. In order:
+
+1. **By name.** A code file whose text names the file (`"verify/a.json"`, `tools/words.txt`), in any language. In Python a comment or docstring is prose.
+2. **By glob, in every language but Python.** A code file with a quoted glob literal the file matches: `glob.sync("verify/*.json")` (JS/TS), `filepath.Match("verify/*.json", name)` (Go), `glob::glob(...)` (Rust), `getPathMatcher("glob:verify/*.json")` (Java), `Directory.GetFiles(dir, "*.json")` (C#), `Dir.glob(...)` (Ruby), `glob('verify/*.json')` (PHP), and so on. A shell script also counts a bare glob (`for f in verify/*.json`). A literal is relative to a directory the text does not give, so `*.tsv` matches a `.tsv` at any depth and `verify/*.json` matches `x/verify/y.json`: it can pick too many tests, not too few. Brace groups (`data/{a,b}.json`) are spelled out; a bare `*` or `*.*` matches everything and is dropped. The literals of a file are kept by its blob id, so a warm run reads nothing.
+3. **By a Python walk or glob with a file-kind pattern.** `Path(...).glob("verify/*.json")` and `glob.glob("verify/*.json")` are resolved with `ast` (the directory scan above). A scan whose pattern is a kind of file stands in for the file's readers. A walk of every file (`rglob("*")`) does not: it still adds its tests, but the file keeps the full-suite fallback unless something else reads it.
+4. **By declaration.** `[[tests.readers]]` in `rco.toml`:
+
+   ```toml
+   [[tests.readers]]
+   paths = ["tools/hygiene_words.txt"]   # globs, from the repo root
+   tests = ["tests/test_hygiene.py"]      # test file globs that run whole; [] means no test reads them
+   ```
+
+   A rule whose test globs match no test at HEAD runs every test (a stale rule never selects nothing). A declaration never narrows test config or infra or `rco.toml` itself.
+5. **Metadata only.** A change to `pyproject.toml` (the `[project]` keys version, description, authors, maintainers, urls, keywords, classifiers, readme, license), `Cargo.toml` (`[package]` metadata), `package.json` or `composer.json` (version, description, author, license, keywords, homepage and the like) is a data file when the document is otherwise equal: it picks its readers (by name, glob or declaration), and runs every test when it has none. A dependency, build, script or tool table, or a file that does not parse, stays test config. The check reads the two versions once and keeps the verdict by their blob ids. Other manifests (`go.mod`, `pom.xml`, `build.gradle`, `*.csproj`, `Gemfile`, `Package.swift`) have no metadata check yet and always run every test.
+
+With none of these, the file's readers are unknown: every test runs and `reasons` says `not code and no code file names it, so its readers are unknown`. The way out is a declaration, or `--ignore` or `[tests] ignore` for a file no test reads. Per language: [data and config files by language](../languages.md#data-and-config-files-by-language).
+
 ## Output fingerprints for shared code
 
 Shared code (a scanner, a parser, a renderer) reaches every consumer's tests, so
@@ -144,7 +164,7 @@ every string in the test files, and 8000 generated texts.
 | 5 | autouse and shared fixtures, `conftest.py` | an autouse fixture passes `"facts"` to `monkeypatch.setattr(store, "facts", ...)`: the string names the function it replaces | yes: string arguments of an autouse fixture count as uses. A changed `conftest.py` with module-level code runs everything under it in both modes | `--cautious`, or a full run |
 | 6 | test files no test function reaches | a test module calls `cli.setup()` at import time, or a class attribute reaches the change, and no test function names it | yes: every file the import graph picked runs, a file with no reached function runs whole | `--cautious`, or a full run |
 | 7 | `parametrize(..., indirect=...)` | a parameter feeds a fixture by name in a way rco does not map | yes: the file runs whole | `--cautious`, or a full run |
-| 8 | data, fixture and config files read at runtime | a test reads `tests/fixtures/select/kotlin/a.kt`; a change to that `.kt` file, or to `rco.toml`, `pyproject.toml`, `setup.cfg` | partly: files read by path (`open("...")`, `subprocess.run(["sh", "ci/x.sh"])`) are mapped in both modes; build and config files run every test in both modes | full run, for a path built at runtime |
+| 8 | data, fixture and config files read at runtime | a test reads `tests/fixtures/select/kotlin/a.kt`; a change to that `.kt` file, or to `rco.toml`, `pyproject.toml`, `setup.cfg` | partly: files read by path (`open("...")`, `subprocess.run(["sh", "ci/x.sh"])`), by a glob literal in any language, by a Python scan with a file-kind pattern or by a `[[tests.readers]]` rule are mapped in both modes (see Data and config files); build and config files run every test in both modes, except a metadata-only manifest change | full run, for a path built at runtime |
 | 16 | a file named only in prose | a change to `docs/BUILD.md`, read by code that builds the path from parts, while the only literal is an error message `"see BUILD.md, then run ..."` | yes: any string holding the file's name counts as naming it; the direct set takes only a string that is the path (`"docs/BUILD.md"`, `"BUILD.md"`) | `--cautious`, or a full run |
 | 9 | environment and toolchain drift since the pass record | the same tree passed on Python 3.12; the runner moved to 3.13, or a dependency resolved to a new version | no (`--passed` keys records on an environment digest: runtime, OS, libc, container image, resolved dependencies, `[tests.env]`; drift outside that digest is not seen) | a full run on a schedule, or a new digest component in `[tests.env]` |
 | 10 | generated code | `_pb2.py` stubs regenerated from a `.proto` change, or code written at import time | no | the generator's own test, a full run |
@@ -161,8 +181,9 @@ every string in the test files, and 8000 generated texts.
 
 When rco cannot tell at all, it runs every test in both modes and says why in
 `reasons`: a changed build, lock, CI or config file (`pyproject.toml`, `setup.cfg`,
-a top-level `conftest.py`, requirements files), a file of a kind it does not know, or a
-first push with no base.
+a top-level `conftest.py`, requirements files), a data or config file no reader of any kind
+(name, glob, scan or declaration) reaches, or a
+first push with no base. A metadata-only change to a manifest is not one of these (see Data and config files).
 
 ## Known couplings between languages
 

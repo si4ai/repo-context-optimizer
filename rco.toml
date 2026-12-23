@@ -3,6 +3,12 @@
 [tests]
 os_smoke = ["tests/test_mcp.py", "tests/measure/test_events.py", "tests/core/test_gitread.py", "tests/test_gitattributes_lf.py"]
 
+# Data files only a CI job reads (the hygiene scanner of si4ai/.github), so no test reads them: a change to
+# one selects no test, where an undeclared data file with no reader runs every test (docs/guide/test-selection.md).
+[[tests.readers]]
+paths = ["tools/hygiene_words.txt", "ci/hygiene.toml"]
+tests = []
+
 # rco settings for this checkout (rco.core.config). The scanner fingerprint lets
 # `rco tests` keep only the tests of the scanner modes whose output changed when
 # a change touches only the shared scanner (docs/guide/test-selection.md).
