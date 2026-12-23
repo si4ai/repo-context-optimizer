@@ -155,3 +155,34 @@ def test_verbatim_quotes_are_doubled_not_ended_and_w2_strings_are_masked():
     assert multi.code.count("{") == 1 and multi.code.count("}") == 1
     raw4 = scan('class A { string s = """"\n a """ { b \\\n """"; int n; }\n', "csharp")
     assert raw4.code.count("{") == 1 and "b" not in raw4.code and "int n;" in raw4.code
+
+
+XML_DOC = '''\
+namespace Acme
+{
+    /// <summary>
+    /// A shape &amp; its <c>area</c>.
+    /// </summary>
+    /// <remarks>Never read.</remarks>
+    public interface IShape
+    {
+        /// <summary>Get the area.</summary>
+        /// <returns>The area.</returns>
+        int Area();
+        /// <inheritdoc/>
+        int Id();
+        // A plain comment.
+        int Plain();
+        /// <param name="x">The only thing documented.</param>
+        void Take(int x);
+    }
+}
+'''
+
+
+def test_xml_doc_comments_read_as_their_summary_text():
+    (mod,) = CSharpExtractor().extract(SourceFile("Shapes.cs", "0", XML_DOC.encode()))
+    shape = mod.children[0]
+    assert shape.doc == "A shape & its area."
+    assert [(m.name, m.doc) for m in shape.children] == [
+        ("Area", "Get the area."), ("Id", ""), ("Plain", "A plain comment."), ("Take", "The only thing documented.")]

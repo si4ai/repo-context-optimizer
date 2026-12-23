@@ -124,3 +124,26 @@ def test_a_file_it_cannot_follow_still_shows_by_path():
     mod = _nodes("compose.yml", "services: [not, a, map]\n")
     assert mod.kind is Kind.SRCMODULE and mod.children == ()
     assert _nodes("Dockerfile", "not an instruction line ???\n").children == ()
+
+
+COMMENTED = '''\
+# syntax=docker/dockerfile:1
+# The build stage.
+FROM python:3.12 AS build
+# Where the app lives.
+WORKDIR /app
+ENV PORT=8080
+# Not a doc: a blank line follows.
+
+CMD ["run"]
+# Start it.
+CMD ["python", "-m", "tool"]
+'''
+
+
+def test_comment_lines_above_an_instruction_are_its_doc():
+    (mod,) = DockerExtractor().extract(SourceFile("Dockerfile", "0", COMMENTED.encode()))
+    stage = mod.children[0]
+    assert mod.doc == "The build stage." and stage.doc == "The build stage."
+    assert [(c.name, c.doc) for c in stage.children] == [
+        ("WORKDIR /app", "Where the app lives."), ("PORT", ""), ("CMD", "")]

@@ -6,7 +6,7 @@ from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import VALUE_MAX, _container, _text
-from rco.lang.engine import norm, scan
+from rco.lang.engine import Scan, doc_before, norm, scan
 
 LANG = "proto"
 PROTO_EXT = (".proto",)
@@ -20,16 +20,29 @@ def tokens(text: str) -> list[str]:
     return _TOKEN.findall(scan(text, "go").nc)
 
 
+def _offsets(s: Scan) -> list[tuple[str, int]]:
+    """Each token with the offset it starts at."""
+    return [(m.group(0), m.start()) for m in _TOKEN.finditer(s.nc)]
+
+
 def unquote(tok: str) -> str:
     return tok[1:-1] if len(tok) >= 2 and tok[0] in "\"'" and tok[-1] == tok[0] else tok
 
 
 class _Parser:
-    def __init__(self, toks: list[str]):
+    def __init__(self, toks: list[str], offs: list[int] | None = None, s: Scan | None = None):
         self.t = toks
+        self.offs = offs or []
+        self.s = s
         self.i = 0
         self.top: list[Node] = []
         self.attrs: dict[str, str] = {}
+
+    def doc(self, i: int) -> str:
+        """The doc line of the `//` or `/* */` comment block right before token i."""
+        if self.s is None or not 0 <= i < len(self.offs):
+            return ""
+        return doc_before(self.s, self.offs[i], own_line=True)
 
     def peek(self, k: int = 0) -> str:
         j = self.i + k
@@ -112,7 +125,7 @@ class _Parser:
                                                                  ("value", norm(value, VALUE_MAX) or "..."))))
             elif tok in ("message", "enum", "service", "extend") and self.peek(1) not in ("", "{", ";"):
                 self.i += 1
-                self.decl(tok, "")
+                self.decl(tok, "", self.doc(self.i - 1))
             elif tok == ";":
                 self.i += 1
             else:
@@ -120,7 +133,7 @@ class _Parser:
                 if self.peek() == "}":
                     self.i += 1  # an unbalanced close at the top level
 
-    def decl(self, kw: str, outer: str) -> None:
+    def decl(self, kw: str, outer: str, doc: str) -> None:
         """A message, enum, service or extend block; `kw` and its name come next."""
         raw = self.next()
         name = f"{outer}.{raw}" if outer else raw
@@ -138,7 +151,7 @@ class _Parser:
         else:
             self.message_body(name, kids)
         node_name = f"extend {name}" if kw == "extend" else name
-        self.top[at] = Node(Kind.CLASS, node_name, attrs=(("kind", kw),), children=_uniq(kids))
+        self.top[at] = Node(Kind.CLASS, node_name, doc=doc, attrs=(("kind", kw),), children=_uniq(kids))
 
     def message_body(self, name: str, kids: list[Node], oneof: str = "") -> None:
         while self.i < len(self.t):
@@ -150,7 +163,7 @@ class _Parser:
                 self.i += 1
             elif tok in ("message", "enum", "extend") and self.peek(1) not in ("", "{", ";", "="):
                 self.i += 1
-                self.decl(tok, name)
+                self.decl(tok, name, self.doc(self.i - 1))
             elif tok == "oneof" and self.peek(2) == "{":
                 self.i += 1
                 group = self.next()
@@ -163,6 +176,7 @@ class _Parser:
 
     def field(self, kids: list[Node], oneof: str) -> None:
         start = self.i
+        doc = self.doc(start)
         head = self.until("=")
         if self.peek(-1) != "=" or not head:
             self.i = start
@@ -176,14 +190,16 @@ class _Parser:
         if oneof:
             attrs.append(("oneof", oneof))
         if head[0] == "group" or (len(head) > 1 and head[1] == "group"):
-            kids.append(Node(Kind.FIELD, fname, sig=norm(f"{typ} = {number}", VALUE_MAX), attrs=tuple(attrs)))
+            kids.append(Node(Kind.FIELD, fname, sig=norm(f"{typ} = {number}", VALUE_MAX), doc=doc,
+                             attrs=tuple(attrs)))
             while self.i < len(self.t) and self.peek() not in ("{", ";", "}"):
                 self.i += 1
             if self.peek() == "{":
                 self.i += 1
                 self.skip_block()
             return
-        kids.append(Node(Kind.FIELD, fname, sig=norm(f"{typ} = {number}", VALUE_MAX), attrs=tuple(attrs)))
+        kids.append(Node(Kind.FIELD, fname, sig=norm(f"{typ} = {number}", VALUE_MAX), doc=doc,
+                         attrs=tuple(attrs)))
         self.skip_statement()
 
     def enum_body(self, kids: list[Node]) -> None:
@@ -197,8 +213,9 @@ class _Parser:
             elif tok in ("option", "reserved"):
                 self.skip_statement()
             elif self.peek(1) == "=":
+                doc = self.doc(self.i)
                 self.i += 2
-                kids.append(Node(Kind.CONSTANT, tok, attrs=(("value", self.next()),)))
+                kids.append(Node(Kind.CONSTANT, tok, doc=doc, attrs=(("value", self.next()),)))
                 self.skip_statement()
             else:
                 self.skip_statement()
@@ -210,11 +227,12 @@ class _Parser:
                 self.i += 1
                 return
             if tok == "rpc":
+                doc = self.doc(self.i)
                 self.i += 1
                 name = self.next()
                 sig = " ".join(self.until(";"))
                 sig = re.sub(r"\(\s*", "(", re.sub(r"\s*\)", ")", sig))
-                kids.append(Node(Kind.METHOD, name, sig=norm(sig, VALUE_MAX)))
+                kids.append(Node(Kind.METHOD, name, sig=norm(sig, VALUE_MAX), doc=doc))
                 if self.peek() == "{":
                     self.i += 1
                     self.skip_block()
@@ -236,14 +254,16 @@ def _uniq(nodes: list[Node]) -> tuple[Node, ...]:
 
 def parse(text: str) -> tuple[list[Node], dict[str, str]]:
     """(nodes, file attrs) of a .proto file: imports, options, then messages, enums and services."""
-    p = _Parser(tokens(text))
+    s = scan(text, "go")
+    pairs = _offsets(s)
+    p = _Parser([t for t, _ in pairs], [o for _, o in pairs], s)
     p.file()
     return list(_uniq(p.top)), p.attrs
 
 
 class ProtoExtractor:
     name: ClassVar[str] = "proto"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PROTO_EXT)

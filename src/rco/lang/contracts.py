@@ -148,14 +148,14 @@ CONTRACTS: dict[str, dict[str, str]] = {
                "test_functions",
     },
     "docker": {
-        "required": "class function field constant sig",
+        "required": "class function field constant sig doc",
         "planned": "lines entry_points",
-        "optional": "doc edges",
+        "optional": "edges",
         "n/a": f"vis method export {_CLI_HTTP} deps test_functions {_DB}",
     },
     "proto": {
-        "required": "class field method sig edges",
-        "planned": "doc lines",
+        "required": "class field method sig doc edges",
+        "planned": "lines",
         "optional": "constant",
         "n/a": f"vis function export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },

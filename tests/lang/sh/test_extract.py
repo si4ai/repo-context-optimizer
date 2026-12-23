@@ -60,3 +60,17 @@ def test_an_escaped_quote_in_a_case_pattern_opens_no_string():
     text = ("a() {\n  case \"$1\" in\n    *\\`* | *\\\\* | *\\'* | *\\(* | *' '* ) return 1 ;;\n  esac\n}\n"
             "b() {\n  echo b\n}\n")
     assert {"a", "b"} <= set(_flat(_nodes(ShellExtractor(), "x.sh", text)))
+
+
+def test_a_shell_function_shows_the_positional_parameters_its_body_reads():
+    text = (
+        "none() {\n  echo hi\n}\n"
+        "plain() {\n  echo \"$1\" \"$2\"\n}\n"
+        "named() {\n  local url=\"$1\"\n  dest=${2:-out}\n  echo \"$url\" \"$dest\"\n}\n"
+        "rest() {\n  local cmd=$1\n  shift\n  for x in \"$@\"; do :; done\n}\n"
+        "count() {\n  echo ${#1} $# $0\n}\n"
+        "function sub { echo \"$3\"; }\n"
+    )
+    got = {n.name: n.sig for n in _nodes(ShellExtractor(), "a.sh", text)[0].children}
+    assert got == {"none": "()", "plain": "($1, $2)", "named": "(url, dest)", "rest": "(cmd, $@)",
+                   "count": "()", "sub": "($1, $2, $3)"}

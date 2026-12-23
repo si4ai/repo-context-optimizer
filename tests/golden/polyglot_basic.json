@@ -10,7 +10,7 @@
   {
    "module": "scripts",
    "nodes": [
-    {"attrs":{"lang":"sh"},"children":[{"kind":"function","module":"scripts.deploy","name":"push_files","sig":"()"},{"doc":"Print usage and exit.","kind":"function","module":"scripts.deploy","name":"usage","sig":"()"},{"attrs":{"value":"3"},"kind":"constant","module":"scripts.deploy","name":"RETRIES"},{"attrs":{"value":"/srv/app"},"kind":"constant","module":"scripts.deploy","name":"TARGET_DIR"}],"doc":"Deploy the service to one host.","kind":"srcmodule","module":"scripts.deploy","name":"scripts/deploy.sh","path":"scripts/deploy.sh"},
+    {"attrs":{"lang":"sh"},"children":[{"kind":"function","module":"scripts.deploy","name":"push_files","sig":"($1)"},{"doc":"Print usage and exit.","kind":"function","module":"scripts.deploy","name":"usage","sig":"()"},{"attrs":{"value":"3"},"kind":"constant","module":"scripts.deploy","name":"RETRIES"},{"attrs":{"value":"/srv/app"},"kind":"constant","module":"scripts.deploy","name":"TARGET_DIR"}],"doc":"Deploy the service to one host.","kind":"srcmodule","module":"scripts.deploy","name":"scripts/deploy.sh","path":"scripts/deploy.sh"},
     {"attrs":{"lang":"powershell"},"children":[{"doc":"Install the toolchain.","kind":"function","module":"scripts.setup","name":"Install-Tools","sig":"([string]$Version = \"1.0\", [switch]$Force)"},{"kind":"function","module":"scripts.setup","name":"Test-Ready","sig":"($Path)"}],"kind":"srcmodule","module":"scripts.setup","name":"scripts/setup.ps1","path":"scripts/setup.ps1"}
    ],
    "schema": "rco.tree/1"

@@ -1,12 +1,13 @@
 """Code contract for GraphQL: the top-level definitions by name (rco.lang.graphql says what it reads)."""
 from __future__ import annotations
 
+import dataclasses
 import re
 from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import _container, _text
-from rco.lang.engine import norm, scan
+from rco.lang.engine import Scan, norm, scan
 
 LANG = "graphql"
 GRAPHQL_EXT = (".graphql", ".gql", ".graphqls")
@@ -34,6 +35,29 @@ def _depth0(text: str) -> list[int]:
 
 
 _DESC = re.compile(r'^[ \t]*(?:"""[\s\S]*?"""|"[^"\n]*")[ \t]*$', re.M)
+_IMPORT_COMMENT = re.compile(r'#[ \t]*import[ \t]+["\']')
+
+
+def _blank(m: re.Match[str]) -> str:
+    return "".join(c if c == "\n" else " " for c in m.group(0))
+
+
+def _descriptions(text: str) -> list[tuple[int, str]]:
+    """Each description string that sits on its own lines: (offset after it, its first non-empty line)."""
+    out = []
+    for m in _DESC.finditer(text):
+        raw = m.group(0).strip()
+        body = raw[3:-3] if raw.startswith('"""') else raw[1:-1]
+        out.append((m.end(), next((ln.strip() for ln in body.splitlines() if ln.strip()), "")))
+    return out
+
+
+def _desc_before(descs: list[tuple[int, str]], text: str, at: int) -> str:
+    """The description that ends right before offset at (only blank space and commas between)."""
+    for end, doc in reversed(descs):
+        if end <= at:
+            return doc if not text[end:at].strip(" \t\r\n,") else ""
+    return ""
 
 _TYPE = re.compile(r"(?:\[\s*)*[A-Za-z_]\w*(?:\s*!)?(?:\s*\])?(?:\s*!)?")
 
@@ -72,13 +96,16 @@ def _members(kw: str, body: str) -> list[Node]:
     """Fields of a type, interface or input, or the values of an enum, from the body's text."""
     if not body:
         return []
-    code = _DESC.sub(" ", body)
+    descs = _descriptions(body)
+    code = _DESC.sub(_blank, body)
     if kw == "enum":
-        names = []
-        for line in code.splitlines():
+        out = []
+        pos = 0
+        for line in code.splitlines(keepends=True):
             for m in re.finditer(r"[A-Za-z_]\w*", line.split("@", 1)[0]):
-                names.append(m.group(0))
-        return [Node(Kind.FIELD, n) for n in names]
+                out.append(Node(Kind.FIELD, m.group(0), doc=_desc_before(descs, code, pos + m.start())))
+            pos += len(line)
+        return out
     out: list[Node] = []
     i, n = 0, len(code)
     while True:
@@ -89,7 +116,7 @@ def _members(kw: str, body: str) -> list[Node]:
         if not m:
             i += 1
             continue
-        name, j = m.group(0), i + m.end()
+        name, j, at = m.group(0), i + m.end(), i
         j = _skip(code, j)
         args = ""
         if j < n and code[j] == "(":
@@ -110,7 +137,7 @@ def _members(kw: str, body: str) -> list[Node]:
             continue
         typ = re.sub(r"\s+", "", t.group(0))
         sig = f"{norm(args)} {typ}" if args else typ
-        out.append(Node(Kind.FIELD, name, sig=sig))
+        out.append(Node(Kind.FIELD, name, sig=sig, doc=_desc_before(descs, code, at)))
         i = t.end()
     return out
 
@@ -118,6 +145,7 @@ def _members(kw: str, body: str) -> list[Node]:
 def definitions(text: str) -> list[Node]:
     code = masked(text)
     starts = set(_depth0(code))
+    descs = _descriptions(code)
     out: list[Node] = []
     seen: set[str] = set()
     for m in _DEF.finditer(code):
@@ -130,10 +158,11 @@ def definitions(text: str) -> list[Node]:
             continue  # an anonymous operation
         kids = () if kw in _OPS or kw in ("union", "scalar", "schema", "directive") else tuple(
             _members(kw, _brace_body(code, m.end()) or ""))
+        doc = _desc_before(descs, code, m.start())
         if kw in _OPS:
-            node = Node(Kind.FUNCTION, name, attrs=(("kind", kw),), children=kids)
+            node = Node(Kind.FUNCTION, name, doc=doc, attrs=(("kind", kw),), children=kids)
         else:
-            node = Node(Kind.CLASS, f"extend {name}" if ext else name, attrs=(("kind", kw),),
+            node = Node(Kind.CLASS, f"extend {name}" if ext else name, doc=doc, attrs=(("kind", kw),),
                         children=kids)
         if node.name not in seen:
             seen.add(node.name)
@@ -141,13 +170,19 @@ def definitions(text: str) -> list[Node]:
     return out
 
 
+def _without_imports(s: Scan) -> Scan:
+    """The scan without the `#import "file"` comments: a directive is not the file's doc comment."""
+    kept = tuple(c for c in s.comments if not _IMPORT_COMMENT.match(s.text, c[0]))
+    return dataclasses.replace(s, comments=kept)
+
+
 class GraphqlExtractor:
     name: ClassVar[str] = "graphql"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(GRAPHQL_EXT)
 
     def extract(self, src: SourceFile) -> list[Node]:
         text = _text(src)
-        return _container(src, LANG, scan(text, "sh"), definitions(text))
+        return _container(src, LANG, _without_imports(scan(text, "sh")), definitions(text))

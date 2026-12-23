@@ -214,11 +214,61 @@ def test_c_header_typedefs_structs_inline_functions_prototypes_and_extern():
     assert (Kind.CONSTANT, "HIREDIS_SDS_H") not in k
 
 
-def test_source_files_show_by_path_only():
-    mod, k = _kids("src/sds.c", "#include \"sds.h\"\nint f(void) { return 1; }\n")
-    assert mod.name == "src/sds.c" and k == {}
+def test_source_files_show_what_they_define():
+    mod, k = _kids("src/sds.c", "#include \"sds.h\"\n/* Make f. */\nint f(void) { return 1; }\n")
+    assert mod.name == "src/sds.c"
+    f = k[(Kind.FUNCTION, "f")]
+    assert f.sig == "int f(void)" and f.doc == "Make f." and not f.attrs
     mod, _ = _kids("src/os.cc", "int f() { return 1; }\n")
     assert dict(mod.attrs)["lang"] == "cpp"
+
+
+CPP_SOURCE = '''\
+#include "store.h"
+#define LOCAL 1
+namespace shop {
+namespace {
+int hidden() { return 1; }
+}
+/* A store of items. */
+class Store {
+public:
+  // Make a store.
+  Store(int n) : n_(n) {}
+  int get(int k) const;
+private:
+  int n_;
+};
+
+// Get one item.
+int Store::get(int k) const { return k + n_; }
+static int helper(int x) { return x; }
+static const int KEY = 3;
+int counter = 0;
+// Add two numbers.
+int add(int a, int b) { return helper(a) + b; }
+struct Point { int x; int y; };
+}
+extern "C" {
+void c_api(int x) { }
+}
+'''
+
+
+def test_cpp_source_shows_types_functions_and_members_but_not_what_stays_in_the_file():
+    mod, k = _kids("src/store.cpp", CPP_SOURCE)
+    store = k[(Kind.CLASS, "Store")]
+    assert store.doc == "A store of items." and [c.name for c in store.children] == ["Store", "get"]
+    assert store.children[0].doc == "Make a store."
+    get = k[(Kind.METHOD, "get")]
+    assert get.sig == "int Store::get(int k) const" and get.doc == "Get one item."
+    add = k[(Kind.FUNCTION, "add")]
+    assert add.sig == "int add(int a, int b)" and add.doc == "Add two numbers."
+    assert (Kind.FUNCTION, "c_api") in k and (Kind.CONSTANT, "counter") in k
+    assert [c.name for c in k[(Kind.CLASS, "Point")].children] == ["x", "y"]
+    names = {n for _, n in k}
+    assert not names & {"hidden", "helper", "KEY", "LOCAL"}  # anonymous namespace, static, macro
+
 
 
 def test_unreadable_header_does_not_raise():

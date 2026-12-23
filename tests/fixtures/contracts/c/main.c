@@ -1,3 +1,6 @@
 #include "lib.h"
+static int twice(int x) { return add(x, x); }
+/* Add two numbers. */
 int add(int a, int b) { return a + b; }
-int main(void) { return add(1, LIMIT); }
+/* Program entry point. */
+int main(void) { return twice(LIMIT); }

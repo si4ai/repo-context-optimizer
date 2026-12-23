@@ -1,4 +1,14 @@
 syntax = "proto3";
 package shop;
-message Point { int32 x = 1; }
-enum Color { RED = 0; GREEN = 1; }
+// A point on the grid.
+message Point {
+  // The horizontal position.
+  int32 x = 1; // trailing remark, not a doc comment
+  int32 y = 2;
+}
+// The paint colors.
+enum Color {
+  // No color yet.
+  RED = 0;
+  GREEN = 1;
+}
