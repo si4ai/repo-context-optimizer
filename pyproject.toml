@@ -7,7 +7,7 @@ name = "repo-context-optimizer"
 dynamic = ["version"]
 description = "Gives coding agents a token-dense map of any repo: signatures, what a change touches, and which tests to run. No model or keys needed."
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = []

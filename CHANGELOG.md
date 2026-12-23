@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-23
+
+### changed
+
+- License changed from MIT to Apache-2.0 as of 0.4.0 to provide an explicit patent grant for smoother enterprise adoption. Earlier releases remain under the MIT License.
+
 ## 0.3.10 - 2026-12-22
 
 ### added

@@ -1906,3 +1906,16 @@ firebase
 pure
 deserialize
 direction
+# Title-case words of the standard Apache-2.0 license text and its notice.
+additional
+appendix
+contribution
+contributions
+contributor
+derivative
+don
+legal
+liability
+licensor
+patent
+warranty
