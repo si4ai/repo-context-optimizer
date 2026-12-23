@@ -1,4 +1,4 @@
-"""Extract code mentions from Markdown docs and Python docstrings."""
+"""Extract code mentions from Markdown docs, Python docstrings and the doc comments of other languages."""
 from __future__ import annotations
 
 import ast
@@ -8,9 +8,11 @@ from typing import Iterable, Iterator, Mapping, Sequence
 
 from rco.core import textio
 from rco.core.doclinks.types import Mention, Span, _PY, _word, is_doc_path
+from rco.registry import doc_comment_blocks, is_doc_comment_path
 
 # ------------------------------------------------------------ doc mentions
 
+DOC_CODE = (__package__, "rco.lang.doccomments", "rco.registry")  # the code a stored mention list depends on
 _FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)")
 _HEAD = re.compile(r"^\s{0,3}#{1,6}\s")
 _ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
@@ -161,11 +163,25 @@ def docstring_mentions(path: str, text: str) -> list[Mention]:
     return out
 
 
+def comment_mentions(path: str, text: str) -> list[Mention]:
+    """Names in backticks inside the doc comments of a source file in a language with a doc style."""
+    if "`" not in text:
+        return []
+    out: list[Mention] = []
+    for first, last, body in doc_comment_blocks(path, text):
+        span = Span(path, first, last)
+        for t in _TICK.finditer(body):
+            out.extend(_chunk_mentions(t.group(2), span, (), False, True))
+    return out
+
+
 def _mentions_of(path: str, data: bytes) -> list[Mention]:
     if is_doc_path(path):
         return markdown_mentions(path, textio.decode_outside(data))
     if path.endswith(_PY):
         return docstring_mentions(path, textio.decode_outside(data))
+    if is_doc_comment_path(path):
+        return comment_mentions(path, textio.decode_outside(data))
     return []
 
 
@@ -187,13 +203,13 @@ def doc_mentions(files: Mapping[str, bytes]) -> list[Mention]:
     from rco.core.sources import Sources
     from rco.core.views import DocReader
     out: list[Mention] = []
-    want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY)]
+    want = [p for p in sorted(files) if is_doc_path(p) or p.endswith(_PY) or is_doc_comment_path(p)]
     if isinstance(files, Sources):  # every file's mentions in one cache batch (card 1599);
         # the files with no stored mentions are read in one git call
         got = files.reader.like(DocReader).views(
             "doc_mentions", {p: [p, files.blob(p)] for p in want},
             lambda p: [_mention_obj(m) for m in _mentions_of(p, files[p])],
-            code=(__package__,), prefetch=files.fetch)
+            code=DOC_CODE, prefetch=files.fetch)
         for path in want:
             out.extend(_mention_of(path, o) for o in got[path])
         return out

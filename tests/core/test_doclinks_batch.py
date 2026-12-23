@@ -87,6 +87,7 @@ def test_doc_mentions_reads_the_cache_in_one_batch(tmp_path, monkeypatch):
 
 def test_doc_mentions_keeps_the_rows_the_per_file_cache_wrote(tmp_path, monkeypatch):
     """The batch uses the same view, key parts and code as the per-file cached() call did."""
+    from rco.core.doclinks.mentions import DOC_CODE
     from rco.core.views import DocReader
     root, base, head = _repo(tmp_path)
     with facts.scope():
@@ -96,7 +97,7 @@ def test_doc_mentions_keeps_the_rows_the_per_file_cache_wrote(tmp_path, monkeypa
             docs.cached("doc_mentions", [p, files.blob(p)],
                         lambda p=p: [doclinks._mention_obj(m)
                                      for m in doclinks._mentions_of(p, files[p])],
-                        code=(doclinks.__name__,))
+                        code=DOC_CODE)
         gitread.BLOB_READS.clear()
         calls = _count_cache_calls(monkeypatch)
         got = doc_mentions(doclinks.doc_files(root, base))

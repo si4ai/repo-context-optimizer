@@ -3,6 +3,8 @@ flags scoped by command, Markdown spans only with --doc-text, and no change with
 import json
 import os
 
+import pytest
+
 from rco import cli
 from rco.core import doclinks, fixture
 from rco.core.doclinks import Contract, Index, Span
@@ -280,3 +282,36 @@ def test_doc_refs_links_a_trait_declared_flag_to_its_mentions(tmp_path, capsys):
         ("crates/core/flags/complete/rg.zsh", 1),
         ("crates/core/flags/complete/rg.zsh", 2),
         ("crates/core/flags/complete/rg.zsh", 3)]
+
+
+CASES = {
+    "java": ("Shop.java", "public class Shop {\n    public void restock_all() {}\n}\n",
+             "Notes.java", "/** Needs `restock_all()` first. */\nclass Notes {}\n"),
+    "rust": ("shop.rs", "pub fn restock_all() {}\n",
+             "notes.rs", "/// Needs `restock_all()` first.\npub fn other() {}\n"),
+    "ruby": ("shop.rb", "class Shop\n  def restock_all\n  end\nend\n",
+             "notes.rb", "# Needs `restock_all()` first.\nclass Notes\nend\n"),
+    "go": ("shop.go", "package shop\n\nfunc RestockAll() {}\n",
+           "notes.go", "// Needs `RestockAll()` first.\npackage notes\n"),
+    "swift": ("Shop.swift", "public struct Shop {\n    public func restock_all() {}\n}\n",
+              "Notes.swift", "/// Needs `restock_all()` first.\nstruct Notes {}\n"),
+    "sh": ("shop.sh", "restock_all() {\n  :\n}\n",
+           "notes.sh", "# Needs `restock_all()` first.\nother() {\n  :\n}\n"),
+}
+
+
+@pytest.mark.parametrize("lang", sorted(CASES))
+def test_a_doc_comment_links_to_the_node_it_names(tmp_path, capsys, lang):
+    shop, shop_src, notes, notes_src = CASES[lang]
+    root, _ = fixture.make_repo(tmp_path / "r", {shop: shop_src.encode(), notes: notes_src.encode()})
+    name = "RestockAll" if lang == "go" else "restock_all"
+    got = json.loads(_get(capsys, "map", "--repo", str(root), "--get", name, "--docs"))
+    assert got[0]["docs"] == [{"end": 1, "path": notes, "start": 1}]
+
+
+def test_a_doc_comment_is_not_a_string_and_does_not_link_to_its_own_file(tmp_path, capsys):
+    src = ('public class Shop {\n    String s = "/** `restock_all()` */";\n'
+           '    /** Calls `restock_all()` again. */\n    public void sell() {}\n    public void restock_all() {}\n}\n')
+    root, _ = fixture.make_repo(tmp_path / "r", {"Shop.java": src.encode()})
+    got = json.loads(_get(capsys, "map", "--repo", str(root), "--get", "restock_all", "--docs"))
+    assert not got[0].get("docs")

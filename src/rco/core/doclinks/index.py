@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Sequence
 
 from rco.core.doclinks.mentions import doc_mentions
+from rco.registry import is_doc_comment_path
 from rco.core.doclinks.types import (
     Contract,
     Link,
@@ -133,9 +134,9 @@ class Index:
         out = []
         for m in mentions:
             for c in _near(self.resolve(m), m.span.path):
-                if c.kind in _CODE_KINDS and c.lines and m.span.path == c.path \
-                        and c.lines[0] <= m.span.start <= c.lines[1]:
-                    continue  # a docstring naming its own node is not a link
+                if c.kind in _CODE_KINDS and m.span.path == c.path \
+                        and (not c.lines or c.lines[0] <= m.span.start <= c.lines[1]):
+                    continue  # a docstring naming its own node, or a node of its file whose lines are unknown
                 out.append(Link(c, m))
         return out
 
@@ -227,7 +228,7 @@ def doc_files(repo: Path, sha: str, flag_text: bool = False):
     from rco.core.sources import Sources
     ents = [e for e in gitread.ls_tree(repo, sha)
             if e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)
-            and (is_doc_path(e.path) or e.path.endswith(_PY)
+            and (is_doc_path(e.path) or e.path.endswith(_PY) or is_doc_comment_path(e.path)
                  or (flag_text and is_flag_text_path(e.path)))]
     return Sources(repo, ents)
 

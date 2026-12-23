@@ -40,14 +40,14 @@ Every map node has `kind`, `name` and `path`, plus `sig`, `doc` and `children` w
 |---|---|---|---|---|---|---|---|---|---|---|
 | Python | `pymodule`, `class`, `function`, `method`, `field`, `constant`; `command`, `flag`; `route` | type hints | first docstring line | yes | edges; entry points; owns commands and routes | yes, through imports, `self` and annotations | test functions (`path::test_fn`) | `--schema` no; `--openapi` and `--help-text` yes | yes | no key |
 | JavaScript and TypeScript | `srcmodule`, `class` (class, interface, enum, type), `function`, `method`, `field`, `constant`; `command`, `flag`, `route` | types | leading comment | no | edges; `package.json` directories are modules | yes | test functions (`path::name`) when a test names the changed function, else whole test files | no | yes | `js` |
-| Go | `srcmodule`, `class` (struct, interface, alias, impl, type), `function`, `method`, `field`, `constant`; `command`, `flag` (cobra, 0.2.2) | yes | leading comment | no | edges (an import still links one file of the package) | yes, including same-package tests | test functions (`path::TestName`) when a test names the changed function; other files and `_test.go` of the same package are whole test files (0.2.1) | no | yes (documented; same-package callers in `diff`) | `go` |
+| Go | `srcmodule`, `class` (struct, interface, alias, impl, type), `function`, `method`, `field`, `constant`; `command`, `flag` (cobra, 0.2.2); `route` | yes | leading comment | no | edges (an import still links one file of the package) | yes, including same-package tests | test functions (`path::TestName`) when a test names the changed function; other files and `_test.go` of the same package are whole test files (0.2.1) | no | yes (documented; same-package callers in `diff`) | `go` |
 | Java | `srcmodule`, `class` (class, interface, enum, record, annotation), `method`, `field`, `constant`; `command`, `flag`, `route` | yes | leading comment | no | edges | yes | test functions (`path::method`) when a test body names a changed method (probe only; no fixture mutation reaches it), else whole test files | no | yes | `java` |
-| C# | `srcmodule`, `class` (class, struct, interface, enum, record, delegate), `method`, `field`, `constant` | yes | leading comment, XML tags kept | no | edges | yes | test functions (`path::Method`) for a method with an xUnit, NUnit or MSTest attribute when its body names a changed method, else whole test files | no | yes | `csharp` |
+| C# | `srcmodule`, `class` (class, struct, interface, enum, record, delegate), `method`, `field`, `constant`; `command`, `flag`, `route` | yes | leading comment, XML tags kept | no | edges | yes | test functions (`path::Method`) for a method with an xUnit, NUnit or MSTest attribute when its body names a changed method, else whole test files | no | yes | `csharp` |
 | Kotlin | `srcmodule`, `class` (class, interface, object, enum, annotation, typealias), `function`, `method`, `field`, `constant`; `command`, `flag`, `route` | yes | leading comment | no | edges | yes | test functions (`path::name`) for a JUnit or kotlin.test function when its body names a changed function, else whole test files | no | yes | `kotlin` |
-| PHP | `srcmodule`, `class` (class, interface, trait, enum), `function`, `method`, `field`, `constant` | yes | leading comment | no | edges | yes for `->`, `?->` and `::` (sample at `3ff9844`: 2 callers) | test functions (`path::name`) for a PHPUnit method when its body names a changed function, else whole test files | no | yes (`php/Use.php:open`) | `php` |
-| Ruby | `srcmodule`, `class` (class, module), `function`, `method`, `field`, `constant` | parameter names | leading comment | no | edges | yes | test functions (`path::name`; an RSpec or Rails example is named by its description) when its body names a changed method, else whole test files | no | yes | `ruby` |
+| PHP | `srcmodule`, `class` (class, interface, trait, enum), `function`, `method`, `field`, `constant`; `command`, `flag`, `route` | yes | leading comment | no | edges | yes for `->`, `?->` and `::` (sample at `3ff9844`: 2 callers) | test functions (`path::name`) for a PHPUnit method when its body names a changed function, else whole test files | no | yes (`php/Use.php:open`) | `php` |
+| Ruby | `srcmodule`, `class` (class, module), `function`, `method`, `field`, `constant`; `command`, `flag`, `route` | parameter names | leading comment | no | edges | yes | test functions (`path::name`; an RSpec or Rails example is named by its description) when its body names a changed method, else whole test files | no | yes | `ruby` |
 | Rust | `srcmodule`, `class` (struct, enum, trait, mod, type, impl), `function`, `method`, `field`, `constant`; `command`, `flag`, `route` | yes | leading comment | no | edges; `Cargo.toml` directories are modules | yes | test functions (`path::name`) in `tests/` files when a test names the changed function, else whole test files | no | yes | `rust` |
-| Swift | `srcmodule`, `class` (struct, enum, protocol, actor, extension, typealias), `function`, `method`, `field`, `constant` | yes | leading comment | no | edges | yes | test functions (`path::name`) for an XCTest or Swift Testing function when its body names a changed function, else whole test files | no | yes | `swift` |
+| Swift | `srcmodule`, `class` (struct, enum, protocol, actor, extension, typealias), `function`, `method`, `field`, `constant`; `command`, `flag`, `route` | yes | leading comment | no | edges | yes | test functions (`path::name`) for an XCTest or Swift Testing function when its body names a changed function, else whole test files | no | yes | `swift` |
 | shell, PowerShell | `srcmodule`, `function` | parameters (`()` in shell) | leading comment | no | edges | yes | none: no test file pattern | no | yes for PowerShell; shell not measured: the two-branch run changed no shell function | `sh` |
 | CSS | `srcmodule`, `field` (rule or at-rule), `constant` (custom property) | none | file comment | no | edges | no callers (an added rule lists its own file line) | none: no test file pattern | no | file overlap only; no symbol uses | `css` |
 | SQL | `table`, `view`, `column`, `index`, `procedure` | column types | leading `--` comment or COMMENT | no | none; owns tables and views | no callers; columns and tables change | a changed `.sql` file selects every test unless a code file names it | `--schema` yes | none found | no key |
@@ -75,14 +75,14 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 |---|---|---|---|---|
 | Python | 21: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `lines`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions` | 1: `deps` | none | 8 |
 | JavaScript and TypeScript | 19: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 3: `lines`, `entry_points`, `deps` | none | 8 |
-| Go | 16: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `test_functions` | 4: `route`, `lines`, `owns.routes`, `deps` | none | 10 |
+| Go | 18: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions` | 2: `lines`, `deps` | none | 10 |
 | Java | 19: `class`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 9 |
-| C# | 13: `class`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `test_functions`, `vis` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 9 |
+| C# | 19: `class`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 9 |
 | Kotlin | 21: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 7 |
-| PHP | 13: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `test_functions`, `vis` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 9 |
-| Ruby | 11: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `edges`, `test_functions`, `vis` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 11 |
+| PHP | 19: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 9 |
+| Ruby | 17: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 11 |
 | Rust | 21: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 7 |
-| Swift | 15: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `test_functions`, `vis` | 8: `command`, `flag`, `route`, `lines`, `entry_points`, `owns.commands`, `owns.routes`, `deps` | none | 7 |
+| Swift | 21: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis` | 2: `lines`, `deps` | none | 7 |
 | C and C++ | 12: `class`, `function`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `test_functions` | 6: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `deps` | `method` | 11 |
 | shell, PowerShell | 4: `function`, `sig`, `doc`, `edges` | 5: `command`, `flag`, `lines`, `entry_points`, `owns.commands` | none | 21 |
 | Stub files (`.pyi`) | 13: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `lines`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias` | 0: none | `edges` | 16 |
@@ -104,34 +104,53 @@ Cell values: `yes` = implemented and merged; `partial` = implemented for some fo
 
 Python string-literal imports (card 1383: `import_module("pkg.mod")`, `__import__(...)`, whole-string module names in registry tables, `"pkg.mod:attr"` entry points) merged in pull request 443. Literal edges for the other languages (the 0.3.9 parity batch) are described in [String-literal and dynamic imports](#string-literal-and-dynamic-imports); like Python, each reads a spelled-out string only: an interpolated, built or variable name adds no edge.
 
-| language | extraction | static edges | string-literal edges | touch callers | test files | test functions | os markers | env record |
-|---|---|---|---|---|---|---|---|---|
-| Python (and `.pyi`) | yes | yes | yes | yes | yes | yes | yes | yes |
-| JavaScript and TypeScript | yes | yes | partial | yes | yes | yes | partial | yes |
-| Go | yes | yes | n/a | yes | yes | yes | yes | yes |
-| Rust | yes | yes | yes | yes | yes | yes | yes | yes |
-| Java | yes | yes | partial | yes | yes | partial | partial | yes |
-| Kotlin | yes | yes | partial | yes | yes | yes | partial | yes |
-| C# | yes | yes | partial | yes | yes | yes | yes | yes |
-| Swift | yes | yes | no | yes | yes | yes | yes | yes |
-| PHP | yes | yes | yes | yes | yes | yes | partial | yes |
-| Ruby | yes | yes | partial | yes | yes | yes | partial | yes |
-| C and C++ | partial | yes | n/a | yes | yes | yes | yes | partial |
-| shell, PowerShell | yes | yes | n/a | yes | yes | no | partial | no |
-| Vue, Svelte and Astro | yes | yes | via js | yes | via js | via js | via js | via js |
-| CSS | yes | yes | n/a | yes | n/a | n/a | n/a | n/a |
-| SQL | yes | no | n/a | partial | n/a | n/a | n/a | n/a |
-| Docker | yes | yes | n/a | yes | partial | n/a | n/a | partial |
-| Protocol Buffers | yes | yes | n/a | yes | partial | n/a | n/a | partial |
-| GraphQL | yes | yes | n/a | yes | partial | n/a | n/a | no |
-| Terraform and OpenTofu | yes | yes | n/a | yes | yes | n/a | n/a | yes |
-| COBOL | yes | yes | n/a | yes | partial | n/a | n/a | partial |
+| language | extraction | static edges | string-literal edges | touch callers | test files | test functions | os markers | env record | doc comments | commands and flags | routes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Python (and `.pyi`) | yes | yes | yes | yes | yes | yes | yes | yes | partial | yes | yes |
+| JavaScript and TypeScript | yes | yes | partial | yes | yes | yes | partial | yes | yes | yes | yes |
+| Go | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes | yes |
+| Rust | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| Java | yes | yes | partial | yes | yes | partial | partial | yes | yes | yes | yes |
+| Kotlin | yes | yes | partial | yes | yes | yes | partial | yes | yes | yes | yes |
+| C# | yes | yes | partial | yes | yes | yes | yes | yes | yes | yes | yes |
+| Swift | yes | yes | no | yes | yes | yes | yes | yes | yes | yes | yes |
+| PHP | yes | yes | yes | yes | yes | yes | partial | yes | yes | yes | yes |
+| Ruby | yes | yes | partial | yes | yes | yes | partial | yes | yes | yes | yes |
+| C and C++ | partial | yes | n/a | yes | yes | yes | yes | partial | yes | no | n/a |
+| shell, PowerShell | yes | yes | n/a | yes | yes | no | partial | no | yes | no | n/a |
+| Vue, Svelte and Astro | yes | yes | via js | yes | via js | via js | via js | via js | no | no | no |
+| CSS | yes | yes | n/a | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| SQL | yes | no | n/a | partial | n/a | n/a | n/a | n/a | no | n/a | n/a |
+| Docker | yes | yes | n/a | yes | partial | n/a | n/a | partial | n/a | n/a | n/a |
+| Protocol Buffers | yes | yes | n/a | yes | partial | n/a | n/a | partial | no | n/a | n/a |
+| GraphQL | yes | yes | n/a | yes | partial | n/a | n/a | no | no | n/a | n/a |
+| Terraform and OpenTofu | yes | yes | n/a | yes | yes | n/a | n/a | yes | n/a | n/a | n/a |
+| COBOL | yes | yes | n/a | yes | partial | n/a | n/a | partial | n/a | n/a | n/a |
 
 Techniques that are not per-language columns: doc links and `rco map --doc-sync` (see [Doc links and doc sync](#doc-links-and-doc-sync)), `rco suspects` (see [Suspects](#suspects)) and the concept classifier (see [Concept classifier](#concept-classifier)). Their language coverage is described in their own notes.
 
 ### Extraction
 
-Python is read with `ast`; it is the only language whose nodes carry `lines` (stub files too). Every other language is read by a deterministic scanner in `src/rco/lang/engine.py` that masks comments and strings (SQL has its own tokenizer; Vue, Svelte and Astro cut the file into blocks and reuse the JavaScript and CSS rules). C and C++ show header declarations only: a source file shows by path. Command, flag and route nodes exist for Python, JavaScript and TypeScript, Go (commands and flags), Java, Kotlin and Rust only. C#, PHP, Ruby and Swift have no command or route extractor: `src/rco/lang/contracts.py` lists them as `planned`, which is why their rows in Contract parity show them under planned. `sql` has an extractor (`src/rco/extract.py`) but is not a registry language (`src/rco/registry.py`), so it has no edge rule, no test pattern and no environment record.
+Python is read with `ast`; it is the only language whose nodes carry `lines` (stub files too). Every other language is read by a deterministic scanner in `src/rco/lang/engine.py` that masks comments and strings (SQL has its own tokenizer; Vue, Svelte and Astro cut the file into blocks and reuse the JavaScript and CSS rules). C and C++ show header declarations only: a source file shows by path. Command, flag and route nodes exist for Python, JavaScript and TypeScript, Go, Java, Kotlin, Rust, C#, PHP, Ruby and Swift; [Commands and routes by framework](#commands-and-routes-by-framework) lists the libraries each one reads. C and C++ and shell have no command extractor yet, and Vue, Svelte and Astro files are not read by one. `sql` has an extractor (`src/rco/extract.py`) but is not a registry language (`src/rco/registry.py`), so it has no edge rule, no test pattern and no environment record.
+
+### Commands and routes by framework
+
+Each extractor reads one file, nothing is compiled or run. A file that names none of the library's words gives no nodes. Frameworks that keep routes in a config file (an XML or YAML route table, an attribute-less convention) are not read.
+
+| language | commands and flags | routes | not read (gap) |
+|---|---|---|---|
+| Python | argparse, click, Typer | Flask, FastAPI, Starlette and aiohttp decorators and route tables | |
+| JavaScript and TypeScript | commander, yargs and similar | Express and Fastify `app.VERB(path)` | |
+| Go | cobra | net/http `HandleFunc("GET /x")`, gin, echo, chi, gorilla/mux (`Group`, chi `Route` prefixes) | a mount with `Handle("/x/", sub)` or `StripPrefix` is not followed |
+| Java | picocli | Spring `@RequestMapping` and verb mappings | JAX-RS `@Path` |
+| Kotlin | picocli | Spring mappings | Ktor `routing { get("/x") }` |
+| Rust | clap | axum, actix-web | |
+| C# | CommandLineParser `[Verb]` and `[Option]`, System.CommandLine (`Command`, `Option`, `Argument`, `AddCommand`, initializers) | ASP.NET controllers (`[Route]`, `[HttpGet]`, `[controller]`), minimal APIs (`MapGet`, `MapGroup`) | `MapControllerRoute` conventions, areas, `app.Map("/x")` mounts |
+| PHP | Symfony Console (`#[AsCommand]`, `$defaultName`, `setName`, `addOption`, `addArgument`), Laravel `$signature` | Laravel `Route::` verbs, `match`, `resource`, `apiResource` and `prefix` groups; Symfony `#[Route]` and `@Route` | `Route::controller()` groups, named route files, `name` and `where` chains are ignored |
+| Ruby | Thor (`desc`, `option`, `method_option`, `class_option`, `subcommand`) | Rails routes files (`namespace`, `scope`, `resources`, `member`, `collection`, `root`, `match via`), Sinatra `get "/x"` | OptionParser flags, Rake tasks, `concern`, `constraints` blocks, Grape |
+| Swift | swift-argument-parser (`@Flag`, `@Option`, `@Argument`, `CommandConfiguration`) | Vapor `app.get("a", ":id")`, `grouped`, `group` | `app.on(.GET, ...)`, `RouteCollection` prefixes set in another file |
+| C and C++ | none yet (getopt, argp, CLI11) | n/a | getopt, argp and CLI11 commands |
+| shell | none yet (getopts, `case` parsers) | n/a | getopts and `case` parsers |
 
 ### Static import edges
 
@@ -187,7 +206,11 @@ OS markers for `rco tests --os` (`src/rco/lang/os_signals.py`, details in [OS-de
 
 ### Doc links and doc sync
 
-Doc-to-contract links (`--docs`, `--doc-refs`) join an exact name written as code in a README or `docs/` Markdown file to any map node, so every language with an extractor participates on the code side. Two limits are Python only: mentions in code comments are read from Python docstrings only (`src/rco/core/doclinks/mentions.py`), so the doc comments of Java, JavaScript, Rust and Go are never mined for names; and the dead qualified-symbol check of `rco map --doc-sync` reads dotted names only (`pkg.mod.Sym`, `ClassName.method`) against path-derived module names (`src/rco/core/docsync.py`), so `Foo::bar` or `Foo#bar` forms, and a Java or Go package name that does not mirror the path, are not verified. Dead repo paths and undocumented commands, flags, routes and exports are checked from map nodes for every language. A language with no command, flag or route extractor (see the extraction notes above) can never show an undocumented command.
+Doc-to-contract links (`--docs`, `--doc-refs`) join an exact name written as code in a README or `docs/` Markdown file to any map node, so every language with an extractor participates on the code side. The names a doc comment writes in backticks are read too, as in a Python docstring: `///` and `/** */` blocks (C, C#, Java, JavaScript, Kotlin, PHP, Rust, Swift), `//` runs above a Go declaration, and `#` runs (Ruby, shell). The markers are the `doc_comments` rule of each language in `src/rco/registry.py` (`src/rco/lang/doccomments.py` finds the blocks with the language's scanner, so a marker inside a string is not a comment); the mentions are kept by the blob like docstring mentions. A comment that names a node of its own file is not a link. Where a language does not give `lines` (every language but Python), a comment never links to a node of its own file at all.
+
+The dead qualified-symbol check of `rco map --doc-sync` reads dotted names against path-derived module names (`pkg.mod.Sym`, `ClassName.method`), and, for any language, `Class::member` and `Class#member` (the last two names of `ns::Class::member` are read) when exactly one class of that name is in the map and it has no such member and no nested type of that name. A Java or Go package name that does not mirror the path, and a `Foo::bar` whose class has no unique name, are not verified. Dead repo paths and undocumented commands, flags, routes and exports are checked from map nodes for every language. A language with no command, flag or route extractor (see [Commands and routes by framework](#commands-and-routes-by-framework)) can never show an undocumented command.
+
+Open: doc comments of stub files, Protocol Buffers (`//`), GraphQL descriptions and the script block of Vue, Svelte and Astro files.
 
 ### Suspects
 
@@ -205,8 +228,8 @@ These are real gaps (the technique applies and is missing). They are listed so t
 2. String-literal edges still open: whole-string class and type names in registries and configs (Java, Kotlin, C#, Ruby), service-loader files under `META-INF/services`, and `require.resolve` and `new URL` for JavaScript and TypeScript. Done in the 0.3.9 parity batch: `Class.forName`, `Type.GetType`, `Assembly.Load`, `const_get`, `constantize`, PHP class strings, module mocks, `import.meta.glob`, `include!`, and shell scripts run by path.
 3. Alias resolution that is still open: a `tsconfig` that `extends` a package, `include` and `exclude` scoping, and a `go.work` `replace`. Done in 0.3.9: `tsconfig` `paths` and `baseUrl`, `package.json` `exports` and `imports`, `go.work` `use` and local `replace`.
 4. OS markers: a limit from a marker on one test method or case (only class-level and top-level forms limit a file), and runtime guards such as JUnit `assumeTrue(...)`.
-5. Doc comments beyond Python docstrings as doc-link sources, and qualified-symbol checks in `--doc-sync` for the `::` and `#` forms and for packages that do not mirror the path.
+5. Doc-comment sources still open: stub-file docstrings, Protocol Buffers `//` comments, GraphQL descriptions, and the script block of Vue, Svelte and Astro files; and qualified-symbol checks in `--doc-sync` for packages that do not mirror the path. Done in 0.3.9: doc comments of C, C#, Go, Java, JavaScript, Kotlin, PHP, Ruby, Rust, shell and Swift, and the `::` and `#` forms.
 6. pester `*.Tests.ps1` as test files, and `load` in a bats file as an edge.
-7. Command, flag and route extractors for C#, PHP, Ruby and Swift (planned in `src/rco/lang/contracts.py`).
+7. Command and route extractors still open: C and C++ and shell commands (getopt, getopts), OptionParser and Rake tasks (Ruby), Ktor and JAX-RS routes, and the script block of Vue, Svelte and Astro files. Done in 0.3.9: C#, PHP, Ruby and Swift commands, flags and routes, and Go routes.
 8. The concept classifier: ship it for every language, not Python only.
 9. SQL as a registry language (edges from code to the schema, a test pattern).

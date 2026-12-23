@@ -13,6 +13,7 @@ which interface:
   reads);
 - affected: `is_test`, `build_files` and `ci_infra`;
 - tests, function level: `test_fns`;
+- doc links: `doc_comments` (the doc comment markers backtick names are read from);
 - lang_of: `names` (file name globs, Docker), then `exts`;
 - tests --record / --passed: `test_env` (what the environment digest reads, rco.ci.env);
 - prose (call graph): `decls` and `calls`;
@@ -30,6 +31,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar, Mapping, Protocol, Sequence
 
+from rco.lang.doccomments import DocStyle
 from rco.lang.testfns import TestFns
 
 from rco.core import textio
@@ -201,6 +203,7 @@ class Language:
     root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
     is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
     test_fns: TestFns | None = None  # where its test functions are; rco tests narrows a test file to them
+    doc_comments: DocStyle | None = None  # the markers of its doc comments; rco.core.doclinks reads names in them
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
     test_env: TestEnv | None = None  # None: its tests add nothing to the environment digest
     decls: tuple[str, ...] = ()  # declaration shapes for the call graph; {n} is the name
