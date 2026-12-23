@@ -27,11 +27,16 @@ UNIX = frozenset((LINUX, MACOS))
 class OsSignals:
     sensitive: tuple[str, ...] = ()  # regexes: a match makes the file OS-sensitive
     only: tuple[tuple[str, frozenset[str]], ...] = ()  # (regex, OS set the file runs on)
+    # regexes: a program spawn without a shell. A test that only spawns a program (git for a
+    # fixture repo, the CLI under test) behaves the same on every OS the spawn works on, so
+    # it is OS-sensitive only weakly: the smoke set covers it, and a change to an OS-boundary
+    # file widens to it (card 1625). A spawn through a shell is a sensitive signal above.
+    spawn: tuple[str, ...] = ()
 
 
 PY = OsSignals(
     sensitive=(
-        r"^\s*(?:import|from)\s+(?:subprocess|socket|fcntl|msvcrt|winreg|_winapi|termios|pty|pwd|grp|"
+        r"^\s*(?:import|from)\s+(?:socket|fcntl|msvcrt|winreg|_winapi|termios|pty|pwd|grp|"
         r"resource|signal|ctypes|multiprocessing)\b",
         r"\bos\.(?:symlink|link|readlink|chmod|chown|lchmod|mkfifo|mknod|fork|forkpty|kill|killpg|"
         r"replace|rename|statvfs|startfile|getuid|geteuid|setsid|setpgrp)\s*\(",
@@ -41,7 +46,11 @@ PY = OsSignals(
         r"\bplatform\.(?:system|platform|win32_ver|mac_ver|uname|machine)\s*\(",
         r"\bshutil\.which\s*\(",
         r"\.(?:symlink_to|hardlink_to|readlink|chmod|lchmod)\s*\(",
+        r"\bshell\s*=\s*True\b",
+        r"\bos\.(?:linesep|altsep)\b",
+        r"\b(?:ntpath|PureWindowsPath|WindowsPath)\b",
     ),
+    spawn=(r"^\s*(?:import|from)\s+subprocess\b",),
     only=(
         (r"pytest\.mark\.windows(?:_only)?\b", frozenset((WINDOWS,))),
         (r"pytest\.mark\.(?:macos|darwin)(?:_only)?\b", frozenset((MACOS,))),
@@ -81,34 +90,35 @@ def _js_guards() -> tuple[tuple[str, frozenset[str]], ...]:
 
 JS = OsSignals(
     sensitive=(
-        r"['\"](?:node:)?child_process['\"]",
+        r"\bshell\s*:\s*true\b",
         r"\bprocess\.platform\b",
         r"\bos\.platform\s*\(",
         r"\b(?:fs\.)?(?:promises\.)?(?:symlink|chmod|lchmod|link)(?:Sync)?\s*\(",
         r"['\"](?:node:)?(?:net|dgram)['\"]",
         r"\b(?:describe|it|test|suite)\.(?:runIf|skipIf)\(\s*process\.platform\b",
     ),
+    spawn=(r"['\"](?:node:)?child_process['\"]",),
     only=_js_guards(),
 )
 
 GO = OsSignals(
     sensitive=(
-        r"\"os/exec\"",
         r"\"syscall\"",
         r"\"golang\.org/x/sys/\w+\"",
         r"\bruntime\.GOOS\b",
         r"\bos\.(?:\x53ymlink|\x4cink|\x52eadlink|\x43hmod|\x43hown|\x4cchown)\s*\(",
     ),
+    spawn=(r"\"os/exec\"",),
 )
 
 RUST = OsSignals(
     sensitive=(
-        r"\bstd::process\b|\bprocess::Command\b",
         r"\bstd::os::(?:unix|windows|linux|macos)\b",
         r"\bstd::os::unix::fs::symlink\b",
         r"\bstd::fs::(?:soft_link|hard_link|set_permissions)\s*\(",
         r"\bcfg!\s*\(\s*(?:unix|windows|target_os)",
     ),
+    spawn=(r"\bstd::process\b|\bprocess::Command\b",),
     only=(
         (r"#!?\[cfg\(\s*(?:windows|target_os\s*=\s*\"windows\")\s*\)\]", frozenset((WINDOWS,))),
         (r"#!?\[cfg\(\s*(?:target_os\s*=\s*\"macos\"|target_vendor\s*=\s*\"apple\")\s*\)\]",
@@ -133,13 +143,13 @@ C = OsSignals(
 
 JVM = OsSignals(
     sensitive=(
-        r"\bProcessBuilder\b|\bRuntime\.getRuntime\(\)\.exec\b",
         r"\"os\.name\"",
         r"\b(?:OperatingSystem|OS)\.is(?:Windows|\x4dac|Linux)\w*\s*\(",
         r"\bFiles\.(?:createSymbolicLink|readSymbolicLink|setPosixFilePermissions)\b",
         r"\bPosixFilePermissions\b",
         r"@(?:[Ee]nabled|[Dd]isabled)OnOs\b",
     ),
+    spawn=(r"\bProcessBuilder\b|\bRuntime\.getRuntime\(\)\.exec\b",),
 )
 
 _CS_CLASS = (r"\s*(?:\[[^\]]*\]\s*)*(?:(?:public|internal|private|protected|static|sealed|abstract|partial|unsafe)\s+)*"
@@ -149,10 +159,10 @@ CSHARP = OsSignals(
     sensitive=(
         r"\bOperatingSystem\.Is(?:Windows|Linux|\x4dacOS|FreeBSD|[Aa]ndroid|IOS|[Bb]rowser)\s*\(",
         r"\bRuntimeInformation\.IsOSPlatform\s*\(|\bOSPlatform\.(?:Windows|Linux|OSX)\b",
-        r"\bProcess\.Start\s*\(|\bnew\s+ProcessStartInfo\b",
         r"\[\s*(?:SkipOnPlatform|PlatformSpecific|SupportedOSPlatform|UnsupportedOSPlatform)\b",
         r"\bEnvironment\.OSVersion\b|\bFile\.(?:CreateSymbolicLink|SetUnixFileMode)\s*\(",
     ),
+    spawn=(r"\bProcess\.Start\s*\(|\bnew\s+ProcessStartInfo\b",),
     only=tuple((attr + _CS_CLASS, oses) for attr, oses in (
         (r"\[\s*SupportedOSPlatform\(\s*\"windows[\d.]*\"\s*\)\s*\]", frozenset((WINDOWS,))),
         (r"\[\s*SupportedOSPlatform\(\s*\"linux\"\s*\)\s*\]", frozenset((LINUX,))),
@@ -211,9 +221,10 @@ RUBY = OsSignals(
         r"\bRUBY_PLATFORM\b",
         r"\bRbConfig::CONFIG\s*\[\s*['\"]host_os['\"]",
         r"\bFile\.(?:symlink|chmod|chown|readlink)\b",
-        r"\b(?:Process\.fork|IO\.popen|Open3)\b",
+        r"\bProcess\.fork\b",
         r"^\s*require\s+['\"](?:socket|pty|etc|fiddle)['\"]",
     ),
+    spawn=(r"\b(?:IO\.popen|Open3)\b",),
     only=_ruby_guards(),
 )
 
@@ -254,10 +265,10 @@ def _php_only(text: str) -> list[tuple[frozenset[str], str]]:
 
 SWIFT = OsSignals(
     sensitive=(
-        r"\bProcess\s*\(",
         r"#if\s+os\(",
         r"\bFileManager\.default\.(?:createSymbolicLink|destinationOfSymbolicLink)",
     ),
+    spawn=(r"\bProcess\s*\(",),
     only=(
         (r"#if\s+os\(\s*macOS\s*\)", frozenset((MACOS,))),
         (r"#if\s+os\(\s*Linux\s*\)", frozenset((LINUX,))),
@@ -355,6 +366,17 @@ def _c_only(text: str) -> list[tuple[frozenset[str], str]]:
         s = {"_WIN32": frozenset((WINDOWS,)), "_WIN64": frozenset((WINDOWS,)),
              "__APPLE__": frozenset((MACOS,)), "__linux__": frozenset((LINUX,))}[macro]
         out.append((s if positive else ALL - s, m.group(0).strip()))
+    return out
+
+
+def scan_spawn(lang: str, text: str) -> list[str]:
+    """The reasons a file of language lang spawns a program without a shell (a weak OS signal)."""
+    sig = BY_LANG.get(lang)
+    out = []
+    for rx in (sig.spawn if sig else ()):
+        m = re.search(rx, text, re.M)
+        if m:
+            out.append(" ".join(m.group(0).split()))
     return out
 
 

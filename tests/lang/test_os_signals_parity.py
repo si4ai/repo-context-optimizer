@@ -1,6 +1,6 @@
 """OS markers for more languages (rco.lang.os_signals): a system named by a class-level marker narrows the
 file; a marker on a method only makes it OS-sensitive."""
-from rco.lang.os_signals import scan
+from rco.lang.os_signals import scan, scan_spawn
 
 WIN, LIN, MAC = "windows", "linux", "macos"
 
@@ -12,7 +12,8 @@ def _only(lang: str, text: str) -> list[set[str]]:
 def test_csharp_names_its_own_markers():
     assert scan("csharp", "if (OperatingSystem.IsWindows()) { }\n")[0]
     assert scan("csharp", "var ok = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);\n")[0]
-    assert scan("csharp", 'Process.Start("tool");\n')[0]
+    assert scan("csharp", 'Process.Start("tool");\n') == ([], [])  # a plain spawn: the weak tier
+    assert scan_spawn("csharp", 'Process.Start("tool");\n')
     assert scan("csharp", "class T { [SkipOnPlatform(TestPlatforms.Windows, \"why\")] void M() {} }\n")[0]
     assert scan("csharp", "var x = 1;\n") == ([], [])
 

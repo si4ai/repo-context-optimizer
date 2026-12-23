@@ -11,6 +11,7 @@ rules (`[[module]]`) in the same file are read from git at each SHA instead
     [tests]
     ignore = ["docs/**"]        # added to every `rco tests --ignore`
     cautious = false            # true: every `rco tests` widens where unsure (--cautious)
+    os_smoke = ["tests/test_cli.py"] # test files (globs) that `rco tests --os windows|macos` always keeps
     [[tests.fingerprint]]       # shared code whose output a command can hash (rco.ci.fingerprint)
     paths = ["src/app/engine.py"]                   # the shared code (globs)
     command = ["python", "ci/engine_fingerprint.py"]  # prints {"key": "hash", ...}
@@ -67,6 +68,7 @@ class Config:
     tests_cautious: bool = False  # [tests] cautious
     tests_fingerprints: tuple["Fingerprint", ...] = ()  # [[tests.fingerprint]]
     docs_ignore: tuple[str, ...] = ()  # [docs] ignore
+    tests_os_smoke: tuple[str, ...] = ()  # [tests] os_smoke
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,9 @@ def parse(text: str, top: Path | None = None) -> Config:
     cautious = sel.get("cautious", False) if isinstance(sel, dict) else False
     if not isinstance(cautious, bool):
         raise UsageError(f"{CONFIG_FILE}: [{section}] cautious must be true or false")
+    smoke = sel.get("os_smoke", []) if isinstance(sel, dict) else []
+    if not isinstance(smoke, list) or not all(isinstance(g, str) for g in smoke):
+        raise UsageError(f"{CONFIG_FILE}: [{section}] os_smoke must be a list of globs")
     fps = _fingerprints(sel.get("fingerprint", []) if isinstance(sel, dict) else [], section)
     docs_sec = doc.get("docs", {})
     if not isinstance(docs_sec, dict):
@@ -117,7 +122,7 @@ def parse(text: str, top: Path | None = None) -> Config:
     if not isinstance(docs_ignore, list) or not all(isinstance(g, str) for g in docs_ignore):
         raise UsageError(f"{CONFIG_FILE}: [docs] ignore must be a list of globs")
     return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add, cautious, fps,
-                  tuple(docs_ignore))
+                  tuple(docs_ignore), tests_os_smoke=tuple(smoke))
 
 
 def _fingerprints(raw: Any, section: str) -> tuple[Fingerprint, ...]:

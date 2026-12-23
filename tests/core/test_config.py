@@ -154,6 +154,15 @@ def test_a_store_restored_from_a_ci_cache_is_reused(tmp_path, capsys):
     assert res["extracted"] == ["b"]  # module a came from the cache
 
 
+def test_tests_os_smoke_from_rco_toml():
+    assert config.parse("").tests_os_smoke == ()
+    assert config.parse('[tests]\nos_smoke = ["tests/test_cli.py", "e2e/*"]\n').tests_os_smoke == (
+        "tests/test_cli.py", "e2e/*")
+    for bad in ('[tests]\nos_smoke = "tests/a.py"\n', "[tests]\nos_smoke = [1]\n"):
+        with pytest.raises(UsageError):
+            config.parse(bad)
+
+
 def test_tests_cautious_from_rco_toml(tmp_path, capsys):
     # the direct set by default; [tests] cautious = true widens every rco tests run
     assert config.parse("").tests_cautious is False

@@ -1,3 +1,8 @@
+# The tests `rco tests --os windows|macos` always keeps, besides the ones that touch an OS boundary
+# themselves: the CLI entry point, real git on the OS, and the line-ending pins (docs/guide/os-test-selection.md).
+[tests]
+os_smoke = ["tests/test_mcp.py", "tests/measure/test_events.py", "tests/core/test_gitread.py", "tests/test_gitattributes_lf.py"]
+
 # rco settings for this checkout (rco.core.config). The scanner fingerprint lets
 # `rco tests` keep only the tests of the scanner modes whose output changed when
 # a change touches only the shared scanner (docs/guide/test-selection.md).
