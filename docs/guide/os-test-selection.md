@@ -70,19 +70,25 @@ path's language.
 | language | OS-sensitive signals | only signals |
 |---|---|---|
 | Python | `import` of `subprocess`, `socket`, `fcntl`, `msvcrt`, `winreg`, `termios`, `pty`, `pwd`, `grp`, `resource`, `signal`, `ctypes`, `multiprocessing`; `os.symlink`, `os.link`, `os.readlink`, `os.chmod`, `os.chown`, `os.mkfifo`, `os.fork`, `os.kill`, `os.replace`, `os.rename`, `os.statvfs`; `sys.platform`; `os.name`; `platform.system()`; `shutil.which()`; `Path.symlink_to()`, `.chmod()`; a function-level `skipif` on the platform | `pytest.mark.windows_only`, `macos_only`, `linux_only`, `unix_only` (also without `_only`); a module-level `pytestmark = pytest.mark.skipif(...)` on `sys.platform` or `os.name` |
-| JavaScript, TypeScript | `child_process`, `process.platform`, `os.platform()`, `fs.symlink`, `fs.chmod`, `fs.link`, `net`, `dgram` | file name, annotation |
+| JavaScript, TypeScript | `child_process`, `process.platform`, `os.platform()`, `fs.symlink`, `fs.chmod`, `fs.link`, `net`, `dgram`; a `runIf` or `skipIf` on `process.platform` | a `describe.runIf(...)` or `describe.skipIf(...)` at the start of a line that tests `process.platform` against `win32`, `darwin` or `linux`; file name, annotation |
 | Go | `os/exec`, `syscall`, `golang.org/x/sys`, `runtime.GOOS`, Go `os` calls that create links or change file modes | `//go:build` and `// +build` lines naming `windows`, `darwin`, `linux`, `unix` (with `!`, `&&`, or `, `); file name suffixes |
 | Rust | `std::process`, `process::Command`, `std::os::unix`, `std::os::windows`, `std::fs::soft_link`, `set_permissions`, `cfg!(unix)` | `#[cfg(windows)]`, `#[cfg(unix)]`, `#[cfg(target_os = "macos")]`, `#[cfg(not(windows))]` |
 | C, C++ | `unistd.h`, `windows.h`, `sys/socket.h`, `fcntl.h`, `fork`, `symlink`, `_WIN32`, `__APPLE__`, `__linux__` | a top-level `#ifdef _WIN32`, `#ifndef __linux__` and the like, when the file has no `#else` |
-| Java, Kotlin, C# | `ProcessBuilder`, `Runtime.exec`, `"os.name"`, `OperatingSystem.IsWindows()`, `Files.createSymbolicLink`, `PosixFilePermissions` | file name, annotation |
-| Ruby | `Gem.win_platform?`, `RbConfig::CONFIG['host_os']`, `File.symlink`, `File.chmod`, `Process.fork`, `Open3`, `require 'socket'` | file name, annotation |
-| PHP | `PHP_OS`, `PHP_OS_FAMILY`, `symlink()`, `chmod()`, `proc_open()`, `DIRECTORY_SEPARATOR` | file name, annotation |
+| Java, Kotlin | `ProcessBuilder`, `Runtime.exec`, `"os.name"`, `OperatingSystem.IsWindows()`, `Files.createSymbolicLink`, `PosixFilePermissions`, `@EnabledOnOs`, `@DisabledOnOs` | `@EnabledOnOs` or `@DisabledOnOs` on a class naming `OS.WINDOWS`, `OS.LINUX` or `OS.MAC`; file name, annotation |
+| C# | `OperatingSystem.IsWindows()`, `IsLinux()`, `IsMacOS()`, `RuntimeInformation.IsOSPlatform`, `Process.Start`, `ProcessStartInfo`, `[SkipOnPlatform]`, `[PlatformSpecific]`, `[SupportedOSPlatform]` | one of `[PlatformSpecific(TestPlatforms.Windows)]` (also `Linux`, `OSX`, `AnyUnix`), `[SkipOnPlatform(TestPlatforms.X, ...)]` or `[SupportedOSPlatform("windows")]` on a class; file name, annotation |
+| Ruby | `Gem.win_platform?`, `RUBY_PLATFORM`, `RbConfig::CONFIG['host_os']`, `File.symlink`, `File.chmod`, `Process.fork`, `Open3`, `require 'socket'` | a top-level `skip`, `return`, `exit` or `abort` line with `if` or `unless` on `Gem.win_platform?` or on `RUBY_PLATFORM =~` a pattern that names one system; an RSpec top-level `describe` with `skip:`, `unless:` or `if: Gem.win_platform?`; file name, annotation |
+| PHP | `PHP_OS`, `PHP_OS_FAMILY`, `symlink()`, `chmod()`, `proc_open()`, `DIRECTORY_SEPARATOR`, `@requires OS`, `RequiresOperatingSystem` | `#[RequiresOperatingSystemFamily('Linux')]` or `@requires OS Linux` on a class (`Windows`, `Linux`, `Darwin`); a `setUp` or `setUpBeforeClass` whose first statement skips on `PHP_OS_FAMILY`; file name, annotation |
 | Swift | `Process()`, `#if os(`, `createSymbolicLink` | `#if os(macOS)`, `#if os(Linux)`, `#if os(Windows)` |
-| Shell | `uname`, `$OSTYPE`, `ln -s`, `chmod`, `mkfifo`, `cygpath` | file name, annotation |
+| Shell | `uname`, `$OSTYPE`, `$IsWindows`, `ln -s`, `chmod`, `mkfifo`, `cygpath` | a column-0 guard that stops the script on the wrong system: `[ "$(uname)" != Linux ] && exit`, `[[ "$OSTYPE" == darwin* ]] || exit`, `if (-not $IsWindows) { exit }`; file name, annotation |
 | other languages | none of their own | file name, annotation |
 
 A `skipif` on a single test function does not restrict its file: the other
 tests in the file still run everywhere. It does make the file OS-sensitive.
+The same holds in every language: a marker on one test method (a JUnit
+`@EnabledOnOs`, a C# `[PlatformSpecific]`, a PHPUnit `@requires OS` or an
+indented Ruby `skip`) only makes the file OS-sensitive; the file is limited
+to a system only by a class-level or top-level marker listed above. When the
+markers in one file name different systems, the file is OS-sensitive.
 
 ## Bounded propagation
 
@@ -133,9 +139,10 @@ On a pull request, add the change to intersect:
 `pytest $(rco tests BASE HEAD --os windows --list)`. Check `select` in the
 JSON when the list may be empty: an empty list makes `pytest` run everything.
 
-This repository's own CI uses `ci/run_selected_tests.py --os windows` and
-`--os macos` in `pytest_windows` and `pytest_macos` (a release fold into
-`main` and a `v*` tag). The runner reads the JSON report, runs only the
+This repository's own CI uses `ci/run_selected_tests.py --os windows` in
+`pytest_windows` (a release fold into `main` and a `v*` tag). `pytest_macos`
+is dropped from the gate plan until it can run reliably on hosted macOS
+runners, so no CI job runs `--os macos` for now. The runner reads the JSON report, runs only the
 selected files, runs no tests when the list is empty, and falls back to the
 whole suite only when `rco tests --os` fails. Measured on `release/0.3.8` at
 `aef2872`: Windows 46 of 294 test files (966 of 2,720 collected tests),

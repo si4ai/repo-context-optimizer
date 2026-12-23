@@ -9,8 +9,15 @@ from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _norm
 from rco.core.modules import dir_of
 
+# a test script: a bats file, test_x.sh, x_test.sh
+TEST_PATTERNS = ("name:*.bats", "name:test_*.sh", "name:*_test.sh")
+
 _SH_SOURCE = re.compile(r"(?:^|[;&|]\s*|\bthen\s+|\bdo\s+)[ \t]*(?:source|\.)[ \t]+(?P<arg>\S)",
                         re.M)
+# a script run by path: `bash x.sh`, `sh -e ./x.sh`, `./scripts/x.sh`; not `bash -c` and not a bare `x.sh`
+_SH_RUN = re.compile(
+    r"""(?:^|[;&|]\s*|\bthen\s+|\bdo\s+|\belse\s+)[ \t]*"""
+    r"""(?:(?:bash|sh|zsh|dash|ksh)[ \t]+(?:-(?![A-Za-z]*c)[A-Za-z]+[ \t]+)*|(?=["']?(?:\.{1,2}/|\$)))(?P<arg>\S)""", re.M)
 _PS_SOURCE = re.compile(r"(?:^|;)[ \t]*(?:\.[ \t]+|Import-Module[ \t]+(?:-Name[ \t]+)?)(?P<arg>\S)",
                         re.M | re.I)
 
@@ -53,6 +60,29 @@ _SH_DIR_PREFIX = re.compile(
     r"""\$PSScriptRoot|\$\{PSScriptRoot\})["']?[/\\]""", re.I)
 
 
+def _target(path: str, arg: str, f: RepoFacts, suffixes: tuple[str, ...]) -> str | None:
+    """The repo file a literal script argument names, tried from the file's directory and the root."""
+    rel_to_file = False
+    stripped = _SH_DIR_PREFIX.sub("", arg)
+    if stripped != arg:
+        rel_to_file, arg = True, stripped
+    arg = arg.replace('"', "").replace("'", "").replace("\\", "/")
+    if not arg or "$" in arg or "`" in arg or arg.startswith("/"):
+        return None
+    here = dir_of(path)
+    cands = [posixpath.join("" if here == "." else here, arg)]
+    if not rel_to_file:
+        cands.append(arg)
+    for c in cands:
+        c = _norm(c)
+        if c is None:
+            continue
+        for sfx in suffixes:
+            if c + sfx in f.paths:
+                return c + sfx
+    return None
+
+
 def _sh(path: str, text: str, f: RepoFacts, ps: bool) -> set[str]:
     s = scan(text, "sh")
     hits: set[str] = set()
@@ -61,28 +91,18 @@ def _sh(path: str, text: str, f: RepoFacts, ps: bool) -> set[str]:
         if s.code[m.start("arg")] == " ":
             continue
         arg = _shell_word(s.nc, m.start("arg")).rstrip(";")
-        rel_to_file = False
-        stripped = _SH_DIR_PREFIX.sub("", arg)
-        if stripped != arg:
-            rel_to_file, arg = True, stripped
-        arg = arg.replace('"', "").replace("'", "").replace("\\", "/")
-        if not arg or "$" in arg or "`" in arg or arg.startswith("/"):
-            continue
-        here = dir_of(path)
-        cands = [posixpath.join("" if here == "." else here, arg)]
-        if not rel_to_file:
-            cands.append(arg)
-        for c in cands:
-            c = _norm(c)
-            if c is None:
+        hit = _target(path, arg, f, ("", ".sh", ".ps1", ".psm1"))
+        if hit:
+            hits.add(hit)
+    if not ps:
+        for m in _SH_RUN.finditer(s.nc):
+            if s.code[m.start("arg")] == " ":
                 continue
-            for cand in (c, c + ".sh", c + ".ps1", c + ".psm1"):
-                if cand in f.paths:
-                    hits.add(cand)
-                    break
-            else:
-                continue
-            break
+            arg = _shell_word(s.nc, m.start("arg")).rstrip(";")
+            if arg.strip("\"'").endswith((".sh", ".bash")):
+                hit = _target(path, arg, f, ("",))
+                if hit:
+                    hits.add(hit)
     return hits
 
 

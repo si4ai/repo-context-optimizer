@@ -9,6 +9,7 @@ from typing import Mapping
 from rco.core import textio
 from rco.lang.engine import match_brace, scan
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
+from rco.lang.literals import string_literals
 from rco.core.modules import dir_of
 
 _PHP_ID = r"[A-Za-z_\x80-\uffff][\w\x80-\uffff]*"
@@ -18,6 +19,8 @@ _PHP_FUNC = re.compile(rf"(?<![\w$])function[ \t]+&?[ \t]*(?P<name>{_PHP_ID})[ \
 _PHP_USE = re.compile(rf"^[ \t]*use[ \t]+(?:(?P<kind>function|const)[ \t]+)?(?P<body>[^;]+);", re.M)
 _PHP_REQ = re.compile(r"\b(?:require|include)(?:_once)?\b\s*\(?\s*(?:(?P<dir>__DIR__)\s*\.\s*)?(?P<q>['\"])(?P<path>[^'\"$]+)(?P=q)\s*\)?\s*;")
 _PHP_NAME = re.compile(rf"\\?{_PHP_ID}(?:\\{_PHP_ID})*")
+_PHP_FQCN = re.compile(rf"\\?{_PHP_ID}(?:\\{_PHP_ID})+")
+_PHP_PLAIN_DQ = re.compile(r'(?:[^\\$]|\\\\|\\[^nrtvef$"xu0-7\\])*')  # a double quoted string with no escape or variable
 
 
 def _composer_psr4(d: str, text: str) -> list[tuple[str, str]]:
@@ -111,6 +114,14 @@ def _php_file_facts(text: str):
     return memo.cached("php_facts", text, lambda: cached_facts("php_facts", text, compute))
 
 
+def _class_string(quote: str, body: str) -> str | None:
+    """The class a whole string spells: 'App\\Foo\\Bar' or "App\\\\Foo\\\\Bar"; None for any other string."""
+    if quote == '"' and not _PHP_PLAIN_DQ.fullmatch(body):
+        return None
+    name = body.replace("\\\\", "\\")
+    return name.lstrip("\\") if _PHP_FQCN.fullmatch(name) else None
+
+
 def _php_psr4_file(fq: str, f: RepoFacts) -> str | None:
     for prefix, d in f.php_psr4:
         if fq.startswith(prefix) and len(fq) > len(prefix):
@@ -158,6 +169,11 @@ def _php(path: str, text: str, f: RepoFacts) -> set[str]:
                 else:
                     fq = f"{ns}\\{tok}" if ns else tok
             hits.update(_php_class(fq, f, here))
+    if f.php_shorts and "\\" in text:  # a class named by a whole string: 'App\\Foo', "App\\\\Foo"
+        for quote, body in string_literals(scan(text, "php")):
+            fq = _class_string(quote, body)
+            if fq and fq.rsplit("\\", 1)[-1] in f.php_shorts:
+                hits.update(_php_class(fq, f, here))
     for rel_dir, rel in reqs:  # literal require/include paths
         base = here if rel_dir or not rel.startswith("/") else ""
         tgt = _norm(posixpath.join("" if base == "." else base, rel.lstrip("/") if rel_dir else rel))

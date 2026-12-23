@@ -4,10 +4,21 @@ An import resolves to the longest dotted prefix that names an in-repo
 Python file; anything else (stdlib, third party, unresolved) is ignored.
 Relative imports count. Files that do not parse add no edges (the Python
 extractor already turns them into FILE error nodes).
+
+Two kinds of string literal also count (card 1383), literal only: a call
+`import_module("pkg.mod")`, `importlib.import_module(...)` or `__import__(...)` whose first
+argument is a string constant resolves like an import; and a string constant
+that is, whole, the dotted name of an in-repo module and sits in a module-level
+assignment (`PLUGINS = {"a": "pkg.mod"}`), or names a module and an attribute
+(`"pkg.mod:run"`, an entry point) anywhere, counts as that module. A string
+elsewhere, such as a cache key list or a message, is not read. An f-string, a name built
+by concatenation or a variable is not read, and `getattr` with a string name adds
+no edge: nothing is guessed.
 """
 from __future__ import annotations
 
 import ast
+import re
 import warnings
 from typing import Mapping, Sequence
 
@@ -35,6 +46,15 @@ def _package_of(path: str) -> list[str]:
     return parts if path.endswith("__init__.py") else parts[:-1]
 
 
+_REGISTRY_NAME = re.compile(r"([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?::[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)?")
+_IMPORT_CALLS = frozenset({"import_module", "__import__"})
+
+
+def _call_name(node: ast.Call) -> str:
+    f = node.func
+    return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+
+
 def _resolve(dotted: str, index: Mapping[str, str]) -> str | None:
     parts = dotted.split(".")
     while parts:
@@ -59,8 +79,10 @@ def _local(path: str, dotted: str, index: Mapping[str, str]) -> str | None:
 def _import_refs(path: str, data: bytes) -> tuple[tuple, ...] | None:
     """The file's import statements, None when it does not parse.
 
-    ("import", (names...)) or ("from", level, module, (names...)); they depend
-    only on the file's bytes, so a replay run caches them (rco.core.memo).
+    ("import", (names...)), ("from", level, module, (names...)), ("call", name)
+    for a string-literal import call, or ("name", module) for a string constant
+    spelling a module; they depend only on the file's bytes, so a replay run
+    caches them (rco.core.memo).
     """
     def compute() -> tuple[tuple, ...] | None:
         try:
@@ -75,6 +97,20 @@ def _import_refs(path: str, data: bytes) -> tuple[tuple, ...] | None:
                 refs.append(("import", tuple(a.name for a in node.names)))
             elif isinstance(node, ast.ImportFrom):
                 refs.append(("from", node.level, node.module, tuple(a.name for a in node.names)))
+            elif (isinstance(node, ast.Call) and _call_name(node) in _IMPORT_CALLS and node.args
+                  and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
+                refs.append(("call", node.args[0].value))
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and ":" in node.value:
+                m = _REGISTRY_NAME.fullmatch(node.value)
+                if m:
+                    refs.append(("name", m.group(1)))
+        for stmt in tree.body:  # a module-level table of names: PLUGINS = {"a": "pkg.mod"}
+            if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
+                for node in ast.walk(stmt.value):
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and "." in node.value:
+                        m = _REGISTRY_NAME.fullmatch(node.value)
+                        if m:
+                            refs.append(("name", m.group(1)))
         return tuple(refs)
     from rco.core import memo
     return memo.cached("import_refs", (path, data), compute)
@@ -92,7 +128,15 @@ def file_imports(path: str, data: bytes, index: Mapping[str, str],
         return ()
     hits: set[str] = set()
     for ref in refs:
-        if ref[0] == "import":
+        if ref[0] == "call":
+            t = _resolve(ref[1], index) if ref[1] and not ref[1].startswith(".") else None
+            if t:
+                hits.add(t)
+        elif ref[0] == "name":
+            t = index.get(ref[1])
+            if t:
+                hits.add(t)
+        elif ref[0] == "import":
             for name in ref[1]:
                 t = _resolve(name, index) or (_local(path, name, index) if local else None)
                 if t:

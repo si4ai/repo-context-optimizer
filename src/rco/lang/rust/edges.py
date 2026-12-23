@@ -19,6 +19,8 @@ from typing import Mapping
 from rco.core import textio
 from rco.lang.engine import Scan, scan
 from rco.lang.facts import RepoFacts
+from rco.lang.literals import call_literals
+from rco.lang.resolve_path import join_dir
 from rco.core.modules import dir_of
 from rco.core.reader import BaseReader
 from rco.core.sources import Sources
@@ -29,6 +31,7 @@ _RS_PATH_ATTR = re.compile(r'#\[\s*path\s*=\s*"([^"]*)"\s*\](?:\s*#\[[^\]]*\])*\
 _RS_USE = re.compile(r"(?<![\w#])use\s")
 _RS_EXTERN = re.compile(r"(?<![\w#])(?P<pub>pub(?:\s*\([^)]*\))?\s+)?extern\s+crate\s+(?P<name>\w+)"
                         r"(?:\s+as\s+(?P<alias>\w+))?\s*;")
+_RS_INCLUDE = re.compile(r"(?<![\w#])include\s*!\s*\(")
 _RS_PUB = re.compile(r"pub(?:\s*\([^)]*\))?\s*$")
 _RS_TOKEN = re.compile(r"\w+|::|[{},*;]")
 _MAX_HOPS = 8  # re-export chain length followed; a cycle stops here
@@ -390,8 +393,19 @@ def _fallback(path: str, s: Scan, f: RepoFacts) -> set[str]:
     return hits
 
 
+def _includes(path: str, s: Scan, paths: frozenset[str]) -> set[str]:
+    """Files `include!("x.rs")` splices in: a literal path, relative to the including file."""
+    here = dir_of(path)
+    got = {join_dir(here, lit) for lit in call_literals(s, _RS_INCLUDE) if lit.endswith(".rs") and not lit.startswith("/")}
+    return {c for c in got if c in paths and c != path}
+
+
 def _rs(path: str, text: str, f: RepoFacts) -> set[str]:
     s = scan(text, "rust")
+    return _rs_uses(path, s, f) | (_includes(path, s, f.paths) if "include" in text else set())
+
+
+def _rs_uses(path: str, s: Scan, f: RepoFacts) -> set[str]:
     if path not in f.rust_mods:
         return _fallback(path, s, f)
     root, mp_s = f.rust_mods[path]

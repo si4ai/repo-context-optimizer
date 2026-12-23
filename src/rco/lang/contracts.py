@@ -58,7 +58,7 @@ ITEMS: dict[str, tuple[str, str]] = {
 
 _DB = "table view column index procedure owns.tables"
 _CLI_HTTP = "command flag route owns.commands owns.routes"
-_TODO = "lines entry_points deps test_functions"  # what every code language still lacks but Python
+_TODO = "lines entry_points deps"  # what c and sh still lack
 
 # language -> status -> items, space separated; every item appears once per language
 CONTRACTS: dict[str, dict[str, str]] = {
@@ -75,8 +75,8 @@ CONTRACTS: dict[str, dict[str, str]] = {
     },
     "go": {
         # cobra gives command, flag, owns.commands and, through the root command, entry_points
-        "required": "class function method field constant command flag owns.commands entry_points sig doc edges test_functions",
-        "planned": "route owns.routes lines deps",
+        "required": "class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions",
+        "planned": "lines deps",
         "n/a": f"vis export {_DB}",
     },
     "java": {
@@ -85,23 +85,23 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"function export {_DB}",
     },
     "csharp": {
-        "required": "vis class method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions",
+        "planned": "lines deps",
         "n/a": f"function export {_DB}",
     },
     "kotlin": {
-        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points",
-        "planned": "lines deps test_functions",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions",
+        "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
     "php": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions",
+        "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
     "ruby": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions",
+        "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
     "rust": {
@@ -110,12 +110,12 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"export {_DB}",
     },
     "swift": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions",
+        "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
     "c": {
-        "required": "class function field constant sig doc edges",
+        "required": "class function field constant sig doc edges test_functions",
         "planned": f"command flag owns.commands {_TODO}",
         "optional": "method",
         "n/a": f"vis export route owns.routes {_DB}",

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import posixpath
 import re
 from typing import Mapping
 
@@ -51,15 +52,78 @@ def _go_dir_depth(d: str) -> int:
     return 0 if d == "." else d.count("/") + 1
 
 
+_GO_USE = re.compile(r"^\s*use\s+(?P<one>[^\s(][^\s]*)\s*$|^\s*use\s*\((?P<many>[^)]*)\)", re.M)
+_GO_REPLACE = re.compile(r"^\s*replace\s+(?P<one>[^(\n][^\n]*)$|^\s*replace\s*\((?P<many>[^)]*)\)", re.M)
+_LOCAL = ("./", "../")
+
+
+def _strip(text: str) -> str:
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def _unquote(word: str) -> str:
+    return word.strip('"`')
+
+
+def _go_dirs(p: str, text: str, paths: frozenset[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """From a go.work or go.mod: the in-repo directories its use lines name, and the (module path,
+    directory) pairs its replace lines send to a directory with a go.mod in the repo."""
+    here = dir_of(p)
+    text = _strip(text)
+    used: list[str] = []
+    for m in _GO_USE.finditer(text):
+        for word in (m.group("one") or m.group("many") or "").split():
+            d = _local(here, _unquote(word), paths)
+            if d is not None:
+                used.append(d)
+    replaced: list[tuple[str, str]] = []
+    for m in _GO_REPLACE.finditer(text):
+        for line in (m.group("one") or m.group("many") or "").splitlines():
+            left, arrow, right = line.partition("=>")
+            words, target = left.split(), right.split()
+            if arrow and words and target:
+                d = _local(here, _unquote(target[0]), paths)
+                if d is not None:
+                    replaced.append((_unquote(words[0]), d))
+    return used, replaced
+
+
+def _local(here: str, word: str, paths: frozenset[str]) -> str | None:
+    """The repo directory a relative path names from here when it holds a go.mod, else None."""
+    if not word.startswith(_LOCAL) and word != ".":
+        return None
+    d = posixpath.normpath(posixpath.join("" if here == "." else here, word))
+    if d.startswith("..") or d.startswith("/"):
+        return None
+    d = d or "."
+    return d if ("go.mod" if d == "." else d + "/go.mod") in paths else None
+
+
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:
-    """go.mod module paths with their directories."""
-    go: list[tuple[str, str]] = []
+    """go.mod module paths with their directories.
+
+    A directory a go.work uses, or a replace line sends a module path to, is the one that path
+    means when two go.mod files in the tree declare it; a replace to a directory whose go.mod
+    names another module still binds the replaced path to that directory."""
+    declared: dict[str, str] = {}  # directory -> the module its go.mod declares
+    workspace: set[str] = set()  # directories a go.work uses
+    replaced: set[tuple[str, str]] = set()  # (module path, directory) a replace line names
     for p in sorted(paths):
-        if p.rsplit("/", 1)[-1] != "go.mod" or p not in sources:
+        name = p.rsplit("/", 1)[-1]
+        if name not in ("go.mod", "go.work") or p not in sources:
             continue
-        m = re.search(r"^\s*module\s+(\S+)", textio.decode_outside(sources[p], strip_bom=True), re.M)
+        text = textio.decode_outside(sources[p], strip_bom=True)
+        used, sent = _go_dirs(p, text, paths)
+        replaced.update(sent)
+        if name == "go.work":
+            workspace.update(used)
+            continue
+        m = re.search(r"^\s*module\s+(\S+)", text, re.M)
         if m:
-            go.append((m.group(1).strip('"'), dir_of(p)))
-    # longest module path first; same path prefers the shallower tree (card 1350)
-    go.sort(key=lambda x: (-len(x[0]), _go_dir_depth(x[1]), x[0], x[1]))
-    return {"go_modules": tuple(go)}
+            declared[dir_of(p)] = m.group(1).strip('"')
+    go = {(mod, d) for d, mod in declared.items()} | replaced
+    preferred = replaced | {(declared[d], d) for d in workspace if d in declared}
+    # longest module path first; the same path prefers a directory a replace or go.work names,
+    # then the shallower tree (card 1350)
+    ordered = sorted(go, key=lambda x: (-len(x[0]), x not in preferred, _go_dir_depth(x[1]), x[0], x[1]))
+    return {"go_modules": tuple(ordered)}

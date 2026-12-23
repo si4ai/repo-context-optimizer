@@ -1,9 +1,26 @@
 """The JVM class lookup Java and Kotlin share: either language's file can import the other's."""
 from __future__ import annotations
 
+import re
+
+from rco.lang.engine import Scan
 from rco.lang.facts import RepoFacts, _common_dirs, _token_overlap
+from rco.lang.literals import PLAIN, call_literals
 from rco.lang.resolve_package import pick_nearest, source_root
 from rco.core.modules import dir_of
+
+
+_FOR_NAME = re.compile(r"\bClass\s*\.\s*forName\s*\(")
+_CLASS_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:\$\w+)*")
+
+
+def class_for_name(s: Scan, kotlin: bool) -> list[str]:
+    """Dotted names `Class.forName("a.b.C")` spells out, a nested `a.b.C$D` as its outer class.
+
+    Literal only: a name built by `+`, a variable, and in Kotlin a string with a `$` template add nothing.
+    """
+    names = call_literals(s, _FOR_NAME, forbid=PLAIN + (("$",) if kotlin else ()))
+    return sorted({n.split("$", 1)[0] for n in names if _CLASS_NAME.fullmatch(n)})
 
 
 def _kt_croot(c: str, f: RepoFacts) -> str:

@@ -14,6 +14,12 @@ class RepoFacts:
     paths: frozenset[str]
     js_packages: Mapping[str, str] = field(default_factory=dict)  # package.json name -> its directory
     js_mains: Mapping[str, str] = field(default_factory=dict)  # package.json name -> its main or module entry, repo path
+    js_exports: Mapping[str, tuple[tuple[str, tuple[str, ...]], ...]] = field(
+        default_factory=dict)  # package.json name -> its exports map: (subpath key, target repo paths)
+    js_imports: Mapping[str, tuple[tuple[str, tuple[str, ...]], ...]] = field(
+        default_factory=dict)  # package.json directory -> its imports map: (#key, target repo paths)
+    js_aliases: Mapping[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = field(
+        default_factory=dict)  # tsconfig or jsconfig directory -> (baseUrl directory or "", (paths pattern, targets))
     go_modules: tuple[tuple[str, str], ...] = ()  # (module path, directory), longest first
     rust_crates: Mapping[str, str] = field(default_factory=dict)  # lib crate name (with _) -> its root file
     rust_roots: tuple[str, ...] = ()  # crate src root directories, longest first
@@ -32,6 +38,7 @@ class RepoFacts:
     cs_global: tuple[str, ...] = ()  # namespaces every file uses (global using)
     cs_projects: tuple[str, ...] = ()  # directories holding a .csproj, longest first
     cs_visible: Mapping[str, frozenset[str]] = field(default_factory=dict)  # project dir -> dirs it sees
+    cs_assemblies: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # assembly name -> its .csproj files
     php_psr4: tuple[tuple[str, str], ...] = ()  # (namespace prefix with \\, directory), longest first
     php_decls: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # fq class or function -> files
     php_shorts: frozenset[str] = frozenset()  # the last segment of every php_decls key

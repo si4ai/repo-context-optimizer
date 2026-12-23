@@ -8,7 +8,7 @@ from typing import Mapping
 from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts
-from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick
+from rco.lang.jvm import _java_class, _java_pkg_files, _kt_lookup, _kt_pick, class_for_name
 from rco.lang.resolve_package import source_root
 from rco.core.modules import dir_of
 
@@ -76,6 +76,9 @@ def _kt(path: str, text: str, f: RepoFacts) -> set[str]:
             for c in _java_pkg_files(f, pkg):
                 if PurePosixPath(c).stem in idents:
                     hits.add(c)
+    for fq in class_for_name(s, kotlin=True):  # Class.forName("a.b.C"), spelled out
+        parts = fq.split(".")
+        hits.update(_kt_lookup(parts, f, root, here) or _java_class(fq, f, root, here))
     # same package: no import needed, in any source root that holds it
     for nm, files in f.kt_names.get(pk, {}).items():
         if nm in idents and nm not in imported:
