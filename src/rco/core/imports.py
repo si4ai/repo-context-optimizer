@@ -45,6 +45,29 @@ def file_graph(paths: Sequence[str], sources: Mapping[str, bytes],
     return out
 
 
+def file_externals(paths: Sequence[str], sources: Mapping[str, bytes], only: Iterable[str] | None = None
+                   ) -> dict[str, tuple[str, ...]]:
+    """Repo path -> sorted normalized external imports (packages, crates, namespaces), for every code
+    file in sources that has a rule (card 1623). A language's rule reads the same scanned code its
+    edge rule reads. Over a Sources, a file whose names are stored is not read again."""
+    from rco.core.edges import file_externals_blobs, has_externals, lazy_facts, repo_facts
+    from rco.core.edges import file_externals as one
+    from rco.core.sources import Sources
+    from rco.store.facts import active as facts_active, scope as facts_scope
+    store = facts_active()
+    if store is None:
+        with facts_scope():
+            return file_externals(paths, sources, only)
+    names = [p for p in sorted(sources if only is None else set(only) & set(sources))
+             if has_externals(p)]
+    with store.batch():  # the per-file index facts are put in the same one commit
+        if isinstance(sources, Sources):
+            facts, digest = lazy_facts(paths, sources)
+            return dict(file_externals_blobs(names, sources, facts, digest))
+        facts = repo_facts(frozenset(paths), sources)
+        return {p: one(p, sources[p], facts) for p in names}
+
+
 def module_edges(modules: Sequence[Module], sources: Mapping[str, bytes]
                  ) -> dict[str, tuple[str, ...]]:
     """Module id -> sorted ids of in-repo modules it imports (itself excluded).

@@ -8,7 +8,7 @@ from typing import Mapping
 from rco.core import textio
 from rco.lang.engine import scan
 from rco.lang.facts import RepoFacts, _common_dirs
-from rco.lang.jvm import _java_class, _java_pick, _java_pkg_files, _kt_lookup, _kt_pick, class_for_name
+from rco.lang.jvm import _java_class, _java_pick, _java_pkg_files, _kt_lookup, _kt_pick, class_for_name, jvm_external
 from rco.lang.resolve_package import source_root
 from rco.core.modules import dir_of
 
@@ -70,6 +70,13 @@ def _java(path: str, text: str, f: RepoFacts) -> set[str]:
     for stem, cands in by_stem.items():
         hits.update(_java_pick(cands, root, here, len(pdir + "/" + stem + ".java") if pdir else len(stem) + 5))
     return hits
+
+
+def _java_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Package heads (jvm_external) a Java file imports that the repo does not declare."""
+    code = scan(text, "java").code
+    names = (jvm_external(re.sub(r"\s+", "", m.group("name")), f) for m in _JAVA_IMPORT.finditer(code))
+    return {n for n in names if n}
 
 
 def _java_package(text: str) -> str:

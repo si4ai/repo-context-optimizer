@@ -20,9 +20,8 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import (IDENT, block_end, find_term, find_term_generic, read_mods,
-                               skip_brackets, skip_ws, split_top,
-                               strip_bracket_attrs)
+from rco.lang.brace import (IDENT, block_end, decorators_attr, find_term, find_term_generic, read_mods,
+                            skip_brackets, skip_ws, split_top, strip_bracket_attrs, with_decorators)
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, match_paren, norm, scan
 from rco.lang.engine import doc_before as _doc_before
@@ -277,6 +276,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
         q = skip_brackets(code, p, hi)
         if q >= hi:
             break
+        deco = decorators_attr(s, p, q, "bracket")
         if owner == "top":
             m = _NS.match(code, q, hi)
             if m:
@@ -314,8 +314,8 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
                     else:
                         _scope(s, o + 1, close - 1, kind, m.group("name"), kids, info)
                 nodes.append(Node(Kind.CLASS, m.group("name"), sig=_clean(s, m.end(), o),
-                                  doc=doc_before(s, start), attrs=_attrs(kind, mods),
-                                  children=tuple(kids)))
+                                  doc=doc_before(s, start),
+                                  attrs=tuple(sorted(_attrs(kind, mods) + deco)), children=tuple(kids)))
             p = close
             continue
         if owner == "top" and not _DELEGATE.match(code, q, hi):  # top-level statements: skip one
@@ -328,12 +328,14 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
                 e = find_term(code, q, hi, ";")
                 p = hi if e < 0 else e + 1
                 continue
+        before = len(nodes)
         p = _member(s, q, hi, mods, owner, owner_name, start, nodes)
+        with_decorators(nodes, before, deco)
 
 
 class CSharpExtractor:
     name: ClassVar[str] = "csharp"
-    version: ClassVar[str] = "5"
+    version: ClassVar[str] = "6"
 
     def claims(self, path: str) -> bool:
         return path.endswith(CS_EXT)

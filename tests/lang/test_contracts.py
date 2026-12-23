@@ -78,9 +78,14 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
                 out[lang] |= {f for f, v in (("sig", n.sig), ("doc", n.doc), ("lines", n.line_begin)) if v}
                 if dict(n.attrs).get("vis"):
                     out[lang].add("vis")
+                if dict(n.attrs).get("decorators"):
+                    out[lang].add("decorators")
         for path, targets in imports.file_graph(sorted(files), files).items():
             if targets:
                 out[_lang(path)].add("edges")
+        for path, names in imports.file_externals(sorted(files), files).items():
+            if names:
+                out[_lang(path)].add("externals")
         for mod in forest_to_obj(build_forest(repo, sha))["modules"]:
             if mod.get("entry_points"):
                 out[_lang(mod["id"])].add("entry_points")

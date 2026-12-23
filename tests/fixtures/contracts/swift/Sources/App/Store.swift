@@ -1,4 +1,5 @@
 /// A store of items.
+@MainActor
 public struct Store {
     public static let limit = 3
     public var name: String = ""

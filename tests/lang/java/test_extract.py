@@ -73,7 +73,7 @@ def test_signatures_follow_the_public_contract():
     assert dict(top.attrs) == {"lang": "java", "package": "a.b", "hidden_types": "Hidden"}  # card 1563
     k = flat["K"]
     assert k.sig == "<T> implements Runnable" and k.doc == "Doc line."
-    assert dict(k.attrs) == {"kind": "class", "final": "1"}
+    assert dict(k.attrs) == {"kind": "class", "final": "1", "decorators": "Deprecated"}  # card 1623
     assert flat["K.MAX"].kind is Kind.CONSTANT and dict(flat["K.MAX"].attrs)["value"] == "5"
     assert dict(flat["K.MIN"].attrs)["value"] == "-1"
     assert dict(flat["K.S"].attrs)["value"] == '"hi // not a comment"'

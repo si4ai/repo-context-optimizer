@@ -58,6 +58,29 @@ def file_edges(path: str, data: bytes, f: RepoFacts, local: bool = False,
     return tuple(cached_layer("file_edges", key, compute))
 
 
+# bump when a language's external-import rule or normalization changes: stored names are keyed by it
+EXTERNALS_VERSION = "1"
+
+
+def file_externals(path: str, data: bytes, f: RepoFacts) -> tuple[str, ...]:
+    """Sorted normalized names a file imports from outside the repo (card 1623); () for a file in
+    no language, or a language without a rule. The rule reads the same scanned code as the edge rule."""
+    lang = lang_of(path)
+    return pick(lang).file_externals(path, data, f) if lang else ()
+
+
+def has_externals(path: str) -> bool:
+    """True when the path's language has an external-import rule."""
+    lang = lang_of(path)
+    return bool(lang and pick(lang).externals_rule)
+
+
+def file_externals_blobs(names: Sequence[str], sources, facts, digest) -> dict[str, tuple[str, ...]]:
+    """file_externals for each path of a Sources, kept by blob id (rco.core.views.LangReader)."""
+    from rco.core.views import LangReader
+    return sources.reader.like(LangReader).file_externals(names, sources, facts, digest)
+
+
 def _edges_chunk(job: tuple[RepoFacts, bool, list[tuple[str, bytes]]]) -> list[tuple[str, ...]]:
     """Worker body: the edges of each (path, bytes) in one chunk, in order. Pure, no store."""
     f, local, items = job

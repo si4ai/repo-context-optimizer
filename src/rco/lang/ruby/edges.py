@@ -199,6 +199,18 @@ def _named_constants(text: str) -> list[str]:
     return out
 
 
+def _rb_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Libraries a Ruby file requires by name (the first segment: json, net, active_support) that
+    no load path of the repo holds. The requires are the ones _rb_file_facts already read for the edges."""
+    here = dir_of(path)
+    out: set[str] = set()
+    for kw, base, rel in _rb_file_facts(text)[0]:
+        if (kw == "require" and base == "lib" and rel and not rel.startswith((".", "/"))
+                and not _on_load_path(rel, here, f)):
+            out.add(rel.split("/")[0].removesuffix(".rb"))
+    return out
+
+
 def _ruby(path: str, text: str, f: RepoFacts) -> set[str]:
     here = dir_of(path)
     hits: set[str] = set()

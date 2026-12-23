@@ -1,5 +1,10 @@
 """rco map: the module map for an agent, JSON by default (card 1388).
 
+--imports answers with the normalized external imports of each code file instead (card 1623).
+
+The store is read and lazily filled, never created; untracked --for paths are matched against
+the same snapshot pack() uses.
+
 --list, --search and --get look nodes up in that same map (card 1391).
 A plain read fills the store lazily: when a store exists and lacks the
 commit's Trees, they are built from git and saved, then the sha index; it
@@ -58,6 +63,10 @@ class MapCommand(Command):
                        help="instead of the map: bidirectional docs <-> code consistency across "
                             "trees and forest (dead CLI/flag/symbol/path refs and undocumented "
                             "contracts with suggested docs); Markdown by default, --format json for JSON")
+        k.add_argument("--imports", dest="import_names", action="store_true",
+                       help="instead of the map: the normalized external imports (packages, crates, "
+                            "namespaces) of each code file, or of the --for files; Markdown with --for, "
+                            "JSON otherwise")
         k.add_argument("--ignore", action="append", default=[], metavar="GLOB",
                        help="glob to skip doc or code paths in --doc-sync (repeatable; "
                             "added to [docs] ignore in rco.toml)")
@@ -68,9 +77,11 @@ class MapCommand(Command):
                        help="with --doc-sync: exit 1 when actionable drift findings are reported")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import doclinks, maplookup, pack, update
+        from rco.core import doclinks, externals, maplookup, pack, update
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
+        if args.import_names:
+            return emit(externals.report(repo, resolve_sha(repo, args.sha), args.for_paths), doclinks.map_format(args, q), args.out)
         if args.preload or args.clear or args.name is not None:
             return emit(update.map_store(repo, args.sha, args.preload, args.clear, args.name,
                                          lookup=q is not None or bool(args.for_paths)),
@@ -79,9 +90,7 @@ class MapCommand(Command):
         if sha is None:
             p = pack.empty_pack()
         else:
-            store = update.store_for_map(repo, sha)  # read and lazily filled, never created
-            # match untracked --for paths against the same snapshot pack() will use
-            p = pack.live_pack(repo, sha, args.for_paths, store, warn_unmatched_for)
+            p = pack.live_pack(repo, sha, args.for_paths, update.store_for_map(repo, sha), warn_unmatched_for)
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
