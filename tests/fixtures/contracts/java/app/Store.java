@@ -1,6 +1,7 @@
 package app;
 
 /** A store of items. */
+@Entity
 public class Store {
     public static final int LIMIT = 3;
     public String name;

@@ -11,6 +11,7 @@ from rco.core.reader import BaseReader
 from rco.core.sources import Sources
 from rco.lang.engine import line_starts, ruby_blocks
 from rco.lang.facts import RepoFacts, _common_dirs, _norm
+from rco.lang.literals import PLAIN, literal_arg
 from rco.lang.ruby.extract import _CLASS, _MODULE, _SINGLETON, RUBY_EXT, ruby_scan
 
 _LOADER = re.compile(r"(?<![\w.:@$])(?P<kw>require_relative|require|load|autoload)(?![\w?!:])")
@@ -20,6 +21,9 @@ _LIT = re.compile(r"[ \t]*\(?[ \t]*(?P<q>['\"])(?P<p>[^'\"\n]*)(?P=q)")
 _EXPAND = re.compile(rf"[ \t]*\(?[ \t]*File\.expand_path\(\s*(?P<q>['\"])(?P<p>[^'\"#\n]*)(?P=q)\s*,\s*{_BASE}\s*\)")
 _JOIN = re.compile(rf"[ \t]*\(?[ \t]*File\.join\(\s*{_BASE}\s*,(?P<parts>(?:\s*['\"][^'\"#\n]*['\"]\s*,?)+)\)")
 _REF = re.compile(r"(?<![\w:@$])(?P<r>(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*)")
+_CONST_GET = re.compile(r"(?:(?P<recv>(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*)[ \t]*\.[ \t]*)?\bconst_get[ \t]*\([ \t]*")
+_CONSTANTIZE = re.compile(r"(?P<lit>\"[ \n]*\"|'[ \n]*')[ \t]*\.[ \t]*(?:safe_)?constantize(?![\w?!])")
+_CONST_NAME = re.compile(r"(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*")
 _CONST_DEF = re.compile(r"(?P<name>[A-Z]\w*)[ \t]*=(?![=~>])")
 _MEMBER = re.compile(r"(?:def|attr_\w+|alias|alias_method|include|extend|prepend|[A-Z]\w*[ \t]*=(?![=~>]))(?![\w?!])")
 # load path lines in a Gemfile, gemspec or Rakefile
@@ -177,6 +181,36 @@ def _resolve_ref(scopes: tuple[str, ...], ref: str, f: RepoFacts, here: str) -> 
     return []
 
 
+def _named_constants(text: str) -> list[str]:
+    """Constant paths a file spells out: `const_get("Mod::Name")`, `Mod.const_get("Name")` (as Mod::Name) and
+    `"Mod::Name".constantize` or `.safe_constantize`. Literal only: an interpolated, built or symbol name adds nothing."""
+    s = ruby_scan(text)
+    forbid = PLAIN + ("#{",)
+    out: list[str] = []
+    for m in _CONST_GET.finditer(s.code):
+        lit = literal_arg(s, m.end(), "\"'", forbid)
+        if lit and _CONST_NAME.fullmatch(lit):
+            recv = (m.group("recv") or "").lstrip(":")
+            out.append(f"{recv}::{lit.lstrip(':')}" if recv and recv != "Object" else lit.lstrip(":"))
+    for m in _CONSTANTIZE.finditer(s.code):
+        lit = s.nc[m.start("lit") + 1:m.end("lit") - 1]
+        if _CONST_NAME.fullmatch(lit) and not any(x in lit for x in forbid):
+            out.append(lit.lstrip(":"))
+    return out
+
+
+def _rb_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Libraries a Ruby file requires by name (the first segment: json, net, active_support) that
+    no load path of the repo holds. The requires are the ones _rb_file_facts already read for the edges."""
+    here = dir_of(path)
+    out: set[str] = set()
+    for kw, base, rel in _rb_file_facts(text)[0]:
+        if (kw == "require" and base == "lib" and rel and not rel.startswith((".", "/"))
+                and not _on_load_path(rel, here, f)):
+            out.add(rel.split("/")[0].removesuffix(".rb"))
+    return out
+
+
 def _ruby(path: str, text: str, f: RepoFacts) -> set[str]:
     here = dir_of(path)
     hits: set[str] = set()
@@ -206,6 +240,10 @@ def _ruby(path: str, text: str, f: RepoFacts) -> set[str]:
             if ref in own_set:
                 continue
             hits.update(_resolve_ref(scopes, ref, f, here))
+        if "const_get" in text or "constantize" in text:
+            for name in _named_constants(text):
+                if name not in own_set:
+                    hits.update(_rb_const(name, f, here))
     return hits
 
 

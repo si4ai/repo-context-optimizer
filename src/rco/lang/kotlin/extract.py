@@ -18,7 +18,8 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import block_end, find_term, skip_angles, skip_ws, split_top
+from rco.lang.brace import (block_end, decorators_attr, find_term, skip_angles, skip_ws, split_top,
+                            with_decorators)
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile
@@ -33,6 +34,7 @@ _KEEP = ("open", "abstract", "sealed", "data", "inner", "value", "inline", "cons
 _MOD_RX = re.compile(r"(?:" + "|".join(sorted(MODS, key=len, reverse=True)) + r")(?![\w$])")
 _ID = r"(?:[A-Za-z_][\w]*)"
 _ANNO = re.compile(rf"@(?:{_ID}:)?{_ID}(?:\.{_ID})*")
+_NOISE = frozenset({"Suppress"})  # a compiler hint says nothing about what a node does
 _TYPE = re.compile(rf"(?P<kw>class|interface|object|typealias)\b[ \t]*(?P<name>{_ID})?")
 _PACKAGE = re.compile(rf"package[ \t]+(?P<name>{_ID}(?:[ \t]*\.[ \t]*{_ID})*)")
 _DECL_START = re.compile(
@@ -352,6 +354,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
             p = block_end(code, p)
             continue
         q = _skip_annos(code, p, hi)
+        deco = decorators_attr(s, p, q, "at", _NOISE)
         if owner == "top":
             m = _PACKAGE.match(code, q, hi)
             if m:
@@ -396,13 +399,15 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
                     _scope(s, inner, close - 1, kind if kind != "object" else "class", kids, info)
                 extra = (("fun", "1"),) if fi else ()
                 nodes.append(Node(Kind.CLASS, name, sig=_clean(s, m.end() if m.group("name") else m.end(), o),
-                                  doc=doc_before(s, start), attrs=_attrs(kind, mods, extra),
+                                  doc=doc_before(s, start),
+                                  attrs=tuple(sorted(_attrs(kind, mods, extra) + deco)),
                                   children=tuple(kids)))
             p = max(close, p + 1)
             continue
         word = re.match(r"(fun|val|var|init|constructor)\b", code[q:q + 12])
         if word:
             w = word.group(1)
+            before = len(nodes)
             if w == "fun":
                 p = _function(s, q, hi, mods, start, nodes, owner)
             elif w in ("val", "var"):
@@ -422,6 +427,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
                     p = after
                 else:
                     p = _expr_end(code, q, hi)
+            with_decorators(nodes, before, deco)
             p = max(p, start + 1)
             continue
         p = max(_expr_end(code, q, hi), start + 1)  # a statement, a script line or odd text
@@ -429,7 +435,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, nodes: list[Node], info: dict)
 
 class KotlinExtractor:
     name: ClassVar[str] = "kotlin"
-    version: ClassVar[str] = "5"
+    version: ClassVar[str] = "7"
 
     def claims(self, path: str) -> bool:
         return path.endswith(KT_EXT)

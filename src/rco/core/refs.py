@@ -15,12 +15,15 @@ Python (ast, one pass per file):
 - An attribute on any other receiver is not resolved, so it is not
   counted: rco can miss a caller, but never invents one.
 
-JS/TS, Go, Rust, shell and PowerShell (masked comments and strings,
+Every other registry language (JS/TS, Go, Rust, Java, Kotlin, C#, Swift, PHP,
+Ruby, C and C++, shell, PowerShell and the rest; masked comments and strings,
 rco.lang.engine): candidate files are the defining file, the files that
-import it (rco.core.imports.file_graph), and for Go the files of the same
-package directory. A top-level name counts as a whole-word use; a member
-counts as `.name` (or `::name` in Rust). The declaration itself is not a
-reference. Calls across languages are not modeled.
+import it (rco.core.imports.file_graph), and for a language with package
+scope (Go) the files of the same package directory. A top-level name counts
+as a whole-word use; a member counts as the language's member separator and
+then the name (`.name`; `::name` in Rust and Ruby; `->name` and `::name` in
+PHP). The declaration itself is not a reference. Calls across languages are
+not modeled.
 """
 from __future__ import annotations
 

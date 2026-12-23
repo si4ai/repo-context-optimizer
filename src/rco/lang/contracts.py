@@ -54,127 +54,130 @@ ITEMS: dict[str, tuple[str, str]] = {
     "deps": ("macro", "external dependencies read from the manifest (not modeled yet)"),
     "test_functions": ("macro", "rco tests selects test functions, not whole test files"),
     "vis": ("micro", "visibility other than the language default public, as attrs.vis"),
+    "decorators": ("micro", "decorators, annotations or attributes on a node, as attrs.decorators"),
+    "externals": ("macro", "normalized external imports per file (packages, crates, namespaces), rco map --imports"),
 }
 
 _DB = "table view column index procedure owns.tables"
 _CLI_HTTP = "command flag route owns.commands owns.routes"
-_TODO = "lines entry_points deps test_functions"  # what every code language still lacks but Python
+_TODO = "lines entry_points deps"  # what c and sh still lack
 
 # language -> status -> items, space separated; every item appears once per language
 CONTRACTS: dict[str, dict[str, str]] = {
     "python": {
         "required": f"class function method field constant {_CLI_HTTP} sig doc lines edges entry_points "
-                    "test_functions",
+                    "test_functions decorators externals",
         "planned": "deps",
         "n/a": f"vis export {_DB}",
     },
     "js": {
-        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes test_functions",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes test_functions decorators externals",
         "planned": "lines entry_points deps",
         "n/a": f"export {_DB}",
     },
     "go": {
         # cobra gives command, flag, owns.commands and, through the root command, entry_points
-        "required": "class function method field constant command flag owns.commands entry_points sig doc edges test_functions",
-        "planned": "route owns.routes lines deps",
-        "n/a": f"vis export {_DB}",
+        "required": "class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions externals",
+        "planned": "lines deps",
+        "n/a": f"vis export {_DB} decorators",
     },
     "java": {
-        "required": "vis class method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions",
+        "required": "vis class method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions decorators externals",
         "planned": "lines deps",
         "n/a": f"function export {_DB}",
     },
     "csharp": {
-        "required": "vis class method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions decorators externals",
+        "planned": "lines deps",
         "n/a": f"function export {_DB}",
     },
     "kotlin": {
-        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points",
-        "planned": "lines deps test_functions",
-        "n/a": f"export {_DB}",
-    },
-    "php": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
-        "n/a": f"export {_DB}",
-    },
-    "ruby": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
-        "n/a": f"export {_DB}",
-    },
-    "rust": {
-        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions",
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions decorators externals",
         "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
+    "php": {
+        "required": "vis class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions decorators externals",
+        "planned": "lines deps",
+        "n/a": f"export {_DB}",
+    },
+    "ruby": {
+        "required": "vis class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions externals",
+        "planned": "lines deps decorators",
+        "n/a": f"export {_DB}",
+    },
+    "rust": {
+        "required": "vis class function method field constant command flag route sig doc edges owns.commands owns.routes entry_points test_functions externals",
+        "planned": "lines deps",
+        "optional": "decorators",  # attrs.derive and attrs.cfg carry Rust attributes, not attrs.decorators
+        "n/a": f"export {_DB}",
+    },
     "swift": {
-        "required": "vis class function method field constant sig doc edges",
-        "planned": f"{_CLI_HTTP} {_TODO}",
+        "required": "vis class function method field constant command flag route owns.commands owns.routes entry_points sig doc edges test_functions decorators externals",
+        "planned": "lines deps",
         "n/a": f"export {_DB}",
     },
     "c": {
-        "required": "class function field constant sig doc edges",
+        "required": "class function field constant sig doc edges test_functions externals",
         "planned": f"command flag owns.commands {_TODO}",
         "optional": "method",
-        "n/a": f"vis export route owns.routes {_DB}",
+        "n/a": f"vis export route owns.routes {_DB} decorators",
     },
     "sh": {
         "required": "function sig doc edges",
-        "planned": "command flag owns.commands lines entry_points",
-        "n/a": f"vis class method field constant export route owns.routes deps test_functions {_DB}",
+        "planned": "command flag owns.commands lines entry_points externals",
+        "n/a": f"vis class method field constant export route owns.routes deps test_functions {_DB} decorators",
     },
     "pyi": {
-        "required": "class function method field constant sig doc lines",
+        "required": "class function method field constant sig doc lines decorators",
         "optional": "edges",
-        "n/a": f"vis export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis export {_CLI_HTTP} entry_points deps test_functions {_DB} externals",
     },
     "sfc": {
-        "required": "class field constant sig doc edges",
+        "required": "class field constant sig doc edges externals",
         "planned": "lines",
         "optional": "function",
-        "n/a": f"vis method export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis method export {_CLI_HTTP} entry_points deps test_functions {_DB} decorators",
     },
     "css": {
         "required": "field constant doc edges",
-        "planned": "lines",
-        "n/a": f"vis class function method export sig {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "planned": "lines externals",
+        "n/a": f"vis class function method export sig {_CLI_HTTP} entry_points deps test_functions {_DB} decorators",
     },
     "sql": {
         "required": "table view column index procedure owns.tables sig doc",
         "planned": "lines",
         "n/a": f"vis class function method field constant export {_CLI_HTTP} edges entry_points deps "
-               "test_functions",
+               "test_functions decorators externals",
     },
     "docker": {
-        "required": "class function field constant sig",
+        "required": "class function field constant sig doc",
         "planned": "lines entry_points",
-        "optional": "doc edges",
-        "n/a": f"vis method export {_CLI_HTTP} deps test_functions {_DB}",
+        "optional": "edges",
+        "n/a": f"vis method export {_CLI_HTTP} deps test_functions {_DB} decorators externals",
     },
     "proto": {
-        "required": "class field method sig edges",
-        "planned": "doc lines",
+        "required": "class field method sig doc edges",
+        "planned": "lines externals",
         "optional": "constant",
-        "n/a": f"vis function export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "n/a": f"vis function export {_CLI_HTTP} entry_points deps test_functions {_DB} decorators",
     },
     "graphql": {
         "required": "class field sig doc edges",
-        "planned": "lines",
-        "n/a": f"vis function method constant export {_CLI_HTTP} entry_points deps test_functions {_DB}",
+        "planned": "lines externals",
+        "n/a": f"vis function method constant export {_CLI_HTTP} entry_points deps test_functions {_DB} decorators",
     },
     "terraform": {
         "required": "class field constant export sig doc edges",
-        "planned": "lines deps",
+        "planned": "lines deps externals",
         "optional": "function",  # a `run` block of a .tftest.hcl file
-        "n/a": f"vis method {_CLI_HTTP} entry_points test_functions {_DB}",
+        "n/a": f"vis method {_CLI_HTTP} entry_points test_functions {_DB} decorators",
     },
     "cobol": {
         "required": "class field procedure sig doc edges",
-        "planned": "lines",
+        "planned": "lines externals",
         "n/a": "vis function method constant export command flag route owns.commands owns.routes table view "
-               "column index owns.tables entry_points deps test_functions",
+               "column index owns.tables entry_points deps test_functions decorators",
     },
 }
 

@@ -1,2 +1,8 @@
 #import "./types.graphql"
-type Query { me: User }
+"""
+The root query.
+"""
+type Query {
+  "The current user."
+  me: User
+}

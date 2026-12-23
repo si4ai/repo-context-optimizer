@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import skip_ws, split_top
+from rco.lang.brace import decorators_attr, skip_ws, split_top, with_decorators
 from rco.lang.common import _container, _text, _value
 from rco.lang.engine import Scan, doc_before, match_brace, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile
@@ -43,6 +43,7 @@ KEYWORDS = TYPES + ("typealias", "associatedtype", "func", "init", "deinit", "su
 _ID = r"(?:[A-Za-z_][\w]*|`[^`\n]+`)"
 _WORD = re.compile(r"[A-Za-z_]\w*")
 _OPNAME = re.compile(r"[/=\-+!*%<>&|^~?.]+")
+_NOISE = frozenset({"available", "discardableResult", "inlinable", "usableFromInline", "frozen"})  # compiler hints
 _ATTR = re.compile(r"@[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 _DECL_START = re.compile(
     r"(?:@[A-Za-z_]|#(?:if|elseif|else|endif|warning|error|sourceLocation)\b|(?:"
@@ -220,6 +221,7 @@ def _walk(s: Scan, lo: int, hi: int, ctx: _Ctx) -> list[Node]:
             i = le
             continue
         start = i
+        deco = decorators_attr(s, i, _skip_attrs(code, i, hi), "at", _NOISE)
         mods, j = _mods(code, i, hi)
         m = _WORD.match(code, j, hi)
         kw = m.group(0) if m else ""
@@ -227,7 +229,9 @@ def _walk(s: Scan, lo: int, hi: int, ctx: _Ctx) -> list[Node]:
             e = _expr_end(code, i, hi)
             i = e if e > i else i + 1
             continue
+        before = len(nodes)
         i = _decl(s, start, kw, m.end(), mods, hi, ctx, nodes)
+        with_decorators(nodes, before, deco)
     return nodes
 
 
@@ -360,7 +364,7 @@ def _merge(nodes: list[Node]) -> list[Node]:
 
 class SwiftExtractor:
     name: ClassVar[str] = "swift"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "5"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SWIFT_EXT)

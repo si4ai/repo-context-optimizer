@@ -1,11 +1,43 @@
 # Changelog
 
+## 0.3.10 - 2026-12-22
+
+### added
+
+- `rco map --imports` prints the normalized external imports (packages, crates, namespaces) of each code file, as JSON by default and as compact Markdown with `--for`, for every language that imports a package (Python, JS/TS, Vue/Svelte/Astro, Go, Rust, Java, Kotlin, C#, Swift, PHP, Ruby, C/C++). The names are kept in the facts store by blob id, and the default map does not grow (card 1623, #453).
+
+### changed
+
+- Sig and doc parity across the language backends (card 1622, #451): a C# doc line reads an XML doc comment as its summary text; a C or C++ source file shows the functions, types and members it defines, with sig and doc; Vue, Svelte and Astro component nodes carry the file's leading comment as their doc and props carry the comment above them; a shell function sig lists the positional parameters its body reads; a Ruby `attr_*` field has that macro as its sig; the comment above a Protocol Buffers or Dockerfile node is its doc; GraphQL descriptions are doc lines, and a `#import` line is no longer the file doc.
+- `attrs.decorators` now covers JS/TS, Java, Kotlin, C#, Swift and PHP, dropping compiler-hint noise (card 1623, #453).
+- `rco tests --os windows|macos` treats a plain program spawn as a weak spawn signal instead of an OS-sensitive one; such a test is kept by the `[tests] os_smoke` set in rco.toml, or when the change touches an OS-boundary file. A shell spawn stays OS-sensitive, and a test that imports another test file is no longer tainted by it (card 1625, #452).
+- `rco tests`: a changed data or config file no longer runs every test when something reads it. Readers are a code file with a glob literal the file matches (any language but Python, a bare glob in shell too), a Python walk or glob with a file-kind pattern, or a `[[tests.readers]]` rule in rco.toml (`tests = []` for files only a CI job reads). A manifest change that touches only metadata keys (pyproject.toml, Cargo.toml, package.json, composer.json) counts as a data file. A file with no reader keeps the full-suite fallback (card 1626, #454).
+
+## 0.3.9 - 2026-12-22
+
+### changed
+
+- `rco touch` lists callers of a symbol defined in TS/JS, Go, Rust, shell or another non-Python language as reference lines (`file:line`, JSON field `line`) instead of reporting none; the Python caller output is unchanged.
+- `rco map --for`, `rco tests` and the Forest follow Python uses that appear only as string literals (card 1383): `import_module("pkg.mod")`, `importlib.import_module(...)`, `__import__(...)`, a whole-string dotted module name in a module-level table, and a `"pkg.mod:attr"` entry-point string. Literal only; an f-string, a concatenation, a variable or `getattr` adds no edge. The Python extractor version moves to 5, so stored edges are rebuilt.
+- `rco map --for`, `rco tests` and the Forest follow names spelled out as string literals in more languages, with the same literal-only rule as Python: `Class.forName("a.b.C")` (Java, Kotlin); `Type.GetType("N.T[, Assembly]")` and `Assembly.Load("Name")` (C#); `const_get("Mod::Name")`, `"Mod::Name".constantize` and `.safe_constantize` (Ruby); a whole string that names an in-repo class, `'App\Foo\Bar'` (PHP); `jest.mock`, `vi.mock` and `import.meta.glob` with a literal (JavaScript, TypeScript); `include!("x.rs")` (Rust); and a script run by path, `bash x.sh` or `./scripts/x.sh` (shell). An interpolated, concatenated or variable name adds no edge. The Java, Kotlin, C#, Ruby, PHP, JavaScript, Rust and shell extractor versions move up one, so stored edges are rebuilt.
+- `rco tests --os` knows more systems and languages: C# has its own OS-sensitive list (`OperatingSystem.Is*`, `RuntimeInformation.IsOSPlatform`, `Process.Start`, `[SkipOnPlatform]`, `[PlatformSpecific]`), and a class-level or top-level marker now limits a file to the systems it names in C#, Java and Kotlin (`@EnabledOnOs`, `@DisabledOnOs`), JavaScript and TypeScript (`describe.runIf`, `describe.skipIf` on `process.platform`), Ruby (`skip if Gem.win_platform?`, a `RUBY_PLATFORM` guard), PHP (`#[RequiresOperatingSystemFamily]`, `@requires OS`, a `setUp` skip) and shell (`uname`, `$OSTYPE`, `$IsWindows` guards that exit). A marker on one method only makes the file OS-sensitive.
+- Shell test files are recognized: `*.bats`, `test_*.sh` and `*_test.sh` (the shell extractor now claims `.bats`, so its version moves up one).
+- `rco suspects` lists a load by a built value in JavaScript (`require(name)`, `import(name)`), PHP (`include $name`, `require $name`) and Ruby (`const_get(name)`, `name.constantize`), and Ruby `eval` of a built value, beside the Python, Java and C# forms it already read.
+- `rco tests` narrows a test file to its test functions in Kotlin, C#, Swift, PHP, Ruby, and C and C++ (`path::name`), as it did for Python, Go, JavaScript, TypeScript, Rust and Java: a test is picked when its body names a changed function, or the change spreads to it through the functions of the files that import the change, or it changed itself. A test file runs whole, with a reason, when no test names the change, a fixture hook changed, or code outside its functions changed. The rule is one shared module (`rco.ci.fn_nodes`) over a `test_fns` entry each language gives the registry; contract rows for these languages now list `test_functions` as emitted.
+- JavaScript and TypeScript imports follow `tsconfig`/`jsconfig` `paths` and `baseUrl` (with `extends` and solution-style `references`), the `exports` map of a workspace package, and `package.json` `imports` (`#name`). Go imports prefer the directory a `go.work` `use` line or a local `replace` line names when two `go.mod` files declare a module path, and a local `replace` binds its module path to its directory. The JavaScript and Go extractor versions move up by one so stored edges are rebuilt.
+- `rco map --docs`, `--doc-refs` and `--doc-sync` read doc comments as well as Python docstrings: the names in backticks inside `///` and `/** */` blocks (C, C#, Java, JavaScript, Kotlin, PHP, Rust, Swift), Go `//` runs and Ruby and shell `#` runs link to the node they name (new `Language.doc_comments` rule, `rco/lang/doccomments.py`). The dead qualified-symbol check of `--doc-sync` also reads `Class::member` and `Class#member`. A comment that names a node of its own file is not a link, even where the language gives no `lines`.
+- `rco map` shows commands, flags and routes for C#, PHP, Ruby and Swift, and routes for Go: CommandLineParser and System.CommandLine, Symfony Console and Laravel Artisan, Thor, swift-argument-parser; ASP.NET controllers and minimal APIs, Laravel and Symfony routes, Rails routes files and Sinatra, Vapor, and net/http, gin, echo, chi and gorilla/mux. The Forest owns those commands and routes. The new extractors are `csharpcli`, `csharphttp`, `phpcli`, `phphttp`, `rubycli`, `rubyhttp`, `swiftcli`, `swifthttp` and `gohttp` (version 1); the stored map facts of every language are rebuilt once.
+- A parity test (`tests/test_registry_hook_parity.py`) fails when a registered language neither implements an optional `Language` hook nor is listed with a reason, so a new technique cannot ship for one language only. It covers the test-function, doc-comment, command and route hooks.
+- The `rco.core.refs` docstring now says non-Python caller matching runs for every registry language.
+- Docs and comments no longer say the macOS job runs on release folds and tags, and the `rco touch` docs use language-neutral symbol names.
+
 ## 0.3.8 - 2026-12-22
 
 ### changed
 
 - CI: `pytest_windows` and `pytest_macos` run only the tests `rco tests --os windows` and `rco tests --os macos` keep, through `ci/run_selected_tests.py --os`, instead of the full suite; an empty selection runs no tests (card 1618, #438).
 - Generalized `rco fingerprint --py-strings` to `--source-strings` (keeping `--py-strings` as a deprecated alias), removed Python-centric phrasing from `rco tests` and `rco touch` help text, extended `rco touch` symbol resolution across non-Python languages (TS/JS, Go, Rust, and other registry extractors), and fixed `rco tests --os` on single-branch/detached-HEAD checkouts (card 1423, #437).
+- CI: `pytest_macos` is dropped from the gate plan until it can run reliably on hosted macOS runners (the job stays in `ci.yml`, unplanned); Windows still runs on a release fold into `main` and on a `v*` tag (#441).
 
 ## 0.3.7 - 2026-12-22
 

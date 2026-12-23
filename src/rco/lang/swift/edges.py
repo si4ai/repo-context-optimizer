@@ -121,6 +121,12 @@ def _interpolated(nc: str) -> set[str]:
     return out
 
 
+def _swift_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """Modules a Swift file imports that are no target of the repo's packages."""
+    s = scan(text, "swift")
+    return {m.group("name") for m in _IMPORT.finditer(s.code) if m.group("name") not in f.swift_targets}
+
+
 def _swift(path: str, text: str, f: RepoFacts) -> set[str]:
     own = f.swift_module.get(path)
     if own is None:

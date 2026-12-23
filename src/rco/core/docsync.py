@@ -34,7 +34,6 @@ from rco.core.doclinks import (
     Span,
     _FENCE,
     _LINKED_KINDS,
-    _PY,
     _ROOT_SKIP,
     _SUBWORD,
     _TICK,
@@ -65,8 +64,9 @@ _SKIP_FOREST_PARTS = frozenset({
 })
 _DOTTED_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$")
 _QUAL_SYM_RE = re.compile(
-    r"(?<![A-Za-z0-9_./-])([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)(\(\))?(?![A-Za-z0-9_./-])"
+    r"(?<![A-Za-z0-9_./-])([A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::|#)[A-Za-z_][A-Za-z0-9_]*)+)(\(\))?(?![A-Za-z0-9_./-])"
 )
+_MEMBER_SEP_RE = re.compile(r"::|#")  # Foo::bar (C++, Rust, PHP, Ruby) and Foo#bar (Ruby, Javadoc)
 _SHELL_SEP_RE = re.compile(r"\s*(?:&&|\|\||;|\|)\s*")
 _PLACEHOLDER_CHARS = frozenset("*?<>{}$")
 _FILE_EXTS = frozenset({
@@ -487,13 +487,32 @@ def _class_has_member(cls: str, member: str, sym_table: _SymbolTable,
     return False
 
 
+def _dead_member_ref(raw: str, called: bool, sym_table: _SymbolTable) -> tuple[str, str] | None:
+    """(reference as written, class) when `Class::member` or `Class#member` names a member that
+    the one class of that name does not have. Only the last two names are read, so
+    `ns::Class::member` is checked like `Class::member`."""
+    parts = [p for p in _MEMBER_SEP_RE.split(raw) if p]
+    if "." in raw or len(parts) < 2:
+        return None
+    head, member = parts[-2:]
+    if not (head[0].isupper() and any(c.islower() for c in head)) or head.lower() in _GENERIC_VAR_NAMES:
+        return None
+    if sym_table.class_counts.get(head) != 1 or member.startswith("_"):
+        return None
+    if (member in _COMMON_OBJECT_ATTRS or member in sym_table.class_counts
+            or _class_has_member(head, member, sym_table)):
+        return None
+    return raw + ("()" if called else ""), head
+
+
 def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
                       known_modules: set[str], pkg_prefixes: set[str],
                       pkg_roots: set[str]) -> list[tuple[str, str, Span]]:
-    """(symbol, owner, span) for dead qualified Python symbol references in inline backticks.
+    """(symbol, owner, span) for dead qualified symbol references in inline backticks.
 
     Checks `pkg.mod.symbol`, `pkg.mod.Class.method`, `module.func()`, and `ClassName.method`
-    only in inline Markdown backticks (never code fences) to maintain high precision.
+    (Python), and `Class::member` and `Class#member` (any language), only in inline Markdown
+    backticks (never code fences) to maintain high precision.
     """
     out: list[tuple[str, str, Span]] = []
     for ch in chunks:
@@ -504,6 +523,11 @@ def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
         for m in _QUAL_SYM_RE.finditer(ch.text):
             raw = m.group(1)
             called = bool(m.group(2))
+            if _MEMBER_SEP_RE.search(raw):
+                dead = _dead_member_ref(raw, called, sym_table)
+                if dead:
+                    out.append((dead[0], dead[1], ch.span))
+                continue
             parts = raw.split(".")
             ext = parts[-1].lower()
             if ext in _FILE_EXTS or bool(lang_of(f"x.{ext}")):
@@ -600,7 +624,7 @@ def _dead_forest_refs(mentions: Iterable[Mention], repo_paths: set[str],
     trunc = truncated_paths or set()
     out: list[tuple[str, str, Span]] = []
     for m in mentions:
-        if m.span.path.endswith(_PY):
+        if not is_doc_path(m.span.path):
             continue
         raw = m.raw.strip()
         if not raw or raw.startswith("-") or "://" in raw or raw.startswith("mailto:"):
@@ -667,7 +691,7 @@ def _documented_forest_modules(code_entries: Sequence[Mapping],
     raw_tokens: set[str] = set()
     slash_dirs: set[str] = set()
     for m in md_mentions:
-        if m.span.path.endswith(_PY):
+        if not is_doc_path(m.span.path):
             continue
         tok = m.raw.strip()
         if not tok:
@@ -720,7 +744,7 @@ def _documented_entrypoints(code_entries: Sequence[Mapping],
     md_raw: set[str] = set()
     md_norm: set[str] = set()
     for m in md_mentions:
-        if m.span.path.endswith(_PY):
+        if not is_doc_path(m.span.path):
             continue
         raw = m.raw.strip()
         if raw:
@@ -1107,10 +1131,10 @@ def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
 
     all_ms = doc_mentions(files)
     ms = [m for m in all_ms if not _ignored(m.span.path, ignore_t)]
-    md_ms = [m for m in ms if not m.span.path.endswith(_PY)]
+    md_ms = [m for m in ms if is_doc_path(m.span.path)]
 
     links = ix.links(ms)
-    md_links = [ln for ln in links if not ln.mention.span.path.endswith(_PY)]
+    md_links = [ln for ln in links if is_doc_path(ln.mention.span.path)]
     by = spans_by_contract(links)
     md_by = spans_by_contract(md_links)
 

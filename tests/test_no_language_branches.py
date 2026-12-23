@@ -36,6 +36,7 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("core/doclinks/mentions.py", "python"): (1, "a ```python fence holds code names, a shell fence holds commands (card 1488)"),
     ("core/doclinks/mentions.py", "sh"): (1, "a fence tagged sh holds a command line, so a bare word in it is not a code name (card 1553)"),
     ("core/doclinks/mentions.py", "powershell"): (1, "a fence tagged powershell holds a command line, as sh does (card 1553)"),
+    ("ci/data_readers.py", ".py"): (2, "Python walks and globs resolve through rco.ci.nodes.tree_scans with ast; the other languages read glob literals (card 1626)"),
     ("ci/affected.py", ".py"): (3, "rco tests reads Python readers and tree walks with ast, pytest only (card 1410)"),
     ("core/docsync.py", "sh"): (2, "a file extension and a fence tag that holds a command line, as in doclinks (card 1611)"),
     ("core/docsync.py", "js"): (1, "a file extension in _FILE_EXTS, so a doc path like app.js is read as a file (card 1611)"),

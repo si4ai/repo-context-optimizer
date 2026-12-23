@@ -73,3 +73,43 @@ def test_proto2_groups_and_editions():
     assert attrs == {"edition": "2023", "package": "p"}
     [m] = nodes
     assert [(c.name, c.sig) for c in m.children] == [("G", "optional group = 1"), ("s", "required string = 3")]
+
+
+DOCS = '''\
+// A point.
+// two lines of doc.
+message Point {
+  // The x position.
+  int32 x = 1; // trailing remark, not the doc of y
+  int32 y = 2;
+  /* The block doc. */
+  int32 z = 3;
+  oneof kind {
+    // Number choice.
+    int64 num = 4;
+  }
+}
+/** The colors. */
+enum Color {
+  // No color.
+  NONE = 0;
+  RED = 1;
+}
+
+// The store.
+service Store {
+  // Get one.
+  rpc Get (Point) returns (Point);
+  rpc Put (Point) returns (Point);
+}
+'''
+
+
+def test_leading_comments_are_the_doc_of_messages_fields_enums_and_rpcs():
+    (mod,) = ProtoExtractor().extract(SourceFile("a.proto", "0", DOCS.encode()))
+    point, color, store = mod.children
+    assert point.doc == "A point."
+    assert [(f.name, f.doc) for f in point.children] == [
+        ("x", "The x position."), ("y", ""), ("z", "The block doc."), ("num", "Number choice.")]
+    assert color.doc == "The colors." and [(c.name, c.doc) for c in color.children] == [("NONE", "No color."), ("RED", "")]
+    assert store.doc == "The store." and [(m.name, m.doc) for m in store.children] == [("Get", "Get one."), ("Put", "")]

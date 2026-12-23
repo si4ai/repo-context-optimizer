@@ -8,7 +8,7 @@ from typing import ClassVar
 
 from rco.core.model import Kind, Node, SourceFile
 from rco.lang.common import _container, _merge, _text
-from rco.lang.engine import Scan, match_brace, match_paren, scan
+from rco.lang.engine import Scan, doc_before, header_doc, match_brace, match_paren, scan
 from rco.lang.js.extract import ID, _js_scope
 from rco.lang.sfc.blocks import SFC_EXT, script_part
 
@@ -49,22 +49,23 @@ def _close(s: Scan, o: int) -> int:
     return match_paren(s.code, o, ch, pair)
 
 
-def _keys(s: Scan, o: int) -> list[tuple[str, str]]:
-    """(name, type) of each member of the object, array or type literal at o."""
+def _keys(s: Scan, o: int) -> list[tuple[str, str, str]]:
+    """(name, type, doc) of each member of the object, array or type literal at o."""
     close = _close(s, o)
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str, str]] = []
     for a, b in _top_parts(s, o, close):
         item = s.nc[a:b].strip()
+        doc = doc_before(s, a + len(s.nc[a:b]) - len(s.nc[a:b].lstrip()))
         if item.startswith("..."):
             continue
         if s.code[o] == "[":
             m = re.fullmatch(r"([\"'])(.+)\1", item)
             if m:
-                out.append((m.group(2), ""))
+                out.append((m.group(2), "", doc))
             continue
         m = _CALL_EVENT.match(item)  # defineEmits<{ (e: 'change', id: number): void }>
         if m:
-            out.append((m.group("name"), ""))
+            out.append((m.group("name"), "", doc))
             continue
         m = _KEY.match(item)
         if not m:
@@ -72,7 +73,7 @@ def _keys(s: Scan, o: int) -> list[tuple[str, str]]:
         typ = ""
         if m.group("sep") == ":":
             typ = re.sub(r"\s+", " ", item[m.end():]).strip()
-        out.append((m.group("name"), typ if len(typ) <= 80 else "..."))
+        out.append((m.group("name"), typ if len(typ) <= 80 else "...", doc))
     return out
 
 
@@ -90,9 +91,9 @@ def _type_or_literal(s: Scan, o: int) -> int:
     return _named_type(s, m.group(1)) if m else -1
 
 
-def _props_events(s: Scan) -> tuple[list[tuple[str, str]], list[str], list[str]]:
-    """(props with their types, events, the names props or events come from in another file)."""
-    props: list[tuple[str, str]] = []
+def _props_events(s: Scan) -> tuple[list[tuple[str, tuple[str, str]]], list[str], list[str]]:
+    """(props with their type and doc, events, the names props or events come from in another file)."""
+    props: list[tuple[str, str, str]] = []
     events: list[str] = []
     elsewhere: list[str] = []
     for m in _DEFINE.finditer(s.code):
@@ -113,14 +114,14 @@ def _props_events(s: Scan) -> tuple[list[tuple[str, str]], list[str], list[str]]
             if kind == "prop":
                 props += got
             else:
-                events += [n for n, _ in got]
+                events += [n for n, _, _ in got]
     for m in _OPTION.finditer(s.code):
         got = _keys(s, m.start("open"))
         if m.group("key") == "props":
-            props += [(n, "") for n, _ in got]
+            props += [(n, "", d) for n, _, d in got]
         else:
-            events += [n for n, _ in got]
-    props += [(m.group("name"), "") for m in _EXPORT_LET.finditer(s.code)]
+            events += [n for n, _, _ in got]
+    props += [(m.group("name"), "", doc_before(s, m.start())) for m in _EXPORT_LET.finditer(s.code)]
     for m in _DESTRUCT.finditer(s.code):
         o = m.start("open")
         close = match_brace(s.code, o)
@@ -130,27 +131,27 @@ def _props_events(s: Scan) -> tuple[list[tuple[str, str]], list[str], list[str]]
         typed = {}
         if a.group("type"):
             t = _named_type(s, a.group("type"))
-            typed = dict(_keys(s, t)) if t >= 0 else {}
+            typed = {n: (ty, d) for n, ty, d in _keys(s, t)} if t >= 0 else {}
             if t < 0:
                 elsewhere.append(f"props {a.group('type')}")
         for x, y in _top_parts(s, o, close):
             km = re.match(rf"\s*({ID})", s.nc[x:y])
             if km and not s.nc[x:y].strip().startswith("..."):
-                props.append((km.group(1), typed.get(km.group(1), "")))
+                props.append((km.group(1), *typed.get(km.group(1), ("", ""))))
     for m in _PROPS_TYPE.finditer(s.code):
         props += _keys(s, m.start("open"))
     events += [m.group("name") for m in _DISPATCH.finditer(s.nc)
                if s.code[m.start("name")] == " "]
-    seen: dict[str, str] = {}
-    for n, t in props:
-        if n not in seen or (t and not seen[n]):
-            seen[n] = t
+    seen: dict[str, tuple[str, str]] = {}
+    for n, t, d in props:
+        old = seen.get(n, ("", ""))
+        seen[n] = (t or old[0], d or old[1])
     return sorted(seen.items()), sorted(set(events)), list(dict.fromkeys(elsewhere))
 
 
 class SfcExtractor:
     name: ClassVar[str] = "sfc"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(SFC_EXT)
@@ -165,10 +166,10 @@ class SfcExtractor:
         _js_scope(s, 0, len(s.code), 0, True, ts, exports, nodes, iife_ok=False)
         props, events, elsewhere = _props_events(s)
         if props or events or elsewhere:
-            kids = [Node(Kind.FIELD, n, sig=t, attrs=(("role", "prop"),)) for n, t in props]
+            kids = [Node(Kind.FIELD, n, sig=t, doc=d, attrs=(("role", "prop"),)) for n, (t, d) in props]
             kids += [Node(Kind.FIELD, n, sig="event", attrs=(("role", "event"),)) for n in events]
             nodes.append(Node(Kind.CLASS, PurePosixPath(src.path).stem, sig=", ".join(elsewhere),
-                              attrs=(("kind", "component"),),
+                              doc=header_doc(s), attrs=(("kind", "component"),),
                               children=tuple(kids)))
         if exports:
             nodes.append(Node(Kind.EXPORT, "exports", sig=json.dumps(sorted(exports))))

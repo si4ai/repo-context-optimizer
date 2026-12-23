@@ -45,3 +45,33 @@ def test_the_language_reads_edges_through_the_index():
     assert file_edges("pkg/b.py", src["pkg/b.py"], f) == ("pkg/__init__.py",)
     assert file_edges("tools/run.py", src["tools/run.py"], f) == ()
     assert file_edges("tools/run.py", src["tools/run.py"], f, local=True) == ("tools/helper.py",)
+
+
+def test_a_string_literal_import_call_is_an_edge():
+    assert _imp('import importlib\nm = importlib.import_module("app.util.helpers")\n') == (
+        "src/app/util/helpers.py",)
+    assert _imp('from importlib import import_module\nimport_module("app.util.missing")\n') == (
+        "src/app/util/__init__.py",)
+    assert _imp('m = __import__("app.util.helpers")\n') == ("src/app/util/helpers.py",)
+
+
+def test_a_string_that_is_a_module_name_or_module_and_attribute_is_an_edge():
+    assert _imp('PLUGINS = ["app.util.helpers"]\n') == ("src/app/util/helpers.py",)
+    assert _imp('ENTRY = "app.util.helpers:clamp"\n') == ("src/app/util/helpers.py",)
+    assert _imp('ENTRY = "app.util.helpers:Box.run"\n') == ("src/app/util/helpers.py",)
+
+
+def test_only_literal_strings_are_read():
+    assert _imp('import importlib\nn = "helpers"\nimportlib.import_module(f"app.util.{n}")\n') == ()
+    assert _imp('import importlib\nimportlib.import_module("app.util." + "helpers")\n') == ()
+    assert _imp('import importlib\nimportlib.import_module(".helpers", pkg)\n') == ()
+    assert _imp('getattr(mod, "app.util.helpers.clamp")\nx = "app.util.helpers.clamp"\n') == ()
+    assert _imp('x = "see app.util.helpers"\ny = "app.util.helpers and more"\nz = "os.path"\n') == ()
+    assert _imp('x = "helpers"\ny = "app"\n') == ()  # no dot and no colon: an ordinary word
+
+
+def test_a_dotted_name_outside_a_module_level_table_is_not_an_edge():
+    assert _imp('def f():\n    return "app.util.helpers"\n') == ()
+    assert _imp('cache(code=("app.util.helpers",))\n') == ()
+    assert _imp('class K:\n    names = ("app.util.helpers",)\n') == ()
+    assert _imp('def f():\n    return "app.util.helpers:clamp"\n') == ("src/app/util/helpers.py",)

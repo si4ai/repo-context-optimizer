@@ -52,12 +52,29 @@ class AmbiguousSymbol:
 
 @dataclass(frozen=True, slots=True)
 class TouchCaller:
+    """A caller of a planned symbol.
+
+    A Python caller is a unit (symbol is the caller, line is 0). A caller in any
+    other language is a reference line, because those extractors record no unit
+    line ranges: kind is "reference", symbol is the planned symbol it names, and
+    line is where it names it.
+    """
+
     file: str
     symbol: str
     kind: str
+    line: int = 0
 
     def to_obj(self) -> dict:
-        return {"file": self.file, "symbol": self.symbol, "kind": self.kind}
+        obj = {"file": self.file, "symbol": self.symbol, "kind": self.kind}
+        if self.line:
+            obj["line"] = self.line
+        return obj
+
+    def to_markdown(self) -> str:
+        if self.line:
+            return f"- `{self.file}:{self.line}` ({self.kind} to `{self.symbol}`)"
+        return f"- `{self.file}:{self.symbol}` ({self.kind})"
 
 
 @dataclass(frozen=True)
@@ -406,6 +423,31 @@ def _select_and_callers(matched: Sequence[MatchedSymbol], tests: Sequence[str],
     return sel, tuple(callers)
 
 
+def _reference_callers(target: str, matched: Sequence[MatchedSymbol], head_src: Mapping[str, bytes],
+                       graph: Mapping[str, tuple[str, ...]]) -> tuple[TouchCaller, ...]:
+    """Non-test files and lines that name a matched non-Python symbol (rco.core.refs).
+
+    The Python caller pass above parses Python units only, so a symbol defined in
+    TS/JS, Go, Rust, shell or another registry language would otherwise report no
+    callers. refs searches the defining file, its importers, and for Go the files of
+    the same package directory; the declaration itself is not a reference.
+    """
+    from rco.core import refs
+    from rco.core.model import Map
+    want = {refs.Target(ms.defn.file, ms.defn.symbol): ms.defn.symbol
+            for ms in matched if ms.defn.unit is None}
+    if not want:
+        return ()
+    found = refs.references(want, Map(sha=target, trees=()), head_src, None, graph)
+    out: set[TouchCaller] = set()
+    for t, locs in found.items():
+        for loc in locs:
+            path, _, line = loc.rpartition(":")
+            if not affected.is_test(path):
+                out.add(TouchCaller(path, want[t], "reference", int(line)))
+    return tuple(sorted(out, key=lambda c: (c.file, c.line, c.symbol)))
+
+
 def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
           ignore: Sequence[str] = (), cautious: bool = False) -> TouchResult:
     """Return callers, files, and selected tests for a planned list of symbols at SHA."""
@@ -463,6 +505,7 @@ def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
             sorted({t for t in s.tests if t in picked} | (picked & set(all_tests))))
         why = tuple(sorted({**dict(s.why), **dict(sel.why)}.items()))
 
+    callers = (*callers, *_reference_callers(target, matched, head_src, graph))
     non_py_dependents = {f for f in s.files if not affected._python(f) and f not in all_tests}
     touched_files = tuple(sorted(set(seed_files) | {c.file for c in callers} | non_py_dependents))
     textio.Output.stderr(
@@ -517,7 +560,7 @@ class TouchReport:
                 cands = ", ".join(f"`{c.file}:{c.symbol}`" for c in a.candidates)
                 out.append(f"- `{a.query}`: {cands}")
         out += ["", f"## Called by ({len(r.callers)})", ""]
-        out += [f"- `{c.file}:{c.symbol}` ({c.kind})" for c in r.callers] or ["- none"]
+        out += [c.to_markdown() for c in r.callers] or ["- none"]
         out += ["", f"## Files ({len(r.files)})", ""]
         out += [f"- `{f}`" for f in r.files] or ["- none"]
         if r.run_all:

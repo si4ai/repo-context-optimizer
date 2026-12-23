@@ -1,9 +1,26 @@
 """The JVM class lookup Java and Kotlin share: either language's file can import the other's."""
 from __future__ import annotations
 
+import re
+
+from rco.lang.engine import Scan
 from rco.lang.facts import RepoFacts, _common_dirs, _token_overlap
+from rco.lang.literals import PLAIN, call_literals
 from rco.lang.resolve_package import pick_nearest, source_root
 from rco.core.modules import dir_of
+
+
+_FOR_NAME = re.compile(r"\bClass\s*\.\s*forName\s*\(")
+_CLASS_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:\$\w+)*")
+
+
+def class_for_name(s: Scan, kotlin: bool) -> list[str]:
+    """Dotted names `Class.forName("a.b.C")` spells out, a nested `a.b.C$D` as its outer class.
+
+    Literal only: a name built by `+`, a variable, and in Kotlin a string with a `$` template add nothing.
+    """
+    names = call_literals(s, _FOR_NAME, forbid=PLAIN + (("$",) if kotlin else ()))
+    return sorted({n.split("$", 1)[0] for n in names if _CLASS_NAME.fullmatch(n)})
 
 
 def _kt_croot(c: str, f: RepoFacts) -> str:
@@ -60,3 +77,31 @@ def _java_class(fq: str, f: RepoFacts, root: str, here: str) -> list[str]:
         if hits:
             return _java_pick(hits, root, here, len(suffix))
     return []
+
+
+_REVERSE_DOMAIN = frozenset({"com", "org", "io", "net", "dev", "app", "co", "edu", "gov", "ai", "me"})
+
+
+def _jvm_prefixes(f: RepoFacts) -> frozenset[str]:
+    """First two segments of every package the repo declares, as paths (com/acme)."""
+    def build() -> frozenset[str]:
+        pkgs = set(f.java_pkgs) | set(f.kt_pkg.values()) | set(f.kt_names)
+        return frozenset("/".join(p.split("/")[:2]) for p in pkgs if p)
+    return f.derived("jvm_prefixes", build)  # type: ignore[return-value]
+
+
+def jvm_external(dotted: str, f: RepoFacts) -> str:
+    """The package head a Java or Kotlin import names when the repo does not declare it, else "".
+
+    The package is the lower-case segments before the first type name; the head is its first
+    three segments under a reverse-domain root (io.jsonwebtoken, org.springframework.web)
+    and its first two otherwise (java.util, kotlinx.coroutines).
+    """
+    pkg: list[str] = []
+    for seg in dotted.split("."):
+        if not seg[:1].islower():
+            break
+        pkg.append(seg)
+    if not pkg or "/".join(pkg[:2]) in _jvm_prefixes(f):
+        return ""
+    return ".".join(pkg[: 3 if pkg[0] in _REVERSE_DOMAIN else 2])

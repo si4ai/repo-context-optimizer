@@ -1,6 +1,6 @@
 # Configure GitHub for a user repository
 
-This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.3.8` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
+This file is optional repository process. To adopt rco the product, `pip install repo-context-optimizer==0.3.10` and `rco init` are enough; see [adopting rco](guide/adopting-rco.md). Use this file only if you also want the repository process around it: checks over rules, report-only checks that show facts rather than hard-blocking a merge, and test selection.
 
 The lines below are defaults to adapt, not fixed rules. This project uses an independent Validator that passes and merges pull requests, and by default authors do not merge their own PRs; another repository can pick a different passer.
 
@@ -84,9 +84,10 @@ lands, check that it does not drop setuptools or pip.
 ## Windows tests and the Validator pass on main
 
 Any merge into `main`, whether a release-branch fold or anything else,
-runs the Validator pass. The Windows and macOS test jobs run on a
+runs the Validator pass. The Windows test job runs on a
 release fold into `main` (a pull request from `release/*`) and on a
-`v*` tag, not on every merge into `main`. A Windows failure blocks
+`v*` tag, not on every merge into `main`. The macOS job is dropped from
+the gate plan until it can run reliably on hosted runners. A Windows failure blocks
 that run. Other pull requests into `main`, card PRs, and merge-queue
 runs into `release/**` skip Windows.
 

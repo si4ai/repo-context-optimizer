@@ -6,7 +6,7 @@ from typing import Mapping
 from rco.core.modules import dir_of
 from rco.lang.css.edges import _css
 from rco.lang.facts import RepoFacts
-from rco.lang.js.edges import _js
+from rco.lang.js.edges import _js, _js_externals
 from rco.lang.resolve_path import join_dir
 from rco.lang.sfc.blocks import script_part, src_refs, style_part
 
@@ -22,6 +22,11 @@ def _sfc(path: str, text: str, f: RepoFacts) -> set[str]:
         if p is not None and p in f.paths:
             hits.add(p)
     return hits
+
+
+def _sfc_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    script, _ = script_part(path, text)
+    return _js_externals(path, script, f) if script.strip() else set()
 
 
 def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, object]:

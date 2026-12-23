@@ -19,8 +19,8 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from rco.lang.brace import (IDENT, block_end, find_term, read_mods, skip_angles,
-                               skip_annotations, skip_ws, split_top, strip_annotations)
+from rco.lang.brace import (IDENT, block_end, decorators_attr, find_term, read_mods, skip_angles,
+                            skip_annotations, skip_ws, split_top, strip_annotations, with_decorators)
 from rco.lang.common import _container, _text
 from rco.lang.engine import Scan, doc_before, match_paren, norm, scan
 from rco.core.model import Kind, Node, SourceFile
@@ -35,6 +35,7 @@ _LAST_IDENT = re.compile(rf"(?P<name>{IDENT})\s*$")
 _DIMS = re.compile(r"(?:\s*\[\s*\])+\s*$")
 _KIND = {"class": "class", "interface": "interface", "enum": "enum", "record": "record"}
 _KEEP = ("abstract", "final", "static", "sealed", "default")
+_NOISE = frozenset({"Override", "SuppressWarnings", "SafeVarargs"})  # compiler hints say nothing about what a node does
 
 
 def _attrs(kind: str | None, mods: list[str]) -> tuple[tuple[str, str], ...]:
@@ -180,6 +181,7 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
             p = block_end(code, p)
             continue
         q = skip_annotations(code, p, hi)
+        deco = decorators_attr(s, p, q, "at", _NOISE)
         if owner == "top":
             m = _PACKAGE.match(code, q, hi)
             if m:
@@ -209,8 +211,8 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
                     inner = _enum_constants(s, o + 1, close - 1, kids)
                 _scope(s, inner, close - 1, kind, m.group("name"), kids, info)
                 nodes.append(Node(Kind.CLASS, m.group("name"), sig=_clean(s, m.end(), o),
-                                  doc=doc_before(s, start), attrs=_attrs(kind, mods),
-                                  children=tuple(kids)))
+                                  doc=doc_before(s, start),
+                                  attrs=tuple(sorted(_attrs(kind, mods) + deco)), children=tuple(kids)))
             elif owner == "top":  # a package-private type: name it on the file (card 1563)
                 info.setdefault("hidden", []).append(m.group("name"))
             p = close
@@ -219,12 +221,14 @@ def _scope(s: Scan, lo: int, hi: int, owner: str, owner_name: str, nodes: list[N
             e = find_term(code, q, hi, ";{")
             p = hi if e < 0 else (block_end(code, e) if code[e] == "{" else e + 1)
             continue
+        before = len(nodes)
         p = _member(s, q, hi, mods, owner, owner_name, start, nodes)
+        with_decorators(nodes, before, deco)
 
 
 class JavaExtractor:
     name: ClassVar[str] = "java"
-    version: ClassVar[str] = "4"
+    version: ClassVar[str] = "6"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JAVA_EXT)

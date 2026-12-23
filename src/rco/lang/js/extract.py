@@ -9,6 +9,7 @@ import json
 import re
 from typing import ClassVar
 
+from rco.lang.brace import decorators_attr, skip_annotations, with_decorators
 from rco.lang.common import _container, _merge, _stmt_end, _text, _value
 from rco.lang.engine import (Scan, doc_before, find_open, line_starts, match_brace, match_paren,
                              norm, scan)
@@ -43,6 +44,44 @@ _JS_KW = {"if", "for", "while", "switch", "catch", "function", "return", "with",
           "new", "typeof", "await", "yield", "super", "this", "constructor_"}
 
 
+class _Deco:
+    """The decorators above (or before, on the same line) a declaration; the node it adds gets them.
+
+    Lines come from line_starts: step() takes each start and says where the declaration begins
+    on it, or None when the line was a decorator (or one of its argument lines) alone.
+    """
+
+    def __init__(self) -> None:
+        self.text, self.state, self.mark, self.skip = "", 0, 0, 0  # state 1: next line declares; 2: this one
+
+    def step(self, s: Scan, k: int, hi: int, nodes: list[Node]) -> int | None:
+        if self.state == 2:
+            self.flush(nodes)
+        if k < self.skip:
+            return None
+        code = s.code
+        if code[k] != "@":
+            self.state = 2 if self.state == 1 else 0
+            return k
+        end = skip_annotations(code, k, hi)
+        while code[end - 1] in " \t\r\n":  # skip_annotations also skips the white space after the last one
+            end -= 1
+        got = dict(decorators_attr(s, k, end, "at")).get("decorators", "")
+        self.text = ", ".join(x for x in (self.text, got) if x)
+        self.mark, self.skip = len(nodes), end
+        while end < hi and code[end] in " \t":
+            end += 1
+        if end >= hi or code[end] in "\r\n":
+            self.state = 1
+            return None
+        self.state = 2
+        return end
+
+    def flush(self, nodes: list[Node]) -> None:
+        with_decorators(nodes, self.mark, (("decorators", self.text),) if self.text else ())
+        self.text, self.state = "", 0
+
+
 def _js_params_sig(s: Scan, a: int) -> tuple[str, int]:
     """Signature from a ( or < at a to the body {; returns (sig, body_open or -1)."""
     o = find_open(s.code, a, stops=";")
@@ -56,7 +95,12 @@ def _js_params_sig(s: Scan, a: int) -> tuple[str, int]:
 def _js_class_members(s: Scan, o: int, close: int, ts: bool) -> list[Node]:
     kids: list[Node] = []
     d = s.depth_at(o) + 1
+    deco = _Deco()
     for k in line_starts(s, o + 1, close, d):
+        got = deco.step(s, k, close, kids)
+        if got is None:
+            continue
+        k = got
         line_end = s.code.find("\n", k)
         line_end = close if line_end < 0 or line_end > close else line_end
         if s.code[k] in "}@;":
@@ -102,12 +146,19 @@ def _js_class_members(s: Scan, o: int, close: int, ts: bool) -> list[Node]:
                 sig = sig[:-1] + "{...}"
             kids.append(Node(Kind.FIELD, name, sig=sig, doc=doc_before(s, k),
                              attrs=tuple(sorted(attrs)), children=tuple(inner)))
+    if deco.state == 2:
+        deco.flush(kids)
     return kids
 
 
 def _js_scope(s: Scan, lo: int, hi: int, depth: int, module: bool, ts: bool,
               exports: set[str], nodes: list[Node], iife_ok: bool) -> None:
+    deco = _Deco()
     for k in line_starts(s, lo, hi, depth):
+        got = deco.step(s, k, hi, nodes)
+        if got is None:
+            continue
+        k = got
         line_end = s.code.find("\n", k)
         line_end = hi if line_end < 0 or line_end > hi else line_end
         m = _JS_FUNC.match(s.code, k)
@@ -215,6 +266,8 @@ def _js_scope(s: Scan, lo: int, hi: int, depth: int, module: bool, ts: bool,
                 close = match_brace(s.code, o)
                 _js_scope(s, o + 1, close, s.depth_at(o) + 1, module, ts, exports, nodes,
                           iife_ok=False)
+    if deco.state == 2:
+        deco.flush(nodes)
 
 
 _JS_MODULE = re.compile(r"^\s*(?:import\s*[\w{*'\"(]|export\b)", re.M)
@@ -222,7 +275,7 @@ _JS_MODULE = re.compile(r"^\s*(?:import\s*[\w{*'\"(]|export\b)", re.M)
 
 class JsExtractor:
     name: ClassVar[str] = "js"
-    version: ClassVar[str] = "5"
+    version: ClassVar[str] = "8"
 
     def claims(self, path: str) -> bool:
         return path.endswith(JS_EXT) and not path.endswith(".d.ts.map")

@@ -78,9 +78,14 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
                 out[lang] |= {f for f, v in (("sig", n.sig), ("doc", n.doc), ("lines", n.line_begin)) if v}
                 if dict(n.attrs).get("vis"):
                     out[lang].add("vis")
+                if dict(n.attrs).get("decorators"):
+                    out[lang].add("decorators")
         for path, targets in imports.file_graph(sorted(files), files).items():
             if targets:
                 out[_lang(path)].add("edges")
+        for path, names in imports.file_externals(sorted(files), files).items():
+            if names:
+                out[_lang(path)].add("externals")
         for mod in forest_to_obj(build_forest(repo, sha))["modules"]:
             if mod.get("entry_points"):
                 out[_lang(mod["id"])].add("entry_points")
@@ -107,6 +112,17 @@ def facts(tmp_path_factory) -> dict[str, set[str]]:
         if rust in files:
             src = change.get(rust, files[rust])
             change[rust] = src.replace(b"String::new()", b"String::from(\"\")")
+        edits = {  # one function body per language, named by the language's fixture test
+            "kotlin/Store.kt": (b"fun get(key: String): String = key", b"fun get(key: String): String = key + \"\""),
+            "csharp/Store.cs": (b"public string Get(string key) => key;", b"public string Get(string key) => key + \"\";"),
+            "swift/Sources/App/Store.swift": (b"-> String { key }", b"-> String { key + \"\" }"),
+            "php/Store.php": (b"return $key;", b"return $key . '';"),
+            "ruby/store.rb": (b"    key\n  end", b"    key.to_s\n  end"),
+            "c/main.c": (b"return a + b;", b"return b + a;"),
+        }
+        for path, (old, new) in edits.items():
+            if path in files:
+                change[path] = change.get(path, files[path]).replace(old, new)
         head = fixture.commit(repo, change)
         for node in affected(repo, sha, head).nodes:
             if "::" in node:

@@ -1,9 +1,12 @@
 """Code contract for C and C++ (rco.lang.common has the shape), card 1368.
 
-Signatures come from headers only (C_HEADER_EXT): functions, structs,
+Signatures come from headers (C_HEADER_EXT): functions, structs,
 classes, unions, enums, typedefs and `using` aliases, extern and constant
 variables, and `#define` macros with a body that are not include guards.
-A source file (C_SOURCE_EXT) is its path and its include edges only.
+A source file (C_SOURCE_EXT) shows the same kinds of node for what it
+defines, minus what stays inside the file: `static` functions and
+variables, and macros. A member defined outside its class (`T Class::name(...)`)
+is a method node whose sig holds the qualified name.
 
 Best effort, by a scanner, not a compiler: no macro is expanded and no
 template instantiated. Preprocessor lines are read for macros and then
@@ -226,7 +229,7 @@ def _last_name(head: str) -> str:
 
 class CExtractor:
     name: ClassVar[str] = "c"
-    version: ClassVar[str] = "1"
+    version: ClassVar[str] = "2"
 
     def claims(self, path: str) -> bool:
         return path.endswith(C_EXT)
@@ -235,12 +238,12 @@ class CExtractor:
         text = _text(src)
         s0 = scan(text, "c")
         lang = _lang_attr(src.path)
-        if not src.path.endswith(C_HEADER_EXT):
-            return _container(src, lang, s0, [])
+        source = not src.path.endswith(C_HEADER_EXT)
         s, dirs = _directives(text, s0)
         nodes: list[Node] = []
-        self._walk(s, 0, len(s.code), nodes, None)
-        nodes += _macros(s, dirs)
+        self._walk(s, 0, len(s.code), nodes, None, source=source)
+        if not source:
+            nodes += _macros(s, dirs)
         seen: set[tuple[str, str, str]] = set()
         out: list[Node] = []
         for n in nodes:
@@ -251,8 +254,10 @@ class CExtractor:
         return _container(src, lang, s, out)
 
     def _walk(self, s: Scan, lo: int, hi: int, out: list[Node], cls: str | None,
-              public: bool = True) -> None:
-        """Declarations in code[lo:hi]: the top level (cls None) or a class body (cls its name)."""
+              public: bool = True, source: bool = False) -> None:
+        """Declarations in code[lo:hi]: the top level (cls None) or a class body (cls its name).
+
+        source: a .c or .cpp file, whose `static` top-level functions and variables are not shown."""
         code = s.code
         i = lo
         while i < hi:
@@ -283,7 +288,7 @@ class CExtractor:
             head = code[t:j]
             if code[j] == ";":
                 if public:
-                    self._decl(s, start, t, j, out, cls)
+                    self._decl(s, start, t, j, out, cls, source)
                 i = j + 1
                 continue
             # a block: namespace, extern "C", a class, a function body or an initializer
@@ -292,12 +297,12 @@ class CExtractor:
                 close = match_brace(code, j)
                 nm = ns.group(1).split("::")[-1]
                 if nm and nm not in _PRIVATE_NS and _public(nm):
-                    self._walk(s, j + 1, close, out, None)
+                    self._walk(s, j + 1, close, out, None, source=source)
                 i = close + 1
                 continue
             if cls is None and re.match(r'extern\s*"C(?:\+\+)?"\s*$', s.nc[t:j].strip()):
                 close = match_brace(code, j)
-                self._walk(s, j + 1, close, out, None)
+                self._walk(s, j + 1, close, out, None, source=source)
                 i = close + 1
                 continue
             cm = _CLASS.match(head)
@@ -316,14 +321,14 @@ class CExtractor:
                 b = _body_open(code, t, j, hi)
                 close = match_brace(code, b)
                 if public:
-                    self._func(s, start, t, b, out, cls, body=True)
+                    self._func(s, start, t, b, out, cls, body=True, source=source)
                 i = close + 1
                 continue
             # an initializer: `int xs[] = {1, 2};`
             close = match_brace(code, j)
             e = _stmt_end(code, close + 1, hi)
             if public:
-                self._decl(s, start, t, j, out, cls)
+                self._decl(s, start, t, j, out, cls, source)
             i = (e + 1) if e < hi and code[e] == ";" else close + 1
 
     def _class(self, s: Scan, start: int, t: int, o: int, close: int, tail: str, kw: str) -> Node | None:
@@ -356,7 +361,7 @@ class CExtractor:
                     attrs=(("kind", kw.replace(" ", "_")),), children=tuple(kids))
 
     def _func(self, s: Scan, start: int, t: int, j: int, out: list[Node], cls: str | None,
-              body: bool = False) -> bool:
+              body: bool = False, source: bool = False) -> bool:
         head = s.code[t:j]
         got = _fn_name(head)
         if got is None:
@@ -372,6 +377,8 @@ class CExtractor:
                     return False  # FOO(x): a macro call
         if any(w in _SKIP_FIRST for w in _ID.findall(lead)[:1]) and not lead.lstrip().startswith("template"):
             return False
+        if source and cls is None and re.search(r"\bstatic\b", lead):
+            return False  # internal linkage: not seen outside this file
         if not _public(name.lstrip("~")):
             return False
         end = j
@@ -381,17 +388,21 @@ class CExtractor:
             if m and "->" not in s.code[close + 1:m.end()]:
                 end = m.end() - 1
         sig = norm(s.nc[start:end])
-        kind = Kind.METHOD if cls is not None else Kind.FUNCTION
-        attrs = (("inline", "1"),) if body else ()
+        member = cls is not None or bool(source and re.search(r"\w\s*::\s*~?\w+\s*$", lead + name))
+        kind = Kind.METHOD if member else Kind.FUNCTION
+        attrs = (("inline", "1"),) if body and not source else ()
         out.append(Node(kind, name, sig=sig, doc=doc_before(s, start), attrs=attrs))
         return True
 
-    def _decl(self, s: Scan, start: int, t: int, j: int, out: list[Node], cls: str | None) -> None:
+    def _decl(self, s: Scan, start: int, t: int, j: int, out: list[Node], cls: str | None,
+              source: bool = False) -> None:
         code = s.code
         head = code[t:j]
         h = head.strip()
         if not h:
             return
+        if source and cls is None and re.search(r"\bstatic\b", re.split(r"=|\{|\(", h, maxsplit=1)[0]):
+            return  # internal linkage: not seen outside this file
         first = _ID.match(h)
         w = first.group(0) if first else ""
         if w in ("friend", "static_assert", "namespace", "template") or h.startswith("using namespace"):
@@ -420,7 +431,7 @@ class CExtractor:
             return
         pre = re.split(r"=|\{", h, maxsplit=1)[0]
         if "(" in pre or re.search(r"\boperator\b", h):
-            self._func(s, start, t, j, out, cls)
+            self._func(s, start, t, j, out, cls, source=source)
             return
         name = _last_name(h)
         ids = _ID.findall(pre)

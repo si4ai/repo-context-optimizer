@@ -193,6 +193,20 @@ def _nearest(path: str, cands: list[str]) -> list[str]:
     return [c for c in cands if _common_dirs(here, dir_of(c)) == best]
 
 
+def _c_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """System and library headers a C or C++ file includes with <...> that no file of the repo answers
+    to: stdio.h, sys/socket.h, boost/asio (a header two or more directories deep keeps two)."""
+    s = scan(text, "c")
+    out: set[str] = set()
+    for m in _INCLUDE.finditer(s.nc):
+        spec = m.group("spec").strip()
+        if m.group("q") == '"' or s.code[m.start() + m.group(0).index("#")] != "#":
+            continue
+        if _resolve(path, False, spec, f) is None:
+            out.add("/".join(spec.split("/")[:2]))
+    return out
+
+
 def _c(path: str, text: str, f: RepoFacts) -> set[str]:
     s = scan(text, "c")
     hits: set[str] = set()
