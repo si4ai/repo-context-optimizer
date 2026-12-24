@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from rco.core import textio
+from rco.core.filters import FilterConfig, merge_filter_configs, parse_filter_table
 from rco.core.output import UsageError
 
 CONFIG_FILE = "rco.toml"
@@ -70,6 +71,8 @@ class Config:
     docs_ignore: tuple[str, ...] = ()  # [docs] ignore
     tests_os_smoke: tuple[str, ...] = ()  # [tests] os_smoke
     tests_readers: tuple["Readers", ...] = ()  # [[tests.readers]]
+    filters: FilterConfig = field(default_factory=FilterConfig)  # [filters]
+    concepts: FilterConfig = field(default_factory=FilterConfig)  # [concepts] (inherits [filters])
 
 
 @dataclass(frozen=True)
@@ -131,8 +134,25 @@ def parse(text: str, top: Path | None = None) -> Config:
     docs_ignore = docs_sec.get("ignore", [])
     if not isinstance(docs_ignore, list) or not all(isinstance(g, str) for g in docs_ignore):
         raise UsageError(f"{CONFIG_FILE}: [docs] ignore must be a list of globs")
+    filters_cfg = _filters_section(doc)
+    concepts_cfg = _concepts_section(doc, filters_cfg)
     return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add, cautious, fps,
-                  tuple(docs_ignore), tests_os_smoke=tuple(smoke), tests_readers=readers)
+                  tuple(docs_ignore), tests_os_smoke=tuple(smoke), tests_readers=readers,
+                  filters=filters_cfg, concepts=concepts_cfg)
+
+
+def _filters_section(doc: dict) -> FilterConfig:
+    if "filters" not in doc:
+        return FilterConfig()
+    preset, threshold, overrides = parse_filter_table(doc["filters"], f"{CONFIG_FILE}: [filters]")
+    return merge_filter_configs(FilterConfig(), preset, threshold, overrides)
+
+
+def _concepts_section(doc: dict, base: FilterConfig) -> FilterConfig:
+    if "concepts" not in doc:
+        return base
+    preset, threshold, overrides = parse_filter_table(doc["concepts"], f"{CONFIG_FILE}: [concepts]")
+    return merge_filter_configs(base, preset, threshold, overrides)
 
 
 def _fingerprints(raw: Any, section: str) -> tuple[Fingerprint, ...]:

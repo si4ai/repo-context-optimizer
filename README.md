@@ -195,6 +195,6 @@ The layers, from the commands down to the shared base: [docs/proof.md](docs/proo
 
 ## Documentation and license
 
-[Commands](docs/commands.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md). Apache-2.0; see [LICENSE](LICENSE).
+[Commands](docs/commands.md), [tunable filters](docs/design/filters.md), [support matrix](docs/support-matrix.md), [architecture](docs/architecture.md), [adopting rco](https://github.com/si4ai/repo-context-optimizer/blob/main/docs/guide/adopting-rco.md), [GitHub setup](docs/github-setup.md), [cloud agents](docs/guide/cloud-agents.md), [changelog](CHANGELOG.md). Apache-2.0; see [LICENSE](LICENSE).
 
 Licensed under the Apache License, Version 2.0 as of 0.4.0 to provide an explicit patent grant for smoother enterprise adoption. Earlier releases remain under the MIT License.
