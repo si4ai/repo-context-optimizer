@@ -332,12 +332,12 @@ def test_a_new_module_selects_the_tests_that_walk_its_directory():
 def test_a_file_base_and_head_share_is_read_and_parsed_once(tmp_path, monkeypatch):
     """card 1431: base and head hold mostly the same blobs; the answer is the same, the work is not doubled."""
     import ast
-    from rco.ci import affected as aff
+    from rco.ci.affected import path_readers
     paths = ["README.md", "tests/test_a.py"]
     src = {"tests/test_a.py": b'"""doc"""\nopen("README.md")\n'}
     seen = []
-    real = aff.code_text
-    monkeypatch.setattr(aff, "code_text", lambda text, written=False: seen.append(text) or real(text, written))
+    real = path_readers.code_text
+    monkeypatch.setattr(path_readers, "code_text", lambda text, written=False: seen.append(text) or real(text, written))
     assert readers_by_path(["README.md"], [src, dict(src)], paths) == readers_by_path(["README.md"], [src], paths)
     assert len(seen) == 2  # one call per run above, not one per source
     repo, s1 = fixture.make_repo(tmp_path / "r", REPO)

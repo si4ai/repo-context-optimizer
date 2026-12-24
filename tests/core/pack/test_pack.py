@@ -12,7 +12,7 @@ from rco.core.output import Exit
 from rco.core.pack import map_json, pack, pack_markdown
 from rco.store import IndexRow, MemoryStore, NodeKind
 
-HERE = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parents[2]
 
 
 def _files(root: Path) -> dict[str, bytes]:

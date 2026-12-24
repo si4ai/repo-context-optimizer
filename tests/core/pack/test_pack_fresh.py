@@ -9,7 +9,7 @@ from rco.core.forest_model import pack_from_obj, pack_to_obj
 from rco.core.output import Exit
 from rco.core.pack import PackReport, pack, pack_markdown
 from rco.store import IndexRow, MemoryStore, NodeKind
-from .update_history import make_history
+from ..update_history import make_history
 
 FOR = ["pkg/core.py"]
 
@@ -137,7 +137,7 @@ def test_exit_0_with_warning(tmp_path, capsys):
 
 def test_worktree_line_names_the_dirty_file(tmp_path):
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1] / "fixtures" / "forest_basic"
+    root = Path(__file__).resolve().parents[2] / "fixtures" / "forest_basic"
     files = {f.relative_to(root).as_posix(): f.read_bytes()
              for f in sorted(root.rglob("*")) if f.is_file()}
     repo, sha = fixture.make_repo(tmp_path / "fb", files)
