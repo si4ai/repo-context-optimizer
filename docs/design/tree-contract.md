@@ -38,7 +38,7 @@ src/rco/extract.py             step 1. registry, lists all four extractors
 src/rco/lang/python/extract.py step 1. Python code contracts
 src/rco/lang/sql/extract.py    step 1 stub -> step 2
 src/rco/lang/python/routes.py  step 1 stub -> step 3
-src/rco/lang/python/cli.py     step 1 stub -> step 4
+src/rco/lang/python/cli/       step 1 stub -> step 4
 src/rco/core/redact.py         step 1 stub (identity) -> step 5
 src/rco/core/output.py         step 1 minimal (Exit, emit) -> step 5
 src/rco/ci/check.py            step 1. map checker + planted-drift self-test
@@ -460,7 +460,7 @@ module.
 | 1 | everything in section 1 marked step 1, `pyproject.toml`, `ci/test-select.toml`, this doc |
 | 2 | `src/rco/lang/sql/extract.py`, `tests/test_extract_sql.py`, `tests/fixtures/sql_*` |
 | 3 | `src/rco/lang/python/routes.py`, `tests/test_extract_routes.py`, `tests/fixtures/routes_*` |
-| 4 | `src/rco/lang/python/cli.py`, `tests/test_extract_cli.py`, `tests/fixtures/cli_*` |
+| 4 | `src/rco/lang/python/cli/`, `tests/test_extract_cli.py`, `tests/fixtures/cli_*` |
 | 5 | `src/rco/core/redact.py`, `src/rco/core/output.py`, `tests/core/test_redact.py`, `tests/core/test_output.py` |
 | 6 | `src/rco/core/diff.py`, the `diff` branch of `cli.py`, `tests/core/test_diff.py` |
 
