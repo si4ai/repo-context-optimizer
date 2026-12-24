@@ -25,6 +25,16 @@ from rco.core import reader
 T = TypeVar("T")
 
 
+class _KeyLock:
+    """a per-key lock plus the number of callers holding or waiting on it (guarded by _guard)."""
+
+    __slots__ = ("lock", "refs")
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.refs = 0
+
+
 @dataclass(frozen=True)
 class ModelKey:
     """normalized identity for a cached model or artifact."""
@@ -63,19 +73,35 @@ class ModelCache:
         self._max_models = max_models
         self._guard = threading.Lock()
         self._entries: OrderedDict[ModelKey, Any] = OrderedDict()
-        self._key_locks: dict[ModelKey, threading.Lock] = {}
+        # per-key locks are reference counted: a lock stays in the table while any caller
+        # holds or waits on it, so LRU eviction never swaps in a second lock for the same key
+        self._key_locks: dict[ModelKey, _KeyLock] = {}
         self._loads = 0
         self._hits = 0
         self._evictions = 0
         self._warm_ms = 0.0
 
-    def _lock_for(self, key: ModelKey) -> threading.Lock:
+    def _lock_for(self, key: ModelKey) -> "_KeyLock":
+        """the key's lock entry, created if missing, with this caller's reference counted."""
         with self._guard:
-            lock = self._key_locks.get(key)
-            if lock is None:
-                lock = threading.Lock()
-                self._key_locks[key] = lock
-            return lock
+            entry = self._key_locks.get(key)
+            if entry is None:
+                entry = _KeyLock()
+                self._key_locks[key] = entry
+            entry.refs += 1
+            return entry
+
+    def _release_lock(self, key: ModelKey, entry: "_KeyLock") -> None:
+        """drop this caller's reference; forget the entry once nobody uses it and it is not warm."""
+        with self._guard:
+            entry.refs -= 1
+            self._forget_idle_lock(key)
+
+    def _forget_idle_lock(self, key: ModelKey) -> None:
+        """under _guard: remove the key's lock entry only when unreferenced and not cached."""
+        entry = self._key_locks.get(key)
+        if entry is not None and entry.refs == 0 and key not in self._entries:
+            del self._key_locks[key]
 
     def contains(self, key: ModelKey) -> bool:
         """return True if key is currently warm in the cache."""
@@ -92,8 +118,14 @@ class ModelCache:
                 self._hits += 1
                 return self._entries[norm]
 
-        key_lock = self._lock_for(norm)
-        with key_lock:
+        entry = self._lock_for(norm)
+        try:
+            return self._load_under(norm, entry, loader)
+        finally:
+            self._release_lock(norm, entry)
+
+    def _load_under(self, norm: ModelKey, entry: "_KeyLock", loader: Callable[[], T]) -> T:
+        with entry.lock:
             with self._guard:
                 if norm in self._entries:
                     self._entries.move_to_end(norm)
@@ -112,7 +144,7 @@ class ModelCache:
                 while len(self._entries) > self._max_models:
                     evicted_key, _ = self._entries.popitem(last=False)
                     self._evictions += 1
-                    self._key_locks.pop(evicted_key, None)
+                    self._forget_idle_lock(evicted_key)
             return model
 
     def warm(self, key: ModelKey, loader: Callable[[], Any]) -> float:
@@ -140,14 +172,15 @@ class ModelCache:
         norm = key.normalized()
         with self._guard:
             removed = self._entries.pop(norm, None) is not None
-            self._key_locks.pop(norm, None)
+            self._forget_idle_lock(norm)
             return removed
 
     def clear(self) -> None:
         """drop all cached models and reset counters."""
         with self._guard:
             self._entries.clear()
-            self._key_locks.clear()
+            for key in list(self._key_locks):
+                self._forget_idle_lock(key)
             self._loads = 0
             self._hits = 0
             self._evictions = 0

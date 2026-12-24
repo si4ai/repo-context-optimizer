@@ -53,6 +53,28 @@ rejected). Invalid values are a usage error (exit 2), matching the rest of
 6. `rco.toml` preset (`[concepts] preset` over `[filters] preset`)
 7. Built-in default preset (`recall`)
 
+## `rco map --search` hit filtering
+
+`--search REGEX` scores each hit by how closely it matches, then keeps the hit
+when its score meets the resolved threshold for its node `kind` (the per-class
+key of `--class-threshold KIND=FLOAT` and `[filters.thresholds]`):
+
+| Match | Score |
+|---|---:|
+| the name is the pattern itself | `1.00` |
+| the regex matches the whole name | `0.90` |
+| the regex matches the name from its first character | `0.80` |
+| the regex matches elsewhere in the name | `0.55` |
+| only the node's module matches | `0.40` |
+
+Every score is at least `0.40`, above the `recall` default `0.30`, so the
+default (and any threshold at or below `0.40`) returns the same hits as an
+unfiltered search: recall stays favored for agent discovery. `balanced`
+(`0.50`) drops module-only hits, and `precision` (`0.70`) also drops names
+matched mid-word, preferring false negatives for gated uses. `--list` and
+`--get` are exact lookups and are not filtered. The same filter applies to
+`--search` combined with `--docs` or `--doc-text`.
+
 ## Warm model preloading and preloaded store
 
 - **Model and artifact cache (`rco.core.model_warm`):** `ModelCache` keeps

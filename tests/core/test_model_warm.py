@@ -119,3 +119,49 @@ def test_preloaded_store_skips_rebuilding_map_and_edges(tmp_path, monkeypatch, c
         assert p.built.source == "store"
     finally:
         store.close()
+
+
+def test_no_duplicate_loads_under_concurrent_eviction():
+    """stress: concurrent callers of one key never load it twice while LRU eviction churns the cache."""
+    import random
+
+    cache = model_warm.ModelCache(max_models=2)
+    keys = [model_warm.ModelKey(f"k{i}") for i in range(4)]
+    active: dict = {}
+    guard = threading.Lock()
+    overlaps = 0
+    loads = 0
+
+    def loader_for(k):
+        def load():
+            nonlocal overlaps, loads
+            with guard:
+                loads += 1
+                active[k] = active.get(k, 0) + 1
+                if active[k] > 1:
+                    overlaps += 1
+            time.sleep(0.001)
+            with guard:
+                active[k] -= 1
+            return k.name
+        return load
+
+    stop = threading.Event()
+
+    def worker(seed):
+        rng = random.Random(seed)
+        while not stop.is_set():
+            k = rng.choice(keys)
+            assert cache.get_or_load(k, loader_for(k)) == k.name
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+    for th in threads:
+        th.start()
+    time.sleep(2.0)
+    stop.set()
+    for th in threads:
+        th.join()
+    assert loads > 100, loads
+    assert cache.stats().evictions > 0
+    assert overlaps == 0, overlaps
+    assert len(cache._key_locks) <= len(keys)

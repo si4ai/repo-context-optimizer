@@ -294,3 +294,23 @@ def check_cli_filters(repo: Path, *, preset: str | None, threshold: float | None
         cli_threshold=threshold,
         cli_overrides=parse_class_thresholds(class_thresholds),
     )
+
+
+def resolve_search_filters(repo: Path, *, preset: str | None, threshold: float | None,
+                           class_thresholds: Sequence[str]) -> FilterConfig:
+    """the resolved [filters] policy for rco map --search: rco.toml [filters] with the CLI
+    --filter-preset, --threshold and --class-threshold layered on top by the documented precedence."""
+    from rco.core import config
+    return config.load(repo).filters.resolve(
+        cli_preset=preset,
+        cli_threshold=threshold,
+        cli_overrides=parse_class_thresholds(class_thresholds),
+    )
+
+
+def search_keep(cfg: FilterConfig):
+    """a keep(node, score) predicate for maplookup.search: keep a hit when its match score
+    meets the threshold for its node kind (the per-class key of --class-threshold)."""
+    def keep(node, score: float) -> bool:
+        return cfg.should_keep(score, node.get("kind"))
+    return keep
