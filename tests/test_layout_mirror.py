@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "rco"
 TESTS = ROOT / "tests"
 
-MIRRORED = ("ci", "commands", "core", "lang", "measure")  # packages under src/rco whose modules must have tests
+MIRRORED = ("ci", "commands", "concepts", "core", "lang", "measure")  # packages under src/rco whose modules must have tests
 TOP_LEVEL = ("cli.py", "extract.py", "init", "mcp.py", "notice_heads.py", "notice_report.py",
              "registry.py")  # modules/packages directly under src/rco, tested in tests/test_<name>.py
 UNMIRRORED: dict[str, str] = {  # directly under src/rco and not mirrored, and why
@@ -31,7 +31,9 @@ UNMIRRORED: dict[str, str] = {  # directly under src/rco and not mirrored, and w
     "prose": "not moved by card 1372; tested in tests/test_prose_*.py",
     "store": "not moved by card 1372; tested in tests/test_store_sqlite.py",
 }
-EXEMPT: dict[str, str] = {}  # "pkg/module.py": "why it has no test file of its own"
+EXEMPT: dict[str, str] = {
+    "concepts/__init__.py": "package re-exports only; covered by tests/concepts/test_*.py",
+}  # "pkg/module.py": "why it has no test file of its own"
 
 
 def _docstring_only(path: Path) -> bool:
@@ -126,7 +128,7 @@ def test_every_mirrored_module_has_its_tests_or_a_documented_exemption():
 
 
 def test_the_mirrored_set_is_pinned_and_covers_all_of_src_rco():
-    assert MIRRORED == ("ci", "commands", "core", "lang", "measure")
+    assert MIRRORED == ("ci", "commands", "concepts", "core", "lang", "measure")
     assert TOP_LEVEL == ("cli.py", "extract.py", "init", "mcp.py", "notice_heads.py", "notice_report.py",
                          "registry.py")
     here = {p.name for p in SRC.iterdir()

@@ -190,7 +190,7 @@ first push with no base. A metadata-only change to a manifest is not one of thes
 An edit to one language's extractor selects that language's tests and, through shared
 code, a small set of others. These are real imports or registry uses, not name clashes,
 and they stay: shared code changes rarely, and a change there should run what uses it.
-`tests/ci/test_affected_languages.py` lists the ones it allows.
+`tests/ci/affected/test_affected_languages.py` lists the ones it allows.
 
 - go and kotlin reach swift (swift's tests build Kotlin and Go sources).
 - java reaches kotlin and the stub index; csharp, pyi and proto reach the stub index.
