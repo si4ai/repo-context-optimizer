@@ -1,7 +1,8 @@
 """tests/ mirrors src/rco: every module of a moved package has its tests (card 1372).
 
 The rule: src/rco/<dir>/<name>.py (or a split module package src/rco/<dir>/<name>/)
-is tested in tests/<dir>/test_<name>.py.
+is tested in tests/<dir>/test_<name>.py, or, for a split module package, in
+tests/<dir>/<name>/test_<topic>.py (card 1619).
 More tests may sit in tests/<dir>/test_<name>_<topic>.py, but a topic file
 never stands in for test_<name>.py, and it does not count for a shorter
 stem when that full name is itself a module in the same package
@@ -43,7 +44,16 @@ def _modules() -> list[str]:
     for pkg in MIRRORED:
         pkg_dir = SRC / pkg
         if pkg == "lang":
-            out += sorted(p.relative_to(SRC).as_posix() for p in pkg_dir.rglob("*.py"))
+            # a split module package under a language (lang/<language>/<name>/) is one module,
+            # tested in tests/lang/<language>/test_<name>.py like a split package under core/
+            for p in sorted(pkg_dir.rglob("*.py")):
+                inner = p.relative_to(pkg_dir).parts
+                if len(inner) > 2 and (pkg_dir / inner[0] / inner[1] / "__init__.py").is_file():
+                    pkg_rel = (pkg_dir / inner[0] / inner[1]).relative_to(SRC).as_posix()
+                    if pkg_rel not in out:
+                        out.append(pkg_rel)
+                    continue
+                out.append(p.relative_to(SRC).as_posix())
             continue
         for p in sorted(pkg_dir.iterdir()):
             if p.suffix == ".py":
@@ -78,6 +88,20 @@ def _required(rel: str) -> Path:
     return TESTS / Path(rel).parent / f"test_{_stem(rel)}.py"
 
 
+def _test_package(rel: str) -> Path | None:
+    """tests/<dir>/<name>/ for a split module package src/rco/<dir>/<name>/, else None."""
+    if (SRC / rel).is_dir():
+        return TESTS / rel
+    return None
+
+
+def _has_tests(rel: str) -> bool:
+    if _required(rel).is_file():
+        return True
+    tp = _test_package(rel)
+    return tp is not None and tp.is_dir() and any(tp.glob("test_*.py"))
+
+
 def _tests_for(rel: str) -> list[Path]:
     d = TESTS / Path(rel).parent
     stem = _stem(rel)
@@ -89,12 +113,15 @@ def _tests_for(rel: str) -> list[Path]:
             continue
         if t.stem.startswith(f"test_{stem}_") and t.stem[len("test_"):] not in other:
             found.append(t)
+    tp = _test_package(rel)
+    if tp is not None and tp.is_dir():
+        found += list(tp.glob("test_*.py"))
     return sorted(found)
 
 
 def test_every_mirrored_module_has_its_tests_or_a_documented_exemption():
     missing = [f"{m} -> {_required(m).relative_to(TESTS.parent).as_posix()}" for m in _modules()
-               if m not in EXEMPT and not _required(m).is_file()]
+               if m not in EXEMPT and not _has_tests(m)]
     assert not missing, "add the test file or an EXEMPT entry with the reason:\n" + "\n".join(missing)
 
 
