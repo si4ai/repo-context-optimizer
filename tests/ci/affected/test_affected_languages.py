@@ -15,7 +15,7 @@ import pytest
 from rco.ci.affected import affected
 from rco.core import fixture
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 LANG = ROOT / "src" / "rco" / "lang"
 PKGS = sorted(p.name for p in LANG.iterdir() if p.is_dir() and not p.name.startswith("_"))
 

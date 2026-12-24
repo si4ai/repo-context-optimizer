@@ -10,9 +10,9 @@ from rco.core import gitread
 from rco.core.forest_model import estimate_tokens
 from rco.core.pack import map_json, pack
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 FORS = (
-    "src/rco/core/pack.py",
+    "src/rco/core/pack/run.py",
     "src/rco/cli.py",
     "src/rco/measure/baseline.py",
     "src/rco/core/imports.py",

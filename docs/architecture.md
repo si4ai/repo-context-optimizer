@@ -1,6 +1,6 @@
 # Architecture
 
-rco has thirteen top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/affected.py`, `ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/pack.py`, `core/update.py`); the table below names the module behind each command.
+rco has thirteen top-level commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. `cli.py` only parses the arguments and routes each command through one `ROUTES` table to a `Spec` in `commands/`: its name, help, arguments and run, side by side. Map and tree have a file each; the rest are in `commands/reports.py`. The 0.1.9 command cards (1398 to 1403) have landed. Some modules behind them keep their old file names (`ci/triage.py`, `ci/plan.py`, `ci/live.py`, `core/update.py`); `ci/affected/` and `core/pack/` are package folders (card 1619); the table below names the module behind each command.
 
 ## Design properties
 

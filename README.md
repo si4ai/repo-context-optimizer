@@ -71,8 +71,8 @@ Task: pick the tests to run for commit `c616d21`. This repo, `da5d7b2..c616d21`.
 rco tests da5d7b2 c616d21 --list
 ```
 ```
-tests/ci/test_affected.py::test_a_file_base_and_head_share_is_read_and_parsed_once
-tests/ci/test_affected.py::test_a_name_two_files_share_needs_the_directory_too
+tests/ci/affected/test_affected.py::test_a_file_base_and_head_share_is_read_and_parsed_once
+tests/ci/affected/test_affected.py::test_a_name_two_files_share_needs_the_directory_too
 ...
 ```
 stderr: `rco: tests 77/267`
