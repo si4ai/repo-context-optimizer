@@ -309,3 +309,9 @@ class BaseReader:
         keys = {i: _blobs_key(view, p, code, self.kind) for i, p in parts.items()}
         got = self.cache.get(view, list(keys.values()))
         return [i for i, k in keys.items() if k not in got]
+
+
+def read_file(path: str | Path) -> bytes:
+    """The bytes of a file on disk outside any commit (a model or score artifact, card 1413),
+    read through the reader so no caller reads file content directly."""
+    return textio.read_outside(path)

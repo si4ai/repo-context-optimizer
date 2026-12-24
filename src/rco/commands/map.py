@@ -84,16 +84,10 @@ class MapCommand(Command):
                        help="per-class filter threshold override in [0.0, 1.0] (repeatable; highest precedence)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import config, doclinks, externals, filters, maplookup, pack, update
+        from rco.core import doclinks, externals, filters, maplookup, pack, update
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
-        if args.filter_preset is not None or args.threshold is not None or args.class_threshold:
-            cli_overrides = filters.parse_class_thresholds(args.class_threshold)
-            config.load(repo).filters.resolve(
-                cli_preset=args.filter_preset,
-                cli_threshold=args.threshold,
-                cli_overrides=cli_overrides,
-            )
+        filters.check_cli_filters(repo, preset=args.filter_preset, threshold=args.threshold, class_thresholds=args.class_threshold)
         if args.import_names:
             return emit(externals.report(repo, resolve_sha(repo, args.sha), args.for_paths), doclinks.map_format(args, q), args.out)
         if args.preload or args.clear or args.name is not None:
@@ -108,8 +102,7 @@ class MapCommand(Command):
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))
-        return emit(doclinks.answer(report, q, repo, sha, args),
-                    doclinks.map_format(args, q), args.out)
+        return emit(doclinks.answer(report, q, repo, sha, args), doclinks.map_format(args, q), args.out)
 
 
 MAP = MapCommand().spec()

@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence, TypeVar
 
+from rco.core import reader
+
 T = TypeVar("T")
 
 
@@ -205,6 +207,6 @@ def load_json_artifact(path: Path, cache: ModelCache | None = None) -> Any:
     )
     return get_or_load(
         key,
-        lambda: json.loads(resolved.read_text(encoding="utf-8")),
+        lambda: json.loads(reader.read_file(resolved)),
         cache=cache,
     )

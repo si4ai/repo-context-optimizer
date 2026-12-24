@@ -29,6 +29,7 @@ precedence (highest to lowest):
 """
 from __future__ import annotations
 
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
@@ -278,3 +279,18 @@ def merge_filter_configs(
     merged_overrides = dict(base.overrides)
     merged_overrides.update(overrides)
     return FilterConfig(preset=merged_preset, threshold=merged_threshold, overrides=merged_overrides)
+
+
+def check_cli_filters(repo: Path, *, preset: str | None, threshold: float | None,
+                      class_thresholds: Sequence[str]) -> None:
+    """validate the CLI filter options (--filter-preset, --threshold, --class-threshold)
+    against the repo's rco.toml filters; raises UsageError on a bad value. Does nothing
+    when no filter option is given."""
+    if preset is None and threshold is None and not class_thresholds:
+        return
+    from rco.core import config
+    config.load(repo).filters.resolve(
+        cli_preset=preset,
+        cli_threshold=threshold,
+        cli_overrides=parse_class_thresholds(class_thresholds),
+    )
