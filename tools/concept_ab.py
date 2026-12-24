@@ -37,7 +37,11 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+_SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 import concept_baseline as cb  # noqa: E402
+from rco.core import config as rco_config, filters as rco_filters, model_warm  # noqa: E402
 import concept_train as ct  # noqa: E402
 
 DEFAULT_DIR = cb.DEFAULT_DIR
@@ -898,8 +902,8 @@ def repo_bootstrap_ci(
 
 
 def load_external_scores(path: Path) -> dict[tuple[str, str, str], dict[str, float]]:
-    """Load external model scores from a JSON file in ab-names-scores item format."""
-    blob = json.loads(path.read_text(encoding="utf-8"))
+    """Load external model scores from a JSON file in ab-names-scores item format (warm-cached)."""
+    blob = model_warm.load_json_artifact(path)
     items = blob["items"] if isinstance(blob, dict) and "items" in blob else blob
     out: dict[tuple[str, str, str], dict[str, float]] = {}
     for row in items:
@@ -930,7 +934,7 @@ def evaluate_hybrid_arm(
     hf_repos = sorted(r["id"] for r in corpus["repos"] if r["split"] == "heldout_flat")
 
     names_file = names_path or (dirpath / NAMES_SCORES_NAME)
-    names_blob = json.loads(names_file.read_text(encoding="utf-8"))
+    names_blob = model_warm.load_json_artifact(names_file)
     names_scores = {
         (r["repo"], r["kind"], r["path"]): {k: float(v) for k, v in r["scores"].items()}
         for r in names_blob["items"]
@@ -1022,7 +1026,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", type=Path)
     ap.add_argument("--model", type=Path)
     ap.add_argument("--model-scores", type=Path, help="external model probability JSON for score-hybrid")
-    ap.add_argument("--model-threshold", type=float, default=0.5)
+    ap.add_argument("--repo", type=Path, default=None, help="repo root to read rco.toml [concepts]/[filters] from")
+    ap.add_argument("--model-threshold", type=float, default=None,
+                    help="explicit model threshold in [0.0, 1.0] (default 0.5 unless --filter-preset/--threshold/--repo is set)")
+    ap.add_argument("--filter-preset", choices=rco_filters.PRESET_NAMES, default=None,
+                    help=rco_filters.FILTER_HELP_TEXT)
+    ap.add_argument("--threshold", type=float, default=None,
+                    help="global filter threshold override in [0.0, 1.0] (beats --filter-preset and rco.toml)")
+    ap.add_argument("--class-threshold", action="append", default=[], metavar="CLASS=FLOAT",
+                    help="per-class threshold override in [0.0, 1.0] (repeatable; highest precedence)")
     ap.add_argument("--mode", choices=["soft-gate", "or-union", "switch"], default="soft-gate")
     ap.add_argument("--min-sup", type=int, default=2)
     ap.add_argument("--min-gain", type=float, default=0.02)
@@ -1082,11 +1094,29 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "score-hybrid":
         if a.model_scores is None:
             ap.error("score-hybrid needs --model-scores")
+        use_filter_cfg = (
+            a.repo is not None
+            or a.filter_preset is not None
+            or a.threshold is not None
+            or bool(a.class_threshold)
+        )
+        if use_filter_cfg:
+            base_cfg = rco_config.load(a.repo).concepts if a.repo is not None else rco_filters.FilterConfig()
+            cli_ov = rco_filters.parse_class_thresholds(a.class_threshold)
+            resolved = base_cfg.resolve(
+                cli_preset=a.filter_preset,
+                cli_threshold=a.threshold,
+                cli_overrides=cli_ov,
+            )
+            eff_model_th = a.model_threshold if a.model_threshold is not None else resolved.model_threshold_for()
+        else:
+            resolved = None
+            eff_model_th = 0.5 if a.model_threshold is None else a.model_threshold
         ext = load_external_scores(a.model_scores)
         rep = evaluate_hybrid_arm(
             a.dir,
             ext,
-            model_threshold=a.model_threshold,
+            model_threshold=eff_model_th,
             mode=a.mode,
             names_path=names_path,
             min_sup=a.min_sup,
@@ -1094,6 +1124,8 @@ def main(argv: list[str] | None = None) -> int:
             n_boot=a.n_boot,
             seed=a.seed,
         )
+        if resolved is not None:
+            rep["filter_config"] = resolved.describe()
         if a.format == "json":
             print(json.dumps(rep, indent=1, sort_keys=True))
         else:

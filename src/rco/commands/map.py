@@ -73,13 +73,27 @@ class MapCommand(Command):
         k.add_argument("--diff", nargs="?", const="", default=None, metavar="BASE",
                        help="with --doc-sync: scope findings to drift introduced or touched since "
                             "BASE (default: merge-base with the default branch, or HEAD~1)")
+        from rco.core.filters import FILTER_HELP_TEXT, PRESET_NAMES
         k.add_argument("--strict", action="store_true",
                        help="with --doc-sync: exit 1 when actionable drift findings are reported")
+        k.add_argument("--filter-preset", choices=PRESET_NAMES, default=None,
+                       help=FILTER_HELP_TEXT)
+        k.add_argument("--threshold", type=float, default=None, metavar="FLOAT",
+                       help="override global filter threshold in [0.0, 1.0] (beats --filter-preset and rco.toml)")
+        k.add_argument("--class-threshold", action="append", default=[], metavar="CLASS=FLOAT",
+                       help="per-class filter threshold override in [0.0, 1.0] (repeatable; highest precedence)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import doclinks, externals, maplookup, pack, update
+        from rco.core import config, doclinks, externals, filters, maplookup, pack, update
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
+        if args.filter_preset is not None or args.threshold is not None or args.class_threshold:
+            cli_overrides = filters.parse_class_thresholds(args.class_threshold)
+            config.load(repo).filters.resolve(
+                cli_preset=args.filter_preset,
+                cli_threshold=args.threshold,
+                cli_overrides=cli_overrides,
+            )
         if args.import_names:
             return emit(externals.report(repo, resolve_sha(repo, args.sha), args.for_paths), doclinks.map_format(args, q), args.out)
         if args.preload or args.clear or args.name is not None:
