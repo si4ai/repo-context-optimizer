@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.4 - 2026-12-24
+
+### added
+
+- Optional `rco[concepts]` extra integrates hybrid-classifier (`hybrid-classifier>=0.1.1`) for concept scoring; core dependencies stay empty (#472).
+
+### changed
+
+- `src/rco/ci/affected.py`, `src/rco/core/pack.py` and `src/rco/lang/sql/extract.py` are split into package folders; callers keep working through the package re-exports, with no behavior change (#471).
+
 ## 0.4.3 - 2026-12-24
 
 ### changed
