@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.3 - 2026-12-24
+
+### changed
+
+- `rco map --search` applies the resolved `[filters]` threshold to a match-quality score per hit (exact name 1.00, whole-name match 0.90, name prefix 0.80, name match elsewhere 0.55, module-only match 0.40): the recall default 0.30 keeps every hit, balanced 0.50 drops module-only hits, and precision 0.70 also drops names matched mid-word. Filtering also applies with `--docs`/`--doc-text`; `--list` and `--get` are unchanged (#468).
+- `tools/concept_ab.py score-hybrid` applies per-class overrides (`--class-threshold`, `[concepts.thresholds]`) per concept during scoring (#468).
+
+### fixed
+
+- `src/rco/core/model_warm.py`: per-key locks are reference counted and removed only when no caller holds or waits on them, so LRU eviction, `evict` and `clear` can no longer double-load a key (#468).
+- `tools/concept_ab.py`: bad filter values, and a `--repo` that is not a git repository, print a usage error and exit 2 instead of a traceback (#468).
+- The off-macOS c case in the env tests skips when `c++` is not installed (#468).
+
 ## 0.4.2 - 2026-12-24
 
 ### added
