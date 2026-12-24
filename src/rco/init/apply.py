@@ -32,6 +32,19 @@ CONFIG_TEXT = """\
 # add = ["env:MY_FLAG"]         # components added to the defaults (cmd:, env:, file:)
 # components = [...]            # or the whole list, replacing the defaults
 
+# Tunable filters (docs/design/filters.md). Defaults to recall (threshold 0.30):
+# agent discovery prefers false positives over false negatives, so defaults
+# keep recall high. Use balanced (0.50) for f1 scoring or precision (0.70) for ci gates.
+# [filters]
+# preset = "recall"             # recall | balanced | precision
+# threshold = 0.30              # optional global override in [0.0, 1.0]
+# [filters.thresholds]          # optional per-class overrides
+# "xcut.authn" = 0.25
+# [concepts]                    # inherits [filters]; override for concept scoring
+# preset = "recall"
+# [concepts.thresholds]
+# "cs.ml" = 0.45
+
 # Modules (read from git at each commit). The first matching rule wins;
 # manifests (package.json, Cargo.toml) and directories cover the rest.
 # [[module]]

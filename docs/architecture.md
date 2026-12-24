@@ -96,7 +96,7 @@ The shared base is small modules in `core/` every layer may use:
 
 | Command | What it does | Main modules it calls |
 |---|---|---|
-| `map` | Builds the module map for an agent, as JSON, filling the cache as it reads; `--list`, `--search` and `--get` look nodes up; `--doc-refs` and `--doc-sync` check docs against trees and forest | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`, `reader`), `maplookup`, `doclinks`, `docsync` |
+| `map` | Builds the module map for an agent, as JSON, filling the cache as it reads; `--list`, `--search` and `--get` look nodes up; `--doc-refs` and `--doc-sync` check docs against trees and forest | `pack` (which uses `build`, `forest`, `imports`, `modules`, `contract`, `render`, `store`, `derive`, `registry`, `reader`), `maplookup`, `doclinks`, `docsync/` |
 | `map` `--preload`, `--clear` | fills the cache ahead of time and moves a pointer, or empties the cache | `update` (which uses `build`, `extract`, `modules`, `store`, `reader`), then `prose` drains its queue |
 | `tree` | Prints the Map (Trees) of a commit | `build` (which uses `extract`, `modules`, `redact`, `memo`, `reader`), `render` |
 | `forest` | Prints the computed Forest | `forest` (which uses `build`, `imports`, `edges`, `forest_model`, `registry`, `reader`) |

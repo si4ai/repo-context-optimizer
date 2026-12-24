@@ -38,12 +38,12 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("core/doclinks/mentions.py", "powershell"): (1, "a fence tagged powershell holds a command line, as sh does (card 1553)"),
     ("ci/data_readers.py", ".py"): (2, "Python walks and globs resolve through rco.ci.nodes.tree_scans with ast; the other languages read glob literals (card 1626)"),
     ("ci/affected.py", ".py"): (3, "rco tests reads Python readers and tree walks with ast, pytest only (card 1410)"),
-    ("core/docsync.py", "sh"): (2, "a file extension and a fence tag that holds a command line, as in doclinks (card 1611)"),
-    ("core/docsync.py", "js"): (1, "a file extension in _FILE_EXTS, so a doc path like app.js is read as a file (card 1611)"),
-    ("core/docsync.py", "ts"): (1, "a file extension in _FILE_EXTS, so a doc path like app.ts is read as a file (card 1611)"),
-    ("core/docsync.py", "css"): (1, "a file extension in _FILE_EXTS, so a doc path like app.css is read as a file (card 1611)"),
-    ("core/docsync.py", "sql"): (1, "a file extension in _FILE_EXTS, so a doc path like schema.sql is read as a file (card 1611)"),
-    ("core/docsync.py", ".py"): (1, "the Python module file suffix used to find a deleted module's file (card 1611)"),
+    ("core/docsync/constants.py", "sh"): (2, "a file extension and a fence tag that holds a command line, as in doclinks (card 1611)"),
+    ("core/docsync/constants.py", "js"): (1, "a file extension in _FILE_EXTS, so a doc path like app.js is read as a file (card 1611)"),
+    ("core/docsync/constants.py", "ts"): (1, "a file extension in _FILE_EXTS, so a doc path like app.ts is read as a file (card 1611)"),
+    ("core/docsync/constants.py", "css"): (1, "a file extension in _FILE_EXTS, so a doc path like app.css is read as a file (card 1611)"),
+    ("core/docsync/constants.py", "sql"): (1, "a file extension in _FILE_EXTS, so a doc path like schema.sql is read as a file (card 1611)"),
+    ("core/docsync/diff_scope.py", ".py"): (1, "the Python module file suffix used to find a deleted module's file (card 1611)"),
 }
 
 

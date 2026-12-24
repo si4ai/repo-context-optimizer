@@ -8,6 +8,7 @@
 - [Architecture](architecture.md): the layers and the modules behind each command.
 - [Guides](guide/adopting-rco.md): adopting rco, and running it with cloud agents.
 - [GitHub setup](github-setup.md): optional repository process, including selective pytest, job-level path selection, fold-only slow checks, and auto-merge.
+- [Filters and model warming](design/filters.md): `rco.toml` `[filters]`/`[concepts]` presets (`recall` default, `balanced`, `precision`), precision-vs-recall tradeoff rationale, CLI precedence, and warm model preloading.
 - [Design](design/): the spec. Concepts, fingerprints, the incremental update, the output contract and events log, secrets, storage backends, metrics, verification, the roadmap, open questions, merge planning, prior art and process.
 - [Suspects coverage matrix](design/suspects-coverage.md): the rows `rco suspects` covers and leaves to GitHub, and the pattern level of each (card 1498).
 - [Suspects comparison](baseline/suspects-compare.md): pinned comparison of `rco suspects` against `malcontent`, `guarddog`, `semgrep`, and `zizmor` on seeded and clean sets (card 1486).
