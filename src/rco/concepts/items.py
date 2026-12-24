@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Literal, Mapping, Sequence
 
+from rco.core import textio
 from rco.core.model import Module
 
 ItemKind = Literal["file", "module"]
@@ -39,12 +40,12 @@ class ConceptItem:
             object.__setattr__(self, "metadata", dict(self.metadata))
         if not self.content_sha:
             h = hashlib.sha256()
-            h.update(self.kind.encode("utf-8"))
+            h.update(textio.encode_outside(self.kind))
             h.update(b"\0")
-            h.update(self.id.encode("utf-8"))
+            h.update(textio.encode_outside(self.id))
             for p in normed:
                 h.update(b"\0")
-                h.update(p.encode("utf-8"))
+                h.update(textio.encode_outside(p))
             object.__setattr__(self, "content_sha", h.hexdigest())
 
     def member_paths(self) -> tuple[str, ...]:
@@ -58,7 +59,7 @@ def _sha_for_paths(paths: Sequence[str], blobs: Mapping[str, str] | None) -> str
     parts = [f"{p}:{blobs[p]}" for p in sorted(paths) if p in blobs]
     if not parts:
         return ""
-    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+    return hashlib.sha256(textio.encode_outside("\n".join(parts))).hexdigest()
 
 
 def items_from_paths(
