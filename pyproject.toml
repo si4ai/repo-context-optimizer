@@ -25,6 +25,7 @@ classifiers = [
 
 [project.optional-dependencies]
 tokens = ["tiktoken"]
+concepts = ["hybrid-classifier>=0.1.1"]
 test = ["pyyaml==6.0.4"]
 
 [project.urls]
