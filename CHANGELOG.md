@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.2 - 2026-12-24
+
+### added
+
+- Tunable filter config in `rco.toml` and on the CLI (`rco.core.filters`): `[filters]` and `[concepts]` sections, with `recall` (default, threshold 0.30), `balanced` (0.50) and `precision` (0.70) presets, per-class threshold overrides, and CLI override order `--class-threshold` > `--threshold` > `--filter-preset` > `rco.toml` > `recall` (#465).
+- Warm model preloading (`rco.core.model_warm`): concurrent callers load each model once, distinct models warm in parallel, and a bounded LRU evicts old entries; wired into `tools/concept_ab.py` (#465).
+
+### changed
+
+- `src/rco/core/docsync.py` and `src/rco/lang/python/cli.py` are split into package folders; callers keep working through the package re-exports, with no behavior change (#464).
+
+### fixed
+
+- The validator R18 claim and license probe check Apache-2.0 instead of MIT (#462).
+
 ## 0.4.0 - 2026-12-23
 
 ### changed
