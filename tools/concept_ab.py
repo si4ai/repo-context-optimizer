@@ -34,6 +34,7 @@ import random
 import sys
 import time
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,6 +43,7 @@ if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 import concept_baseline as cb  # noqa: E402
 from rco.core import config as rco_config, filters as rco_filters, model_warm  # noqa: E402
+from rco.core import output as rco_output  # noqa: E402
 import concept_train as ct  # noqa: E402
 
 DEFAULT_DIR = cb.DEFAULT_DIR
@@ -332,9 +334,10 @@ def hybrid_choice(
     names_scores,
     names_th,
     concepts,
+    class_thresholds: ClassThresholds = None,
 ) -> dict[str, str]:
-    ev_m = evaluate_split(val_gold, model_scores, model_th, concepts)
-    ev_n = evaluate_split(val_gold, names_scores, names_th, concepts)
+    ev_m = evaluate_split(val_gold, shift_scores_for_classes(model_scores, model_th, class_thresholds), model_th, concepts)
+    ev_n = evaluate_split(val_gold, shift_scores_for_classes(names_scores, names_th, class_thresholds), names_th, concepts)
     ids = ev_ids_of(val_gold, concepts)
     choice = {}
     for cid in ids:
@@ -353,6 +356,7 @@ def apply_hybrid(
     choice: dict[str, str],
     keys,
     concept_ids: list[str] | None = None,
+    class_thresholds: ClassThresholds = None,
 ) -> dict:
     """binary scores (1 or 0) from the chosen source and its own threshold.
 
@@ -369,10 +373,10 @@ def apply_hybrid(
             src = choice.get(cid, "names")
             if src == "model":
                 v = (model_scores.get(k) or {}).get(cid, 0.0)
-                row[cid] = 1.0 if v >= model_th else 0.0
+                row[cid] = 1.0 if v >= class_threshold(cid, model_th, class_thresholds) else 0.0
             else:
                 v = (names_scores.get(k) or {}).get(cid, 0.0)
-                row[cid] = 1.0 if v >= names_th else 0.0
+                row[cid] = 1.0 if v >= class_threshold(cid, names_th, class_thresholds) else 0.0
         out[k] = row
     return out
 
@@ -652,6 +656,35 @@ def run_check(dirpath: Path, features_path: Path, names_path: Path, run_path: Pa
 
 
 DEFAULT_SOFT_GATE_ALPHAS = (0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0)
+Key = tuple[str, str, str]
+ClassThresholds = Mapping[str, float] | None
+
+
+def class_threshold(cid: str, default: float, overrides: ClassThresholds) -> float:
+    """the threshold for one concept: its per-class override when set, else the default."""
+    if overrides and cid in overrides:
+        return float(overrides[cid])
+    return default
+
+
+def shift_scores_for_classes(
+    scores: dict[Key, dict[str, float]],
+    default: float,
+    overrides: ClassThresholds,
+) -> dict[Key, dict[str, float]]:
+    """shift each overridden concept's scores so a single >= default test applies its own threshold.
+
+    v >= th_c holds exactly when v + (default - th_c) >= default, so evaluate() with the
+    default threshold then judges each concept at its per-class threshold.
+    """
+    if not overrides:
+        return scores
+    return {
+        k: {c: (float(v) + default - float(overrides[c]) if c in overrides else v) for c, v in row.items()}
+        for k, row in scores.items()
+    }
+
+
 DEFAULT_OR_UNION_GRID = (0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)
 
 
@@ -673,6 +706,7 @@ def soft_gate_fit(
     alphas: tuple[float, ...] = DEFAULT_SOFT_GATE_ALPHAS,
     min_sup: int = 2,
     slope: float = 8.0,
+    class_thresholds: ClassThresholds = None,
 ) -> dict[str, float]:
     """Per-concept 2-feature soft gating (S6), fitted on validation only.
 
@@ -698,11 +732,11 @@ def soft_gate_fit(
             for k in keys:
                 nv = float(names_scores.get(k, {}).get(cid, 0.0))
                 if a == 0.0:
-                    pred = nv >= names_threshold
+                    pred = nv >= class_threshold(cid, names_threshold, class_thresholds)
                 else:
                     mv = float(model_scores.get(k, {}).get(cid, 0.0))
-                    ns = sigmoid(slope * (nv - names_threshold))
-                    ms = sigmoid(slope * (mv - model_threshold))
+                    ns = sigmoid(slope * (nv - class_threshold(cid, names_threshold, class_thresholds)))
+                    ms = sigmoid(slope * (mv - class_threshold(cid, model_threshold, class_thresholds)))
                     pred = (a * ms + (1.0 - a) * ns) >= 0.5
                 truth = cid in val_gold[k]
                 if pred and truth:
@@ -729,6 +763,7 @@ def soft_gate_apply(
     keys: list[tuple[str, str, str]],
     concept_ids: list[str],
     slope: float = 8.0,
+    class_thresholds: ClassThresholds = None,
 ) -> dict[tuple[str, str, str], dict[str, float]]:
     """Apply frozen per-concept S6 soft-gate alphas (threshold at 0.5)."""
     out: dict[tuple[str, str, str], dict[str, float]] = {}
@@ -740,11 +775,11 @@ def soft_gate_apply(
             a = float(alphas.get(cid, 0.0))
             nv = float(nmap.get(cid, 0.0))
             if a == 0.0:
-                row[cid] = 1.0 if nv >= names_threshold else 0.0
+                row[cid] = 1.0 if nv >= class_threshold(cid, names_threshold, class_thresholds) else 0.0
             else:
                 mv = float(mmap.get(cid, 0.0))
-                ns = sigmoid(slope * (nv - names_threshold))
-                ms = sigmoid(slope * (mv - model_threshold))
+                ns = sigmoid(slope * (nv - class_threshold(cid, names_threshold, class_thresholds)))
+                ms = sigmoid(slope * (mv - class_threshold(cid, model_threshold, class_thresholds)))
                 row[cid] = a * ms + (1.0 - a) * ns
         out[k] = row
     return out
@@ -759,6 +794,7 @@ def or_union_fit(
     th_grid: tuple[float, ...] = DEFAULT_OR_UNION_GRID,
     min_sup: int = 2,
     min_gain: float = 0.02,
+    class_thresholds: ClassThresholds = None,
 ) -> dict[str, float | None]:
     """Precision-first OR-union (S8), fitted on validation only.
 
@@ -778,7 +814,7 @@ def or_union_fit(
             continue
         tp0 = fp0 = fn0 = 0
         for k in keys:
-            pred = float(names_scores.get(k, {}).get(cid, 0.0)) >= names_threshold
+            pred = float(names_scores.get(k, {}).get(cid, 0.0)) >= class_threshold(cid, names_threshold, class_thresholds)
             truth = cid in val_gold[k]
             if pred and truth:
                 tp0 += 1
@@ -794,7 +830,7 @@ def or_union_fit(
             tp = fp = fn = 0
             for k in keys:
                 pred = (
-                    float(names_scores.get(k, {}).get(cid, 0.0)) >= names_threshold
+                    float(names_scores.get(k, {}).get(cid, 0.0)) >= class_threshold(cid, names_threshold, class_thresholds)
                     or float(model_scores.get(k, {}).get(cid, 0.0)) >= th
                 )
                 truth = cid in val_gold[k]
@@ -820,6 +856,7 @@ def or_union_apply(
     names_threshold: float,
     keys: list[tuple[str, str, str]],
     concept_ids: list[str],
+    class_thresholds: ClassThresholds = None,
 ) -> dict[tuple[str, str, str], dict[str, float]]:
     """Apply frozen per-concept S8 OR-union thresholds (threshold at 0.5)."""
     out: dict[tuple[str, str, str], dict[str, float]] = {}
@@ -828,7 +865,7 @@ def or_union_apply(
         mmap = model_scores.get(k, {})
         row: dict[str, float] = {}
         for cid in concept_ids:
-            pred = float(nmap.get(cid, 0.0)) >= names_threshold
+            pred = float(nmap.get(cid, 0.0)) >= class_threshold(cid, names_threshold, class_thresholds)
             th = add_th.get(cid)
             if (not pred) and (th is not None) and (float(mmap.get(cid, 0.0)) >= th):
                 pred = True
@@ -922,8 +959,13 @@ def evaluate_hybrid_arm(
     min_gain: float = 0.02,
     n_boot: int = 1000,
     seed: int = 42,
+    class_thresholds: ClassThresholds = None,
 ) -> dict:
-    """Frozen #98 evaluation: fit hybrid gate on val only, score held-out once."""
+    """frozen #98 evaluation: fit hybrid gate on val only, score held-out once.
+
+    class_thresholds holds per-concept overrides (concept id -> threshold in [0.0, 1.0]);
+    an overridden concept is judged at its own threshold on both the model and names side.
+    """
     tax, corpus, labels = cb.load(dirpath)
     trained = sorted(
         c["id"] for c in tax["concepts"] if c.get("status") == "trained"
@@ -949,24 +991,30 @@ def evaluate_hybrid_arm(
     gate_info: dict = {}
     if mode == "soft-gate":
         alphas = soft_gate_fit(
-            val_gold, model_scores, model_threshold, names_scores, names_th, trained, min_sup=min_sup
+            val_gold, model_scores, model_threshold, names_scores, names_th, trained, min_sup=min_sup,
+            class_thresholds=class_thresholds,
         )
         hybrid_scores = soft_gate_apply(
-            alphas, model_scores, model_threshold, names_scores, names_th, all_keys, trained
+            alphas, model_scores, model_threshold, names_scores, names_th, all_keys, trained,
+            class_thresholds=class_thresholds,
         )
         gate_info = {"nonzero_alphas": {k: v for k, v in sorted(alphas.items()) if v > 0.0}}
     elif mode == "or-union":
         add_th = or_union_fit(
-            val_gold, model_scores, names_scores, names_th, trained, min_sup=min_sup, min_gain=min_gain
+            val_gold, model_scores, names_scores, names_th, trained, min_sup=min_sup, min_gain=min_gain,
+            class_thresholds=class_thresholds,
         )
         hybrid_scores = or_union_apply(
-            add_th, model_scores, names_scores, names_th, all_keys, trained
+            add_th, model_scores, names_scores, names_th, all_keys, trained,
+            class_thresholds=class_thresholds,
         )
         gate_info = {"add_thresholds": {k: v for k, v in sorted(add_th.items()) if v is not None}}
     elif mode == "switch":
-        choice = hybrid_choice(val_gold, model_scores, model_threshold, names_scores, names_th, trained)
+        choice = hybrid_choice(val_gold, model_scores, model_threshold, names_scores, names_th, trained,
+                               class_thresholds=class_thresholds)
         hybrid_scores = apply_hybrid(
-            model_scores, model_threshold, names_scores, names_th, choice, all_keys, concept_ids=trained
+            model_scores, model_threshold, names_scores, names_th, choice, all_keys, concept_ids=trained,
+            class_thresholds=class_thresholds,
         )
         gate_info = {"model_concepts": sorted(k for k, v in choice.items() if v == "model")}
     else:
@@ -975,9 +1023,10 @@ def evaluate_hybrid_arm(
     splits: dict[str, dict] = {}
     for name, gold in (("val", val_gold), ("heldout_structured", hs_gold), ("heldout_flat", hf_gold)):
         ev_arm = cb.evaluate(gold, hybrid_scores, 0.5, trained)
-        ev_names = cb.evaluate(gold, names_scores, names_th, trained)
+        ev_names = cb.evaluate(gold, shift_scores_for_classes(names_scores, names_th, class_thresholds), names_th, trained)
         ci = repo_bootstrap_ci(
-            gold, hybrid_scores, 0.5, names_scores, names_th, trained, n_boot=n_boot, seed=seed
+            gold, hybrid_scores, 0.5, shift_scores_for_classes(names_scores, names_th, class_thresholds), names_th,
+            trained, n_boot=n_boot, seed=seed
         )
         splits[name] = {
             "micro_f1": round(ev_arm["micro"]["f1"], 3),
@@ -1100,15 +1149,24 @@ def main(argv: list[str] | None = None) -> int:
             or a.threshold is not None
             or bool(a.class_threshold)
         )
+        class_ths: dict[str, float] = {}
         if use_filter_cfg:
-            base_cfg = rco_config.load(a.repo).concepts if a.repo is not None else rco_filters.FilterConfig()
-            cli_ov = rco_filters.parse_class_thresholds(a.class_threshold)
-            resolved = base_cfg.resolve(
-                cli_preset=a.filter_preset,
-                cli_threshold=a.threshold,
-                cli_overrides=cli_ov,
-            )
+            try:
+                base_cfg = rco_config.load(a.repo).concepts if a.repo is not None else rco_filters.FilterConfig()
+                cli_ov = rco_filters.parse_class_thresholds(a.class_threshold)
+                resolved = base_cfg.resolve(
+                    cli_preset=a.filter_preset,
+                    cli_threshold=a.threshold,
+                    cli_overrides=cli_ov,
+                )
+                if a.threshold is not None:
+                    rco_filters.validate_threshold(a.threshold, "--threshold")
+            except rco_output.UsageError as e:
+                ap.error(str(e))
+            except OSError as e:
+                ap.error(f"--repo {a.repo}: {e}")
             eff_model_th = a.model_threshold if a.model_threshold is not None else resolved.model_threshold_for()
+            class_ths = dict(resolved.overrides)
         else:
             resolved = None
             eff_model_th = 0.5 if a.model_threshold is None else a.model_threshold
@@ -1123,6 +1181,7 @@ def main(argv: list[str] | None = None) -> int:
             min_gain=a.min_gain,
             n_boot=a.n_boot,
             seed=a.seed,
+            class_thresholds=class_ths,
         )
         if resolved is not None:
             rep["filter_config"] = resolved.describe()

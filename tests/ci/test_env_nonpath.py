@@ -79,6 +79,8 @@ def test_msbuild_environment_properties_are_in_the_defaults():
 def test_off_macos_the_xcode_probe_keeps_the_digest(tmp_path, lang, monkeypatch):
     if lang == "swift" and not shutil.which("swift"):
         pytest.skip("no swift on this box; a swift tree would be envnone")
+    if lang == "c" and not shutil.which("c++"):
+        pytest.skip("no c++ on this box; a c tree is undetected (cmd:c++ --version)")
     repo, c0, c1, rec = recorded(tmp_path, lang)
     assert env.detect(repo, c1).digest == rec.env
     check(repo, c0, c1, rec.name(), skips=True)

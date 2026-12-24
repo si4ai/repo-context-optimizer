@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from rco.core.output import Exit, UsageError
 
 __all__ = ["LookupReport", "Query", "answer", "get", "list_nodes", "located", "name_regex", "query",
-           "search", "walk"]
+           "search", "search_score", "walk"]
 
 
 def walk(map_obj: Mapping) -> Iterator[tuple[dict, str, str]]:
@@ -86,10 +86,40 @@ def _matches(n: Mapping, rx) -> bool:
     return bool(mod) and rx.search(mod) is not None
 
 
-def search(map_obj: Mapping, pattern: str) -> list[dict]:
-    """Every node whose name or module matches the regex (re.search)."""
+# match-quality scores for --search hits, compared with the resolved filter threshold.
+# every score is >= 0.40, above the recall default 0.30, so the default keeps every regex hit;
+# balanced (0.50) drops module-only hits and precision (0.70) also drops names matched mid-word.
+SCORE_EXACT = 1.0    # the name is the pattern itself
+SCORE_FULL = 0.90    # the regex matches the whole name
+SCORE_PREFIX = 0.80  # the regex matches the name from its first character
+SCORE_NAME = 0.55    # the regex matches elsewhere in the name
+SCORE_MODULE = 0.40  # only the node's module matches
+
+
+def search_score(n: Mapping, rx: re.Pattern, pattern: str) -> float:
+    """how closely a --search hit matches: exact name > whole name > name prefix > name > module only."""
+    name = n.get("name") or ""
+    if name == pattern:
+        return SCORE_EXACT
+    if name and rx.fullmatch(name):
+        return SCORE_FULL
+    m = rx.search(name) if name else None
+    if m is not None:
+        return SCORE_PREFIX if m.start() == 0 else SCORE_NAME
+    return SCORE_MODULE
+
+
+def search(map_obj: Mapping, pattern: str, keep=None) -> list[dict]:
+    """every node whose name or module matches the regex (re.search).
+
+    keep, when given, is called with (node, score) for each hit and drops the hit when it
+    returns False (the resolved [filters] threshold of rco map --search).
+    """
     rx = name_regex(pattern)
-    return [n for n, _ in located(map_obj) if _matches(n, rx)]
+    hits = [n for n, _ in located(map_obj) if _matches(n, rx)]
+    if keep is None:
+        return hits
+    return [n for n in hits if keep(n, search_score(n, rx, pattern))]
 
 
 def get(map_obj: Mapping, name: str) -> list[dict]:
@@ -139,9 +169,15 @@ def query(list_key: str | None, pattern: str | None, name: str | None) -> Query 
 _OPS = {"list": list_nodes, "search": search, "get": get}
 
 
-def answer(report, q: Query | None):
-    """The map report itself, or the list q looks up in it (same exit code)."""
+def answer(report, q: Query | None, keep=None):
+    """the map report itself, or the list q looks up in it (same exit code).
+
+    keep filters --search hits by match score (see search); --list and --get ignore it.
+    """
     if q is None:
         return report
-    found = _OPS[q.op](report.to_obj(), q.arg)
+    if q.op == "search":
+        found = search(report.to_obj(), q.arg, keep)
+    else:
+        found = _OPS[q.op](report.to_obj(), q.arg)
     return LookupReport(tuple(found), report.exit_code())
