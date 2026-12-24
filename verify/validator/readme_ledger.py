@@ -171,9 +171,10 @@ def setup_doc_present(t: Path):
     return ("PASS", f"docs/github-setup.md, {len(f.read_text().splitlines())} lines") if f.is_file() and f.stat().st_size > 200 else ("FAIL", "missing or empty")
 
 
-def license_mit(t: Path):
+def license_apache(t: Path):
     f = t / "LICENSE"
-    return ("PASS", "LICENSE is MIT") if f.is_file() and f.read_text().startswith("MIT License") else ("FAIL", "LICENSE is not MIT")
+    ok = f.is_file() and f.read_text().lstrip().startswith("Apache License\n") and "Version 2.0" in f.read_text()
+    return ("PASS", "LICENSE is Apache-2.0") if ok else ("FAIL", "LICENSE is not Apache-2.0")
 
 
 def no_generated_committed(t: Path):
