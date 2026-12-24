@@ -1,4 +1,4 @@
-"""Static interpreter over one module's ast that collects argparse commands and flags."""
+"""argparse interpreter over one module's ast that collects argparse commands and flags."""
 from __future__ import annotations
 
 import ast
