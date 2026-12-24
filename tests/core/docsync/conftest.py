@@ -59,9 +59,6 @@ def make_synth(tmp_path):
     return root, sha
 
 
-def synth(tmp_path):
-    return make_synth(tmp_path)
-
 
 @pytest.fixture
 def synth(tmp_path):
