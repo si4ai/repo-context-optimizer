@@ -256,3 +256,43 @@ def test_score_hybrid_cli_markdown_default_and_json(tmp_path):
     rep = json.loads(js.stdout)
     assert rep["mode"] == "soft-gate"
     assert rep["splits"]["heldout_structured"]["micro_f1"] == rep["splits"]["heldout_structured"]["names_micro_f1"]
+
+
+def _score_hybrid(*extra, mode="soft-gate"):
+    return subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "concept_ab.py"), "score-hybrid", "--dir", str(DATA),
+         "--model-scores", str(DATA / "ab-names-scores.json"), "--n-boot", "50", "--format", "json",
+         "--mode", mode, *extra],
+        cwd=ROOT, check=False, capture_output=True, text=True,
+    )
+
+
+def test_score_hybrid_applies_per_class_threshold_overrides():
+    plain = json.loads(_score_hybrid().stdout)
+    high = json.loads(_score_hybrid("--class-threshold", "arch.mvc=0.99").stdout)
+    low = json.loads(_score_hybrid("--class-threshold", "arch.mvc=0.01").stdout)
+    assert high["filter_config"]["overrides"] == {"arch.mvc": 0.99}
+    # raising one concept's threshold drops its weaker hits; lowering it keeps more
+    base = plain["splits"]["val"]["names_micro_f1"]
+    assert high["splits"]["val"]["names_micro_f1"] != base or low["splits"]["val"]["names_micro_f1"] != base
+    assert high["splits"]["val"]["names_micro_f1"] != low["splits"]["val"]["names_micro_f1"]
+
+
+def test_per_class_threshold_changes_only_that_concept():
+    key = ("r", "file", "a.py")
+    names = {key: {"c.one": 0.6, "c.two": 0.6}}
+    out = ab.or_union_apply({}, {}, names, 0.3, [key], ["c.one", "c.two"], class_thresholds={"c.one": 0.9})
+    assert out[key] == {"c.one": 0.0, "c.two": 1.0}
+    plain = ab.or_union_apply({}, {}, names, 0.3, [key], ["c.one", "c.two"])
+    assert plain[key] == {"c.one": 1.0, "c.two": 1.0}
+    shifted = ab.shift_scores_for_classes(names, 0.3, {"c.one": 0.9})
+    assert shifted[key]["c.one"] < 0.3 <= shifted[key]["c.two"]
+
+
+def test_score_hybrid_bad_filter_values_exit_2_without_traceback():
+    for bad in (["--class-threshold", "bad"], ["--class-threshold", "a=2"], ["--threshold", "1.5"],
+                ["--repo", "/nonexistent/rco-043-missing"]):
+        proc = _score_hybrid(*bad)
+        assert proc.returncode == 2, (bad, proc.returncode, proc.stderr)
+        assert "traceback" not in proc.stderr.lower(), proc.stderr
+        assert "error:" in proc.stderr

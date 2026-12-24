@@ -45,7 +45,9 @@ class MapCommand(Command):
                        metavar="KIND|PATH",
                        help="list the map's nodes as a JSON list; a kind or a path filters it")
         k.add_argument("--search", default=None, metavar="REGEX",
-                       help="list the nodes whose name or module matches REGEX")
+                       help="list the nodes whose name or module matches REGEX, filtered by the "
+                            "resolved [filters] threshold (recall default 0.30 keeps every hit; "
+                            "precision 0.70 keeps closer name matches)")
         k.add_argument("--get", default=None, metavar="NAME",
                        help="list the nodes with this name or module (always a list: names collide)")
         k.add_argument("--docs", action="store_true",

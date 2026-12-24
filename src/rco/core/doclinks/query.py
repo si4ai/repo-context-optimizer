@@ -106,9 +106,10 @@ def answer(report, q, repo: Path, sha: str | None, args):
                       else {p: b for p, b in files.items() if is_flag_text_path(p)})
         from rco.core.doclinks.refs import doc_refs
         return doc_refs(report.to_obj(), files, sha or "", flag_files)
+    keep = search_filter(repo, args, q)
     if not (docs or text):
-        return maplookup.answer(report, q)
-    return map_docs(report, q, repo, sha, text)
+        return maplookup.answer(report, q, keep)
+    return map_docs(report, q, repo, sha, text, keep)
 
 
 def out_format(fmt: str, text: bool) -> str:
@@ -116,13 +117,32 @@ def out_format(fmt: str, text: bool) -> str:
     return "markdown" if text else fmt
 
 
-def map_docs(report, q, repo: Path, sha: str | None, text: bool) -> DocsReport:
+def search_filter(repo: Path, args, q):
+    """the keep predicate for --search hits from the resolved [filters] policy; None otherwise."""
+    if q is None or q.op != "search":
+        return None
+    from rco.core import filters
+    cfg = filters.resolve_search_filters(
+        repo,
+        preset=getattr(args, "filter_preset", None),
+        threshold=getattr(args, "threshold", None),
+        class_thresholds=getattr(args, "class_threshold", ()) or (),
+    )
+    return filters.search_keep(cfg)
+
+
+def map_docs(report, q, repo: Path, sha: str | None, text: bool, keep=None) -> DocsReport:
     """The map report (or the lookup q in it) with doc pointers on its nodes (card 1488)."""
-    from rco.core.maplookup import _OPS
+    from rco.core.maplookup import _OPS, search
     obj = report.to_obj()
     files = doc_files(repo, sha) if sha else {}
     annotate_map(obj, files)
-    answer = obj if q is None else _OPS[q.op](obj, q.arg)
+    if q is None:
+        answer = obj
+    elif q.op == "search":
+        answer = search(obj, q.arg, keep)
+    else:
+        answer = _OPS[q.op](obj, q.arg)
     base_md = report.to_markdown() if (text and q is None) else ""
     return DocsReport(answer, report.exit_code(), files, text, base_md)
 
