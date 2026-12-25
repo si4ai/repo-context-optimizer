@@ -17,7 +17,7 @@ import pytest
 from rco.registry import LANGUAGES
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rco"
-INSIDE = ("registry.py", "extract.py")  # the registry and the extractor list read every language
+INSIDE = ("registry", "extract.py")  # the registry and the extractor list read every language
 PACKAGES = {p.name for p in (SRC / "lang").iterdir() if (p / "__init__.py").is_file()}
 # lang ids, the SRCMODULE lang attrs some languages emit (fn_words keys), and the package dirs
 IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang.fn_words} | PACKAGES
@@ -152,7 +152,7 @@ def _knows(tree: ast.AST, rel: str = "x.py") -> list[tuple[int, str]]:
 
 def _outside() -> list[Path]:
     return sorted(p for p in SRC.rglob("*.py")
-                  if p.relative_to(SRC).parts[0] != "lang" and p.relative_to(SRC).as_posix() not in INSIDE)
+                  if p.relative_to(SRC).parts[0] not in ("lang", "registry") and p.relative_to(SRC).as_posix() not in INSIDE)
 
 
 def _texts() -> dict[str, str]:
