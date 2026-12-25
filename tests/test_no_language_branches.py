@@ -17,18 +17,18 @@ import pytest
 from rco.registry import LANGUAGES
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rco"
-INSIDE = ("registry.py", "extract.py")  # the registry and the extractor list read every language
+INSIDE = ("registry", "extract.py")  # the registry and the extractor list read every language
 PACKAGES = {p.name for p in (SRC / "lang").iterdir() if (p / "__init__.py").is_file()}
 # lang ids, the SRCMODULE lang attrs some languages emit (fn_words keys), and the package dirs
 IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang.fn_words} | PACKAGES
 EXTS = {e for lang in LANGUAGES for e in (*lang.exts, *lang.nocase_exts)}
 EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times, reason)
     ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
-    ("prose/derive.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
+    ("prose/derive/words.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
     ("ci/nodes/reach.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/nodes/facts.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
-    ("ci/nodes/select.py", ".py"): (11, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
+    ("ci/nodes/select.py", ".py"): (10, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/nodes/scans.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/fingerprint.py", ".py"): (3, "fingerprint entry reach reads Python with rco.ci.nodes, as rco tests narrows Python only"),
     ("ci/suspects/deps.py", "python"): (1, "Poetry's own python key in a dependency table is the interpreter version, not a package (card 1466)"),
@@ -152,7 +152,7 @@ def _knows(tree: ast.AST, rel: str = "x.py") -> list[tuple[int, str]]:
 
 def _outside() -> list[Path]:
     return sorted(p for p in SRC.rglob("*.py")
-                  if p.relative_to(SRC).parts[0] != "lang" and p.relative_to(SRC).as_posix() not in INSIDE)
+                  if p.relative_to(SRC).parts[0] not in ("lang", "registry") and p.relative_to(SRC).as_posix() not in INSIDE)
 
 
 def _texts() -> dict[str, str]:

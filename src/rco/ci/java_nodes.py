@@ -126,11 +126,16 @@ def uses(body: str) -> set[str]:
 def pick_java_tests(path: str, text: bytes, tainted: set[str],
                     why: dict[str, str] | None = None,
                     own_changed: set[str] | None = None) -> tuple[list[str], str | None]:
+    from rco.ci.fn_nodes import WHOLE
     why = {} if why is None else why
     own_changed = own_changed or set()
+    if WHOLE + _JAVA in tainted:
+        return [path], "a change outside any function reaches it"
     tests = _methods(text, tests_only=True)
-    if not tests and text.strip() and _scan(text) is None:
-        return [path], "does not parse"
+    if not tests and text.strip():
+        if _scan(text) is None:
+            return [path], "does not parse"
+        return [path], "no test function found"
     out: list[str] = []
     for name, body in tests.items():
         hit = (uses(body) & tainted) | ({name} & (tainted | own_changed))
@@ -146,6 +151,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
                  head_src: Mapping[str, bytes]) -> tuple[set[str], dict[str, set[str]]]:
     names: set[str] = set()
     own: dict[str, set[str]] = {}
+    saw_outside = False
     for p in changed:
         if lang_of(p) != _JAVA:
             continue
@@ -153,5 +159,11 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
         if is_java_test(p):
             own[p] = got
         else:
-            names |= got
+            if got:
+                names |= got
+            elif base_src.get(p) != head_src.get(p):
+                saw_outside = True
+    if not names and saw_outside:
+        from rco.ci.fn_nodes import WHOLE
+        names.add(WHOLE + _JAVA)
     return names, own

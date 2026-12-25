@@ -37,7 +37,7 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "init/apply.py": (3, "own", "the post-merge hook rco init inspects and updates"),
     "notice_heads.py": (1, "named", "the --pulls file"),
     "ci/overlap.py": (1, "named", "the file named on the command line"),
-    "ci/touch.py": (1, "named", "the --from-file list of planned symbols"),
+    "ci/touch/symbols.py": (1, "named", "the --from-file list of planned symbols"),
     "ci/live.py": (1, "named", "the file named on the command line"),
     "measure/metrics/validate.py": (1, "named", "files named on the command line"),
     "ci/env.py": (2, "worktree", "host and work-tree files that tell the test environment"),
@@ -52,7 +52,7 @@ EXEMPT: dict[str, tuple[int, str, str]] = {
     "lang/terraform/env.py": (2, "worktree", "env probe: work-tree files"),
     "ci/passed.py": (1, "git", "cat-file -e: whether a tree exists"),
     "core/update.py": (1, "git", "diff --name-only: paths, no content"),
-    "measure/tasks.py": (3, "git", "git grep and diff: the adapter's search and diff, until decided"),
+    "measure/tasks/commit_tasks.py": (3, "git", "git grep and diff: the adapter's search and diff, until decided"),
 }
 
 

@@ -1,11 +1,12 @@
-"""Docs -> Code: dead qualified symbol and class member mentions."""
+"""Docs -> Code: dead qualified symbol, class member, and diff-removed bare symbol mentions."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
 
-from rco.core.doclinks import Span, _fixture
-from rco.registry import lang_of
+from rco.core.doclinks import Span, _fixture, is_doc_path
+from rco.registry import lang_of, pick
 
 from rco.core.docsync.chunks import _Chunk
 from rco.core.docsync.cli_refs import _has_placeholder
@@ -17,29 +18,85 @@ from rco.core.docsync.constants import (
     _QUAL_SYM_RE,
     _STDLIB_NAMES,
 )
+from rco.core.docsync.diff_scope import DiffScope
+
+# multi-language symbol declaration patterns matched against removed diff lines
+# so bare backtick renames/deletions are flagged with near-zero false positives.
+# The declaration keyword is anchored at the start of the stripped line, after optional
+# modifiers, so prose inside a line is never a declaration.
+_DECL_MODIFIERS = (
+    r"(?:(?:export|default|public|private|protected|internal|static|final|abstract|"
+    r"async|unsafe|extern|open|override|pub(?:\([^)]*\))?)\s+)*"
+)
+_REMOVED_DECL_RE = re.compile(
+    r"^" + _DECL_MODIFIERS + r"(?:"
+    r"(?:def|function)\s+([A-Za-z_][A-Za-z0-9_]*)"
+    r"|fn\s+([A-Za-z_][A-Za-z0-9_]*)"
+    r"|func\s+(?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)"
+    r"|fun\s+(?:<[^>]*>\s*)?([A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?:class|struct|interface|type|enum|trait|record|protocol)\s+([A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?:const|let|var|static)\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::|=)"
+    r")"
+)
+# removed lines that are comments or string/docstring literals declare nothing
+_REMOVED_PROSE_PREFIXES = ("#", "//", "/*", "*", "--", chr(34) * 3, chr(39) * 3, chr(34), chr(39))
+_BARE_SYM_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:#-])([A-Za-z_][A-Za-z0-9_]*)(\(\))?(?![A-Za-z0-9_./:#-])"
+)
+
 
 @dataclass(frozen=True)
 class _SymbolTable:
     mod_symbols: dict[str, set[str]]
     mod_submodules: dict[str, set[str]]
     mod_leaf_map: dict[str, list[str]]
+    pkg_leaf_map: dict[str, list[str]]
+    pkg_symbols: dict[str, set[str]]
+    go_pkgs: set[str]
+    all_symbols: set[str]
     class_members: dict[str, set[str]]
     class_counts: dict[str, int]
     class_bases: dict[str, set[str]]
     mod_to_path: dict[str, str]
 
 
+def _src_module_key(path: str) -> str:
+    """Dotted module key for a non-Python source path (e.g. src/price.rs -> src.price)."""
+    if not path or not lang_of(path):
+        return ""
+    stem = path.rsplit(".", 1)[0] if "." in path.rsplit("/", 1)[-1] else path
+    parts = [p for p in stem.split("/") if p]
+    if len(parts) > 1 and parts[-1] in ("mod", "index", "__init__"):
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
 def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _SymbolTable:
-    """Build module and class symbol tables from map_obj (zero extra blob reads)."""
+    """Build module, package, and class symbol tables from map_obj (zero extra blob reads)."""
     mod_symbols: dict[str, set[str]] = {}
     mod_submodules: dict[str, set[str]] = {}
     mod_leaf_map: dict[str, list[str]] = {}
+    pkg_leaf_map: dict[str, list[str]] = {}
+    pkg_symbols: dict[str, set[str]] = {}
+    go_pkgs: set[str] = set()
+    all_symbols: set[str] = set()
     class_members: dict[str, set[str]] = {}
     class_counts: dict[str, int] = {}
     class_bases: dict[str, set[str]] = {}
     mod_to_path: dict[str, str] = {}
 
-    for path, mn in mod_map.items():
+    # merge Python mod_map with derived dotted keys for non-Python srcmodule files
+    full_mod_map: dict[str, str] = dict(mod_map)
+    for t in map_obj.get("trees") or ():
+        for n in t.get("nodes") or ():
+            p = n.get("path") or ""
+            if p and p not in full_mod_map and n.get("kind") == "srcmodule":
+                k = _src_module_key(p)
+                if k:
+                    full_mod_map[p] = k
+
+    pkg_prefixes_seen: set[str] = set()
+    for path, mn in full_mod_map.items():
         if not mn:
             continue
         mod_symbols.setdefault(mn, set())
@@ -51,17 +108,27 @@ def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _Symbol
         for i in range(1, len(parts)):
             parent = ".".join(parts[:i])
             mod_submodules.setdefault(parent, set()).add(parts[i])
+            if not _fixture(path):
+                if parent not in pkg_prefixes_seen:
+                    pkg_prefixes_seen.add(parent)
+                    pkg_leaf_map.setdefault(parts[i - 1], []).append(parent)
+                lang = lang_of(path)
+                if lang and pick(lang).package_scope and i == len(parts) - 1:
+                    go_pkgs.add(parent)
 
     def walk(nodes: Iterable[Mapping], file_path: str, cur_class: str) -> None:
-        mn = mod_map.get(file_path, "")
+        mn = full_mod_map.get(file_path, "")
         is_test = _fixture(file_path)
         for n in nodes:
             here = n.get("path") or file_path
-            mn_here = mod_map.get(here, mn)
+            mn_here = full_mod_map.get(here, mn)
             kind = n.get("kind", "")
             name = n.get("name", "")
-            if mn_here and name and kind in ("function", "class", "constant", "export", "field"):
-                mod_symbols.setdefault(mn_here, set()).add(name)
+            if name and kind in ("function", "class", "constant", "export", "field"):
+                if mn_here:
+                    mod_symbols.setdefault(mn_here, set()).add(name)
+                if not is_test:
+                    all_symbols.add(name)
             if kind == "class" and name:
                 if not is_test:
                     class_counts[name] = class_counts.get(name, 0) + 1
@@ -79,15 +146,27 @@ def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _Symbol
                     mod_symbols.setdefault(mn_here, set()).add(f"{cur_class}.{name}")
                 if not is_test:
                     class_members.setdefault(cur_class, set()).add(name)
+                    all_symbols.add(name)
             walk(n.get("children") or (), here, cur_class)
 
     for t in map_obj.get("trees") or ():
         walk(t.get("nodes") or (), "", "")
 
+    # aggregate direct child module symbols onto their parent package prefix (for Go
+    # multi-file packages and Rust mod.rs/directory modules).
+    for mn, syms in mod_symbols.items():
+        if "." in mn:
+            parent = mn.rsplit(".", 1)[0]
+            pkg_symbols.setdefault(parent, set()).update(syms)
+
     return _SymbolTable(
         mod_symbols=mod_symbols,
         mod_submodules=mod_submodules,
         mod_leaf_map=mod_leaf_map,
+        pkg_leaf_map=pkg_leaf_map,
+        pkg_symbols=pkg_symbols,
+        go_pkgs=go_pkgs,
+        all_symbols=all_symbols,
         class_members=class_members,
         class_counts=class_counts,
         class_bases=class_bases,
@@ -122,22 +201,45 @@ def _class_has_member(cls: str, member: str, sym_table: _SymbolTable,
     return False
 
 
-def _dead_member_ref(raw: str, called: bool, sym_table: _SymbolTable) -> tuple[str, str] | None:
-    """(reference as written, class) when `Class::member` or `Class#member` names a member that
-    the one class of that name does not have. Only the last two names are read, so
-    `ns::Class::member` is checked like `Class::member`."""
+def _dead_member_ref(raw: str, called: bool, sym_table: _SymbolTable,
+                     pkg_prefixes: set[str] | None = None) -> tuple[str, str] | None:
+    """(reference as written, owner) when `Class::member`, `Class#member`, or `mod::symbol`
+    names a member or symbol that the unique matching class, module, or package does not have.
+    Only the last two names are read, so `crate::mod::fn` is checked like `mod::fn`.
+    """
     parts = [p for p in _MEMBER_SEP_RE.split(raw) if p]
     if "." in raw or len(parts) < 2:
         return None
     head, member = parts[-2:]
-    if not (head[0].isupper() and any(c.islower() for c in head)) or head.lower() in _GENERIC_VAR_NAMES:
+    if member.startswith("_"):
         return None
-    if sym_table.class_counts.get(head) != 1 or member.startswith("_"):
-        return None
-    if (member in _COMMON_OBJECT_ATTRS or member in sym_table.class_counts
-            or _class_has_member(head, member, sym_table)):
-        return None
-    return raw + ("()" if called else ""), head
+    if head[0].isupper() and any(c.islower() for c in head) and head.lower() not in _GENERIC_VAR_NAMES:
+        if sym_table.class_counts.get(head) != 1:
+            return None
+        if (member in _COMMON_OBJECT_ATTRS or member in sym_table.class_counts
+                or _class_has_member(head, member, sym_table)):
+            return None
+        return raw + ("()" if called else ""), head
+    # rust / c++ / php lowercase module-qualified `mod::symbol` (never an instance var)
+    if "::" in raw and head.islower() and len(head) >= 3 and head not in _STDLIB_NAMES:
+        mods = sym_table.mod_leaf_map.get(head, [])
+        if len(mods) == 1:
+            full_mod = mods[0]
+            if (member in sym_table.mod_symbols.get(full_mod, ())
+                    or member in sym_table.mod_submodules.get(full_mod, ())
+                    or (pkg_prefixes and full_mod in pkg_prefixes
+                        and _in_package_submodules(full_mod, member, sym_table))):
+                return None
+            return raw + ("()" if called else ""), full_mod
+        pkgs = sym_table.pkg_leaf_map.get(head, [])
+        if len(pkgs) == 1:
+            pkg = pkgs[0]
+            if (member in sym_table.pkg_symbols.get(pkg, ())
+                    or member in sym_table.mod_submodules.get(pkg, ())
+                    or _in_package_submodules(pkg, member, sym_table)):
+                return None
+            return raw + ("()" if called else ""), pkg
+    return None
 
 
 def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
@@ -145,9 +247,9 @@ def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
                       pkg_roots: set[str]) -> list[tuple[str, str, Span]]:
     """(symbol, owner, span) for dead qualified symbol references in inline backticks.
 
-    Checks `pkg.mod.symbol`, `pkg.mod.Class.method`, `module.func()`, and `ClassName.method`
-    (Python), and `Class::member` and `Class#member` (any language), only in inline Markdown
-    backticks (never code fences) to maintain high precision.
+    Checks `pkg.mod.symbol`, `pkg.mod.Class.method`, `module.func()`, `ClassName.method`,
+    Go `pkg.ExportedSymbol`, and `Class::member` / `mod::symbol` / `Class#member`,
+    only in inline Markdown backticks (never code fences) to maintain high precision.
     """
     out: list[tuple[str, str, Span]] = []
     for ch in chunks:
@@ -159,7 +261,7 @@ def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
             raw = m.group(1)
             called = bool(m.group(2))
             if _MEMBER_SEP_RE.search(raw):
-                dead = _dead_member_ref(raw, called, sym_table)
+                dead = _dead_member_ref(raw, called, sym_table, pkg_prefixes)
                 if dead:
                     out.append((dead[0], dead[1], ch.span))
                 continue
@@ -207,6 +309,19 @@ def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
                         continue
                     out.append((raw + ("()" if called else ""), head, ch.span))
                     continue
+                # go package-qualified exported symbol: `store.NoSuch()` / `store.NoSuch`.
+                # requiring an uppercase member + a Go package dir avoids false positives on
+                # Python/JS instance calls like `store.get()`.
+                if (head.islower() and len(head) >= 3 and member[0].isupper()
+                        and head not in _STDLIB_NAMES):
+                    go_hits = [p for p in sym_table.pkg_leaf_map.get(head, ())
+                               if p in sym_table.go_pkgs]
+                    if len(go_hits) == 1:
+                        pkg = go_hits[0]
+                        if (member not in sym_table.pkg_symbols.get(pkg, ())
+                                and member not in sym_table.mod_submodules.get(pkg, ())):
+                            out.append((raw + ("()" if called else ""), pkg, ch.span))
+                        continue
                 if (called and len(head) >= 4 and head.islower()
                         and head not in _STDLIB_NAMES and head not in _GENERIC_VAR_NAMES):
                     mods = sym_table.mod_leaf_map.get(head, [])
@@ -216,4 +331,55 @@ def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
                                 and member not in sym_table.mod_submodules.get(full_mod, ())):
                             out.append((raw + "()", full_mod, ch.span))
 
+    return sorted(set(out), key=lambda d: (d[2], d[0], d[1]))
+
+
+def _removed_decl_names(diff_scope: DiffScope) -> set[str]:
+    """symbol names declared on removed non-doc lines in `diff_scope`."""
+    removed: set[str] = set()
+    for path, lines in diff_scope.removed_text.items():
+        if is_doc_path(path):
+            continue
+        for line in lines:
+            code = line.strip()
+            if code.startswith(_REMOVED_PROSE_PREFIXES):
+                continue
+            m = _REMOVED_DECL_RE.match(code)
+            if m is None:
+                continue
+            name = next((g for g in m.groups() if g), "")
+            if name and len(name) >= 4 and not name.startswith("_"):
+                removed.add(name)
+    return removed
+
+
+def _dead_bare_removed_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
+                            diff_scope: DiffScope) -> list[tuple[str, str, Span]]:
+    """(symbol, owner, span) for bare inline-backtick symbols whose declarations were
+    removed in `diff_scope` and are no longer defined anywhere in `sym_table` at HEAD.
+
+    Precision-vs-recall tradeoff: full-repo bare backtick scanning would fire heavily on
+    prose and config tokens, so bare checks are scoped strictly to symbols whose
+    declarations were removed in `diff_scope` (high precision, high recall on renames).
+    """
+    gone = (
+        _removed_decl_names(diff_scope)
+        - sym_table.all_symbols
+        - _GENERIC_VAR_NAMES
+        - _COMMON_OBJECT_ATTRS
+        - _STDLIB_NAMES
+    )
+    if not gone:
+        return []
+    out: list[tuple[str, str, Span]] = []
+    for ch in chunks:
+        if ch.fenced:
+            continue
+        if "://" in ch.text or "/" in ch.text or _has_placeholder(ch.text):
+            continue
+        for m in _BARE_SYM_RE.finditer(ch.text):
+            raw = m.group(1)
+            if raw in gone:
+                called = bool(m.group(2))
+                out.append((raw + ("()" if called else ""), "removed-in-diff", ch.span))
     return sorted(set(out), key=lambda d: (d[2], d[0], d[1]))

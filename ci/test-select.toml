@@ -69,7 +69,7 @@ paths = [
   ".github/workflows/ci.yml",
   "src/rco/ci/suspects/**",
   "src/rco/ci/suspect_diff.py",
-  "src/rco/ci/suspect_rules.py",
+  "src/rco/ci/suspect_rules/**",
   "verify/validator/config_tamper.py",
 ]
 jobs = ["config_tamper"]

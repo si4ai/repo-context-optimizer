@@ -66,7 +66,7 @@ def test_an_unrelated_go_test_file_is_not_selected():
     base = {"lib.go": LIB, "lib_test.go": TEST, "other_test.go": b"package o\nfunc TestX(t *testing.T) {}\n"}
     head = {"lib.go": LIB2, "lib_test.go": TEST, "other_test.go": base["other_test.go"]}
     n = _sel(["lib.go"], ["lib_test.go", "other_test.go"], files, base, head)
-    assert n.nodes == ("lib_test.go::TestGet", "other_test.go")
+    assert n.nodes == ("lib_test.go::TestGet",)
 
 
 def test_python_selection_is_unchanged():
