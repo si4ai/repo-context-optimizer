@@ -7,7 +7,7 @@
 - Wave 2: `map` and `map --doc-sync` language parity for namespace-qualified refs, re-export aliases, and doc comments in `.pyi`, Protocol Buffers, GraphQL, and Vue/Svelte/Astro `<script>` blocks (#500).
 - Wave 1: test-function selection and callers parity. Java moves onto the shared `fn_nodes` rule, bats `@test` and `test_*` spans, Vue/Svelte/Astro script-function narrowing, and names inside Ruby and Swift interpolations (#501).
 - Wave 3: SQL is a registry language, and generated Protocol Buffers and GraphQL stubs link the schema they come from (#502).
-- Wave 4: string-literal edges, tsconfig workspace package `extends` and `include`/`exclude` scoping, `go.work` module-to-module `replace`, per-method OS markers, Pester and bats `load` edges, CLI and HTTP extractors, `map --imports` externals parity, and a `docs/languages.md` capability-matrix guard (#503).
+- Wave 4: string-literal edges, tsconfig workspace package `extends` and `include`/`exclude` scoping, `go.work` module-to-module `replace`, per-method OS markers, pester and bats `load` edges, CLI and HTTP extractors, `map --imports` externals parity, and a `docs/languages.md` capability-matrix guard (#503).
 
 ### fixed
 
