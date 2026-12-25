@@ -12,7 +12,7 @@ _SKIP_FOREST_PARTS = frozenset({
 })
 _DOTTED_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$")
 _QUAL_SYM_RE = re.compile(
-    r"(?<![A-Za-z0-9_./-])([A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::|#)[A-Za-z_][A-Za-z0-9_]*)+)(\(\))?(?![A-Za-z0-9_./-])"
+    r"(?<![A-Za-z0-9_./-])([A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::|#|\\)[A-Za-z_][A-Za-z0-9_]*)+)(\(\))?(?![A-Za-z0-9_./-])"
 )
 _MEMBER_SEP_RE = re.compile(r"::|#")  # Foo::bar (C++, Rust, PHP, Ruby) and Foo#bar (Ruby, Javadoc)
 _SHELL_SEP_RE = re.compile(r"\s*(?:&&|\|\||;|\|)\s*")
