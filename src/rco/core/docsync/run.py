@@ -46,6 +46,10 @@ from rco.core.docsync.report import DocSyncReport
 from rco.core.docsync.suggest import _DocSuggester
 from rco.core.docsync.symbols import _build_symbol_table, _dead_bare_removed_refs, _dead_symbol_refs
 
+# aggregate export-list nodes written by the TS/JS/SFC and Rust extractors
+_BARREL_EXPORT_NAMES = frozenset({"exports", "pub use"})
+
+
 def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
              repo_paths: Iterable[str],
              flag_files: Mapping[str, bytes] | None = None,
@@ -104,8 +108,14 @@ def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
     undoc_cli_list = [c for c in pub if c.kind in ("command", "flag")
                       and c not in by and c not in named]
     undoc_routes_list = [c for c in pub if c.kind == "route" and c not in by]
+    # barrel re-export lists are one aggregate node per file, named `exports` (TS/JS/SFC
+    # export lists and re-exports) or `pub use` (Rust), not a named symbol a doc would
+    # mention, so they are never linked and only add noise. Precision-biased: doc-sync
+    # drops these aggregate nodes rather than report exports no doc can name; the
+    # re-exported symbols are still checked where they are defined.
     undoc_exports_list = sorted(
         {c for _, c in pairs if c.kind == "export" and _public(c)
+         and c.qn not in _BARREL_EXPORT_NAMES
          and not _ignored(c.path, ignore_t) and c not in by},
         key=lambda c: (c.path, c.qn))
 
