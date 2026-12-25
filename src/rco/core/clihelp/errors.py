@@ -180,7 +180,6 @@ def payload(text: str, parser: argparse.ArgumentParser, argv: Sequence[str]) -> 
 
     m = _BAD_VALUE.search(body)
     if m:
-        out["argument"] = m.group("arg")
         kind = m.group("kind")
         out["argument"] = m.group("arg")
         out["valid_options"] = [_VALUE_KINDS.get(kind, kind)]
