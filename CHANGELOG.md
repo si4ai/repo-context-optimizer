@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5 - 2026-12-24
+
+### changed
+
+- CI runs the spin models (`verify/spin/run.sh`) and the code-to-protocol tests under `ci_gate` when a change touches the protocol paths (`verify/spin/**`, the publish-protocol code, its property tests, the spin gate, or `ci.yml`); `protocol_select` always runs, and a skipped `protocol_conformance` is green only when no protocol path changed (#475).
+- `docs/languages.md` describes the library-only `rco.concepts` package behind the optional `repo-context-optimizer[concepts]` extra, and the README install section adds `pip install "repo-context-optimizer[concepts]"` (#475).
+
 ## 0.4.4 - 2026-12-24
 
 ### added
