@@ -24,7 +24,7 @@ TESTS = ROOT / "tests"
 
 MIRRORED = ("ci", "commands", "concepts", "core", "lang", "measure")  # packages under src/rco whose modules must have tests
 TOP_LEVEL = ("cli.py", "extract.py", "init", "mcp.py", "notice_heads.py", "notice_report.py",
-             "registry.py")  # modules/packages directly under src/rco, tested in tests/test_<name>.py
+             "registry")  # modules/packages directly under src/rco, tested in tests/test_<name>.py
 UNMIRRORED: dict[str, str] = {  # directly under src/rco and not mirrored, and why
     "__init__.py": "the version string only",
     "__main__.py": "two lines that call cli.main; tests/test_wheel_smoke.py runs it",
@@ -130,7 +130,7 @@ def test_every_mirrored_module_has_its_tests_or_a_documented_exemption():
 def test_the_mirrored_set_is_pinned_and_covers_all_of_src_rco():
     assert MIRRORED == ("ci", "commands", "concepts", "core", "lang", "measure")
     assert TOP_LEVEL == ("cli.py", "extract.py", "init", "mcp.py", "notice_heads.py", "notice_report.py",
-                         "registry.py")
+                         "registry")
     here = {p.name for p in SRC.iterdir()
             if p.suffix == ".py" or (p.is_dir() and (p / "__init__.py").is_file())}
     listed = set(MIRRORED) | set(TOP_LEVEL) | set(UNMIRRORED)
