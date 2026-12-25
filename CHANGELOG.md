@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.7 - 2026-12-25
+
+### changed
+
+- Wave 2: `map` and `map --doc-sync` language parity for namespace-qualified refs, re-export aliases, and doc comments in `.pyi`, Protocol Buffers, GraphQL, and Vue/Svelte/Astro `<script>` blocks (#500).
+- Wave 1: test-function selection and callers parity. Java moves onto the shared `fn_nodes` rule, bats `@test` and `test_*` spans, Vue/Svelte/Astro script-function narrowing, and names inside Ruby and Swift interpolations (#501).
+- Wave 3: SQL is a registry language, and generated Protocol Buffers and GraphQL stubs link the schema they come from (#502).
+- Wave 4: string-literal edges, tsconfig workspace package `extends` and `include`/`exclude` scoping, `go.work` module-to-module `replace`, per-method OS markers, pester and bats `load` edges, CLI and HTTP extractors, `map --imports` externals parity, and a `docs/languages.md` capability-matrix guard (#503).
+
+### fixed
+
+- `touch` resolves `path:Class::method` and Ruby `Class#method`, indexes SQL schema objects and COBOL paragraphs, and gives Terraform variables and outputs kind-qualified aliases. `suspects` lists Go `plugin.Open` and Rust `libloading` dynamic loads. `map --doc-sync` no longer reports barrel export-list nodes, and `--diff` accepts more declaration modifiers (#499).
+- `map --doc-sync` ignores namespaces declared only in tests or fixtures, so framework prose such as `app.route` is not reported dead. `docs/languages.md` no longer names the deleted `java_nodes.py` (#504).
+
 ## 0.4.6 - 2026-12-25
 
 ### changed
