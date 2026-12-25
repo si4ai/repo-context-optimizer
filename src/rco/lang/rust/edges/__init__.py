@@ -11,7 +11,7 @@ reaches keeps the directory rule (_fallback).
 
 from __future__ import annotations
 
-from .syntax import (
+from rco.lang.rust.edges.syntax import (
     _RS_MOD,
     _RS_PATH_ATTR,
     _RS_USE,
@@ -26,10 +26,10 @@ from .syntax import (
     _stack,
     _decls,
 )
-from .use_tree import _use_trees, _parse
-from .cargo import _parse_cargo_bytes, _CargoReader, _roots
-from .mod_summary import _scan_rs_summary, _RustSummaryReader, _decls_from_summary
-from .resolve import (
+from rco.lang.rust.edges.use_tree import _use_trees, _parse
+from rco.lang.rust.edges.cargo import _parse_cargo_bytes, _CargoReader, _roots
+from rco.lang.rust.edges.mod_summary import _scan_rs_summary, _RustSummaryReader, _decls_from_summary
+from rco.lang.rust.edges.resolve import (
     _fetch_rs,
     _walk,
     _start,
@@ -37,7 +37,7 @@ from .resolve import (
     _fallback,
     _includes,
 )
-from .index import (
+from rco.lang.rust.edges.index import (
     _rs,
     _CRATE_NAME,
     _rs_externals,
