@@ -58,7 +58,7 @@ def _git(repo: Path, *args: str) -> tuple[int, str]:
 def _rco(repo: Path, *args: str) -> tuple[int, str]:
     """Run this very rco as a child, so stdout is what a shell agent would read. The child
     imports rco from where this process did, even when that is a path pytest added."""
-    src = str(Path(__file__).resolve().parents[2])
+    src = str(Path(__file__).resolve().parents[3])
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [src, os.environ.get("PYTHONPATH")]))}
     return _run([sys.executable, "-m", "rco", *args, "--repo", str(repo), "--format", "json"], env=env)
 
