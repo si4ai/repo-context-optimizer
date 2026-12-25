@@ -156,7 +156,7 @@ def _rake_commands(s) -> list[Node]:
     for line in lines:
         dm = _RAKE_DESC.match(line)
         if dm:
-            pending_doc = dm.group(2)
+            pending_doc = dm.group(1) or dm.group(2) or ""
             pos += len(line)
             continue
         tm = _RAKE_TASK.match(line)
