@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Mapping, Sequence
 from rco.ci import affected, nodes
+from rco.ci.lang_taint import select_non_python_tests
 
 from .model import MatchedSymbol, TouchCaller
 from .symbols import _unit_label
@@ -169,10 +170,27 @@ def _select_and_callers(matched: Sequence[MatchedSymbol], tests: Sequence[str],
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, nodes.Module | None] = {}
     why: dict[str, str] = {}
+    # seed non-Python test narrowing from matched non-Python symbols (leaf name + class name)
+    non_py_seed: set[str] = set()
+    for ms in matched:
+        if ms.defn.unit is None:
+            sym = ms.defn.symbol
+            non_py_seed.add(sym.rsplit(".", 1)[-1])
+            if "." in sym:
+                non_py_seed.add(sym.split(".", 1)[0])
+    if non_py_seed or any(not affected._python(t) for t in tests):
+        non_py_out, non_py_whole = select_non_python_tests(
+            tests, files, head_src, non_py_seed, {}, why, cautious,
+            rust_inline_files=files,
+        )
+        out += non_py_out
+        whole += non_py_whole
     for t in tests:
+        if not affected._python(t):
+            continue
         reason = None
-        eff = _effective(t) if affected._python(t) and t in head_src else tainted
-        if not affected._python(t) or t not in head_src:
+        eff = _effective(t) if t in head_src else tainted
+        if t not in head_src:
             reason = "not a Python test file"
         elif t in marked:
             reason = "its module-level pytestmark changed, which marks every test in it"
