@@ -12,6 +12,7 @@ from pathlib import Path
 import difflib
 import json
 import re
+import shlex
 from typing import Any, Sequence
 
 from rco.core.clihelp import repair
@@ -435,4 +436,8 @@ def improve(out: dict[str, Any], text: str, parser: argparse.ArgumentParser, arg
 
 def render(text: str, parser: argparse.ArgumentParser, argv: Sequence[str]) -> str:
     """the original line, a newline, then the JSON line."""
-    return text + "\n" + json.dumps(improve(payload(text, parser, argv), text, parser, argv), sort_keys=True)
+    out = improve(payload(text, parser, argv), text, parser, argv)
+    words = shlex.split(out["example"])
+    if words[:1] == ["rco"]:
+        out["example"] = repair.plain_quote(repair.name_range_without_default_branch(words[1:], argv))
+    return text + "\n" + json.dumps(out, sort_keys=True)

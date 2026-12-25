@@ -182,3 +182,53 @@ _WORD = re.compile(r"[\w./:@+~^-]+")
 def plain_quote(argv: Sequence[str]) -> str:
     """like quote(), but leaves ~ and ^ unquoted: a shell reads them literally inside a word."""
     return "rco " + " ".join(a if _WORD.fullmatch(a) else shlex.quote(a) for a in argv)
+
+
+# flags of rco diff and rco tests that take a value, so the value is not read as a commit
+RANGE_VALUE_FLAGS = {"--ignore", "--passed", "--os", "--repo", "--format", "--out"}
+
+
+def _repo_of(argv: Sequence[str]) -> Path:
+    for i, a in enumerate(argv):
+        if a == "--repo" and i + 1 < len(argv):
+            return Path(argv[i + 1])
+        if a.startswith("--repo="):
+            return Path(a.split("=", 1)[1])
+    return Path(".")
+
+
+def name_range_without_default_branch(example: list[str], argv: Sequence[str]) -> list[str]:
+    """`rco diff` and `rco tests` with no BASE take the merge-base with the default branch,
+    which fails in a checkout that has no origin/HEAD, main or master (a CI checkout of one
+    branch). When the example names no commit and no --staged/--worktree snapshot, and this
+    repo has no default branch, name HEAD~1 HEAD so the example runs as written."""
+    if not example or example[0] not in ("diff", "tests"):
+        return example
+    if "--staged" in example or "--worktree" in example:
+        return example
+    rest = example[1:]
+    skip = False
+    for a in rest:
+        if skip:
+            skip = False
+            continue
+        flag, value = split_flag(a)
+        if flag in RANGE_VALUE_FLAGS and value is None:
+            skip = True
+            continue
+        if not a.startswith("-"):
+            return example
+    from rco.core import gitread
+    from rco.core.output import UsageError
+    repo = _repo_of(argv)
+    try:
+        gitread.default_branch(repo)
+        return example
+    except (UsageError, OSError):
+        pass
+    try:
+        gitread.resolve(repo, "HEAD~1")
+        base = "HEAD~1"
+    except (UsageError, OSError):
+        base = "HEAD"
+    return [example[0], base, "HEAD", *rest]
