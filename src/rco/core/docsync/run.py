@@ -50,6 +50,34 @@ from rco.core.docsync.symbols import _build_symbol_table, _dead_bare_removed_ref
 _BARREL_EXPORT_NAMES = frozenset({"exports", "pub use"})
 
 
+
+def _reexport_alias_targets(pairs) -> set:
+    """Alias contracts whose target name is declared by a non-alias node in the map."""
+    import re
+    defined: set[str] = set()
+    aliases = []
+    for n, c in pairs:
+        attrs = dict(c.attrs)
+        if c.kind != "class":
+            if c.kind in ("function", "constant"):
+                defined.add(c.qn.rsplit(".", 1)[-1])
+            continue
+        if attrs.get("kind") == "alias":
+            aliases.append((n, c))
+        else:
+            defined.add(c.qn.rsplit(".", 1)[-1])
+    out = set()
+    for n, c in aliases:
+        sig = str(n.get("sig") or "")
+        m = re.search(r"=\s*([A-Za-z_][\w.:]*)", sig)
+        if not m:
+            continue
+        target = re.split(r"::|\.", m.group(1))[-1]
+        if target in defined:
+            out.add(c)
+    return out
+
+
 def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
              repo_paths: Iterable[str],
              flag_files: Mapping[str, bytes] | None = None,
@@ -100,7 +128,16 @@ def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
         if (item[0].rstrip("()"), item[2]) not in dead_mod_keys
     ]
 
-    pub = sorted({c for c in cs if _public(c) and not _ignored(c.path, ignore_t)},
+    # re-export aliases: a type alias (`type Engine = sub.Engine` in Go, `using Engine = ...`
+    # in C and C++, `Engine = ...` aliases in Python) names a type defined elsewhere.
+    # Precision-biased: an alias whose target name is defined by a non-alias declaration in
+    # the tree is a re-export, so it is not counted as a public contract of its own module
+    # (a barrel of aliases would otherwise be reported as a module with no doc links).
+    # an alias whose target is not found stays counted, so a real undocumented alias is
+    # still reported.
+    alias_targets = _reexport_alias_targets(pairs)
+    pub = sorted({c for c in cs if _public(c) and not _ignored(c.path, ignore_t)
+                  and c not in alias_targets},
                  key=lambda c: (c.path, c.kind, c.qn))
     fl = [c for c in cs if c.kind == "flag" and not _fixture(c.path) and not _ignored(c.path, ignore_t)]
     fm = tuple(flag_mentions(fl, flag_files or {}))
