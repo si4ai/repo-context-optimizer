@@ -118,6 +118,7 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 ### If you are an agent
 
 ## rco: look up the map before the code
+- Start with the help text (`--help`) of `rco`, or of one command such as `rco map`: each ends with when to use it, examples, defaults and the output rule. A usage error adds one JSON line on stderr with the valid options, the closest match and an example fix.
 - Run `rco map --preload` once per checkout.
 - Find code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read files top to bottom; open only the part you looked up.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read files in `built.differs` directly.
