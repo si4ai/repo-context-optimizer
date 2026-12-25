@@ -31,12 +31,14 @@ NOT_APPLICABLE: dict[str, dict[str, str]] = {
         "cobol": "COBOL test files are whole programs, not named functions",
         "sfc": "Vue, Svelte and Astro test files take the JavaScript rule",
         "pyi": "stub files hold no test bodies",
+        "sql": "SQL test files are statements, not named test functions",
     },
     "doc_comments": {
         "css": NO_DOC_COMMENTS,
         "docker": NO_DOC_COMMENTS,
         "terraform": NO_DOC_COMMENTS,
         "cobol": "comment lines are not doc comments",
+        "sql": "schema comments are kept on the node by the extractor, not by a doc comment style",
     },
     "cli": {
         "css": "a style sheet has no command line",
@@ -46,6 +48,7 @@ NOT_APPLICABLE: dict[str, dict[str, str]] = {
         "pyi": "a stub file has no command line",
         "terraform": "a module has no command line",
         "cobol": "a COBOL program reads no flags",
+        "sql": "a schema has no command line",
     },
     "http": {
         "c": "the contract table marks route n/a for C and C++",
@@ -56,6 +59,7 @@ NOT_APPLICABLE: dict[str, dict[str, str]] = {
         "pyi": "a stub file has no routes",
         "terraform": "a module has no routes",
         "cobol": "a COBOL program has no routes",
+        "sql": "a schema has no routes",
         "sh": "a shell script has no routes",
     },
 }

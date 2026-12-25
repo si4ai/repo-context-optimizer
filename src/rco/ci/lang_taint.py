@@ -71,6 +71,9 @@ def spread_lang_taint(seed_names: set[str], files: Sequence[str],
     for p in files:
         if is_dotted(p) or p not in head_src:
             continue
+        # a file whose functions are not parsed has no helpers: do not read its blob
+        if not _may_have_helpers(p):
+            continue
         helpers = _file_helpers(p, head_src[p])
         if helpers:
             indexed.append(helpers)
@@ -83,6 +86,15 @@ def spread_lang_taint(seed_names: set[str], files: Sequence[str],
         if len(names) == before:
             break
     return names
+
+
+def _may_have_helpers(path: str) -> bool:
+    """True when _file_helpers can return helpers for path, without reading it."""
+    if _is_parsed_non_py(path):
+        return True
+    lang = lang_of(path)
+    spec = pick(lang) if lang else None
+    return spec is not None and getattr(spec, "script_text", None) is not None
 
 
 def _is_parsed_non_py(path: str) -> bool:

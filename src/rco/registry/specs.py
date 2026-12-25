@@ -111,6 +111,10 @@ from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
 from rco.lang.spec import Language, TestEnv, TestPatterns
+from rco.lang.sql.edges import TEST_PATTERNS as SQL_TEST_PATTERNS
+from rco.lang.sql.edges import _sql as sql_edges
+from rco.lang.sql.edges import index as sql_index
+from rco.lang.sql.extract import SqlExtractor
 from rco.lang.stubs.edges import index as stubs_index
 from rco.lang.pyi.extract import PYI_EXT, PyiExtractor
 from rco.lang.swift.edges import _swift as swift_edges
@@ -329,6 +333,11 @@ _SPECS: tuple[Language, ...] = (
         script_change=sfc_changed,
         script_text=sfc_script_text,
         fn_words={"vue": "function ", "svelte": "function ", "astro": "function "},
+    ),
+    Language(
+        # schema objects and client includes link SQL files; tests are pgTAP and tests/**/*.sql
+        name="sql", exts=(".sql",), extractor=SqlExtractor(), index=sql_index, edges=sql_edges, calls=_no_calls,
+        is_test=TestPatterns(SQL_TEST_PATTERNS),
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges, externals=swift_externals,

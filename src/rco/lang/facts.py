@@ -65,6 +65,7 @@ class RepoFacts:
     pyi_files: tuple[str, ...] = ()  # every .pyi, for a file that runs a type checker
     gql_generated: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # codegen output -> .graphql inputs
     tf_decls: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)  # Terraform dir -> address -> files
+    sql_defs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # SQL table, view or routine -> the SQL files that define it
 
     @cached_property
     def _derived(self) -> dict[str, object]:

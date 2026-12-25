@@ -8,7 +8,7 @@ from rco.core import gitread, imports, textio
 from rco.core.output import Exit, UsageError, counted
 
 from .model import TouchResult
-from .symbols import _index_defs, _index_extracted_defs, _index_sql_defs, _resolve_queries
+from .symbols import _index_defs, _index_extracted_defs, _resolve_queries
 from .selection import _select_and_callers, _reference_callers
 
 def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
@@ -39,7 +39,7 @@ def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
     nodes.prefetch_parse(head_src, py_paths, roots)
     other_paths = sorted(p for p in head_src if not affected._python(p))
     defs = (_index_defs(head_src, py_paths, roots) + _index_extracted_defs(head_src, other_paths)
-            + _index_sql_defs(repo, he, head_src))
+           )
     matched, unmatched, ambiguous = _resolve_queries(symbols, defs)
 
     if not matched:

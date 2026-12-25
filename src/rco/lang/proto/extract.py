@@ -263,7 +263,7 @@ def parse(text: str) -> tuple[list[Node], dict[str, str]]:
 
 class ProtoExtractor:
     name: ClassVar[str] = "proto"
-    version: ClassVar[str] = "2"
+    version: ClassVar[str] = "3"
 
     def claims(self, path: str) -> bool:
         return path.endswith(PROTO_EXT)

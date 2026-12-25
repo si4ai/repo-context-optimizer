@@ -70,57 +70,42 @@ def _walk_extracted(path: str, items: Sequence, prefix: str, out: list[SymbolDef
             _walk_extracted(path, node.children, sym, out)
 
 
-class _SqlDefsReader(BaseReader):
-    """The view of a SQL file that is its schema symbols for touch, kept by blob id."""
+class _ExtractedDefsReader(BaseReader):
+    """definitions touch reads from a non-Python file, kept by blob id so a warm run reads no blob."""
 
-    name = "touch_sql_defs"
+    name = "touch_extracted_defs"
     code = ("rco.ci.touch",)
 
     def build(self, path: str, data: bytes) -> list[list[str]]:
         from rco.core.model import SourceFile
-        from rco.extract import EXTRACTORS
-        from rco.registry import LANGUAGES
-        registered = {e.name for lang in LANGUAGES for e in (lang.extractor, *lang.extractors)}
-        ex = next(x for x in EXTRACTORS if x.claims(path) and x.name not in registered)
+        from rco.registry import lang_of, pick
+        lang = lang_of(path)
+        if not lang:
+            return []
         defs: list[SymbolDef] = []
-        _walk_extracted(path, ex.extract(SourceFile(path=path, blob="", data=data)), "", defs)
+        spec = pick(lang)
+        _walk_extracted(path, spec.extractor.extract(SourceFile(path=path, blob="", data=data)), "", defs)
         return [[d.symbol, d.kind, d.unit_key] for d in defs]
-
-
-def _index_sql_defs(repo: Path, entries: Sequence, head_src: Mapping[str, bytes]) -> list[SymbolDef]:
-    """Index SQL schema objects (tables, views, columns, indexes, procedures) for touch.
-
-    SQL has an extractor but is not a registry language yet, so its files are not in
-    `head_src`. The symbols are a view kept by blob id in the facts store, so a warm run
-    reads no SQL blob, and a cold run reads each one once. Once SQL joins the registry,
-    its files are in `head_src`, the regular extracted index covers them, and this adds
-    nothing.
-    """
-    from rco.core.sources import Sources
-    todo = [e for e in entries if e.path.lower().endswith(".sql") and e.path not in head_src
-            and e.mode not in (gitread.MODE_SUBMODULE, gitread.MODE_SYMLINK)]
-    if not todo:
-        return []
-    blobs = Sources(repo, todo)
-    got = blobs.reader.like(_SqlDefsReader).get(blobs, sorted(e.path for e in todo))
-    return [SymbolDef(p, sym, kind, key, None, None)
-            for p in sorted(got) for sym, kind, key in got[p]]
 
 
 def _index_extracted_defs(head_src: Mapping[str, bytes], other_paths: Sequence[str]) -> list[SymbolDef]:
     from rco.core.model import SourceFile
+    from rco.core.sources import Sources
     from rco.registry import lang_of, pick
     defs: list[SymbolDef] = []
-    for p in other_paths:
-        lang = lang_of(p)
-        if not lang:
-            continue
+    paths = [p for p in other_paths if lang_of(p)]
+    if isinstance(head_src, Sources):
+        got = head_src.reader.like(_ExtractedDefsReader).get(head_src, paths)
+        for p in paths:
+            for sym, kind, key in got.get(p, ()):
+                defs.append(SymbolDef(p, sym, kind, key, None, None))
+        return defs
+    for p in paths:
         data = head_src.get(p)
         if data is None:
             continue
-        spec = pick(lang)
-        src = SourceFile(path=p, blob="", data=data)
-        _walk_extracted(p, spec.extractor.extract(src), "", defs)
+        spec = pick(lang_of(p))
+        _walk_extracted(p, spec.extractor.extract(SourceFile(path=p, blob="", data=data)), "", defs)
     return defs
 
 

@@ -178,7 +178,7 @@ def _without_imports(s: Scan) -> Scan:
 
 class GraphqlExtractor:
     name: ClassVar[str] = "graphql"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.endswith(GRAPHQL_EXT)

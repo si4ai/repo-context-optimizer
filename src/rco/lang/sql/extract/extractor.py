@@ -36,7 +36,7 @@ def parse(path: str, text: str) -> list[Node]:
 
 class SqlExtractor:
     name: ClassVar[str] = "sql"
-    version: ClassVar[str] = "3"
+    version: ClassVar[str] = "4"
 
     def claims(self, path: str) -> bool:
         return path.lower().endswith(".sql")
