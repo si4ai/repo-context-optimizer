@@ -44,7 +44,7 @@ from rco.core.docsync.forest_refs import (
 from rco.core.docsync.paths import _ignored, _is_code_forest_module, _repo_dirs
 from rco.core.docsync.report import DocSyncReport
 from rco.core.docsync.suggest import _DocSuggester
-from rco.core.docsync.symbols import _build_symbol_table, _dead_symbol_refs
+from rco.core.docsync.symbols import _build_symbol_table, _dead_bare_removed_refs, _dead_symbol_refs
 
 def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
              repo_paths: Iterable[str],
@@ -168,8 +168,16 @@ def doc_sync(map_obj: Mapping, files: Mapping[str, bytes], sha: str,
             (n, o, s) for n, o, s in dead_syms_list
             if (_span_in_added(s, diff_scope)
                 or _module_deleted(o.rsplit(".", 1)[0] if o not in known_modules else o, diff_scope)
-                or _token_in_removed_code(n.rstrip("()").rsplit(".", 1)[-1], diff_scope))
+                or _token_in_removed_code(
+                    n.rstrip("()").replace("::", ".").replace("#", ".").rsplit(".", 1)[-1],
+                    diff_scope,
+                ))
         ]
+        seen_dead = {(n.rstrip("()"), s) for n, _, s in dead_syms_list} | dead_mod_keys
+        for item in _dead_bare_removed_refs(chunks, sym_table, diff_scope):
+            if (item[0].rstrip("()"), item[2]) not in seen_dead:
+                dead_syms_list.append(item)
+        dead_syms_list.sort(key=lambda d: (d[2], d[0], d[1]))
         dead_forest_list = [
             (k, n, s) for k, n, s in dead_forest_list
             if (_span_in_added(s, diff_scope)
