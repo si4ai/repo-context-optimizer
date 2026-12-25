@@ -53,7 +53,7 @@ None. A dropped language is a deliberate decision: it stays listed here, never d
 
 The language x command grid, including node kinds, `sig`, `doc` and `lines`, lives in the [README](../README.md#commands-by-language). This page keeps the sources and the limits, with no second copy of the tables.
 
-Sources: the extractors in `src/rco/lang`, `src/rco/registry.py`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` in the README means not verified. Command cells were remeasured fresh on rco `3ff9844` (2026-12-05, America/Los_Angeles; every cell matched the 0.2.2 run at `f48a51e`); every number and the cells that could not be measured are in [the 0.2.3 remeasure](baseline/rel-023-measure.md). The gaps that remain are listed below.
+Sources: the extractors in `src/rco/lang`, `src/rco/registry/`, [commands](commands.md), and a run of rco 0.2.0 at `6e590bd` on a small sample repo with one class, one function and one test per language (a check of the behavior, not a measurement of savings). `unknown` in the README means not verified. Command cells were remeasured fresh on rco `3ff9844` (2026-12-05, America/Los_Angeles; every cell matched the 0.2.2 run at `f48a51e`); every number and the cells that could not be measured are in [the 0.2.3 remeasure](baseline/rel-023-measure.md). The gaps that remain are listed below.
 
 `rco baseline` works for every language that has an extractor: it estimates the tokens of the outlined `parts` of the files each commit changed, so its numbers follow the node fields in the README. `rco init --ci-tests` writes a pytest workflow; another test runner means editing that line.
 

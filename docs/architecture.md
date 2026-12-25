@@ -50,7 +50,7 @@ flowchart TB
     subgraph LANG["Languages"]
         direction LR
         EXTRACT["extract.py<br/>lists every extractor"]
-        REG["registry.py<br/>picks by repo type and language"]
+        REG["registry/<br/>picks by repo type and language"]
         SPECS["lang/#lt;language#gt;/<br/>python, sql, js, go, rust, sh,<br/>java, kotlin, csharp, php,<br/>ruby, css"]
         ENGINE["lang/engine<br/>shared scanner"]
         EXTRACT --> SPECS
@@ -80,7 +80,7 @@ flowchart TB
 
 Each arrow reads "uses". Not every edge is drawn: the table below has the real ones.
 
-Read it top down. A command's `Spec` calls into `measure/`, `ci/`, `init.py` or straight into `core/`. In `core/`, `build` is the hub almost everything passes through; `pack`, `forest`, `diff` and `refs` (symbol references) sit on top of it, and `imports` builds the file graph from `edges`. Facts derived from file content go through the reader layer (`core/reader.py`, `core/sources.py`, `core/views.py`), which reads and writes them in the `store/` cache, and `pack` attaches prose from `prose/`. Every language, Python and SQL included, is a package under `lang/<language>/`: `extract.py` lists their extractors, and `registry.py` hands each file its language's rules (import edges, test files, build files, calls and references), which run on the shared `lang/engine` scanner. No module outside `lang/`, `registry.py` and `extract.py` names a language id or suffix; a test fails if one does.
+Read it top down. A command's `Spec` calls into `measure/`, `ci/`, `init.py` or straight into `core/`. In `core/`, `build` is the hub almost everything passes through; `pack`, `forest`, `diff` and `refs` (symbol references) sit on top of it, and `imports` builds the file graph from `edges`. Facts derived from file content go through the reader layer (`core/reader.py`, `core/sources.py`, `core/views.py`), which reads and writes them in the `store/` cache, and `pack` attaches prose from `prose/`. Every language, Python and SQL included, is a package under `lang/<language>/`: `extract.py` lists their extractors, and `registry/` hands each file its language's rules (import edges, test files, build files, calls and references), which run on the shared `lang/engine` scanner. No module outside `lang/`, `registry/` and `extract.py` names a language id or suffix; a test fails if one does.
 
 The reader layer (card 1594) sits between the commands, `core/` and `ci/` on one side and the file content they read on the other: `BaseReader` in `core/reader.py` and `Sources` in `core/sources.py`, with the views in `core/views.py`. A view of a file (its parse, the names a test uses, its tokens) is asked for by content id. The cache answers; only the misses are read from git, in one batch, through `GitSource` over `gitread`. The built view goes into the cache, and the value returned is the cache's, so a hit and a miss return the same thing. Each blob is read at most once per run, and a blob whose facts the store already holds is not read at all. `tests/test_reader_guard.py` lists every call in `src/rco` that reads file content and fails when one sits outside the git source (`core/gitread.py`, `core/reader.py`) and is not on its exemption list of rco's own files, files named on the command line, work-tree probes and git calls that return no content. The design: [docs/design/reader.md](design/reader.md).
 
