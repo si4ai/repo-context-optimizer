@@ -87,7 +87,7 @@ Direct blob readers (`gitread.read_blobs`, `git cat-file`):
 | core/record.py:87 (cache at :90) | token estimate of one blob | `TokenReader` |
 | measure/baseline.py:163 | files whose tokens it counts | `TokenReader` |
 | measure/metrics.py:135,147 | code files and the map's files | `TokenReader`, `ContractReader` |
-| measure/tasks.py:96 | one file's text for a task | `OutlineReader` (task text is derived; decide in step 5) |
+| measure/tasks/inputs.py:70 | one file's text for a task | `OutlineReader` (task text is derived; decide in step 5) |
 | ci/suspects.py:664 | files it screens | `SuspectReader` (rule hits per blob) |
 | ci/suspect_diff.py:93 | both sides of each changed file | `SuspectReader` |
 | ci/affected.py:586 (cache at :590) | CI configs, `ci_text` | `CiTextReader` |
@@ -98,12 +98,12 @@ Direct git that returns content, not through read_blobs:
 | file:line | call | moves to |
 |---|---|---|
 | ci/fingerprint.py:82 | `git archive` of a tree to run a command | a `materialize(ids, dir)` method of the source (later); exempt until then |
-| measure/tasks.py:255,296 | `git grep` over a revision | the adapter's search, or a `SearchReader` over the source; exempt until then |
-| core/gitread.py:233, measure/tasks.py:342 | `git diff -U0` hunks | the version-control adapter (diff) |
+| measure/tasks/commit_tasks.py:43,84 | `git grep` over a revision | the adapter's search, or a `SearchReader` over the source; exempt until then |
+| core/gitread.py:233, measure/tasks/commit_tasks.py:130 | `git diff -U0` hunks | the version-control adapter (diff) |
 
 Direct git with no file content (stay with the adapter, exempt in the guard): ci/passed.py:142
 (`cat-file -e` tree exists), core/update.py:55 and core/gitread.py:219 (`diff --name-only`),
-measure/tasks.py:208,216,361 (`log`, `merge-base`, `merge-tree`).
+measure/tasks/subjects.py:45,53, measure/tasks/merge_tasks.py:9 (`log`, `merge-base`, `merge-tree`).
 
 Views that already read through `Sources`, now onto readers:
 
@@ -118,7 +118,7 @@ Views that already read through `Sources`, now onto readers:
 | core/edges.py:143,179; core/forest.py:134 | `repo_facts`, `file_edges_blob`, `entry_points` | `LangReader` (the #356 indexes) |
 | core/pack.py:295 | `call_sites` | `ContractReader` |
 | core/doclinks.py:287,290,846,889 | `doc_mentions`, `flag_mentions`, `doc_sections` | `DocReader` |
-| prose/derive.py:446,478 | `word_runs`, `file_calls` | `ProseReader` |
+| prose/derive/call_index.py:264,297 | `word_runs`, `file_calls` | `ProseReader` |
 
 Work-tree and host reads are not content of a revision and stay outside the reader layer
 (named in the guard's exemption list): the language env probes (ci/env.py:245,319;
@@ -195,7 +195,7 @@ byte-identical on cold, warm and prepared stores; 720 pick scenarios identical t
    `core/pack.py:316`; `diff`, `diff --stale-docs`, `map --preload`, `tree`.
 5. **Measure, suspects, prose.** `TokenReader` / `ContractReader` in `measure/*`,
    `SuspectReader` in `ci/suspects.py` and `ci/suspect_diff.py`, `ProseReader`; decide the
-   `measure/tasks.py:96` view. `baseline`, `suspects` at 1 or 2 reads.
+   `measure/tasks/inputs.py:70` view. `baseline`, `suspects` at 1 or 2 reads.
 6. **Delete the legacy.** Remove `cached_by_blobs`, `stored_by_blobs`, `per_blob`,
    `cached_by_reads` and `blob_facts` module functions once no caller is left; empty the
    `blob` kind of `EXEMPT` (the guard now allows only own, named, worktree and git
@@ -208,7 +208,7 @@ split it by command, keeping its acceptance.
 ## 8. Open points for the owner
 
 - Roots in the key (section 3): rebuild on any new top-level package, or a finer key.
-- `git archive` (ci/fingerprint.py) and `git grep` (measure/tasks.py): source methods or
+- `git archive` (ci/fingerprint.py) and `git grep` (measure/tasks/): source methods or
   the adapter.
 - Work-tree probes: a `WorktreeSource` later, or they stay exempt for good.
 - Whether `select_nodes` and the other composite rows (keyed by sets of blob ids) get a

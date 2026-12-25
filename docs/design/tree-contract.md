@@ -276,7 +276,7 @@ and returns `[]`.
   order are unchanged.
 
 - Adding a language: start from `lang/go/` and see `lang/__init__.py`. The
-  LANGUAGE spec lives in `rco/registry.py` (a base spec with per-language
+  LANGUAGE spec lives in `rco/registry/` (a base spec with per-language
   overrides). A language folder holds only what is truly different about it.
 
 Rules every extractor follows. Tests enforce them:

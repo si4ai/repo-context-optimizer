@@ -69,7 +69,7 @@ ForestHash = sha256 of canonical
    "prompt_version", "model_id"}
 ```
 
-Mined prose uses `prompt_version = "mined/1"` and `model_id = ""`. Derived prose (`rco/prose/derive.py`, used when nothing can be mined) uses `prompt_version = "derived/1"` and `model_id = ""`. A prompt or
+Mined prose uses `prompt_version = "mined/1"` and `model_id = ""`. Derived prose (`rco/prose/derive/`, used when nothing can be mined) uses `prompt_version = "derived/1"` and `model_id = ""`. A prompt or
 model change moves ForestHash and so invalidates only the prose (README
 Fingerprints).
 
