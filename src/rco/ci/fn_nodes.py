@@ -38,6 +38,7 @@ class _Index(NamedTuple):
     tests: tuple[tuple[str, frozenset[str]], ...]  # (name, names it uses), each test function
     skeleton: str  # the file with its outermost functions cut out
     helpers: tuple[tuple[str, frozenset[str]], ...]  # (name, names it uses), each function that is not a test
+    unsure: bool = False  # the file may reach a function without naming it (dynamic dispatch)
 
 
 def _rule(path: str):
@@ -66,6 +67,8 @@ def _compute(lang: str, text: str) -> _Index | None:
         spans: list[Span] = sorted(spec.test_fns.spans(s), key=lambda x: (x.start, -x.end))
     except Exception:  # noqa: BLE001
         return None
+    names_code = s.code if spec.test_fns.names_code is None else spec.test_fns.names_code(s)
+    unsure = spec.test_fns.unsure is not None and spec.test_fns.unsure(s)
     bodies: dict[str, str] = {}
     hooks: set[str] = set()
     tests: list[tuple[str, frozenset[str]]] = []
@@ -74,7 +77,7 @@ def _compute(lang: str, text: str) -> _Index | None:
     for sp in spans:
         body = _SPACE.sub(" ", s.nc[sp.start:sp.end]).strip()
         bodies[sp.name] = (bodies[sp.name] + " | " if sp.name in bodies else "") + body
-        used = _names(s.code[sp.head:sp.end]) | _names(s.text[sp.start:sp.head])
+        used = _names(names_code[sp.head:sp.end]) | _names(s.text[sp.start:sp.head])
         if sp.kind == TEST:
             tests.append((sp.name, used))
         else:
@@ -86,7 +89,7 @@ def _compute(lang: str, text: str) -> _Index | None:
             at = sp.end
     keep.append((at, len(s.nc)))
     skeleton = _SPACE.sub(" ", _LINKS.sub("", "".join(s.nc[a:b] for a, b in keep))).strip()
-    return _Index(bodies, frozenset(hooks), tuple(tests), skeleton, tuple(helpers))
+    return _Index(bodies, frozenset(hooks), tuple(tests), skeleton, tuple(helpers), unsure)
 
 
 def _index(path: str, text: bytes) -> _Index | None:
@@ -129,6 +132,9 @@ def tainted_from(changed: Sequence[str], files: Sequence[str], base_src: Mapping
                 names.add(WHOLE + lang_of(p))
     spread = [(p, i) for p in files if is_fn_file(p) and p in head_src
               and (i := _index(p, head_src[p])) is not None]
+    for p, i in spread:
+        if i.unsure and not is_fn_test(p):
+            names.add(WHOLE + lang_of(p))
     for _ in range(_ROUNDS):
         before = len(names)
         for _p, i in spread:
@@ -152,6 +158,8 @@ def pick_fn_tests(path: str, text: bytes, tainted: set[str], why: dict[str, str]
         return [path], "a change outside any function reaches it"
     if not i.tests:
         return [path], "no test function found"
+    if i.unsure:
+        return [path], "dynamic dispatch or a computed source path may reach a change by no name"
     out: list[str] = []
     for name, used in i.tests:
         said = used & tainted

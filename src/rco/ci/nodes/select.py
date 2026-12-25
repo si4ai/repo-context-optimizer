@@ -6,7 +6,6 @@ from typing import Iterable, Mapping, Sequence
 
 from rco.ci.fn_nodes import is_fn_test, pick_fn_tests, tainted_from as fn_tainted
 from rco.ci.go_nodes import is_go_test, pick_go_tests, tainted_from as go_tainted
-from rco.ci.java_nodes import is_java_test, pick_java_tests, tainted_from as java_tainted
 from rco.ci.js_nodes import is_js_test, pick_js_tests, tainted_from as js_tainted
 from rco.ci.nodes.facts import (
     _FIXTURE_DIRS,
@@ -41,7 +40,6 @@ from rco.ci.rust_nodes import is_rust_file, is_rust_test, pick_rust_tests, taint
 _LANG_TESTS = (
     (is_go_test, pick_go_tests),
     (is_js_test, pick_js_tests),
-    (is_java_test, pick_java_tests),
     (is_rust_test, pick_rust_tests),
     (is_fn_test, pick_fn_tests),
 )
@@ -291,11 +289,10 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
         return taint(got, [m], fx | fixture_names([m]), poly, cautious, attrs=attrs, closed=True)
     go_names, go_own = go_tainted(list(changed), base_src, head_src)
     js_names, js_own = js_tainted(list(changed), base_src, head_src)
-    java_names, java_own = java_tainted(list(changed), base_src, head_src)
     rust_names, rust_own = rust_tainted(list(changed), base_src, head_src)
     fn_names, fn_own = fn_tainted(list(changed), files, base_src, head_src)
-    lang_names = go_names | js_names | java_names | rust_names | fn_names
-    lang_own = {**go_own, **js_own, **java_own, **rust_own, **fn_own}
+    lang_names = go_names | js_names | rust_names | fn_names
+    lang_own = {**go_own, **js_own, **rust_own, **fn_own}
     # each test file's facts, by blob id: those the store holds are not read, the rest
     # are read in one git call (the files the chain below runs whole need none)
     tfacts = file_facts_in(head_src, [
