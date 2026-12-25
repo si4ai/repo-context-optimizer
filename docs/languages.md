@@ -259,7 +259,7 @@ Open: doc comments of stub files, Protocol Buffers (`//`), GraphQL descriptions 
 
 ### Concept classifier
 
-There is no concept classifier in the shipped package at `6ef6d25`: `src/rco/core/module_name.py` still says the classifier fills module names when it works. The only code is offline research tooling (`tools/concept_*.py`, with `docs/baseline/concepts/`). It reads Python, JavaScript, TypeScript and Go files only (`CODE_EXT` in `tools/concept_baseline.py`), and 24 of the 26 corpus repositories are Python, so any model trained on it is a Python model today. When the classifier is built into rco it has to be checked against every language in the table above; this is a planned item, not current behavior.
+Since 0.4.4 the shipped package includes `rco.concepts`, a library-only concept classifier behind the optional `repo-context-optimizer[concepts]` extra (`hybrid-classifier>=0.1.1`); no `rco` command calls it yet, and `src/rco/core/module_name.py` still says the classifier fills module names when it works. Its signal adapter (`src/rco/concepts/signals.py`) reads structural signals through the language registry extractors. The offline research tooling (`tools/concept_*.py`, with `docs/baseline/concepts/`) reads Python, JavaScript, TypeScript and Go files only (`CODE_EXT` in `tools/concept_baseline.py`), and 24 of the 26 corpus repositories are Python, so any model trained on it is a Python model today. `rco.concepts` still has to be checked against every language in the table above; that check is a planned item, not current behavior.
 
 ### Known gaps, ranked
 

@@ -1,6 +1,6 @@
 # SPIN model of `rco map --preload` (was `rco update`), lazy fill and `rco map --clear`
 
-CI does not run this model on card pull requests or on pushes to a release branch. Validator runs it once per fold, as part of the Pass, via `verify/validator/spin_gate.py` in the `readme_ledger` job (a pull request from `release/**` into `main`, or `workflow_dispatch`).
+On a card pull request, a merge-queue entry, or a push, CI runs this model in the `protocol_conformance` job only when a protocol path changed (`verify/spin/**`, the publish-protocol code, its property tests, or `.github/workflows/ci.yml`); the `protocol_select` job decides, and `ci_gate` counts a skip as green only when no protocol path changed (card 1633). Validator also runs it once per fold, as part of the Pass, via `verify/validator/spin_gate.py` in the `readme_ledger` job (a pull request from `release/**` into `main`, or `workflow_dispatch`).
 
 This is a model of the publish protocol described in `../../docs/design/`, in the files `fingerprints.md`, `incremental-update.md` and `verification.md` (the sections "Fingerprints", "Incremental update after each merge" and "Verification" of the old README). The protocol was first modelled before any code existed; its code is now `src/rco/core/update.py`.
 
