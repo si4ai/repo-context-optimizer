@@ -33,7 +33,13 @@ RULES: tuple[Rule, ...] = (
              r"\bClass\.forName\(\s*(?!\")|\bAssembly\.(?:Load|LoadFrom|LoadFile)\(|"
              r"(?<![\w.$])(?:require|import)\(\s*[^\s\"'`)]|"
              r"\b(?:include|require)(?:_once)?\s*\(?\s*\$\w|"
-             r"\bconst_get(?:\(\s*|\s+)[^\s\"':()]|[\w)\]]\.(?:safe_)?constantize\b"),
+             r"\bconst_get(?:\(\s*|\s+)[^\s\"':()]|[\w)\]]\.(?:safe_)?constantize\b|"
+             # Go plugin.Open and Rust libloading load native code chosen at run time, so
+             # the loaded code is outside the static import graph even with a literal path.
+             # Recall-biased: every such load is listed, literal or built path, because a
+             # missed dynamic load hides code from review; a literal path costs a cheap check.
+             r"\bplugin\.Open\s*\(|\blibloading(?:::\w+)*::Library::new\s*\(|"
+             r"(?<![:\w])Library::new\s*\("),
          "loads a module or class by a name built at run time", "low", tags=("run",), cap="exec"),
     Rule("globals-lookup", 1, _rx(r"\bglobals\(\)\s*\["),
          "looks a name up in globals() at run time", "low", tags=("run",), cap="exec"),
