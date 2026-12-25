@@ -70,7 +70,7 @@ def test_missing_positional_names_it_and_gives_an_example(capsys):
     first, obj = _error(capsys, ["merge-check"])
     assert first.startswith("rco merge-check:")
     assert obj["missing"] == ["BRANCH"]
-    assert obj["example"] == "rco merge-check my-branch --onto origin/main"
+    assert obj["example"] == "rco merge-check HEAD"
 
 
 def test_bad_value_names_the_expected_kind(capsys):

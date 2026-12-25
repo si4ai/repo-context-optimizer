@@ -23,7 +23,7 @@ def test_every_help_has_guidance_examples_defaults_and_output_rule(capsys, name)
         assert f"\n{heading}\n" in text, (name, heading)
     examples = text.split("\nexamples:\n", 1)[1].split("\ndefaults:\n", 1)[0].splitlines()
     assert examples and all(ln.startswith("  rco") for ln in examples), (name, examples)
-    assert "Markdown" in text.split("\noutput:\n", 1)[1] and "JSON" in text.split("\noutput:\n", 1)[1]
+    assert "markdown" in text.split("\noutput:\n", 1)[1].lower() and "JSON" in text.split("\noutput:\n", 1)[1]
 
 
 def test_top_help_routes_the_workflow_questions(capsys):

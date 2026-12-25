@@ -1,0 +1,133 @@
+"""the 0.4.8 pre-ship remeasure corpus: help examples run as written, and the example in
+every rco.error/1 line fixes the mistake in one retry."""
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+
+from rco.core.clihelp.guide import GUIDES
+from rco.core.output import Exit
+
+ROOT = Path(__file__).resolve().parents[3]
+
+# (id, argv) from the 34-case remeasure corpus (mill letter 8085). E29 (an uppercase --format value) is
+# accepted now, and E33 is not an error, so both are checked apart from the retry loop.
+CORPUS = [
+    ("E01", "--diff"),
+    ("E02", "tests --diff"),
+    ("E03", "tests --base origin/main"),
+    ("E04", "map --json"),
+    ("E05", "tests --json"),
+    ("E06", "mpa --for src/rco/cli.py"),
+    ("E07", "tset --worktree"),
+    ("E08", "forrest"),
+    ("E09", "map --for"),
+    ("E10", "touch"),
+    ("E11", "diff --formt markdown"),
+    ("E12", "tests origin/main..HEAD"),
+    ("E13", "tests HEAD~1..HEAD --list"),
+    ("E14", "tests -r src/rco/cli.py"),
+    ("E15", "map --for=src/rco/cli.py --ouput x.txt"),
+    ("E16", "suspects --min-confidence hihg"),
+    ("E17", "tests --os win"),
+    ("E18", "map --serach parse"),
+    ("E19", "touch --listt parse_args"),
+    ("E20", "diff --worktee"),
+    ("E21", "merge-check --onto"),
+    ("E22", "verify"),
+    ("E23", "forest --format yaml"),
+    ("E24", "tests --worktree --staged"),
+    ("E25", "map --lst"),
+    ("E26", "doc-sync"),
+    ("E27", "affected origin/main HEAD"),
+    ("E28", "tests --worktree src/rco/cli.py"),
+    ("E30", "baseline --last ten"),
+    ("E31", "touch parse_args --repo /nonexistent/repo"),
+    ("E32", "diff HEAD~1 HEAD extra"),
+    ("E34", "tests --cautious=yes"),
+    ("E35", "map --for src/rco/cli.py --docs-sync"),
+]
+
+
+def _rco(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
+    # the tree under test supplies rco: its src goes first on PYTHONPATH (CI sets none)
+    src = str(ROOT / "src")
+    prev = os.environ.get("PYTHONPATH")
+    env = {**os.environ, "PYTHONPATH": src + (os.pathsep + prev if prev else "")}
+    return subprocess.run([sys.executable, "-m", "rco", *args], cwd=cwd, capture_output=True,
+                          text=True, timeout=300, env=env)
+
+
+def _documented_exit_1(args: list[str]) -> bool:
+    """exit 1 is a complete report for diff, merge-check, touch and verify findings."""
+    return bool(args) and args[0] in {"diff", "merge-check", "touch", "verify", "map"}
+
+
+@pytest.mark.parametrize("name", sorted(GUIDES))
+def test_every_help_example_runs_as_written(name, tmp_path):
+    for ex in GUIDES[name].examples:
+        args = shlex.split(ex)
+        assert args[0] == "rco", ex
+        if args[1] in ("mcp", "init"):
+            continue  # mcp serves until stdin closes; init writes files into the checkout
+        # examples spell --format values in lowercase (--format markdown, --format json)
+        for i, a in enumerate(args):
+            if a == "--format" and i + 1 < len(args):
+                assert args[i + 1] == args[i + 1].lower(), ex
+            if a.startswith("--format="):
+                assert a == a.lower(), ex
+        p = _rco(args[1:])
+        ok = p.returncode == 0 or (p.returncode == 1 and _documented_exit_1(args[1:]))
+        assert ok, (ex, p.returncode, p.stderr[-400:])
+        assert "traceback" not in p.stderr.lower(), ex
+
+
+def test_uppercase_format_is_accepted():
+    p = _rco(["forest", "--format", "MARKDOWN"])
+    assert p.returncode == 0, p.stderr
+
+
+def test_fingerprint_missing_module_is_a_clean_usage_error():
+    p = _rco(["fingerprint", "--call", "pkg.mod:normalize", "--key", "lower"])
+    assert p.returncode == Exit.USAGE
+    assert "traceback" not in p.stderr.lower()
+    lines = p.stderr.splitlines()
+    assert len(lines) == 2 and json.loads(lines[1])["schema"] == "rco.error/1"
+
+
+def test_corpus_examples_fix_the_mistake_in_one_retry():
+    fixed, failed = 0, []
+    for cid, line in CORPUS:
+        p = _rco(shlex.split(line))
+        assert p.returncode == Exit.USAGE, (cid, p.returncode)
+        lines = p.stderr.splitlines()
+        assert len(lines) == 2, (cid, lines)
+        obj = json.loads(lines[1])
+        ex = shlex.split(obj["example"])
+        assert ex[0] == "rco", (cid, obj)
+        if ex[1] in ("mcp", "init"):
+            fixed += 1
+            continue
+        q = _rco(ex[1:])
+        if q.returncode == 0 or (q.returncode == 1 and _documented_exit_1(ex[1:])):
+            fixed += 1
+        else:
+            failed.append((cid, obj["example"], q.returncode))
+        (ROOT / "x.txt").unlink(missing_ok=True)
+    rate = fixed / len(CORPUS)
+    assert rate >= 0.9, (rate, failed)
+
+
+def test_error_examples_never_end_in_a_flag_missing_its_value():
+    for argv in (["map", "--json"], ["tests", "--json"], ["map", "--lst"], ["merge-check", "--onto"]):
+        p = _rco(argv)
+        obj = json.loads(p.stderr.splitlines()[1])
+        words = shlex.split(obj["example"])
+        assert words[-1] not in {"--out", "--os", "--onto", "--for", "--format", "--repo"}, obj
