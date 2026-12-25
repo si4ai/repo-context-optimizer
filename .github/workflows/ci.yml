@@ -663,8 +663,133 @@ jobs:
           tar -xzf "$archive" actionlint
       - run: ./actionlint -color
 
+  # In-workflow path filter for the protocol job (card 1633, the pattern of
+  # hybrid-classifier protocol_select). This job always runs and always
+  # reports, so an unrelated change gets a finished skip of
+  # protocol_conformance, never a missing check. Base and head follow
+  # ci/test_select.py: pull_request uses the merge base of base and head,
+  # merge_group uses merge_group.base_sha..head_sha, push uses before..sha.
+  # No usable base (first push, workflow_dispatch, tag via workflow_call)
+  # runs the job. It is planned on every event (ci/gate.toml always).
+  protocol_select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: select the protocol job by changed paths
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import fnmatch, os, subprocess
+
+          # SPIN models, the publish protocol code (pointer compare-and-swap
+          # in the store, preload/update, derived staleness), the code-to-model
+          # property tests, the SPIN gates, and this workflow.
+          patterns = [
+              "verify/spin/**",
+              "verify/validator/spin_gate.py",
+              "src/rco/core/update.py",
+              "src/rco/core/forest_model.py",
+              "src/rco/store/**",
+              "tests/core/test_update*.py",
+              "tests/core/update_history.py",
+              "tests/test_spin_run.py",
+              ".github/workflows/ci.yml",
+          ]
+
+          def git(*args):
+              return subprocess.run(["git", *args], check=(1 == 1), capture_output=(1 == 1), text=(1 == 1)).stdout.strip()
+
+          def have(sha):
+              if not sha or set(sha) == {"0"}:
+                  return 1 == 0
+              return subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"]).returncode == 0
+
+          event = os.environ.get("EVENT_NAME", "")
+          base = head = ""
+          if event == "pull_request":
+              head = os.environ.get("PR_HEAD", "")
+              pr_base = os.environ.get("PR_BASE", "")
+              if have(pr_base) and have(head):
+                  base = git("merge-base", pr_base, head)
+          elif event == "merge_group":
+              base, head = os.environ.get("MQ_BASE", ""), os.environ.get("MQ_HEAD", "")
+          elif event == "push":
+              base, head = os.environ.get("PUSH_BEFORE", ""), os.environ.get("PUSH_SHA", "")
+
+          run = 1 == 1
+          if have(base) and have(head):
+              changed = git("diff", "--name-only", base, head).splitlines()
+              run = any(fnmatch.fnmatch(path, pat) for path in changed for pat in patterns)
+              print("changed files:", len(changed))
+          else:
+              print("no usable base for", event or "this event", "- running the protocol job")
+          print("protocol job selected:", run)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("run=" + ("true" if run else "false") + "\n")
+          PY
+
+  # SPIN model (verify/spin/run.sh, every cell against its expectation) plus
+  # the code-to-protocol tests: the SPIN properties P1 to P7 on the real
+  # update, preload/--clear, and the run.sh exit-code tests. Runs only when
+  # protocol_select reports a protocol path changed. The fold keeps its own
+  # SPIN run in readme_ledger (verify/validator/spin_gate.py).
+  protocol_conformance:
+    needs: protocol_select
+    if: needs.protocol_select.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Spin
+        run: |
+          set -euo pipefail
+          # spin comes from the Ubuntu archive. The runner image also lists
+          # packages.microsoft.com, and a 403 from that unrelated source makes
+          # apt-get update exit 100. Drop it, and retry the update once.
+          if ! sudo apt-get update; then
+            grep -rl 'packages\.microsoft\.com' /etc/apt/sources.list.d/ 2>/dev/null \
+              | xargs -r sudo rm -f || true
+            sudo apt-get update
+          fi
+          sudo apt-get install -y spin gcc
+      - name: SPIN protocol model
+        run: |
+          set -euo pipefail
+          test -f verify/spin/run.sh
+          bash verify/spin/run.sh
+      - name: code-to-protocol conformance tests
+        run: |
+          set -euo pipefail
+          pip install pytest==9.2.0 pyyaml==6.0.3
+          pip install -e .
+          pytest \
+            tests/test_spin_run.py \
+            tests/core/test_update_props.py \
+            tests/core/test_update_preload.py
+
   # The required check. Red unless select succeeded, every planned job
   # is success and every other job is skipped (si4ai/.github tools/gate_plan.py judge).
+  # protocol_conformance is added to the plan when protocol_select selected it.
   # Runs on cancel too, so a cancelled run never leaves a stale green.
   ci_gate:
     needs:
@@ -685,6 +810,8 @@ jobs:
       - pack
       - validator
       - actionlint
+      - protocol_select
+      - protocol_conformance
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -699,8 +826,11 @@ jobs:
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
+      # protocol_conformance is planned exactly when protocol_select
+      # selected it: its skip is green only then, and a failure or a
+      # cancellation is red (ci/protocol_gate.py).
       - name: Judge the plan
         env:
           NEEDS: ${{ toJSON(needs) }}
           PLAN: ${{ needs.select.outputs.plan }}
-        run: python3 .si4ai-github/tools/gate_plan.py judge
+        run: python3 ci/protocol_gate.py

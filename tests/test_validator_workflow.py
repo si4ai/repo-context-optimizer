@@ -28,7 +28,22 @@ def test_ci_yml_has_no_spin_job():
     text = CI.read_text(encoding="utf-8")
     assert "\n  spin:\n" not in text
     assert "needs.select.outputs.spin" not in text
-    assert "verify/spin/run.sh" not in text
+
+
+def test_spin_runs_on_card_prs_only_in_the_path_filtered_protocol_job():
+    """Card 1633: verify/spin/run.sh runs in protocol_conformance, gated by protocol_select."""
+    text = CI.read_text(encoding="utf-8")
+    runs = [str(s.get("run", "")) for job in JOBS.values() for s in job.get("steps", []) or []]
+    assert sum("verify/spin/run.sh" in r for r in runs) == 1
+    step = JOBS["protocol_conformance"]["steps"]
+    assert any("verify/spin/run.sh" in str(s.get("run", "")) for s in step)
+    assert JOBS["protocol_conformance"]["if"] == "needs.protocol_select.outputs.run == 'true'"
+    assert JOBS["protocol_conformance"]["needs"] == "protocol_select"
+    assert "protocol_select" in CFG["always"]
+    needs = JOBS["ci_gate"]["needs"]
+    assert "protocol_select" in needs and "protocol_conformance" in needs
+    judge = [s for s in JOBS["ci_gate"]["steps"] if s.get("name") == "Judge the plan"]
+    assert len(judge) == 1 and judge[0]["run"] == "python3 ci/protocol_gate.py"
 
 
 def test_config_tamper_is_path_selected():

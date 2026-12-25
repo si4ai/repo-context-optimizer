@@ -9,6 +9,7 @@ Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
 ```
 pip install repo-context-optimizer
 pip install "repo-context-optimizer[tokens]"   # tiktoken adds real token counts
+pip install "repo-context-optimizer[concepts]" # optional: library-only concept scoring (rco.concepts) via hybrid-classifier
 ```
 
 Needs Python 3.12 or newer.
