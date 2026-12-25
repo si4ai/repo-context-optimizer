@@ -156,12 +156,19 @@ def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _Symbol
                 if not is_test:
                     all_symbols.add(name)
             ns_here = file_ns.get(here, "")
-            if ns_here and name and kind in ("function", "class", "constant", "export", "field") and not cur_class:
+            # a namespace declared only in test or fixture files (a fixture `package app`)
+            # is not a namespace of the documented code: counting it would flag framework
+            # prose such as `app.route`. precision-biased: a dead reference into a
+            # namespace that exists only in tests or fixtures is missed, rather than
+            # reporting prose that names no production namespace as dead.
+            if (ns_here and name and kind in ("function", "class", "constant", "export", "field")
+                    and not cur_class and not _fixture(here)):
                 ns_symbols.setdefault(ns_here, set()).add(name)
                 parts_ns = ns_here.split(".")
                 for i in range(1, len(parts_ns)):
                     ns_symbols.setdefault(".".join(parts_ns[:i]), set()).add(parts_ns[i])
-            if cur_class and ns_here and name and kind in ("method", "function", "field", "constant"):
+            if (cur_class and ns_here and name and kind in ("method", "function", "field", "constant")
+                    and not _fixture(here)):
                 ns_members.setdefault((ns_here, cur_class), set()).add(name)
             if kind == "class" and name:
                 if not is_test:

@@ -54,6 +54,32 @@ def test_namespace_qualified_refs_resolve_for_csharp_java_php(tmp_path: Path, ca
         assert ok not in live, (ok, dead)
 
 
+def test_namespace_declared_only_in_fixtures_does_not_flag_doc_prose(tmp_path: Path, capsys):
+    root, _ = fixture.make_repo(tmp_path / "fxns", {
+        "tests/fixtures/contracts/java/app/Store.java": (
+            "package app;\npublic class Store { public String get(String k) { return k; } }\n"),
+        "tests/fixtures/contracts/kotlin/App.kt": "package app\n\nclass App\n",
+        "docs/guide.md": (
+            "# Guide\n\n"
+            + ", ".join(_q(x) for x in ("app.route", "app.VERB(path)", "app.get")) + ".\n"),
+    })
+    dead = _dead(_docsync(root, capsys))
+    assert not {n for n, o in dead if o == "app" or o.startswith("app.")}, dead
+
+
+def test_namespace_declared_in_production_still_flags_dead_refs(tmp_path: Path, capsys):
+    root, _ = fixture.make_repo(tmp_path / "prodns", {
+        "tests/fixtures/contracts/java/app/Store.java": (
+            "package app;\npublic class Store { public String get(String k) { return k; } }\n"),
+        "src/main/java/app/Routes.java": (
+            "package app;\npublic class Routes { public void show() {} }\n"),
+        "docs/guide.md": "# Guide\n\n" + _q("app.Routes") + " and " + _q("app.Missing") + ".\n",
+    })
+    dead = _dead(_docsync(root, capsys))
+    assert ("app.Missing", "app") in dead, dead
+    assert "app.Routes" not in {n for n, _ in dead}, dead
+
+
 def test_go_package_clause_that_differs_from_its_directory(tmp_path: Path, capsys):
     root, _ = fixture.make_repo(tmp_path / "go", {
         "go.mod": "module example.com/shop\n\ngo 1.22\n",
