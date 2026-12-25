@@ -1,4 +1,8 @@
 """Stub edges (rco.lang.stubs.edges): stub to contract, generated names to contract, .pyi beside .py."""
+from pathlib import Path
+
+from rco.ci.affected import affected
+from rco.core import fixture
 from rco.core.edges import file_edges, repo_facts
 
 
@@ -60,3 +64,54 @@ def test_a_graphql_codegen_output_links_its_schema_and_operations():
              "web/src/gql/graphql.ts": "export type Query = {};\n",
              "web/src/app.ts": "import { Query } from './gql/graphql';\n"}
     assert _edges(files, "web/src/gql/graphql.ts") == ("web/schema.graphql", "web/src/q/me.graphql")
+
+
+def test_java_generated_grpc_stub_links_its_proto_without_package_options():
+    files = {
+        "proto/shop.proto": 'syntax = "proto3";\npackage shop;\nmessage Order { string id = 1; }\nservice Shop {}\n',
+        "gen/ShopGrpc.java": "package gen;\npublic final class ShopGrpc {}\n",
+        "gen/ShopOuterClass.java": "package gen;\npublic final class ShopOuterClass {}\n",
+    }
+    assert _edges(files, "gen/ShopGrpc.java") == ("proto/shop.proto",)
+    assert _edges(files, "gen/ShopOuterClass.java") == ("proto/shop.proto",)
+
+
+def test_proto_change_reaches_tests_through_java_generated_stubs(tmp_path: Path):
+    files = {
+        "proto/shop.proto": 'syntax = "proto3";\npackage shop;\nmessage Order { string id = 1; }\nservice Shop {}\n',
+        "gen/ShopGrpc.java": "package gen;\npublic final class ShopGrpc {}\n",
+        "src/Client.java": "package gen;\nimport gen.ShopGrpc;\npublic class Client {}\n",
+        "tests/ClientTest.java": "import gen.Client;\nclass ClientTest {}\n",
+        "gen/shop_pb2.py": "class Order: pass\n",
+        "tests/test_py.py": "from gen import shop_pb2\ndef test_order():\n    assert shop_pb2.Order\n",
+    }
+    repo, base = fixture.make_repo(tmp_path / "protojava", files)
+    head = fixture.commit(repo, {"proto/shop.proto": files["proto/shop.proto"].replace("string id = 1", "string id = 1; string note = 2")})
+    got = affected(repo, base, head)
+    assert not got.run_all, got.reasons
+    assert "tests/test_py.py" in got.tests
+    assert "gen/ShopGrpc.java" in got.files
+    assert "src/Client.java" in got.files
+
+
+def test_graphql_generated_client_links_schema_without_codegen_config():
+    files = {
+        "schema.graphql": "type Order { id: ID! }\n",
+        "gen/api.generated.ts": "export type Order = { id: string };\n",
+        "gen/schema.generated.ts": "export type Order = { id: string };\n",
+    }
+    assert "schema.graphql" in _edges(files, "gen/api.generated.ts")
+    assert "schema.graphql" in _edges(files, "gen/schema.generated.ts")
+
+
+def test_graphql_change_reaches_tests_through_generated_client(tmp_path: Path):
+    files = {
+        "schema.graphql": "type Order { id: ID! }\ntype Query { order(id: ID!): Order }\n",
+        "gen/api.generated.ts": "export type Order = { id: string };\n",
+        "tests/api.test.ts": "import { Order } from '../gen/api.generated';\ntest('api', () => { Order; });\n",
+    }
+    repo, base = fixture.make_repo(tmp_path / "gqlgen", files)
+    head = fixture.commit(repo, {"schema.graphql": files["schema.graphql"].replace("id: ID! }", "id: ID! name: String }")})
+    got = affected(repo, base, head)
+    assert not got.run_all, got.reasons
+    assert "tests/api.test.ts" in got.tests

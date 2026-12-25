@@ -84,4 +84,24 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
         if p.rsplit("/", 1)[-1] in CODEGEN_NAMES and p in sources:
             for o, ins in generated(p, textio.decode_outside(sources[p], strip_bom=True), paths).items():
                 out.setdefault(o, set()).update(ins)
-    return {"gql_generated": {o: tuple(sorted(v)) for o, v in sorted(out.items())}}
+    generated_map = {o: set(v) for o, v in out.items()}
+    # recall-biased stub linking: a committed *.generated.* client that no codegen
+    # config names still links the GraphQL files, so a schema change reaches the
+    # tests that import that client. prefer an extra selected test over a missed
+    # contract test. A name that holds one schema stem links that schema; otherwise
+    # every .graphql/.gql file is linked.
+    graphql = sorted(p for p in paths if p.endswith(GRAPHQL_EXT))
+    if graphql:
+        stems = {}
+        for g in graphql:
+            stems.setdefault(g.rsplit("/", 1)[-1].split(".", 1)[0].lower(), []).append(g)
+        for p in sorted(paths):
+            name = p.rsplit("/", 1)[-1].lower()
+            if p in generated_map or not any(name.endswith(s) for s in (
+                    ".generated.ts", ".generated.tsx", ".generated.js", ".generated.jsx",
+                    ".generated.d.ts", ".generated.py", ".generated.go")):
+                continue
+            stem = name.split(".", 1)[0]
+            hit = stems.get(stem)
+            generated_map[p] = set(hit if hit else graphql)
+    return {"gql_generated": {o: tuple(sorted(v)) for o, v in sorted(generated_map.items())}}
