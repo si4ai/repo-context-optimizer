@@ -72,7 +72,12 @@ def test_every_help_example_runs_as_written(name, tmp_path):
         assert args[0] == "rco", ex
         if args[1] in ("mcp", "init"):
             continue  # mcp serves until stdin closes; init writes files into the checkout
-        assert "--format markdown" not in ex.lower(), ex
+        # examples spell --format values in lowercase (--format markdown, --format json)
+        for i, a in enumerate(args):
+            if a == "--format" and i + 1 < len(args):
+                assert args[i + 1] == args[i + 1].lower(), ex
+            if a.startswith("--format="):
+                assert a == a.lower(), ex
         p = _rco(args[1:])
         ok = p.returncode == 0 or (p.returncode == 1 and _documented_exit_1(args[1:]))
         assert ok, (ex, p.returncode, p.stderr[-400:])
