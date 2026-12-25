@@ -28,7 +28,7 @@ EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
     ("ci/nodes/reach.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/nodes/facts.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
-    ("ci/nodes/select.py", ".py"): (11, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
+    ("ci/nodes/select.py", ".py"): (10, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/nodes/scans.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/fingerprint.py", ".py"): (3, "fingerprint entry reach reads Python with rco.ci.nodes, as rco tests narrows Python only"),
     ("ci/suspects/deps.py", "python"): (1, "Poetry's own python key in a dependency table is the interpreter version, not a package (card 1466)"),

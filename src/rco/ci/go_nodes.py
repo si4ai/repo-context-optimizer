@@ -75,15 +75,19 @@ def pick_go_tests(path: str, text: bytes, tainted: set[str],
                   why: dict[str, str] | None = None,
                   own_changed: set[str] | None = None) -> tuple[list[str], str | None]:
     """(node IDs in one *_test.go that use a tainted name, or a whole-file reason)."""
+    from rco.ci.fn_nodes import WHOLE
     why = {} if why is None else why
     own_changed = own_changed or set()
+    if WHOLE + _GO in tainted:
+        return [path], "a change outside any function reaches it"
     funcs = _funcs(text)
     if not funcs and text.strip():
         return [path], "does not parse"
+    test_funcs = {n: b for n, b in funcs.items() if is_test_func(n)}
+    if not test_funcs:
+        return [path], "no test function found"
     out: list[str] = []
-    for name, body in funcs.items():
-        if not is_test_func(name):
-            continue
+    for name, body in test_funcs.items():
         hit = (uses(body) & tainted) | ({name} & (tainted | own_changed))
         if hit or name in own_changed:
             node = f"{path}::{name}"
@@ -105,5 +109,9 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
         if is_go_test(p):
             own[p] = {n for n in got if is_test_func(n)}
         else:
-            names |= got
+            if got:
+                names |= got
+            elif base_src.get(p) != head_src.get(p):
+                from rco.ci.fn_nodes import WHOLE
+                names.add(WHOLE + _GO)
     return names, own

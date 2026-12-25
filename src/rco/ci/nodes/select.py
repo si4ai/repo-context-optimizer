@@ -35,6 +35,7 @@ from rco.ci.nodes.reach import (
     seed_names,
     taint,
 )
+from rco.ci.lang_taint import select_non_python_tests
 from rco.ci.rust_nodes import is_rust_file, is_rust_test, pick_rust_tests, tainted_from as rust_tainted
 
 _LANG_TESTS = (
@@ -304,20 +305,19 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
     whole: list[tuple[str, str]] = []
     conftest_mods: dict[str, Module | None] = {}
     why: dict[str, str] = {}
+    non_py_out, non_py_whole = select_non_python_tests(
+        tests, files, head_src, lang_names, lang_own, why, cautious,
+        rust_inline_files=files,
+    )
+    out += non_py_out
+    whole += non_py_whole
     for t in tests:
+        if not t.endswith(".py"):
+            continue
         reason = None
-        eff = _effective(t) if t.endswith(".py") and t in head_src else tainted
-        if not t.endswith(".py") or t not in head_src:
-            picker = next((pick for pred, pick in _LANG_TESTS if pred(t)), None)
-            if picker is not None and t in head_src:
-                picked, greason = picker(t, head_src[t], lang_names | lang_own.get(t, set()),
-                                         why, lang_own.get(t, set()))
-                if greason is None and picked:
-                    out += picked
-                    continue
-                reason = greason or "not a Python test file"
-            else:
-                reason = "not a Python test file"
+        eff = _effective(t) if t in head_src else tainted
+        if t not in head_src:
+            reason = "not a Python test file"
         elif t in declared:
             reason = declared[t]
         elif t in scan_whole:
@@ -357,11 +357,4 @@ def select_nodes(changed: Sequence[str], tests: Sequence[str], files: Sequence[s
                 continue
         out.append(t)
         whole.append((t, reason))
-    # Rust unit tests live in the source file (a cfg(test) module, or a test fn).
-    for p in changed:
-        if is_rust_file(p) and p in head_src and not is_rust_test(p):
-            picked, greason = pick_rust_tests(p, head_src[p], lang_names | lang_own.get(p, set()),
-                                              why, lang_own.get(p, set()))
-            if greason is None and picked:
-                out += picked
     return Nodes(tuple(sorted(set(out))), tuple(whole), tuple(sorted(why.items())))
