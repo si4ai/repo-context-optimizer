@@ -25,7 +25,7 @@ from rco.store import Store
 from rco.core.pack.import_rank import _hop_key, rank_imports
 from rco.core.pack.stored_edges import _code_sources, _map_from_store, live_sha, stored_edges
 from rco.core.pack.parts import _call_sites, _parts
-from rco.core.pack.import_slice import names_in, slice_imported
+from rco.core.pack.import_slice import expand_barrels, names_in, slice_imported
 from rco.core.pack.render import NOOP_NOTE, NOOP_NOTES, map_json, pack_markdown
 
 
@@ -179,6 +179,9 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
         # drops non-code paths from the outline list
         ranked = [p for p in rank_imports(fps, imports.file_graph(paths, sources, local=True, only=fps))
                   if p in code]
+        used_names = names_in(code, fps) if ranked else set()
+        if ranked:
+            ranked, used_names = expand_barrels(fps, ranked, paths, sources, code, m.trees, used_names)
         if base is not None and owners:
             calls = _call_sites(repo, base, fps, paths, sources)
         parts = _parts(repo, base, fps, m, code)
@@ -201,7 +204,7 @@ def pack(repo: Path, sha: str, for_paths: Sequence[str] | None = None,
             idx = call_index(m.trees, code, focus=trees)
             trees = [with_derived_docs(t, idx) for t in trees]
         # outline only the imported symbols the --for files name (both formats)
-        trees = slice_imported(trees, names_in(code, fps))
+        trees = slice_imported(trees, used_names)
         # the --for Forest is the owning modules and the modules of the
         # imported files, not every one-hop module of the owner (a hub owner such
         # as a package root pulled in most of the repo)
