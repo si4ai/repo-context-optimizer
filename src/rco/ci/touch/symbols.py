@@ -97,8 +97,17 @@ def _resolve_queries(queries: Sequence[str], defs: Sequence[SymbolDef]):
     for q in queries:
         qual, name = _split_query(q)
         pool = [d for d in defs if _matches_qualifier(d, qual)] if qual is not None else defs
+        # when `::` is a language member separator (e.g. Rust `MemoryStore::find_by_id`)
+        # rather than a file/module qualifier, fall back to matching `Class.method`.
+        if qual is not None and not pool and "::" in q:
+            dotted = q.replace("::", ".").strip()
+            pool = list(defs)
+            name = dotted
         if "." in name:
             hits = [d for d in pool if d.symbol == name]
+            if not hits and name.count(".") >= 2:
+                tail = ".".join(name.rsplit(".", 2)[-2:])
+                hits = [d for d in pool if d.symbol == tail]
         else:
             hits = [d for d in pool if d.symbol == name]
             if not hits:
