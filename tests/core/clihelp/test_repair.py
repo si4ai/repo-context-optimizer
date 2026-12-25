@@ -3,6 +3,7 @@ every rco.error/1 line fixes the mistake in one retry."""
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -56,8 +57,12 @@ CORPUS = [
 
 
 def _rco(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
+    # the tree under test supplies rco: its src goes first on PYTHONPATH (CI sets none)
+    src = str(ROOT / "src")
+    prev = os.environ.get("PYTHONPATH")
+    env = {**os.environ, "PYTHONPATH": src + (os.pathsep + prev if prev else "")}
     return subprocess.run([sys.executable, "-m", "rco", *args], cwd=cwd, capture_output=True,
-                          text=True, timeout=300)
+                          text=True, timeout=300, env=env)
 
 
 def _documented_exit_1(args: list[str]) -> bool:
