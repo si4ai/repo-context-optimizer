@@ -91,3 +91,38 @@ def test_docsync_catches_go_pkg_and_rust_mod_qualified_dead_refs(tmp_path: Path)
     assert "MemoryStore::no_such" in rs_dead
     assert "price::format_price()" not in rs_dead
     assert "MemoryStore::find_by_id" not in rs_dead
+
+
+def test_docsync_diff_ignores_removed_docstrings_and_comments(tmp_path: Path):
+    """Removed docstring, comment, and string lines that mention `class member` or `def foobar`
+    declare nothing, so docs that name `member` or `foobar` are not flagged; a real removed
+    declaration in the same diff is still flagged."""
+    repo, base = fixture.make_repo(tmp_path / "prose", {
+        "shop/__init__.py": "",
+        "shop/price.py": (
+            '"""Docs -> Code: dead qualified symbol and class member mentions."""\n'
+            "# helper for def foobar and class member lookups\n"
+            "LEGACY = 'class member and def foobar'\n"
+            "def legacy_total(xs):\n    return len(xs)\n"
+        ),
+        "src/format.ts": (
+            "// removed class member and function legacyJs notes\n"
+            "/* def legacyJs and class member */\n"
+            " * class member continuation\n"
+            "export function keepTotal(xs: number[]): number { return xs.length; }\n"
+        ),
+        "db/schema.sql": "-- create table member and def foobar\nselect 1;\n",
+        "README.md": (
+            "# shop\n\nSee `member`, `foobar`, `legacyJs`, and call `legacy_total` for the old sum.\n"
+        ),
+    })
+    head = fixture.commit(repo, {
+        "shop/price.py": "def legacy_sum(xs):\n    return len(xs)\n",
+        "src/format.ts": "export function keepTotal(xs: number[]): number { return xs.length; }\n",
+        "db/schema.sql": "select 1;\n",
+    }, "drop prose lines and rename legacy_total")
+    rep = run_doc_sync(pack.PackReport(pack.pack(repo, head, fit_to_imports=False)), repo, head, diff_base=base)
+    dead_names = [sym for sym, _, _ in rep.dead_symbol_refs]
+    assert "legacy_total" in dead_names, dead_names
+    for prose in ("member", "foobar", "legacyJs"):
+        assert prose not in dead_names, f"{prose} came from a removed docstring, comment, or string: {dead_names}"
