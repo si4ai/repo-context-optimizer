@@ -179,12 +179,14 @@ def uses(body: str) -> set[str]:
 def pick_js_tests(path: str, text: bytes, tainted: set[str],
                   why: dict[str, str] | None = None,
                   own_changed: set[str] | None = None) -> tuple[list[str], str | None]:
+    from rco.ci.fn_nodes import WHOLE
     why = {} if why is None else why
     own_changed = own_changed or set()
+    if WHOLE + _JS in tainted:
+        return [path], "a change outside any function reaches it"
     tests = _tests(text, path)
     if not tests and text.strip():
-        # may be a test file with no test/it calls
-        return [], None
+        return [path], "no test function found"
     out: list[str] = []
     for name, body in tests.items():
         hit = (uses(body) & tainted) | ({name} & (tainted | own_changed))
@@ -200,6 +202,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
                  head_src: Mapping[str, bytes]) -> tuple[set[str], dict[str, set[str]]]:
     names: set[str] = set()
     own: dict[str, set[str]] = {}
+    saw_outside = False
     for p in changed:
         if not p.endswith(_EXT):
             continue
@@ -208,5 +211,12 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
             h = _tests(head_src[p], p) if p in head_src and head_src[p] else {}
             own[p] = {n for n in set(b) | set(h) if b.get(n) != h.get(n)}
         else:
-            names |= changed_names(base_src.get(p), head_src.get(p), p)
+            got = changed_names(base_src.get(p), head_src.get(p), p)
+            if got:
+                names |= got
+            elif base_src.get(p) != head_src.get(p):
+                saw_outside = True
+    if not names and saw_outside:
+        from rco.ci.fn_nodes import WHOLE
+        names.add(WHOLE + _JS)
     return names, own
