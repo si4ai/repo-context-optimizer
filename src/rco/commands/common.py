@@ -135,3 +135,7 @@ def take_event() -> dict | None:
     got = _event.get()
     _event.set(None)
     return got
+
+# the CLI help guides and self-correcting usage errors live in rco.core.clihelp; rco.cli reaches
+# them through here, because rco.cli imports only the commands and the output helpers.
+from rco.core.clihelp import errors, guide  # noqa: E402,F401
