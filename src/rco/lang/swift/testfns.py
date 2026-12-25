@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from rco.lang.engine import Scan
+from rco.lang.swift.interp import names_code
 from rco.lang.testfns import FN, HOOK, TEST, Span, TestFns, brace_spans
 
 _HEADER = re.compile(
@@ -29,4 +30,4 @@ def spans(s: Scan) -> list[Span]:
     return brace_spans(s, _HEADER, _classify)
 
 
-TEST_FNS = TestFns(spans)
+TEST_FNS = TestFns(spans, names_code)

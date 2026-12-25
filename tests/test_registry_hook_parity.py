@@ -66,7 +66,6 @@ DONE_ELSEWHERE: dict[str, dict[str, str]] = {
         "python": "narrowed with ast in rco.ci.nodes (pytest node IDs)",
         "go": "rco.ci.go_nodes",
         "js": "rco.ci.js_nodes",
-        "java": "rco.ci.java_nodes",
         "rust": "rco.ci.rust_nodes",
     },
     "doc_comments": {
@@ -79,7 +78,6 @@ DONE_ELSEWHERE: dict[str, dict[str, str]] = {
 # hook -> language -> a real gap, still open (docs/languages.md, known gaps)
 OPEN_GAPS: dict[str, dict[str, str]] = {
     "test_fns": {
-        "sh": "a bats file is read as shell, so its @test cases are not functions yet",
     },
     "doc_comments": {
         "pyi": "docstrings of a stub file are not read yet",

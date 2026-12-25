@@ -178,6 +178,9 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
 
     def compute() -> dict[str, list[str]]:
         s = scan(textio.decode_outside(data, strip_bom=True), lang)
+        rule = pick(lang).test_fns
+        # recall-biased: a call inside a string interpolation (Swift `\(...)`) is a call
+        names_code = s.code if rule is None or rule.names_code is None else rule.names_code(s)
         flags = re.M | (re.I if nocase(path) else 0)
         wanted = sorted({qn.rsplit(".", 1)[-1] for qn in names}, key=lambda x: (-len(x), x))
         if not wanted:
@@ -198,7 +201,7 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
             o = find_open(s.code, first[name], stops=";")
             if o < 0:
                 continue
-            body = s.code[o + 1:match_brace(s.code, o)]
+            body = names_code[o + 1:match_brace(s.code, o)]
             out[qn] = sorted(pick(lang).calls(body) - _KW)
         return out
 

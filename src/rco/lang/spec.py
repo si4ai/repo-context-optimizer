@@ -221,6 +221,11 @@ class Language:
     root_manifests: tuple[str, ...] = ()  # manifests whose directory is a module of this language's files
     is_test: TestRule = never  # TestPatterns(...) or never; affected calls this
     test_fns: TestFns | None = None  # where its test functions are; rco tests narrows a test file to them
+    # (path, base bytes, head bytes, the JS/TS function rule) -> (changed script function names,
+    # True when the reached JS/TS tests must run whole); components whose code is one part of the file
+    script_change: Callable[..., tuple[set[str], bool]] | None = None
+    # (path, decoded text) -> the code part of a component, all else blanked; None for a plain source file
+    script_text: Callable[[str, str], str] | None = None
     doc_comments: DocStyle | None = None  # the markers of its doc comments; rco.core.doclinks reads names in them
     build_files: tuple[str, ...] | None = None  # None: the language has no build manifest
     test_env: TestEnv | None = None  # None: its tests add nothing to the environment digest
