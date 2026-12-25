@@ -22,17 +22,24 @@ from rco.core.docsync.diff_scope import DiffScope
 
 # multi-language symbol declaration patterns matched against removed diff lines
 # so bare backtick renames/deletions are flagged with near-zero false positives.
+# The declaration keyword is anchored at the start of the stripped line, after optional
+# modifiers, so prose inside a line is never a declaration.
+_DECL_MODIFIERS = (
+    r"(?:(?:export|default|public|private|protected|internal|static|final|abstract|"
+    r"async|unsafe|extern|open|override|pub(?:\([^)]*\))?)\s+)*"
+)
 _REMOVED_DECL_RE = re.compile(
-    r"(?:^|[\s;{(])(?:"
-    r"(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:def|function)\s+([A-Za-z_][A-Za-z0-9_]*)"
-    r"|(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)"
+    r"^" + _DECL_MODIFIERS + r"(?:"
+    r"(?:def|function)\s+([A-Za-z_][A-Za-z0-9_]*)"
+    r"|fn\s+([A-Za-z_][A-Za-z0-9_]*)"
     r"|func\s+(?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)"
     r"|fun\s+(?:<[^>]*>\s*)?([A-Za-z_][A-Za-z0-9_]*)"
-    r"|(?:export\s+(?:default\s+)?)?(?:pub(?:\([^)]*\))?\s+)?(?:abstract\s+)?"
-    r"(?:class|struct|interface|type|enum|trait|record|protocol)\s+([A-Za-z_][A-Za-z0-9_]*)"
-    r"|(?:export\s+)?(?:const|let|var|static)\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::|=)"
+    r"|(?:class|struct|interface|type|enum|trait|record|protocol)\s+([A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?:const|let|var|static)\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::|=)"
     r")"
 )
+# removed lines that are comments or string/docstring literals declare nothing
+_REMOVED_PROSE_PREFIXES = ("#", "//", "/*", "*", "--", chr(34) * 3, chr(39) * 3, chr(34), chr(39))
 _BARE_SYM_RE = re.compile(
     r"(?<![A-Za-z0-9_./:#-])([A-Za-z_][A-Za-z0-9_]*)(\(\))?(?![A-Za-z0-9_./:#-])"
 )
@@ -334,10 +341,15 @@ def _removed_decl_names(diff_scope: DiffScope) -> set[str]:
         if is_doc_path(path):
             continue
         for line in lines:
-            for m in _REMOVED_DECL_RE.finditer(line):
-                name = next((g for g in m.groups() if g), "")
-                if name and len(name) >= 4 and not name.startswith("_"):
-                    removed.add(name)
+            code = line.strip()
+            if code.startswith(_REMOVED_PROSE_PREFIXES):
+                continue
+            m = _REMOVED_DECL_RE.match(code)
+            if m is None:
+                continue
+            name = next((g for g in m.groups() if g), "")
+            if name and len(name) >= 4 and not name.startswith("_"):
+                removed.add(name)
     return removed
 
 
