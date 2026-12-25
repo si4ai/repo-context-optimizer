@@ -53,7 +53,8 @@ def test_js_suite_guards_on_process_platform():
 
 
 def test_a_js_test_level_or_indented_guard_limits_nothing():
-    assert _only("js", "it.skipIf(process.platform === 'win32')('x', () => {});\n") == []
+    assert _only("js", "it.skipIf(process.platform === 'win32')('x', () => {});\n") == [{LIN, MAC}]
+    assert _only("js", "it.skipIf(process.platform === 'win32')('x', () => {});\nit('y', () => {});\n") == []
     assert _only("js", "  describe.skipIf(process.platform === 'win32')('x', () => {});\n") == []
     assert scan("js", "it.skipIf(process.platform === 'win32')('x', () => {});\n")[0]
 
@@ -83,7 +84,9 @@ def test_php_class_level_requirements_and_a_setup_skip():
 
 def test_a_php_method_level_requirement_limits_nothing():
     text = "<?php\nclass T {\n  /** @requires OS Linux */\n  public function testA() {}\n}\n"
-    assert _only("php", text) == [] and scan("php", text)[0]
+    assert _only("php", text) == [{LIN}] and scan("php", text)[0]
+    mixed = "<?php\nclass T {\n  /** @requires OS Linux */\n  public function testA() {}\n  public function testB() {}\n}\n"
+    assert _only("php", mixed) == []
     assert _only("php", "<?php\nclass T { function testA() { if (PHP_OS_FAMILY === 'Windows') { return; } } }\n") == []
 
 

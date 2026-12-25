@@ -46,3 +46,18 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
 def calls(body: str) -> set[str]:
     """CSS declares no functions, so a body calls nothing."""
     return set()
+
+
+def _css_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """external @import specifiers (URLs or package names) that resolve to no repo file."""
+    s = scan(text, "css")
+    out: set[str] = set()
+    for m in _IMPORT.finditer(s.nc):
+        if s.code[m.start()] == " ":
+            continue
+        ref = m.group("ref").split("#", 1)[0].split("?", 1)[0]
+        if not ref or ref.startswith((".", "/")) or "$" in ref or "{" in ref:
+            continue
+        if _target(path, ref, f) is None:
+            out.add(ref)
+    return out

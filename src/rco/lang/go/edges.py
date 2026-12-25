@@ -89,9 +89,8 @@ def _unquote(word: str) -> str:
     return word.strip('"`')
 
 
-def _go_dirs(p: str, text: str, paths: frozenset[str]) -> tuple[list[str], list[tuple[str, str]]]:
-    """From a go.work or go.mod: the in-repo directories its use lines name, and the (module path,
-    directory) pairs its replace lines send to a directory with a go.mod in the repo."""
+def _go_dirs(p: str, text: str, paths: frozenset[str]) -> tuple[list[str], list[tuple[str, str]], list[tuple[str, str]]]:
+    """from a go.work or go.mod: used dirs, local replaces, and module-to-module replaces."""
     here = dir_of(p)
     text = _strip(text)
     used: list[str] = []
@@ -101,15 +100,20 @@ def _go_dirs(p: str, text: str, paths: frozenset[str]) -> tuple[list[str], list[
             if d is not None:
                 used.append(d)
     replaced: list[tuple[str, str]] = []
+    mod_replaced: list[tuple[str, str]] = []
     for m in _GO_REPLACE.finditer(text):
         for line in (m.group("one") or m.group("many") or "").splitlines():
             left, arrow, right = line.partition("=>")
             words, target = left.split(), right.split()
             if arrow and words and target:
-                d = _local(here, _unquote(target[0]), paths)
+                old_mod = _unquote(words[0])
+                tgt = _unquote(target[0])
+                d = _local(here, tgt, paths)
                 if d is not None:
-                    replaced.append((_unquote(words[0]), d))
-    return used, replaced
+                    replaced.append((old_mod, d))
+                elif not tgt.startswith(_LOCAL) and tgt != ".":
+                    mod_replaced.append((old_mod, tgt))
+    return used, replaced, mod_replaced
 
 
 def _local(here: str, word: str, paths: frozenset[str]) -> str | None:
@@ -132,19 +136,27 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     declared: dict[str, str] = {}  # directory -> the module its go.mod declares
     workspace: set[str] = set()  # directories a go.work uses
     replaced: set[tuple[str, str]] = set()  # (module path, directory) a replace line names
+    mod_replaced: list[tuple[str, str]] = []  # (old_mod, new_mod) module-to-module replace
     for p in sorted(paths):
         name = p.rsplit("/", 1)[-1]
         if name not in ("go.mod", "go.work") or p not in sources:
             continue
         text = textio.decode_outside(sources[p], strip_bom=True)
-        used, sent = _go_dirs(p, text, paths)
+        used, sent, msent = _go_dirs(p, text, paths)
         replaced.update(sent)
+        mod_replaced += msent
         if name == "go.work":
             workspace.update(used)
             continue
         m = re.search(r"^\s*module\s+(\S+)", text, re.M)
         if m:
             declared[dir_of(p)] = m.group(1).strip('"')
+    by_mod: dict[str, list[str]] = {}
+    for d, mod in declared.items():
+        by_mod.setdefault(mod, []).append(d)
+    for old_mod, new_mod in mod_replaced:
+        for d in by_mod.get(new_mod, ()):
+            replaced.add((old_mod, d))
     go = {(mod, d) for d, mod in declared.items()} | replaced
     preferred = replaced | {(declared[d], d) for d in workspace if d in declared}
     # longest module path first; the same path prefers a directory a replace or go.work names,

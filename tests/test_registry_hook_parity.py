@@ -74,6 +74,10 @@ DONE_ELSEWHERE: dict[str, dict[str, str]] = {
     },
     "doc_comments": {
         "python": "docstrings read with ast in rco.core.doclinks.mentions.docstring_mentions",
+        "pyi": "stub docstrings read in rco.registry.lookup._extra_doc_blocks",
+        "proto": "// and /* */ comments read in rco.registry.lookup._extra_doc_blocks",
+        "graphql": "# comments and description strings read in rco.registry.lookup._extra_doc_blocks",
+        "sfc": "script-block JSDoc read in rco.registry.lookup._extra_doc_blocks",
     },
     "cli": {},
     "http": {},
@@ -83,20 +87,9 @@ DONE_ELSEWHERE: dict[str, dict[str, str]] = {
 OPEN_GAPS: dict[str, dict[str, str]] = {
     "test_fns": {
     },
-    "doc_comments": {
-        "pyi": "docstrings of a stub file are not read yet",
-        "proto": "its // comments have no scanner lexer yet",
-        "graphql": "descriptions are strings, not comments, and are not read yet",
-        "sfc": "doc comments in the script block are not read yet",
-    },
-    "cli": {
-        "c": "getopt and argp parsers are not read yet",
-        "sh": "getopts and case parsers are not read yet",
-        "sfc": "the script block is not read by the JavaScript command extractor yet",
-    },
-    "http": {
-        "sfc": "the script block is not read by the JavaScript route extractor yet",
-    },
+    "doc_comments": {},
+    "cli": {},
+    "http": {},
 }
 
 

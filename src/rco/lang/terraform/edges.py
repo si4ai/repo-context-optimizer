@@ -114,3 +114,23 @@ def edges(path: str, text: str, f: RepoFacts) -> set[str]:
 def calls(body: str) -> set[str]:
     """Terraform declares no functions, so a body calls nothing."""
     return set()
+
+
+def externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """non-local Terraform module and required_providers sources."""
+    s = mask(text)
+    out: set[str] = set()
+    for b in blocks(s):
+        if b.type == "module":
+            src = attrs(s, b).get("source", "")
+            val = unquote(src) if src else ""
+            if val and not val.startswith(_LOCAL_SOURCE):
+                out.add(val)
+        elif b.type == "terraform":
+            for sb in blocks(s, b.open + 1, b.end - 1):
+                if sb.type == "required_providers":
+                    for raw in attrs(s, sb).values():
+                        m = re.search(r'source\s*=\s*"([^"]+)"', raw)
+                        if m:
+                            out.add(m.group(1))
+    return out

@@ -1,14 +1,15 @@
-"""Shell test functions: bats `@test "..."` blocks, and `test_*` functions of shell test scripts.
+"""shell, bats and pester test functions for test selection.
 
-A bats test is an `@test` line with a quoted description (the description is its name) and a
-`{ ... }` body. A shell function is `name() { ... }`, `name() ( ... )` or `function name { ... }`;
-in a test script a function named test* is a test. A hook is setup, teardown, setup_file or
-teardown_file. PowerShell (`.ps1`) is not read here: its functions give no spans.
+a bats test is an `@test` line with a quoted description and a `{ ... }` body.
+a shell function is `name() { ... }`, `name() ( ... )` or `function name { ... }`;
+in a test script a function named test* is a test. a pester test file (`*.Tests.ps1`)
+uses `It "desc" { ... }` for tests, `BeforeAll`/`AfterAll`/`BeforeEach`/`AfterEach`
+for hooks, and `function Name { ... }` for helpers.
 
-Precision-vs-recall tradeoff: test selection is recall-biased. A test that reaches a function
-without naming it (a command built at run time: `eval`, `$cmd`, `${cmd}`, a backtick or `$(...)`
-in command position, or `source "$file"`) cannot be matched by name, so `unsure` marks such a
-file and rco tests runs it whole rather than drop a test that may fail.
+precision-vs-recall tradeoff: test selection is recall-biased. a test that reaches a
+function without naming it (dynamic dispatch such as `eval`, `$cmd`, backticks,
+`source "$file"`, or PowerShell `Invoke-Expression` / `& $cmd`) marks `unsure` so
+rco tests runs the file whole rather than drop a test that may fail.
 """
 from __future__ import annotations
 
@@ -22,9 +23,13 @@ _FUNC = re.compile(r"(?m)^[ \t]*(?:function[ \t]+(?P<a>[\w.:-]+)(?:[ \t]*\([ \t]
                    r"|(?P<b>[\w.:-]+)[ \t]*\([ \t]*\))[ \t]*(?:\n[ \t]*)?(?P<open>[{(])")
 _HOOKS = frozenset({"setup", "teardown", "setup_file", "teardown_file"})
 _KW = frozenset({"if", "while", "for", "case", "until", "then", "do", "else", "elif"})
-# PowerShell syntax that shell scripts do not use
-_PS = re.compile(r"(?im)^[ \t]*(?:function[ \t]+[\w.:-]+[ \t]*\(|param[ \t]*\(|\[CmdletBinding|\$PSVersionTable)"
-                 r"|\$(?:_|PS[A-Z]\w*)\b|\bWrite-(?:Host|Output)\b")
+_PS = re.compile(r"(?im)^[ \t]*(?:describe|context|it|beforeall|afterall|beforeeach|aftereach)\b"
+                 r"|^[ \t]*(?:function[ \t]+[\w.:-]+[ \t]*\(|param[ \t]*\(|\[CmdletBinding|\$PSVersionTable)"
+                 r"|\$(?:_|PS[A-Z]\w*)\b|\bwrite-(?:host|output)\b")
+_PESTER_TEST = re.compile(r"(?im)^[ \t]*It[ \t]+(?P<desc>\"(?:[^\"\\\n]|\\.)*\"|'[^'\n]*')[ \t]*\{")
+_PESTER_HOOK = re.compile(r"(?im)^[ \t]*(?P<name>beforeall|afterall|beforeeach|aftereach)[ \t]*\{")
+_PS_FUNC = re.compile(r"(?im)^[ \t]*function[ \t]+(?P<name>[\w.:-]+)(?:[ \t]*\([^)]*\))?[ \t]*(?:\n[ \t]*)?\{")
+_PS_UNSURE = re.compile(r"""(?im)\b(?:invoke-expression|iex)\b|(?:^|[;&|])[ \t]*[&\.][ \t]*["']?\$""")
 _UNSURE = re.compile(
     r"(?:^|[\s;&|(`])eval\b"  # eval builds a command from a string
     r"|(?:^|[\n;&|(]|\$\()[ \t]*[\"']?\$(?:\{[!#]?\w+|\w)"  # a variable in command position
@@ -35,18 +40,48 @@ _UNSURE = re.compile(
 
 
 def unsure(s: Scan) -> bool:
-    """True when the file may call a function without naming it (see the module docstring)."""
-    # nc keeps string text, so a quoted `"$cmd"` or `source "$lib"` is still seen
-    return bool(_UNSURE.search(s.nc)) or bool(_PS.search(s.text))
+    """true when the file may call a function without naming it (see the module docstring)."""
+    if _PS.search(s.text):
+        return bool(_PS_UNSURE.search(s.nc))
+    return bool(_UNSURE.search(s.nc))
 
 
 def _line_start(text: str, k: int) -> int:
     return text.rfind("\n", 0, k) + 1
 
 
+def _ps_spans(s: Scan) -> list[Span]:
+    out: list[Span] = []
+    taken: list[tuple[int, int]] = []
+    for m in _PESTER_TEST.finditer(s.code):
+        o = m.end() - 1
+        end = match_brace(s.code, o)
+        if end < o or end >= len(s.code):
+            continue
+        name = s.nc[m.start("desc") + 1:m.end("desc") - 1]
+        out.append(Span(name, _line_start(s.text, m.start()), m.start(), end + 1, TEST))
+        taken.append((m.start(), end + 1))
+    for m in _PESTER_HOOK.finditer(s.code):
+        o = m.end() - 1
+        end = match_brace(s.code, o)
+        if end < o or end >= len(s.code):
+            continue
+        out.append(Span(m.group("name"), _line_start(s.text, m.start()), m.start(), end + 1, HOOK))
+        taken.append((m.start(), end + 1))
+    for m in _PS_FUNC.finditer(s.code):
+        if any(a <= m.start() < b for a, b in taken):
+            continue
+        o = m.end() - 1
+        end = match_brace(s.code, o)
+        if end < o or end >= len(s.code):
+            continue
+        out.append(Span(m.group("name"), _line_start(s.text, m.start()), m.start(), end + 1, FN))
+    return out
+
+
 def spans(s: Scan) -> list[Span]:
     if _PS.search(s.text):
-        return []
+        return _ps_spans(s)
     out: list[Span] = []
     taken: list[tuple[int, int]] = []
     for m in _BATS.finditer(s.code):

@@ -28,6 +28,8 @@ _MAP = {
 }
 _REQ = {"RequestMapping", "GetExchange", "PostExchange", "PutExchange", "PatchExchange",
         "DeleteExchange"}
+_JAXRS_VERBS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
+_KTOR_ROUTE = re.compile(r"\b(?P<fn>route|get|post|put|patch|delete|head|options)\s*\(\s*\"(?P<path>[^\"\n]*)\"\s*\)")
 
 
 def _strings(text: str) -> list[str]:
@@ -161,8 +163,8 @@ def _class_spans(s) -> list[tuple[int, int, int]]:
     return out
 
 
-def _class_prefix(s, k: int) -> list[str]:
-    anns = _ann_list(s, _doc_anchor(s, k), k + 80)
+def _class_prefix(s, k: int, o: int) -> list[str]:
+    anns = _ann_list(s, _doc_anchor(s, k), min(o, k + 80))
     prefixes: list[str] = [""]
     for name, inner in anns:
         if name in ("RequestMapping", "Controller", "RestController"):
@@ -170,10 +172,10 @@ def _class_prefix(s, k: int) -> list[str]:
                 got = _paths(inner) if name == "RequestMapping" else []
                 if got:
                     prefixes = got
-    # RequestMapping may be on its own
+    # RequestMapping or JAX-RS @Path on the class
     for name, inner in anns:
-        if name == "RequestMapping":
-            got = _paths(inner)
+        if name in ("RequestMapping", "Path"):
+            got = _paths(inner) if name == "RequestMapping" else _strings(inner)
             if got:
                 prefixes = got
     return prefixes
@@ -199,7 +201,9 @@ def _routes(s) -> list[Node]:
         hi = min(end, mk + 400)
         anns = _ann_list(s, _doc_anchor(s, mk), hi)
         maps = [(n, i) for n, i in anns if n in _MAP or n == "RequestMapping" or n.endswith("Exchange")]
-        if not maps:
+        jax_verbs = [n for n, _ in anns if n in _JAXRS_VERBS]
+        jax_paths = [p for n, i in anns if n == "Path" for p in (_strings(i) or [""])]
+        if not maps and not jax_verbs:
             return
         covered.add(mk)
         for name, inner in maps:
@@ -209,9 +213,14 @@ def _routes(s) -> list[Node]:
                 for path in paths:
                     for verb in verbs:
                         add(verb, _join(prefix, path))
+        if jax_verbs:
+            for prefix in prefixes:
+                for path in (jax_paths or [""]):
+                    for verb in jax_verbs:
+                        add(verb, _join(prefix, path))
 
     for k, o, close in spans:
-        prefixes = _class_prefix(s, k)
+        prefixes = _class_prefix(s, k, o)
         d = s.depth_at(o) + 1
         for mk in line_starts(s, o + 1, close, d):
             emit(mk, close, prefixes)
@@ -220,13 +229,41 @@ def _routes(s) -> list[Node]:
         if any(a <= mk < b for a, b in class_ranges):
             continue
         emit(mk, len(s.code), [""])
+    # kotlin ktor routing { route("/api") { get("/users") { ... } } }
+    if re.search(r"\brouting\s*\{", s.code):
+        def walk_ktor(lo: int, hi: int, prefix: str) -> None:
+            pos = lo
+            while pos < hi:
+                m = _KTOR_ROUTE.search(s.nc, pos, hi)
+                if not m:
+                    break
+                if s.code[m.start()] == " ":
+                    pos = m.end()
+                    continue
+                fn, rpath = m.group("fn"), m.group("path")
+                if fn == "route":
+                    o = s.code.find("{", m.end(), hi)
+                    if o >= 0:
+                        close = match_brace(s.code, o)
+                        if close > o:
+                            walk_ktor(o + 1, min(close, hi), _join(prefix, rpath))
+                            pos = close + 1
+                            continue
+                else:
+                    add(fn.upper(), _join(prefix, rpath))
+                pos = m.end()
+        for rm in re.finditer(r"\brouting\s*\{", s.code):
+            o = rm.end() - 1
+            close = match_brace(s.code, o)
+            if close > o:
+                walk_ktor(o + 1, close, "")
     return out
 
 
 def _extract(src: SourceFile) -> list[Node]:
     data = src.data
     if not any(k in data for k in (b"Mapping", b"RequestMapping", b"RestController",
-                                    b"GetExchange", b"PostExchange")):
+                                    b"GetExchange", b"PostExchange", b"@Path", b"routing")):
         return []
     try:
         s = scan(textio.decode_outside(src.data), _lang_of(src.path))
