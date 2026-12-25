@@ -105,3 +105,15 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
             hit = stems.get(stem)
             generated_map[p] = set(hit if hit else graphql)
     return {"gql_generated": {o: tuple(sorted(v)) for o, v in sorted(generated_map.items())}}
+
+
+def _graphql_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """#import specifiers that resolve to no in-repo GraphQL file."""
+    out: set[str] = set()
+    for spec in _IMPORT.findall(text):
+        if spec.startswith((".", "/")):
+            continue
+        p = _norm(posixpath.join(dir_of(path) if dir_of(path) != "." else "", spec))
+        if not p or p not in f.paths:
+            out.add(spec)
+    return out

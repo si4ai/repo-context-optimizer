@@ -152,3 +152,27 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
 def calls(body: str) -> set[str]:
     """Docker files declare no functions, so a body calls nothing."""
     return set()
+
+def externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """base images from Dockerfile FROM lines (excluding scratch and local stage aliases) and Compose image:."""
+    out: set[str] = set()
+    if is_compose(path):
+        doc = yaml_load(text)
+        if isinstance(doc, dict) and isinstance(doc.get("services"), dict):
+            for svc in doc["services"].values():
+                if isinstance(svc, dict) and isinstance(svc.get("image"), str) and svc["image"].strip():
+                    out.add(svc["image"].strip())
+        return out
+    stages: set[str] = set()
+    for ins in instructions(text):
+        if ins.word != "FROM":
+            continue
+        _, words = flags(ins.args)
+        if not words:
+            continue
+        img = words[0]
+        if img.lower() != "scratch" and img not in stages and not img.startswith("$"):
+            out.add(img)
+        if len(words) >= 3 and words[1].upper() == "AS":
+            stages.add(words[2])
+    return out

@@ -18,8 +18,10 @@ _JS_SPEC = re.compile(
     r"""(?:\bimport\s+(?:type\s+)?(?:[\w$*{}\s,]+?\s+from\s+)?|\bexport\s+(?:type\s+)?[\w$*{}\s,]+?\s+from\s+"""
     r"""|\brequire\s*\(\s*|\bimport\s*\(\s*)(["'])(?P<spec>[^"'\n]+)\1""")
 _JS_MOCK = re.compile(r"\b(?:jest|vi)\s*\.\s*(?:mock|doMock|requireActual)\s*\(")
+_JS_RESOLVE = re.compile(r"\brequire\s*\.\s*resolve\s*\(")
+_JS_NEW_URL = re.compile(r"""\bnew\s+URL\s*\(\s*(["'])(?P<spec>\.{1,2}/[^"'\n]+)\1\s*,\s*import\s*\.\s*meta\s*\.\s*url\b""")
 _JS_GLOB = re.compile(r"\bimport\s*\.\s*meta\s*\.\s*glob\s*\(")
-_GLOB_SYNTAX = re.compile(r"[{}\[\]()!+@]")
+_GLOB_SYNTAX = re.compile(r"[\[\]()!+@]")
 
 
 def _js_candidates(base: str) -> list[str]:
@@ -65,17 +67,48 @@ def _mapped(entries: tuple[tuple[str, tuple[str, ...]], ...], key: str, paths: f
     return None
 
 
+def _ts_matches(rel: str, pattern: str) -> bool:
+    """true when a path relative to a tsconfig directory matches an include or exclude glob."""
+    pat = pattern.strip().removeprefix("./").rstrip("/")
+    if not pat:
+        return False
+    if "*" not in pat and "?" not in pat:
+        return rel == pat or rel.startswith(pat + "/")
+    return bool(_glob_regex(pat).match(rel))
+
+
+def _in_ts_scope(path: str, cfg_dir: str, scopes: Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]]) -> bool:
+    """true when path is inside a tsconfig include/exclude scope (default: all files under cfg_dir)."""
+    scope = scopes.get(cfg_dir)
+    if not scope:
+        return True
+    inc, exc = scope
+    rel = path if cfg_dir == "." else (path[len(cfg_dir) + 1:] if path.startswith(cfg_dir + "/") else path)
+    if exc and any(_ts_matches(rel, g) for g in exc):
+        return False
+    if inc and not any(_ts_matches(rel, g) for g in inc):
+        return False
+    return True
+
+
 def _alias_target(path: str, spec: str, f: RepoFacts) -> str | None:
-    """A tsconfig or jsconfig paths alias, then its baseUrl, for a bare specifier."""
-    cfg = _config_for(path, f.js_aliases)
-    if cfg is None:
-        return None
-    base_url, patterns = cfg  # type: ignore[misc]
-    hit = _mapped(patterns, spec, f.paths)
-    if hit or not base_url:
-        return hit
-    full = join_dir(base_url, spec)
-    return first_in(_js_candidates(full), f.paths) if full is not None else None
+    """a tsconfig or jsconfig paths alias, then its baseUrl, for a bare specifier."""
+    d = dir_of(path)
+    while True:
+        cfg = f.js_aliases.get(d)
+        if cfg is not None and _in_ts_scope(path, d, f.js_alias_scopes):
+            base_url, patterns = cfg  # type: ignore[misc]
+            hit = _mapped(patterns, spec, f.paths)
+            if hit:
+                return hit
+            if base_url:
+                full = join_dir(base_url, spec)
+                hit = first_in(_js_candidates(full), f.paths) if full is not None else None
+                if hit:
+                    return hit
+        if d == ".":
+            return None
+        d = dir_of(d)
 
 
 def _spec_target(path: str, spec: str, f: RepoFacts) -> str | None:
@@ -124,18 +157,58 @@ def _glob_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(out) + r"\Z")
 
 
+def _expand_braces(pattern: str) -> list[str]:
+    """expand `{a,b}` alternatives in a glob pattern (bounded to avoid blowup)."""
+    m = re.search(r"\{([^{}]+)\}", pattern)
+    if not m:
+        return [pattern]
+    out: list[str] = []
+    for alt in m.group(1).split(","):
+        for x in _expand_braces(pattern[:m.start()] + alt + pattern[m.end():]):
+            out.append(x)
+            if len(out) >= 32:
+                return out
+    return out
+
+
 def _glob_targets(path: str, pattern: str, f: RepoFacts) -> list[str]:
-    """JS and TS files a literal `import.meta.glob("./dir/*.ts")` matches: a relative pattern of
-    `*`, `**` and `?` only; one with braces, classes or negation reads as nothing."""
+    """JS and TS files a literal `import.meta.glob(...)` pattern matches (`*`, `**`, `?`, `{a,b}`)."""
     if not pattern.startswith(("./", "../")) or _GLOB_SYNTAX.search(pattern):
         return []
-    full = join_dir(dir_of(path), pattern)
-    if full is None:
-        return []
-    fixed = full.split("*", 1)[0].split("?", 1)[0].rpartition("/")[0]
-    rx = _glob_regex(full)
-    return sorted(p for p in f.paths if p != path and p.endswith(JS_EXT)
-                  and (not fixed or p.startswith(fixed + "/")) and rx.match(p))
+    hits: set[str] = set()
+    for pat in _expand_braces(pattern):
+        if "{" in pat or "}" in pat:
+            continue
+        full = join_dir(dir_of(path), pat)
+        if full is None:
+            continue
+        fixed = full.split("*", 1)[0].split("?", 1)[0].rpartition("/")[0]
+        rx = _glob_regex(full)
+        hits.update(p for p in f.paths if p != path and p.endswith(JS_EXT)
+                    and (not fixed or p.startswith(fixed + "/")) and rx.match(p))
+    return sorted(hits)
+
+
+def _glob_literals(s: Scan) -> list[str]:
+    """first-argument string or array of strings passed to `import.meta.glob(...)`."""
+    from rco.lang.engine import match_paren
+    out: list[str] = []
+    for m in _JS_GLOB.finditer(s.code):
+        o = m.end() - 1
+        end = match_paren(s.code, o)
+        if end <= o:
+            continue
+        arg = s.nc[o + 1:end].strip()
+        if arg.startswith("["):
+            close = arg.find("]")
+            if close > 0:
+                for sm in re.finditer(r"""(["'])([^"'\n]+)\1""", arg[1:close]):
+                    out.append(sm.group(2))
+        else:
+            sm = re.match(r"""(["'])([^"'\n]+)\1""", arg)
+            if sm:
+                out.append(sm.group(2))
+    return out
 
 
 def _specs(text: str) -> tuple[Scan, list[str]]:
@@ -145,6 +218,10 @@ def _specs(text: str) -> tuple[Scan, list[str]]:
     specs = [m.group("spec") for m in _JS_SPEC.finditer(s.nc) if s.code[m.start()] == s.nc[m.start()]]
     if "mock" in text or "requireActual" in text:  # jest.mock("./x"), vi.mock("./x"): the module a test replaces
         specs += call_literals(s, _JS_MOCK, quotes="\"'")
+    if "resolve" in text:  # require.resolve("./x")
+        specs += call_literals(s, _JS_RESOLVE, quotes="\"'")
+    if "import.meta.url" in text:  # new URL("./x", import.meta.url)
+        specs += [m.group("spec") for m in _JS_NEW_URL.finditer(s.nc) if s.code[m.start()] == s.nc[m.start()]]
     return s, specs
 
 
@@ -179,7 +256,7 @@ def _js(path: str, text: str, f: RepoFacts) -> set[str]:
         if hit:
             hits.add(hit)
     if "glob" in text:
-        for pattern in call_literals(s, _JS_GLOB, quotes="\"'"):
+        for pattern in _glob_literals(s):
             hits.update(_glob_targets(path, pattern, f))
     return hits
 
@@ -199,18 +276,44 @@ def _jsonc(data: bytes) -> object | None:
 _CHAIN_MAX = 5
 
 
-def _chain(p: str, sources: Mapping[str, bytes], depth: int = 0) -> list[tuple[str, dict]]:
-    """A tsconfig and the relative configs it extends, base first."""
+def _resolve_extends(p: str, e: str, packages: Mapping[str, str], sources: Mapping[str, bytes], mains: Mapping[str, str] | None = None) -> str | None:
+    """resolve a tsconfig extends target: relative path or workspace package specifier."""
+    if e.startswith("."):
+        q = join_dir(dir_of(p), e if e.endswith(".json") else e + ".json")
+        if q and q in sources:
+            return q
+        q2 = join_dir(dir_of(p), e.rstrip("/") + "/tsconfig.json")
+        return q2 if q2 and q2 in sources else None
+    parts = e.split("/")
+    pkg = "/".join(parts[:2]) if e.startswith("@") and len(parts) > 1 else parts[0]
+    root = packages.get(pkg)
+    if root is None:
+        return None
+    rest = "/".join(parts[2:] if e.startswith("@") else parts[1:])
+    if not rest and mains and pkg in mains and mains[pkg] in sources:
+        return mains[pkg]
+    cands = ([rest if rest.endswith(".json") else rest + ".json", rest.rstrip("/") + "/tsconfig.json"]
+             if rest else ["tsconfig.json"])
+    for c in cands:
+        q = join_dir(root, c)
+        if q and q in sources:
+            return q
+    return None
+
+
+def _chain(p: str, sources: Mapping[str, bytes], packages: Mapping[str, str] | None = None, depth: int = 0, mains: Mapping[str, str] | None = None) -> list[tuple[str, dict]]:
+    """a tsconfig and the relative or workspace-package configs it extends, base first."""
     obj = _jsonc(sources[p]) if p in sources else None
     if not isinstance(obj, dict):
         return []
     out: list[tuple[str, dict]] = []
     ext = obj.get("extends")
+    pkgs = packages or {}
     for e in ext if isinstance(ext, list) else [ext]:
-        if isinstance(e, str) and e.startswith(".") and depth < _CHAIN_MAX:
-            q = join_dir(dir_of(p), e if e.endswith(".json") else e + ".json")
+        if isinstance(e, str) and depth < _CHAIN_MAX:
+            q = _resolve_extends(p, e, pkgs, sources, mains)
             if q and q != p:
-                out += _chain(q, sources, depth + 1)
+                out += _chain(q, sources, pkgs, depth + 1, mains)
     return out + [(p, obj)]
 
 
@@ -242,15 +345,17 @@ def _references(p: str, obj: dict) -> list[str]:
     return out
 
 
-def _alias_entry(p: str, sources: Mapping[str, bytes]) -> tuple[str, tuple[tuple[str, tuple[str, ...]], ...]] | None:
-    """(baseUrl directory or "", paths patterns with their targets as repo paths) for a tsconfig.
+def _alias_entry(p: str, sources: Mapping[str, bytes], packages: Mapping[str, str] | None = None, mains: Mapping[str, str] | None = None
+                 ) -> tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], tuple[tuple[str, ...], tuple[str, ...]]] | None:
+    """((baseUrl or "", paths entries), (include globs, exclude globs)) for a tsconfig.
 
-    A config with no paths of its own takes those of the configs it references."""
-    chain = _chain(p, sources)
+    a config with no paths of its own takes those of the configs it references."""
+    pkgs = packages or {}
+    chain = _chain(p, sources, pkgs, 0, mains)
     base_url, paths_dir, patterns = _options(chain, None, "", {})
     if chain and not patterns:
         for ref in _references(p, chain[-1][1]):
-            b, d, got = _options(_chain(ref, sources), None, "", {})
+            b, d, got = _options(_chain(ref, sources, pkgs, 0, mains), None, "", {})
             if got:
                 base_url, paths_dir, patterns = base_url or b, d, got
                 break
@@ -258,7 +363,10 @@ def _alias_entry(p: str, sources: Mapping[str, bytes]) -> tuple[str, tuple[tuple
         return None
     root = base_url if base_url is not None else paths_dir
     entries = tuple((k, tuple(x for t in v for x in [join_dir(root, t)] if x)) for k, v in patterns.items())
-    return base_url or "", entries
+    leaf = chain[-1][1] if chain else {}
+    inc = tuple(x for x in (leaf.get("include") or ()) if isinstance(x, str))
+    exc = tuple(x for x in (leaf.get("exclude") or ()) if isinstance(x, str))
+    return (base_url or "", entries), (inc, exc)
 
 
 def _flatten(v: object) -> list[str]:
@@ -290,12 +398,12 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     exports: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {}
     imports: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {}
     aliases: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {}
+    alias_scopes: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
+    tsconfigs: list[tuple[str, str]] = []
     for p in sorted(paths):
         name = p.rsplit("/", 1)[-1]
         if name in ("tsconfig.json", "jsconfig.json") and p in sources:
-            entry = _alias_entry(p, sources)
-            if entry is not None and (name == "tsconfig.json" or dir_of(p) not in aliases):
-                aliases[dir_of(p)] = entry
+            tsconfigs.append((p, name))
             continue
         if name != "package.json" or p not in sources:
             continue
@@ -321,5 +429,11 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
                     if tgt:
                         mains.setdefault(obj["name"], tgt)
                     break
+    for p, name in tsconfigs:
+        got_ae = _alias_entry(p, sources, js, mains)
+        if got_ae is not None and (name == "tsconfig.json" or dir_of(p) not in aliases):
+            aliases[dir_of(p)], scope = got_ae
+            if scope[0] or scope[1]:
+                alias_scopes[dir_of(p)] = scope
     return {"js_packages": js, "js_mains": mains, "js_exports": exports, "js_imports": imports,
-            "js_aliases": aliases}
+            "js_aliases": aliases, "js_alias_scopes": alias_scopes}

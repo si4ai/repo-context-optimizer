@@ -21,6 +21,8 @@ class RepoFacts:
         default_factory=dict)  # package.json directory -> its imports map: (#key, target repo paths)
     js_aliases: Mapping[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = field(
         default_factory=dict)  # tsconfig or jsconfig directory -> (baseUrl directory or "", (paths pattern, targets))
+    js_alias_scopes: Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]] = field(
+        default_factory=dict)  # tsconfig directory -> (include globs, exclude globs)
     go_modules: tuple[tuple[str, str], ...] = ()  # (module path, directory), longest first
     rust_crates: Mapping[str, str] = field(default_factory=dict)  # lib crate name (with _) -> its root file
     rust_roots: tuple[str, ...] = ()  # crate src root directories, longest first

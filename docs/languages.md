@@ -107,11 +107,11 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 | Swift | 23: `class`, `function`, `method`, `field`, `constant`, `command`, `flag`, `route`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `entry_points`, `owns.commands`, `owns.routes`, `test_functions`, `vis`, `decorators`, `externals` | 2: `lines`, `deps` | none | 7 |
 | C and C++ | 13: `class`, `function`, `field`, `constant`, `sig`, `doc`, `shape.struct`, `shape.enum`, `shape.enum_members`, `shape.alias`, `edges`, `test_functions`, `externals` | 6: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `deps` | `method` | 12 |
 | shell, PowerShell | 4: `function`, `sig`, `doc`, `edges` | 6: `command`, `flag`, `lines`, `entry_points`, `owns.commands`, `externals` | none | 22 |
-| Stub files (`.pyi`) | 14: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `lines`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `decorators` | 0: none | `edges` | 17 |
+| Stub files (`.pyi`) | 15: `class`, `function`, `method`, `field`, `constant`, `sig`, `doc`, `lines`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `shape.alias`, `decorators`, `externals` | 0: none | `edges` | 16 |
 | Vue, Svelte and Astro | 7: `class`, `field`, `constant`, `sig`, `doc`, `edges`, `externals` | 1: `lines` | `function`, `shape.interface` | 22 |
 | CSS | 4: `field`, `constant`, `doc`, `edges` | 2: `lines`, `externals` | none | 26 |
 | SQL | 8: `table`, `view`, `column`, `index`, `procedure`, `sig`, `doc`, `owns.tables` | 1: `lines` | none | 23 |
-| Docker | 6: `class`, `function`, `field`, `constant`, `sig`, `doc` | 2: `lines`, `entry_points` | `edges` | 23 |
+| Docker | 7: `class`, `function`, `field`, `constant`, `sig`, `doc`, `externals` | 2: `lines`, `entry_points` | `edges` | 22 |
 | Protocol Buffers | 9: `class`, `method`, `field`, `sig`, `doc`, `shape.struct`, `shape.enum`, `shape.enum_members`, `edges` | 2: `lines`, `externals` | `constant` | 20 |
 | GraphQL | 9: `class`, `field`, `sig`, `doc`, `shape.struct`, `shape.interface`, `shape.enum`, `shape.enum_members`, `edges` | 2: `lines`, `externals` | none | 21 |
 | Terraform and OpenTofu | 7: `class`, `field`, `constant`, `export`, `sig`, `doc`, `edges` | 3: `lines`, `deps`, `externals` | `function` | 21 |
@@ -120,40 +120,40 @@ What each language owes, from `src/rco/lang/contracts.py`, the source of record.
 
 ## Technique parity by language
 
-This section answers one question: is each analysis technique implemented for every language it applies to? It is read from the code on `release/0.3.9` at `6ef6d25` (2026-12-22, America/Los_Angeles), not measured: the sources are `src/rco/registry.py`, `src/rco/lang/`, `src/rco/core/refs.py`, `src/rco/ci/` and `src/rco/core/doclinks/`. `rco touch` was also run on the contract fixture (`tests/fixtures/contracts`), one symbol per language, to check that it matches a definition. Anything not merged is labeled and never shown as current.
+This section answers one question: is each analysis technique implemented for every language it applies to? It is read from the code on `release/0.4.7` (verified by `tests/test_readme_languages.py` against `src/rco/registry/specs.py` and `src/rco/lang/os_signals.py`): the sources are `src/rco/registry/`, `src/rco/lang/`, `src/rco/core/refs.py`, `src/rco/ci/` and `src/rco/core/doclinks/`. `rco touch` was also run on the contract fixture (`tests/fixtures/contracts`), one symbol per language, to check that it matches a definition. Anything not merged is labeled and never shown as current.
 
 Cell values: `yes` = implemented and merged; `partial` = implemented for some forms of the language (the notes below say which); `no` = a real gap: the technique applies to this language and rco does not do it; `n/a` = the technique does not apply to this language; `via js` = the Vue, Svelte and Astro files take the JavaScript and TypeScript rule; `pending` = written but not merged.
 
 Python string-literal imports (card 1383: `import_module("pkg.mod")`, `__import__(...)`, whole-string module names in registry tables, `"pkg.mod:attr"` entry points) merged in pull request 443. Literal edges for the other languages (the 0.3.9 parity batch) are described in [String-literal and dynamic imports](#string-literal-and-dynamic-imports); like Python, each reads a spelled-out string only: an interpolated, built or variable name adds no edge.
 
-| language | extraction | static edges | string-literal edges | touch callers | test files | test functions | os markers | env record | doc comments | commands and flags | routes |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Python (and `.pyi`) | yes | yes | yes | yes | yes | yes | yes | yes | partial | yes | yes |
-| JavaScript and TypeScript | yes | yes | partial | yes | yes | yes | partial | yes | yes | yes | yes |
-| Go | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes | yes |
-| Rust | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| Java | yes | yes | partial | yes | yes | partial | partial | yes | yes | yes | yes |
-| Kotlin | yes | yes | partial | yes | yes | yes | partial | yes | yes | yes | yes |
-| C# | yes | yes | partial | yes | yes | yes | yes | yes | yes | yes | yes |
-| Swift | yes | yes | no | yes | yes | yes | yes | yes | yes | yes | yes |
-| PHP | yes | yes | yes | yes | yes | yes | partial | yes | yes | yes | yes |
-| Ruby | yes | yes | partial | yes | yes | yes | partial | yes | yes | yes | yes |
-| C and C++ | partial | yes | n/a | yes | yes | yes | yes | partial | yes | no | n/a |
-| shell, PowerShell | yes | yes | n/a | yes | yes | no | partial | no | yes | no | n/a |
-| Vue, Svelte and Astro | yes | yes | via js | yes | via js | via js | via js | via js | no | no | no |
-| CSS | yes | yes | n/a | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| SQL | yes | no | n/a | partial | n/a | n/a | n/a | n/a | no | n/a | n/a |
-| Docker | yes | yes | n/a | yes | partial | n/a | n/a | partial | n/a | n/a | n/a |
-| Protocol Buffers | yes | yes | n/a | yes | partial | n/a | n/a | partial | no | n/a | n/a |
-| GraphQL | yes | yes | n/a | yes | partial | n/a | n/a | no | no | n/a | n/a |
-| Terraform and OpenTofu | yes | yes | n/a | yes | yes | n/a | n/a | yes | n/a | n/a | n/a |
-| COBOL | yes | yes | n/a | yes | partial | n/a | n/a | partial | n/a | n/a | n/a |
+| language | extraction | static edges | external imports | string-literal edges | touch callers | test files | test functions | os markers | env record | doc comments | commands and flags | routes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Python (and `.pyi`) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| JavaScript and TypeScript | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| Go | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes | yes |
+| Rust | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| Java | yes | yes | yes | partial | yes | yes | yes | yes | yes | yes | yes | yes |
+| Kotlin | yes | yes | yes | partial | yes | yes | yes | yes | yes | yes | yes | yes |
+| C# | yes | yes | yes | partial | yes | yes | yes | yes | yes | yes | yes | yes |
+| Swift | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| PHP | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| Ruby | yes | yes | yes | partial | yes | yes | yes | yes | yes | yes | yes | yes |
+| C and C++ | partial | yes | yes | n/a | yes | yes | yes | yes | partial | yes | yes | n/a |
+| shell, PowerShell | yes | yes | yes | n/a | yes | yes | yes | partial | no | yes | yes | n/a |
+| Vue, Svelte and Astro | yes | yes | yes | via js | yes | via js | via js | via js | via js | yes | yes | yes |
+| CSS | yes | yes | yes | n/a | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| SQL | yes | yes | n/a | n/a | yes | yes | n/a | n/a | n/a | no | n/a | n/a |
+| Docker | yes | yes | yes | n/a | yes | partial | n/a | n/a | partial | n/a | n/a | n/a |
+| Protocol Buffers | yes | yes | yes | n/a | yes | partial | n/a | n/a | partial | yes | n/a | n/a |
+| GraphQL | yes | yes | yes | n/a | yes | partial | n/a | n/a | no | yes | n/a | n/a |
+| Terraform and OpenTofu | yes | yes | yes | n/a | yes | yes | n/a | n/a | yes | n/a | n/a | n/a |
+| COBOL | yes | yes | no | n/a | yes | partial | n/a | n/a | partial | n/a | n/a | n/a |
 
 Techniques that are not per-language columns: doc links and `rco map --doc-sync` (see [Doc links and doc sync](#doc-links-and-doc-sync)), `rco suspects` (see [Suspects](#suspects)) and the concept classifier (see [Concept classifier](#concept-classifier)). Their language coverage is described in their own notes.
 
 ### Extraction
 
-Python is read with `ast`; it is the only language whose nodes carry `lines` (stub files too). Every other language is read by a deterministic scanner in `src/rco/lang/engine.py` that masks comments and strings (SQL has its own tokenizer; Vue, Svelte and Astro cut the file into blocks and reuse the JavaScript and CSS rules). C and C++ show header declarations and, since 0.3.10, what a source file defines (not its `static` names or macros). Command, flag and route nodes exist for Python, JavaScript and TypeScript, Go, Java, Kotlin, Rust, C#, PHP, Ruby and Swift; [Commands and routes by framework](#commands-and-routes-by-framework) lists the libraries each one reads. C and C++ and shell have no command extractor yet, and Vue, Svelte and Astro files are not read by one. `sql` has an extractor (`src/rco/extract.py`) but is not a registry language (`src/rco/registry/`), so it has no edge rule, no test pattern and no environment record. Since 0.3.10, `attrs.decorators` (the comma-joined source text of each decorator, annotation or attribute, cut at 120 characters, as Python writes it) is on the declarations of JavaScript and TypeScript (class, method and function decorators), Java, Kotlin, C#, Swift and PHP, as well as Python and `.pyi`. It keeps the high-signal ones: compiler hints (`@Override`, `@SuppressWarnings`, `@available`, `@discardableResult`, and so on) are dropped, and a decorator with no declaration after it is dropped. Not covered, by design: Ruby (no decorator syntax; its class-level macros are not decorators), JavaScript and TypeScript field and parameter decorators, Kotlin `@[...]` groups, C# `assembly:` and `return:` targets, Swift attributes on stored properties. Rust carries its attributes as `attrs.derive` and `attrs.cfg`, not `attrs.decorators`; Go has none.
+Python is read with `ast`; it is the only language whose nodes carry `lines` (stub files too). Every other language is read by a deterministic scanner in `src/rco/lang/engine.py` that masks comments and strings (SQL has its own tokenizer; Vue, Svelte and Astro cut the file into blocks and reuse the JavaScript and CSS rules). C and C++ show header declarations and, since 0.3.10, what a source file defines (not its `static` names or macros). Command, flag and route nodes exist for Python, JavaScript and TypeScript, Vue, Svelte and Astro, Go, Java, Kotlin, Rust, C#, PHP, Ruby, Swift, C and C++ (commands), and shell (commands); [Commands and routes by framework](#commands-and-routes-by-framework) lists the libraries each one reads. Since 0.4.7, `sql` is a registry language (`src/rco/registry/specs.py`) with static edges, callers and test patterns. Since 0.3.10, `attrs.decorators` (the comma-joined source text of each decorator, annotation or attribute, cut at 120 characters, as Python writes it) is on the declarations of JavaScript and TypeScript (class, method and function decorators), Java, Kotlin, C#, Swift and PHP, as well as Python and `.pyi`. It keeps the high-signal ones: compiler hints (`@Override`, `@SuppressWarnings`, `@available`, `@discardableResult`, and so on) are dropped, and a decorator with no declaration after it is dropped. Not covered, by design: Ruby (no decorator syntax; its class-level macros are not decorators), JavaScript and TypeScript field and parameter decorators, Kotlin `@[...]` groups, C# `assembly:` and `return:` targets, Swift attributes on stored properties. Rust carries its attributes as `attrs.derive` and `attrs.cfg`, not `attrs.decorators`; Go has none.
 
 ### Commands and routes by framework
 
@@ -164,23 +164,24 @@ Each extractor reads one file, nothing is compiled or run. A file that names non
 | Python | argparse, click, Typer | Flask, FastAPI, Starlette and aiohttp decorators and route tables | |
 | JavaScript and TypeScript | commander, yargs and similar | Express and Fastify `app.VERB(path)` | |
 | Go | cobra | net/http `HandleFunc("GET /x")`, gin, echo, chi, gorilla/mux (`Group`, chi `Route` prefixes) | a mount with `Handle("/x/", sub)` or `StripPrefix` is not followed |
-| Java | picocli | Spring `@RequestMapping` and verb mappings | JAX-RS `@Path` |
-| Kotlin | picocli | Spring mappings | Ktor `routing { get("/x") }` |
+| Java | picocli | Spring `@RequestMapping` and verb mappings; JAX-RS `@Path` with `@GET`/`@POST`/`@PUT`/`@DELETE`/`@PATCH`/`@HEAD` (0.4.7) | |
+| Kotlin | picocli | Spring mappings; Ktor `routing { route(...) { get("/x") } }` (0.4.7) | |
 | Rust | clap | axum, actix-web | |
 | C# | CommandLineParser `[Verb]` and `[Option]`, System.CommandLine (`Command`, `Option`, `Argument`, `AddCommand`, initializers) | ASP.NET controllers (`[Route]`, `[HttpGet]`, `[controller]`), minimal APIs (`MapGet`, `MapGroup`) | `MapControllerRoute` conventions, areas, `app.Map("/x")` mounts |
 | PHP | Symfony Console (`#[AsCommand]`, `$defaultName`, `setName`, `addOption`, `addArgument`), Laravel `$signature` | Laravel `Route::` verbs, `match`, `resource`, `apiResource` and `prefix` groups; Symfony `#[Route]` and `@Route` | `Route::controller()` groups, named route files, `name` and `where` chains are ignored |
-| Ruby | Thor (`desc`, `option`, `method_option`, `class_option`, `subcommand`) | Rails routes files (`namespace`, `scope`, `resources`, `member`, `collection`, `root`, `match via`), Sinatra `get "/x"` | OptionParser flags, Rake tasks, `concern`, `constraints` blocks, Grape |
+| Ruby | Thor (`desc`, `option`, `method_option`, `class_option`, `subcommand`); OptionParser (`opts.on`) and Rake tasks (`desc`, `task`, `namespace`) (0.4.7) | Rails routes files (`namespace`, `scope`, `resources`, `member`, `collection`, `root`, `match via`), Sinatra `get "/x"` | `concern`, `constraints` blocks, Grape |
 | Swift | swift-argument-parser (`@Flag`, `@Option`, `@Argument`, `CommandConfiguration`) | Vapor `app.get("a", ":id")`, `grouped`, `group` | `app.on(.GET, ...)`, `RouteCollection` prefixes set in another file |
-| C and C++ | none yet (getopt, argp, CLI11) | n/a | getopt, argp and CLI11 commands |
-| shell | none yet (getopts, `case` parsers) | n/a | getopts and `case` parsers |
+| C and C++ | `getopt` and `getopt_long` short and long options (0.4.7) | n/a | argp and CLI11 commands |
+| shell | `getopts` short flags (0.4.7) | n/a | `case` option parsers |
+| Vue, Svelte and Astro | `<script>` block via JavaScript and TypeScript CLI extractor (0.4.7) | `<script>` block via JavaScript and TypeScript HTTP extractor (0.4.7) | |
 
 ### Static import edges
 
 | language | resolved through | not read (gap) |
 |---|---|---|
 | Python | longest in-repo dotted name; relative imports; a `.pyi` beside its `.py` | a name built at run time (f-string, concatenation, variable) and `getattr` by string, deliberately |
-| JavaScript and TypeScript | `import ... from`, `export ... from`, `require("...")`, `import("...")` with a literal; relative paths (extension, `index`, `.js` to `.ts`); workspace packages by `package.json` name, `main` or `module`; from 0.3.9 `tsconfig` and `jsconfig` `paths` (longest prefix wins) and `baseUrl`, `extends` to a relative file and a solution-style config's `references`, the `exports` map of a workspace package (subpaths and `*` patterns; the `types` condition is skipped) and the `#` keys of the nearest `package.json` `imports` | an `extends` that names a package; a config under a name other than `tsconfig.json`, `jsconfig.json`, `tsconfig.base.json`, `tsconfig.app.json` or `tsconfig.paths.json`; `include` and `exclude`, so the nearest config applies to every file under it; an `exports` or `imports` target outside the repo or in a build folder that is not checked in (the `main` and `index` rules still run) |
-| Go | `import` paths through `go.mod` module paths to the first non-test file of the package; `rco tests` still reaches the other files of the package; from 0.3.9 a directory a `go.work` `use` line or a local `replace` line names is the one a module path means when two `go.mod` files declare it, and a local `replace` binds its module path to its directory | a `replace` to a path outside the repo or to a directory with no `go.mod`; a `go.work` `replace`; build tags |
+| JavaScript and TypeScript | `import ... from`, `export ... from`, `require("...")`, `import("...")` with a literal; relative paths (extension, `index`, `.js` to `.ts`); workspace packages by `package.json` name, `main` or `module`; from 0.3.9 `tsconfig` and `jsconfig` `paths` (longest prefix wins) and `baseUrl`, `extends` to a relative file and a solution-style config's `references`, the `exports` map of a workspace package (subpaths and `*` patterns; the `types` condition is skipped) and the `#` keys of the nearest `package.json` `imports` | a config under a name other than `tsconfig.json`, `jsconfig.json`, `tsconfig.base.json`, `tsconfig.app.json` or `tsconfig.paths.json`; an `exports` or `imports` target outside the repo or in a build folder that is not checked in (the `main` and `index` rules still run). Workspace package `extends` and `include`/`exclude` scoping landed in 0.4.7 |
+| Go | `import` paths through `go.mod` module paths to the first non-test file of the package; `rco tests` still reaches the other files of the package; from 0.3.9 a directory a `go.work` `use` line or a local `replace` line names is the one a module path means when two `go.mod` files declare it, and a local `replace` binds its module path to its directory | a `replace` to a path outside the repo or to a directory with no `go.mod`; build tags (`go.work` module-to-module `replace` landed in 0.4.7) |
 | Rust | the crate's module tree from every Cargo crate root: `mod`, `#[path]`, `use` with `crate::`, `self::`, `super::`, workspace crates, `pub use` re-exports | none found |
 | Java | `import`, `import static`, wildcards, same-package use across source roots | none found |
 | Kotlin | `import`, wildcards, `as` aliases, same-package declarations, Java files | none found |
@@ -211,7 +212,7 @@ Each extractor reads one file, nothing is compiled or run. A file that names non
 | Ruby | the first segment of a plain `require` name | `require_relative`, names on a load path of the repo |
 | C and C++ | an `<...>` include that no repo header answers, at most two path segments | quoted includes |
 
-Languages with edges but no external rule yet (shell, stub files, CSS, Protocol Buffers, GraphQL, Terraform, COBOL) are `planned` in the contract table; SQL and Docker have no import to keep. Names that a program builds at run time are not seen. The manifest dependency list (`deps`) is a separate, still unmodeled contract.
+In 0.4.7, external-import rules also cover stub files (`.pyi`), Protocol Buffers, CSS (`@import`), GraphQL (`#import`), Terraform (external module `source`), Docker (`FROM` images), and shell/PowerShell (`Import-Module` and external bats `load`). COBOL has no external rule yet, and SQL has no external import to keep. Names that a program builds at run time are not seen. The manifest dependency list (`deps`) is a separate, still unmodeled contract.
 
 ### String-literal and dynamic imports
 
@@ -220,13 +221,13 @@ Applies where the language can load code by a name held in a string. Static `imp
 | language | merged today | real gap |
 |---|---|---|
 | Python | `import_module`, `importlib.import_module`, `__import__` with a literal, whole-string module names in module-level tables, `"pkg.mod:attr"` entry points (`src/rco/lang/python/edges.py`) | none; `getattr` by string and f-strings are deliberately not read |
-| JavaScript and TypeScript | `require("x")` and `import("x")` with a literal; `jest.mock`, `vi.mock`, `doMock` and `requireActual` with a literal module; `import.meta.glob("./dir/*.ts")` with a literal relative pattern of `*`, `**` and `?` (`src/rco/lang/js/edges.py`) | `require.resolve`, `new URL("./x", import.meta.url)`, path tables, a glob with braces or an array of patterns |
+| JavaScript and TypeScript | `require("x")`, `require.resolve("x")`, `import("x")`, `new URL("./x", import.meta.url)`, `jest.mock`, `vi.mock`, `doMock` and `requireActual` with a literal module; `import.meta.glob(...)` including `{a,b}` brace expansion and arrays of literal patterns (`src/rco/lang/js/edges.py`, 0.4.7) | path tables built at run time |
 | Ruby | `require`, `require_relative`, `load`, `autoload` with literal paths; constants named in code; `const_get("Mod::Name")` and `Mod.const_get("Name")` with a literal; `"Mod::Name".constantize` and `.safe_constantize` (`src/rco/lang/ruby/edges.py`) | class names in whole-string registries |
 | PHP | `require` and `include` with a literal path; a whole string that names an in-repo class, `'App\Foo\Bar'` or `"App\\Foo\\Bar"` (`src/rco/lang/php/edges.py`) | none; `include` of a computed path is deliberately not read |
 | Java; Kotlin | `Class.forName("a.b.C")` with a literal, a nested `a.b.C$D` as `C` (`src/rco/lang/jvm.py`) | whole-string class names in registries and configs, service-loader files under `META-INF/services` (no extractor claims those files) |
 | C# | `Type.GetType("N.T[, Assembly]")` with a literal (arity and nested suffixes dropped), `Assembly.Load("Name")` to the `.csproj` of that name or `<AssemblyName>` (`src/rco/lang/csharp/edges.py`) | whole-string type names in registries |
 | Rust | `#[path]` and `mod`; `include!("x.rs")` with a literal path (`src/rco/lang/rust/edges/`) | none |
-| Swift | none | `NSClassFromString("Module.Name")` (low value: rare) |
+| Swift | `NSClassFromString("Module.Name")` and `NSClassFromString("Name")` with a literal (`src/rco/lang/swift/edges.py`, 0.4.7) | none |
 | Go; C and C++; shell; every declarative language | n/a: imports are static, or already a literal path | a runtime loader by path (`plugin.Open`, `dlopen`) is not modeled and is rare |
 
 ### Callers: `rco touch`, `rco diff`
@@ -235,7 +236,7 @@ A symbol defined in a Python file gets caller units from the `ast` pass (type-aw
 
 ### Test detection and selection (`rco tests`)
 
-Test files come from `is_test` patterns in `src/rco/registry/` and the import graph; every registry language with tests has patterns. Shell matches `*.bats`, `test_*.sh` and `*_test.sh` (`src/rco/lang/sh/edges.py`; a bats file is read as shell, so it has a module node and its `source` edges, not its `@test` cases); PowerShell has none, so a pester `*.Tests.ps1` file is not seen as a test. Docker, Protocol Buffers and GraphQL have no test pattern; they select tests through the `ci_infra` and `contract` rules, which fall back to every test (Terraform has `*.tftest.hcl` and COBOL has name patterns, and both also have a `ci_infra` rule).
+Test files come from `is_test` patterns in `src/rco/registry/` and the import graph; every registry language with tests has patterns. Shell matches `*.bats`, `test_*.sh`, `*_test.sh` and pester `*.Tests.ps1` / `*.tests.ps1` (`src/rco/lang/sh/edges.py`); bats `load` edges, bats `@test` spans and pester `It` / `BeforeAll` spans participate in test-function selection (`src/rco/lang/sh/testfns.py`, 0.4.7). Docker, Protocol Buffers and GraphQL have no test pattern; they select tests through the `ci_infra` and `contract` rules, which fall back to every test (Terraform has `*.tftest.hcl` and COBOL has name patterns, and both also have a `ci_infra` rule).
 
 Test-function selection (`path::name`) exists for Python, Go, JavaScript and TypeScript, and Rust; Java has it in `src/rco/ci/java_nodes.py` (`.java` files only; measured as a probe). Kotlin, C#, Swift, PHP, Ruby, and C and C++ have it from 0.3.9 through one shared rule, `src/rco/ci/fn_nodes.py`, which reads each language's function spans from its `test_fns` entry in the registry (`src/rco/lang/testfns.py` and `rco/lang/<language>/testfns.py`). A changed function is a changed name, and the change spreads through the unchanged functions of the files that import it; a test is selected as `path::name` when its body, or the annotation or doc comment above it, names a changed name, or when it changed itself. Tests are recognized by `@Test` and its kin and `test*` names (Kotlin), `[Fact]`, `[Theory]`, `[Test]`, `[TestMethod]` (C#), `test*` and `@Test` (Swift), `test*`, `@test` and `#[Test]` (PHP), `def test_*` and an `it`, `specify`, `example`, `scenario` or `test` block named by its description (Ruby), and gtest, Catch2, doctest and Boost macros (named `Suite.Name` for the gtest forms) and `test*` functions (C and C++). A test file runs whole, with the reason shown by `rco tests --explain`, when no test function names a change, a fixture hook (`setUp`, `[SetUp]`, `@BeforeEach`, `before` and the like) or code outside its functions changed, or a source file it reaches changed outside any function (a constant, a field, an annotation; an import line does not count). Vue, Svelte and Astro files select whole test files. The dispatch is `_LANG_TESTS` in `src/rco/ci/nodes/select.py`; `tests/test_registry_hook_parity.py` fails when a registered language neither has a `test_fns` entry nor is listed there with a reason.
 
@@ -265,13 +266,9 @@ Since 0.4.4 the shipped package includes `rco.concepts`, a library-only concept 
 
 These are real gaps (the technique applies and is missing). They are listed so the next release can pick them; none is a claim about merged behavior.
 
-1. Test-function selection for shell (a bats `@test` case) and pester, and Java on the shared rule instead of its own probe module. Done in 0.3.9: Kotlin, C#, Swift, PHP, Ruby, and C and C++.
-2. String-literal edges still open: whole-string class and type names in registries and configs (Java, Kotlin, C#, Ruby), service-loader files under `META-INF/services`, and `require.resolve` and `new URL` for JavaScript and TypeScript. Done in the 0.3.9 parity batch: `Class.forName`, `Type.GetType`, `Assembly.Load`, `const_get`, `constantize`, PHP class strings, module mocks, `import.meta.glob`, `include!`, and shell scripts run by path.
-3. Alias resolution that is still open: a `tsconfig` that `extends` a package, `include` and `exclude` scoping, and a `go.work` `replace`. Done in 0.3.9: `tsconfig` `paths` and `baseUrl`, `package.json` `exports` and `imports`, `go.work` `use` and local `replace`.
-4. OS markers: a limit from a marker on one test method or case (only class-level and top-level forms limit a file), and runtime guards such as JUnit `assumeTrue(...)`.
-5. Doc-comment sources still open: stub-file docstrings, Protocol Buffers `//` comments, GraphQL descriptions, and the script block of Vue, Svelte and Astro files; and qualified-symbol checks in `--doc-sync` for packages that do not mirror the path. Done in 0.3.9: doc comments of C, C#, Go, Java, JavaScript, Kotlin, PHP, Ruby, Rust, shell and Swift, and the `::` and `#` forms.
-6. pester `*.Tests.ps1` as test files, and `load` in a bats file as an edge.
-7. Command and route extractors still open: C and C++ and shell commands (getopt, getopts), OptionParser and Rake tasks (Ruby), Ktor and JAX-RS routes, and the script block of Vue, Svelte and Astro files. Done in 0.3.9: C#, PHP, Ruby and Swift commands, flags and routes, and Go routes.
-8. The concept classifier: ship it for every language, not Python only.
-9. SQL as a registry language (edges from code to the schema, a test pattern).
+1. String-literal edges still open: whole-string class and type names in registries and configs (Java, Kotlin, C#, Ruby) and service-loader files under `META-INF/services`. Done through 0.4.7: `Class.forName`, `Type.GetType`, `Assembly.Load`, `const_get`, `constantize`, PHP class strings, module mocks, `require.resolve`, `new URL(..., import.meta.url)`, `import.meta.glob` (including brace expansion and arrays), `include!`, `NSClassFromString`, and shell scripts run by path.
+2. Qualified-symbol checks in `--doc-sync` for packages whose directory does not mirror the package path. Done through 0.4.7: doc comments for all code languages plus `.pyi`, Protocol Buffers, GraphQL and Vue/Svelte/Astro `<script>` blocks.
+3. The concept classifier: ship it for every language, not Python only.
+4. External-import rule for COBOL (`COPY` of out-of-repo copybooks). Done through 0.4.7: every other language with static edges, including `.pyi`, CSS, Protocol Buffers, GraphQL, Terraform, Docker and shell/PowerShell.
+5. Closed in 0.4.7: bats `@test` / pester `*.Tests.ps1` test-function selection and bats `load` edges; Java on shared `fn_nodes`; `tsconfig` workspace package `extends` and `include`/`exclude` scoping; `go.work` module-to-module `replace`; per-method OS markers and JUnit `assumeTrue` guards; C/C++ `getopt`, shell `getopts`, Ruby `OptionParser` and `Rake`, Java `JAX-RS`, Kotlin `ktor` and Vue/Svelte/Astro `<script>` CLI/HTTP extractors; SQL as a registry language.
 10. Signature and doc depth that stays uneven after 0.3.10, each with its reason: Ruby has no types, so a sig is parameter names (an `attr_*` field shows its macro); shell declares no parameters, so its sig is what the body reads; a Compose service and a stub-file member carry no doc line; an options-API Vue prop has no type; COBOL paragraphs and sections have no sig; a SQL procedure sig is partial; CSS has no sig (n/a); decorators and annotations are kept only for Python, stub files and Rust.

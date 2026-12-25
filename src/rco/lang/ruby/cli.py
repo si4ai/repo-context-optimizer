@@ -106,13 +106,80 @@ def _commands(s) -> list[Node]:
     return unique(out)
 
 
+_OPTPARSE_ON = re.compile(r"\.on\s*\(([^\n)]+)\)")
+_RAKE_DESC = re.compile(r"""^[ \t]*desc\s+(?:"((?:\\.|[^"\\\n])*)"|'((?:\\.|[^'\\\n])*)')""", re.M)
+_RAKE_TASK = re.compile(r"""^[ \t]*task\s+(?::([\w-]+)|(["'])([\w:-]+)\2)""", re.M)
+_RAKE_NS = re.compile(r"""^[ \t]*namespace\s+(?::([\w-]+)|(["'])([\w:-]+)\2)\s+do\b""", re.M)
+
+
+def _optparser_commands(s, path: str) -> list[Node]:
+    if "OptionParser" not in s.text:
+        return []
+    flags: list[Node] = []
+    for m in _OPTPARSE_ON.finditer(s.nc):
+        if s.code[m.start()] == " ":
+            continue
+        strs = strings(m.group(1))
+        long_f, short_f, doc = "", "", ""
+        for st in strs:
+            head = st.strip().split()[0] if st.strip() else ""
+            if head.startswith("--"):
+                long_f = head.split("=")[0].split("[")[0]
+            elif head.startswith("-") and len(head) == 2:
+                short_f = head
+            elif st.strip() and not doc:
+                doc = st.strip()
+        if long_f or short_f:
+            attrs = (("short", short_f),) if short_f and long_f else ()
+            flags.append(Node(Kind.FLAG, long_f or short_f, doc=doc, attrs=attrs))
+    if not flags:
+        return []
+    stem = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    return [Node(Kind.COMMAND, kebab(stem), children=tuple(unique(flags)))]
+
+
+def _rake_commands(s) -> list[Node]:
+    if "task" not in s.code:
+        return []
+    out: list[Node] = []
+    # track active namespace blocks by offset
+    ns_spans: list[tuple[int, int, str]] = []
+    for kw, a, after, b, _ in ruby_blocks(s.code):
+        if kw == "do":
+            ls = s.code.rfind("\n", 0, a) + 1
+            nm = _RAKE_NS.match(s.nc, ls)
+            if nm:
+                ns_spans.append((a, b, nm.group(1) or nm.group(3)))
+    lines = s.nc.splitlines(keepends=True)
+    pos = 0
+    pending_doc = ""
+    for line in lines:
+        dm = _RAKE_DESC.match(line)
+        if dm:
+            pending_doc = dm.group(1) or dm.group(2) or ""
+            pos += len(line)
+            continue
+        tm = _RAKE_TASK.match(line)
+        if tm and s.code[pos:pos + len(line)].lstrip().startswith("task"):
+            tname = tm.group(1) or tm.group(3)
+            prefix = ":".join(ns for lo, hi, ns in ns_spans if lo < pos < hi)
+            full = f"{prefix}:{tname}" if prefix else tname
+            out.append(Node(Kind.COMMAND, full, doc=pending_doc))
+            pending_doc = ""
+        elif line.strip() and not line.lstrip().startswith("#"):
+            pending_doc = ""
+        pos += len(line)
+    return unique(out)
+
+
 def _extract(src: SourceFile) -> list[Node]:
-    if b"Thor" not in src.data:
+    if not any(k in src.data for k in (b"Thor", b"OptionParser", b"task ")):
         return []
     try:
         s = scan(textio.decode_outside(src.data), "ruby")
+        nodes = _commands(s) + _optparser_commands(s, src.path) + _rake_commands(s)
         return [Node(n.kind, n.name, src.path, doc=n.doc, attrs=n.attrs, children=n.children)
-                for n in _commands(s)]
+                for n in unique(nodes)]
     except Exception:  # noqa: BLE001 - extractors never raise (contract rule 2)
         return []
 
@@ -122,7 +189,7 @@ class RubyCliExtractor:
     version: ClassVar[str] = "1"
 
     def claims(self, path: str) -> bool:
-        return path.endswith((".rb", ".rake", "Thorfile"))
+        return path.endswith((".rb", ".rake", "Thorfile", "Rakefile"))
 
     def extract(self, src: SourceFile) -> list[Node]:
         return _extract(src) if self.claims(src.path) else []

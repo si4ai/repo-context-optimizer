@@ -67,3 +67,8 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
         if p.endswith(PROTO_EXT):
             by.setdefault(PurePosixPath(p).name, []).append(p)
     return {"proto_files": {k: tuple(v) for k, v in by.items()}}
+
+
+def _proto_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """import paths of a .proto file that resolve to no repo .proto file (for example google/protobuf/...)."""
+    return {spec for spec in imports(text) if not resolve(spec, path, f)}

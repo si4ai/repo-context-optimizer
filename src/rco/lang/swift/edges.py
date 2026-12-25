@@ -8,6 +8,7 @@ from typing import Mapping
 
 from rco.core import textio
 from rco.lang.engine import match_paren, scan
+from rco.lang.literals import call_literals
 from rco.lang.facts import RepoFacts, _common_dirs
 from rco.core.modules import dir_of
 
@@ -26,6 +27,7 @@ _PUBLIC = re.compile(r"(?<![\w(])(?:open|public|package)(?![\w(])")
 _HIDDEN = re.compile(r"(?<![\w(])(?:private|fileprivate)(?![\w(])")
 _INTERP = re.compile(r"\\\(")  # `\(` opens a string interpolation
 _KIND_IMPORT = re.compile(r"(?<![\w(])import(?![\w(])")  # `import struct M.Name` declares nothing
+_NS_CLASS = re.compile(r"\bNSClassFromString\s*\(")
 
 
 def _manifest(path: str) -> bool:
@@ -149,4 +151,14 @@ def _swift(path: str, text: str, f: RepoFacts) -> set[str]:
             if _common_dirs(d, here) == best:
                 # `@testable import` also sees internal names
                 named((f.swift_names if m.group("testable") else f.swift_public).get(d, {}))
+    # recall-biased string-literal edge: NSClassFromString("Module.Type") or NSClassFromString("Type")
+    if "NSClassFromString" in text:
+        for lit in call_literals(s, _NS_CLASS):
+            if "." in lit:
+                mod, _, cls = lit.partition(".")
+                for d in f.swift_targets.get(mod, ()):
+                    hits.update(f.swift_names.get(d, {}).get(cls, ()))
+            else:
+                for d_names in f.swift_names.values():
+                    hits.update(d_names.get(lit, ()))
     return hits
