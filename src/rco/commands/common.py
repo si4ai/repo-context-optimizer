@@ -60,7 +60,7 @@ class Command:
         if not self.shared:
             return
         p.add_argument("--repo", default=".", help="git repository (default: .)")
-        p.add_argument("--format", action=_GivenFormat, choices=("markdown", "md", "json"),
+        p.add_argument("--format", action=_GivenFormat, type=str.lower, choices=("markdown", "md", "json"),
                        default=self.default_format,
                        help=f"output format (default: {self.default_format}); md is markdown")
         p.set_defaults(format_given=False)
