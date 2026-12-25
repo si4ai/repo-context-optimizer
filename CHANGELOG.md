@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.6 - 2026-12-25
+
+### changed
+
+- Wave 2 splits large modules into package folders, and callers keep working through the package re-exports, with no behavior change: `src/rco/ci/suspect_rules.py` (#478), `src/rco/ci/touch.py` (#479), `src/rco/prose/derive.py` (#480), `src/rco/lang/rust/cli.py` (#481), `src/rco/lang/rust/edges.py` (#482), `src/rco/ci/suspect_slice.py` (#483), `src/rco/ci/suspects/scanner.py` (#484), `src/rco/measure/tasks.py` (#485) and `src/rco/registry.py` (#486).
+- Current docs name the Wave 2 package folders: `docs/languages.md`, `docs/architecture.md`, `docs/support-matrix.md`, `docs/design/tree-contract.md`, `docs/design/forest-contract.md`, `docs/design/reader.md`, `docs/guide/test-environments.md` and `docs/commands.md` (#487).
+
+### fixed
+
+- `rco map --for` links every non-test `.go` file in an imported Go package directory, not only the first alphabetical file, and `rco touch` matches a `Class.method` query written with `::` when the query does not name a file or module path (#492).
+- `rco map --for` follows barrel re-exports in TS/JS, Python and Rust, up to 2 hops, so the defining file is no longer hidden behind the barrel (#493).
+- `rco map --doc-sync` catches bare renamed backtick symbols and Go/Rust package or module qualified dead refs, and in diff mode checks declarations removed by the diff (#494).
+- `rco tests` and `rco touch` propagate transitive caller taint and narrow non-Python test functions across JS/TS, Go, Rust, Java, C#, Kotlin, PHP, Ruby, Swift and C/C++ (#495).
+- `rco map --doc-sync --diff` ignores removed docstrings, comments and string lines when it looks for removed declarations, so a removed docstring no longer reports a false dead symbol (#496).
+
 ## 0.4.5 - 2026-12-24
 
 ### changed
