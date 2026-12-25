@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from rco.lang.engine import Scan, match_brace
+from rco.lang.ruby.interp import names_code
 from rco.lang.ruby.lex import ruby_blocks
 from rco.lang.testfns import FN, HOOK, TEST, Span, TestFns
 
@@ -55,4 +56,4 @@ def spans(s: Scan) -> list[Span]:
     return out
 
 
-TEST_FNS = TestFns(spans)
+TEST_FNS = TestFns(spans, names_code)

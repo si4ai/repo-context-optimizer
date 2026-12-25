@@ -3,7 +3,7 @@
 The LANGUAGE spec for each language lives in rco.registry: a base spec with
 per-language overrides, and is_test as patterns. A language folder keeps
 extract.py and edges.py (Python also keeps its routes, CLI and entry points).
-SQL is an extractor only: SQL files import nothing, so SQL has no spec.
+SQL is a registry language: its files link by includes and by the tables, views and routines they name.
 Java and Kotlin share the JVM class lookup in rco.lang.jvm, and the
 package and path families share rco.lang.resolve_package and
 rco.lang.resolve_path. rco.registry picks a spec by repo type and language.

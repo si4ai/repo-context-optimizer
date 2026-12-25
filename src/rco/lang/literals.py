@@ -1,5 +1,10 @@
 """String literals an edge rule may read: a call's whole first argument, written out.
 
+Precision-vs-recall tradeoff: string-literal edge extraction is recall-biased for test
+discovery and selection. We prefer linking a statically spelled-out path or type name to
+catch every dependent test, while requiring a plain literal (no interpolation or computed
+expressions) so false-positive noise stays bounded.
+
 An edge from a string is a guess unless the string is spelled out, so the rules
 read only these (cards 1383 and the 0.3.9 parity batch). The call must sit in code,
 not in a comment or another string. The argument is one plain quoted literal

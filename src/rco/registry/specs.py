@@ -7,6 +7,7 @@ from rco.lang.c.testfns import TEST_FNS as C_TEST_FNS
 from rco.lang.c.edges import _c as c_edges
 from rco.lang.c.edges import _c_externals as c_externals
 from rco.lang.c.edges import index as c_index
+from rco.lang.c.cli import CCliExtractor
 from rco.lang.c.extract import C_EXT, CExtractor
 from rco.lang.csharp.edges import _cs as csharp_edges
 from rco.lang.csharp.edges import _cs_externals as csharp_externals
@@ -22,11 +23,13 @@ from rco.lang.cobol.edges import index as cobol_index
 from rco.lang.cobol.extract import COBOL_EXT, CobolExtractor
 from rco.lang.docker.edges import calls as docker_calls
 from rco.lang.docker.edges import edges as docker_edges
+from rco.lang.docker.edges import externals as docker_externals
 from rco.lang.docker.edges import index as docker_index
 from rco.lang.docker.env import probe as docker_probe
 from rco.lang.docker.extract import DockerExtractor
 from rco.lang.docker.parse import NAMES as DOCKER_NAMES
 from rco.lang.css.edges import _css as css_edges
+from rco.lang.css.edges import _css_externals as css_externals
 from rco.lang.css.edges import calls as css_calls
 from rco.lang.css.edges import index as css_index
 from rco.lang.css.extract import CSS_EXT, CssExtractor
@@ -34,6 +37,7 @@ from rco.lang.go.edges import _go as go_edges
 from rco.lang.go.edges import _go_externals as go_externals
 from rco.lang.graphql.edges import CODEGEN_NAMES
 from rco.lang.graphql.edges import _graphql as graphql_edges
+from rco.lang.graphql.edges import _graphql_externals as graphql_externals
 from rco.lang.graphql.edges import index as graphql_index
 from rco.lang.graphql.extract import GRAPHQL_EXT, GraphqlExtractor
 from rco.lang.go.edges import index as go_index
@@ -58,6 +62,7 @@ from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import _kt_externals as kotlin_externals
 from rco.lang.kotlin.edges import index as kotlin_index
 from rco.lang.kotlin.extract import KotlinExtractor
+from rco.lang.java.testfns import TEST_FNS as JAVA_TEST_FNS
 from rco.lang.kotlin.testfns import TEST_FNS as KOTLIN_TEST_FNS
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import _php_externals as php_externals
@@ -67,6 +72,7 @@ from rco.lang.php.http import PhpHttpExtractor
 from rco.lang.php.extract import PhpExtractor
 from rco.lang.php.testfns import TEST_FNS as PHP_TEST_FNS
 from rco.lang.proto.edges import _proto as proto_edges
+from rco.lang.proto.edges import _proto_externals as proto_externals
 from rco.lang.proto.edges import index as proto_index
 from rco.lang.proto.env import probe as proto_probe
 from rco.lang.proto.extract import PROTO_EXT, ProtoExtractor
@@ -98,16 +104,26 @@ from rco.lang.rust.cli import RustCliExtractor
 from rco.lang.rust.http import RustHttpExtractor
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
 from rco.lang.sfc.blocks import SFC_EXT
+from rco.lang.sfc.select import changed as sfc_changed, script_text as sfc_script_text
 from rco.lang.sfc.edges import _sfc as sfc_edges
 from rco.lang.sfc.edges import _sfc_externals as sfc_externals
 from rco.lang.sfc.edges import index as sfc_index
+from rco.lang.sfc.cli import SfcCliExtractor
 from rco.lang.sfc.extract import SfcExtractor
+from rco.lang.sfc.http import SfcHttpExtractor
+from rco.lang.sh.testfns import TEST_FNS as SH_TEST_FNS
 from rco.lang.sh.edges import TEST_PATTERNS as SH_TEST_PATTERNS
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
 from rco.lang.sh.edges import index as sh_index
+from rco.lang.sh.cli import ShellCliExtractor
+from rco.lang.sh.edges import _sh_externals as sh_externals
 from rco.lang.sh.extract import SH_EXT, ShellExtractor
 from rco.lang.spec import Language, TestEnv, TestPatterns
+from rco.lang.sql.edges import TEST_PATTERNS as SQL_TEST_PATTERNS
+from rco.lang.sql.edges import _sql as sql_edges
+from rco.lang.sql.edges import index as sql_index
+from rco.lang.sql.extract import SqlExtractor
 from rco.lang.stubs.edges import index as stubs_index
 from rco.lang.pyi.extract import PYI_EXT, PyiExtractor
 from rco.lang.swift.edges import _swift as swift_edges
@@ -121,6 +137,7 @@ from rco.lang.swift import testenv as swift_testenv
 from rco.lang.terraform import env as terraform_env
 from rco.lang.terraform.edges import calls as terraform_calls
 from rco.lang.terraform.edges import edges as terraform_edges
+from rco.lang.terraform.edges import externals as terraform_externals
 from rco.lang.terraform.edges import index as terraform_index
 from rco.lang.terraform.extract import TerraformExtractor
 
@@ -131,7 +148,7 @@ from .test_envs import DOC_STYLES, _no_calls, PY_ENV, JVM_ENV, CSHARP_ENV, GO_RU
 _SPECS: tuple[Language, ...] = (
     Language(
         # headers give the Tree; includes and same-stem files give the edges (rco.lang.c)
-        name="c", exts=C_EXT, extractor=CExtractor(), index=c_index, edges=c_edges, externals=c_externals,
+        name="c", exts=C_EXT, extractor=CExtractor(), extractors=(CCliExtractor(),), index=c_index, edges=c_edges, externals=c_externals,
         doc_comments=DOC_STYLES["c"],
         test_env=C_ENV, manifests=C_MANIFESTS, manifest_suffixes=C_MANIFEST_SUFFIXES,
         test_fns=C_TEST_FNS,
@@ -168,13 +185,13 @@ _SPECS: tuple[Language, ...] = (
         fn_words={"csharp": ""},
     ),
     Language(
-        name="css", exts=CSS_EXT, extractor=CssExtractor(), index=css_index, edges=css_edges,
+        name="css", exts=CSS_EXT, extractor=CssExtractor(), index=css_index, edges=css_edges, externals=css_externals,
         calls=css_calls,
     ),
     Language(
         # picked by file name; a change selects every test when CI uses containers (rco.lang.docker)
         name="docker", exts=(), names=DOCKER_NAMES, extractor=DockerExtractor(), index=docker_index,
-        edges=docker_edges, calls=docker_calls,
+        edges=docker_edges, externals=docker_externals, calls=docker_calls,
         test_env=TestEnv(("probe:docker",), probe=docker_probe),
         ci_infra=r"(?i)\b(?:docker|podman|buildah|kaniko|testcontainers)\b",
     ),
@@ -190,7 +207,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         # a contract: graphql-codegen clients and their callers link it (rco.lang.stubs)
-        name="graphql", exts=GRAPHQL_EXT, extractor=GraphqlExtractor(), index=graphql_index, edges=graphql_edges,
+        name="graphql", exts=GRAPHQL_EXT, extractor=GraphqlExtractor(), index=graphql_index, edges=graphql_edges, externals=graphql_externals,
         manifests=CODEGEN_NAMES, build_files=CODEGEN_NAMES, calls=_no_calls, contract=True,
     ),
     Language(
@@ -198,6 +215,7 @@ _SPECS: tuple[Language, ...] = (
         doc_comments=DOC_STYLES["java"],
         extractors=(JavaCliExtractor(), JavaHttpExtractor()),
         test_env=JVM_ENV,
+        test_fns=JAVA_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemprefix:Test", "dir:test", "dir:tests")),
         build_files=("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
@@ -258,7 +276,7 @@ _SPECS: tuple[Language, ...] = (
     ),
     Language(
         # a contract: protoc stubs and the code that imports them link it (rco.lang.stubs)
-        name="proto", exts=PROTO_EXT, extractor=ProtoExtractor(), index=proto_index, edges=proto_edges,
+        name="proto", exts=PROTO_EXT, extractor=ProtoExtractor(), index=proto_index, edges=proto_edges, externals=proto_externals,
         test_env=TestEnv(("probe:proto", "env:PROTOC", "env:PROTOC_INCLUDE"), probe=proto_probe),
         build_files=("buf.yaml", "buf.gen.yaml", "buf.work.yaml", "buf.lock"),
         calls=_no_calls, contract=True,
@@ -266,6 +284,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         # Python stub files: read by type checkers in place of x.py (rco.lang.stubs)
         name="pyi", exts=PYI_EXT, extractor=PyiExtractor(), index=stubs_index, byte_edges=python_byte_edges,
+        byte_externals=python_externals,
         calls=_no_calls,
     ),
     Language(
@@ -309,19 +328,27 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"\bfn\s+{n}\b",), fn_words={"rust": "fn "}, member_sep=r"(?:\.|::)",
     ),
     Language(
-        name="sh", bare_globs=True, exts=SH_EXT, extractor=ShellExtractor(), index=sh_index, edges=sh_edges,
+        name="sh", bare_globs=True, exts=SH_EXT, extractor=ShellExtractor(), extractors=(ShellCliExtractor(),), index=sh_index, edges=sh_edges, externals=sh_externals,
         doc_comments=DOC_STYLES["sh"],
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
         nocase_exts=(".ps1", ".psm1"), is_test=TestPatterns(SH_TEST_PATTERNS),
+        test_fns=SH_TEST_FNS,
     ),
     Language(
         # Vue, Svelte and Astro components: the JS/TS rules on their script part (rco.lang.sfc).
         # Never a test file; their tests run under the JS/TS row's environment.
-        name="sfc", exts=SFC_EXT, extractor=SfcExtractor(), index=sfc_index, edges=sfc_edges, externals=sfc_externals,
+        name="sfc", exts=SFC_EXT, extractor=SfcExtractor(), extractors=(SfcCliExtractor(), SfcHttpExtractor()), index=sfc_index, edges=sfc_edges, externals=sfc_externals,
         build_files=("svelte.config.*", "astro.config.*", "vue.config.*"),
         decls=JS_DECLS,
+        script_change=sfc_changed,
+        script_text=sfc_script_text,
         fn_words={"vue": "function ", "svelte": "function ", "astro": "function "},
+    ),
+    Language(
+        # schema objects and client includes link SQL files; tests are pgTAP and tests/**/*.sql
+        name="sql", exts=(".sql",), extractor=SqlExtractor(), index=sql_index, edges=sql_edges, calls=_no_calls,
+        is_test=TestPatterns(SQL_TEST_PATTERNS),
     ),
     Language(
         name="swift", exts=SWIFT_EXT, extractor=SwiftExtractor(), index=swift_index, edges=swift_edges, externals=swift_externals,
@@ -343,7 +370,7 @@ _SPECS: tuple[Language, ...] = (
     Language(
         # a module is a directory; a test outside HCL (Terratest, tftest) names one (rco.lang.terraform)
         name="terraform", exts=(".tf", ".tofu", ".tfvars"), names=("*.tftest.hcl", "*.tofutest.hcl"),
-        extractor=TerraformExtractor(), index=terraform_index, edges=terraform_edges, calls=terraform_calls,
+        extractor=TerraformExtractor(), index=terraform_index, edges=terraform_edges, externals=terraform_externals, calls=terraform_calls,
         test_env=TestEnv(("cmd:terraform version -json", "probe:terraform", "env:TF_CLI_ARGS",
                           "env:TF_CLI_ARGS_*", "env:TF_VAR_*", "env:TF_WORKSPACE", "env:TF_CLI_CONFIG_FILE"),
                          (".terraform.lock.hcl",), probe=terraform_env.probe, projects=terraform_env.projects),

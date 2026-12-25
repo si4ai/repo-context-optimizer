@@ -20,13 +20,18 @@ from rco.core.docsync.constants import (
 )
 from rco.core.docsync.diff_scope import DiffScope
 
+# Modifiers may repeat in any order. const is both a modifier (Rust pub const fn) and a
+# declaration keyword (const NAME =); the group is greedy but backtracks, so a const,
+# let or var binding still matches its own alternative. leading or interleaved
+# attributes (@objc func x) are skipped too.
 # multi-language symbol declaration patterns matched against removed diff lines
 # so bare backtick renames/deletions are flagged with near-zero false positives.
 # The declaration keyword is anchored at the start of the stripped line, after optional
 # modifiers, so prose inside a line is never a declaration.
 _DECL_MODIFIERS = (
     r"(?:(?:export|default|public|private|protected|internal|static|final|abstract|"
-    r"async|unsafe|extern|open|override|pub(?:\([^)]*\))?)\s+)*"
+    r"async|unsafe|extern|open|override|sealed|partial|data|inline|suspend|const|declare|"
+    r"fileprivate|mutating|@[A-Za-z_][\w.]*(?:\([^)]*\))?|pub(?:\([^)]*\))?)\s+)*"
 )
 _REMOVED_DECL_RE = re.compile(
     r"^" + _DECL_MODIFIERS + r"(?:"
@@ -58,6 +63,14 @@ class _SymbolTable:
     class_counts: dict[str, int]
     class_bases: dict[str, set[str]]
     mod_to_path: dict[str, str]
+    # full class names (Ruby `Acme::Widget`) by their last name, and the language of each file
+    class_leaf: dict[str, set[str]] = None  # type: ignore[assignment]
+    path_lang: dict[str, str] = None  # type: ignore[assignment]
+    class_langs: dict[str, set[str]] = None  # type: ignore[assignment]
+    # declared namespaces / packages (C# `Acme.Core`, Java `org.example`, PHP `Acme\Lib`,
+    # Go package clause) -> the types and functions declared in them, and type -> members
+    ns_symbols: dict[str, set[str]] = None  # type: ignore[assignment]
+    ns_members: dict[tuple[str, str], set[str]] = None  # type: ignore[assignment]
 
 
 def _src_module_key(path: str) -> str:
@@ -84,12 +97,25 @@ def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _Symbol
     class_counts: dict[str, int] = {}
     class_bases: dict[str, set[str]] = {}
     mod_to_path: dict[str, str] = {}
+    class_leaf: dict[str, set[str]] = {}
+    path_lang: dict[str, str] = {}
+    class_langs: dict[str, set[str]] = {}
+    ns_symbols: dict[str, set[str]] = {}
+    ns_members: dict[tuple[str, str], set[str]] = {}
+    file_ns: dict[str, str] = {}
 
     # merge Python mod_map with derived dotted keys for non-Python srcmodule files
     full_mod_map: dict[str, str] = dict(mod_map)
     for t in map_obj.get("trees") or ():
         for n in t.get("nodes") or ():
             p = n.get("path") or ""
+            if p and n.get("kind") == "srcmodule":
+                at = n.get("attrs") or {}
+                ns = str(at.get("namespace") or at.get("package") or "").replace(chr(92), ".")
+                if ns:
+                    file_ns[p] = ns
+                if at.get("lang"):
+                    path_lang[p] = str(at.get("lang"))
             if p and p not in full_mod_map and n.get("kind") == "srcmodule":
                 k = _src_module_key(p)
                 if k:
@@ -129,9 +155,27 @@ def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _Symbol
                     mod_symbols.setdefault(mn_here, set()).add(name)
                 if not is_test:
                     all_symbols.add(name)
+            ns_here = file_ns.get(here, "")
+            # a namespace declared only in test or fixture files (a fixture `package app`)
+            # is not a namespace of the documented code: counting it would flag framework
+            # prose such as `app.route`. precision-biased: a dead reference into a
+            # namespace that exists only in tests or fixtures is missed, rather than
+            # reporting prose that names no production namespace as dead.
+            if (ns_here and name and kind in ("function", "class", "constant", "export", "field")
+                    and not cur_class and not _fixture(here)):
+                ns_symbols.setdefault(ns_here, set()).add(name)
+                parts_ns = ns_here.split(".")
+                for i in range(1, len(parts_ns)):
+                    ns_symbols.setdefault(".".join(parts_ns[:i]), set()).add(parts_ns[i])
+            if (cur_class and ns_here and name and kind in ("method", "function", "field", "constant")
+                    and not _fixture(here)):
+                ns_members.setdefault((ns_here, cur_class), set()).add(name)
             if kind == "class" and name:
                 if not is_test:
                     class_counts[name] = class_counts.get(name, 0) + 1
+                    leaf = name.replace(chr(92), "::").rsplit("::", 1)[-1]
+                    class_leaf.setdefault(leaf, set()).add(name)
+                    class_langs.setdefault(name, set()).add(path_lang.get(here, ""))
                     class_members.setdefault(name, set())
                     sig = n.get("signature", "") or ""
                     if "(" in sig and ")" in sig:
@@ -171,6 +215,11 @@ def _build_symbol_table(map_obj: Mapping, mod_map: Mapping[str, str]) -> _Symbol
         class_counts=class_counts,
         class_bases=class_bases,
         mod_to_path=mod_to_path,
+        class_leaf=class_leaf,
+        path_lang=path_lang,
+        class_langs=class_langs,
+        ns_symbols=ns_symbols,
+        ns_members=ns_members,
     )
 
 
@@ -201,6 +250,61 @@ def _class_has_member(cls: str, member: str, sym_table: _SymbolTable,
     return False
 
 
+
+def _ns_dead_ref(raw: str, called: bool, sym_table: _SymbolTable) -> tuple[str, str] | None | bool:
+    """Check a reference qualified by a declared namespace or package.
+
+    Returns (ref, owner) when dead, None when the namespace resolves it, and False when
+    the reference names no declared namespace (the caller keeps its own checks).
+
+    Precision-biased: a reference is flagged only when its qualifier is exactly one
+    namespace or package declared in the tree (a C# or PHP namespace, a Java or Go
+    package), or that namespace plus one type declared in it, and the named type or
+    member is declared nowhere in that namespace. anything else (an unknown qualifier,
+    a namespace prefix, a nested namespace) is left alone rather than guessed dead.
+    """
+    sep = chr(92) if chr(92) in raw else "."
+    if sep == "." and ("." not in raw or "::" in raw or "#" in raw):
+        return False
+    parts = [x for x in raw.split(sep) if x]
+    if "::" in parts[-1] or "#" in parts[-1]:
+        # PHP namespaced `Class::method`: the member is checked on the namespaced class
+        cls, member = _MEMBER_SEP_RE.split(parts[-1], 1)
+        parts = [*parts[:-1], cls]
+        if len(parts) < 2:
+            return False
+        owner = ".".join(parts[:-1])
+        if owner not in sym_table.ns_symbols or cls not in sym_table.ns_symbols[owner]:
+            return False
+        members = sym_table.ns_members.get((owner, cls))
+        if members is None or member in members or member in _COMMON_OBJECT_ATTRS:
+            return None
+        return raw + ("()" if called else ""), ".".join((owner, cls))
+    if len(parts) < 2:
+        return False
+    ns_all = sym_table.ns_symbols
+    owner = ".".join(parts[:-1])
+    leaf = parts[-1]
+    if owner in ns_all:
+        if leaf in ns_all[owner] or leaf in _STDLIB_NAMES:
+            return None
+        return raw + ("()" if called else ""), owner
+    if len(parts) >= 3:
+        ns = ".".join(parts[:-2])
+        typ = parts[-2]
+        if ns in ns_all and typ in ns_all[ns]:
+            members = sym_table.ns_members.get((ns, typ))
+            if members is None:
+                return None
+            if leaf in members or leaf in _COMMON_OBJECT_ATTRS:
+                return None
+            return raw + ("()" if called else ""), sep.join((ns, typ))
+    dotted_owner = owner.replace(chr(92), ".")
+    if any(k == dotted_owner or k.startswith(dotted_owner + ".") for k in ns_all):
+        return None
+    return False
+
+
 def _dead_member_ref(raw: str, called: bool, sym_table: _SymbolTable,
                      pkg_prefixes: set[str] | None = None) -> tuple[str, str] | None:
     """(reference as written, owner) when `Class::member`, `Class#member`, or `mod::symbol`
@@ -214,7 +318,32 @@ def _dead_member_ref(raw: str, called: bool, sym_table: _SymbolTable,
     if member.startswith("_"):
         return None
     if head[0].isupper() and any(c.islower() for c in head) and head.lower() not in _GENERIC_VAR_NAMES:
+        # a namespaced class written in full (`Acme::Widget#spin`) is checked against that
+        # class, not against another class that only shares its last name.
+        full = "::".join(parts[:-1])
+        if len(parts) > 2 and full in sym_table.class_members:
+            if (member in _COMMON_OBJECT_ATTRS or member in sym_table.class_counts
+                    or _class_has_member(full, member, sym_table)):
+                return None
+            return raw + ("()" if called else ""), full
+        # classes stored under a namespaced name (Ruby `Acme::Widget`) count for their last name
+        named = set(sym_table.class_leaf.get(head, ()))
+        if len(parts) > 2 and named and full not in named and head not in named:
+            return None  # the qualifier names no known class: precision, do not guess
+        if len(named) > 1 or (named and head not in named and sym_table.class_counts.get(head, 0) == 0):
+            if len(named) != 1:
+                return None
+            only = next(iter(named))
+            if member in _COMMON_OBJECT_ATTRS or _class_has_member(only, member, sym_table):
+                return None
+            return raw + ("()" if called else ""), only
         if sym_table.class_counts.get(head) != 1:
+            return None
+        # polyglot collision: the one class with this short name is namespaced elsewhere,
+        # or classes with this name exist in more than one language
+        if len(sym_table.class_langs.get(head, ())) > 1:
+            return None
+        if named - {head} and head not in named:
             return None
         if (member in _COMMON_OBJECT_ATTRS or member in sym_table.class_counts
                 or _class_has_member(head, member, sym_table)):
@@ -260,10 +389,20 @@ def _dead_symbol_refs(chunks: Sequence[_Chunk], sym_table: _SymbolTable,
         for m in _QUAL_SYM_RE.finditer(ch.text):
             raw = m.group(1)
             called = bool(m.group(2))
+            if chr(92) in raw:
+                ns_dead = _ns_dead_ref(raw, called, sym_table)
+                if ns_dead:
+                    out.append((ns_dead[0], ns_dead[1], ch.span))
+                continue
             if _MEMBER_SEP_RE.search(raw):
                 dead = _dead_member_ref(raw, called, sym_table, pkg_prefixes)
                 if dead:
                     out.append((dead[0], dead[1], ch.span))
+                continue
+            ns_dead = _ns_dead_ref(raw, called, sym_table)
+            if ns_dead is not False:
+                if ns_dead:
+                    out.append((ns_dead[0], ns_dead[1], ch.span))
                 continue
             parts = raw.split(".")
             ext = parts[-1].lower()

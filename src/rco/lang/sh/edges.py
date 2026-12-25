@@ -10,7 +10,7 @@ from rco.lang.facts import RepoFacts, _norm
 from rco.core.modules import dir_of
 
 # a test script: a bats file, test_x.sh, x_test.sh
-TEST_PATTERNS = ("name:*.bats", "name:test_*.sh", "name:*_test.sh")
+TEST_PATTERNS = ("name:*.bats", "name:test_*.sh", "name:*_test.sh", "name:*.Tests.ps1", "name:*.tests.ps1")
 
 _SH_SOURCE = re.compile(r"(?:^|[;&|]\s*|\bthen\s+|\bdo\s+)[ \t]*(?:source|\.)[ \t]+(?P<arg>\S)",
                         re.M)
@@ -20,6 +20,7 @@ _SH_RUN = re.compile(
     r"""(?:(?:bash|sh|zsh|dash|ksh)[ \t]+(?:-(?![A-Za-z]*c)[A-Za-z]+[ \t]+)*|(?=["']?(?:\.{1,2}/|\$)))(?P<arg>\S)""", re.M)
 _PS_SOURCE = re.compile(r"(?:^|;)[ \t]*(?:\.[ \t]+|Import-Module[ \t]+(?:-Name[ \t]+)?)(?P<arg>\S)",
                         re.M | re.I)
+_BATS_LOAD = re.compile(r"(?:^|[;&|]\s*)[ \t]*load[ \t]+(?P<arg>\S)", re.M)
 
 
 def _shell_word(text: str, i: int) -> str:
@@ -103,6 +104,15 @@ def _sh(path: str, text: str, f: RepoFacts, ps: bool) -> set[str]:
                 hit = _target(path, arg, f, ("",))
                 if hit:
                     hits.add(hit)
+        # bats `load 'helper'` resolves .bash/.sh relative to the .bats dir or test_helper/
+        if path.endswith(".bats"):
+            for m in _BATS_LOAD.finditer(s.nc):
+                if s.code[m.start("arg")] == " ":
+                    continue
+                arg = _shell_word(s.nc, m.start("arg")).rstrip(";")
+                hit = _target(path, arg, f, ("", ".bash", ".sh")) or _target(path, "test_helper/" + arg.strip("\"'"), f, ("", ".bash", ".sh"))
+                if hit:
+                    hits.add(hit)
     return hits
 
 
@@ -119,3 +129,22 @@ def edges(path: str, text: str, f: RepoFacts) -> set[str]:
 def calls(body: str) -> set[str]:
     """Command words a shell function body runs."""
     return set(re.findall(r"(?:^|[\s;|&(`])([\w.:-]+)(?=\s|$|;)", body, re.M))
+
+
+def _sh_externals(path: str, text: str, f: RepoFacts) -> set[str]:
+    """external modules named by powershell `Import-Module` that resolve to no repo file."""
+    if not path.lower().endswith((".ps1", ".psm1", ".psd1")):
+        return set()
+    s = scan(text, "sh")
+    out: set[str] = set()
+    for m in _PS_SOURCE.finditer(s.nc):
+        if s.code[m.start("arg")] == " ":
+            continue
+        if "import-module" not in m.group(0).lower():
+            continue
+        arg = _shell_word(s.nc, m.start("arg")).rstrip(";").strip("\"'")
+        if not arg or arg.startswith((".", "/", "\\", "$")) or "/" in arg or "\\" in arg:
+            continue
+        if _target(path, arg, f, ("", ".ps1", ".psm1")) is None:
+            out.add(arg)
+    return out

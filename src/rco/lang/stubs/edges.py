@@ -37,12 +37,14 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     """Stub -> contract, generated names -> contracts, and the Python stub files."""
     from rco.lang.proto.edges import options
     stems: dict[str, list[str]] = {}
+    stems_ci: dict[str, list[str]] = {}
     names: dict[str, dict[str, list[str]]] = {"stem": {}, "go": {}, "java": {}, "cs": {}, "rs": {}}
     for p in sorted(paths):
         if not p.endswith(PROTO):
             continue
         stem = PurePosixPath(p).stem
         stems.setdefault(stem, []).append(p)
+        stems_ci.setdefault(stem.lower(), []).append(p)
         names["stem"].setdefault(stem, []).append(p)
         if p not in sources:
             continue
@@ -54,8 +56,14 @@ def index(paths: frozenset[str], sources: Mapping[str, bytes]) -> dict[str, obje
     contract: dict[str, tuple[str, ...]] = {}
     for p in sorted(paths):
         stem = stub_stem(p)
-        if stem is not None and stem in stems:
+        if stem is None:
+            continue
+        if stem in stems:
             contract[p] = _best(p, stems[stem])
+        elif p.endswith((".java",)) and stem.lower() in stems_ci:
+            # recall-biased: a Java generated stub links every .proto whose stem matches
+            # without case, so a test that imports the stub still sees the schema change
+            contract[p] = _best(p, stems_ci[stem.lower()])
     pys = {p for p in paths if p.endswith(".py")}
     pyi = sorted(p for p in paths if p.endswith(PYI))
     # a stub-only module (a compiled extension's .pyi): the name an import uses -> its .pyi

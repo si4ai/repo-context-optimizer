@@ -1,4 +1,9 @@
-"""The file names protoc plugins write, and the names code uses for stubs the tree does not hold."""
+"""generated stub names.
+
+recall-biased: stub linking prefers catching every test that depends on a changed
+schema over missing a broken contract test. A generated Java name that matches a
+.proto stem without case links that proto, even when the package options are absent.
+"""
 from __future__ import annotations
 
 import re
@@ -33,6 +38,11 @@ def stub_stem(path: str) -> str | None:
     """The .proto stem a generated file is named after, or None."""
     name = path.rsplit("/", 1)[-1]
     for s in PROTO_SUFFIXES:
+        if name.endswith(s) and len(name) > len(s):
+            return name[: -len(s)]
+    # grpc-java and protoc java_outer_classname outputs: ShopGrpc.java, ShopOuterClass.java.
+    # The stem is matched without case, because Java writes it in CamelCase.
+    for s in ("Grpc.java", "OuterClass.java"):
         if name.endswith(s) and len(name) > len(s):
             return name[: -len(s)]
     return None

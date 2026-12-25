@@ -2,17 +2,16 @@
 
 A fixed tuple, sorted by name: no entry points in Phase 1, so output
 never depends on what else is installed. It holds every registry
-language's extractors (rco.lang.<language>) and the SQL extractor.
+language's extractors (rco.lang.<language>), SQL included.
 """
 from __future__ import annotations
 
 from rco.core import redact
 from rco.lang.spec import Extractor
-from rco.lang.sql.extract import SqlExtractor
 from rco.registry import LANGUAGES
 
 EXTRACTORS: tuple[Extractor, ...] = tuple(sorted(
-    (SqlExtractor(), *(e for lang in LANGUAGES for e in (lang.extractor, *lang.extractors))),
+    (e for lang in LANGUAGES for e in (lang.extractor, *lang.extractors)),
     key=lambda e: e.name))
 
 

@@ -114,3 +114,5 @@ __all__ = [
     "_view_columns",
     "parse",
 ]
+
+SqlExtractor.__module__ = "rco.lang.sql.extract"

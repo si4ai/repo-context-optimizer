@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Mapping, Sequence
 from rco.ci import affected, nodes
 from rco.core import gitread, imports, textio
+from rco.core.reader import BaseReader
 from rco.core.output import Exit, UsageError, counted
 
 from .model import SymbolDef, MatchedSymbol, AmbiguousSymbol
@@ -45,6 +47,11 @@ def _index_defs(head_src: Mapping[str, bytes], py_paths: Sequence[str],
     return defs
 
 
+# Terraform block kinds whose bare label can repeat in one module (a variable and an
+# output may share a name). Each gets a kind-qualified alias so a query can name one.
+_TF_ALIAS = {"variable": ("variable", "var"), "output": ("output",)}
+
+
 def _walk_extracted(path: str, items: Sequence, prefix: str, out: list[SymbolDef]) -> None:
     from rco.core.model import CONTAINERS, Kind
     for node in items:
@@ -53,36 +60,87 @@ def _walk_extracted(path: str, items: Sequence, prefix: str, out: list[SymbolDef
             continue
         sym = f"{prefix}.{node.name}" if prefix else node.name
         if sym:
-            out.append(SymbolDef(path, sym, node.kind.value, f"ext:{node.kind.value}:{sym}", None, None))
+            key = f"ext:{node.kind.value}:{sym}"
+            out.append(SymbolDef(path, sym, node.kind.value, key, None, None))
+            block = dict(node.attrs).get("kind", "") if not prefix else ""
+            for alias in _TF_ALIAS.get(block, ()):
+                # same unit_key: the alias is the same definition, not a second one
+                out.append(SymbolDef(path, f"{alias}.{node.name}", node.kind.value, key, None, None))
         if node.children:
             _walk_extracted(path, node.children, sym, out)
 
 
+class _ExtractedDefsReader(BaseReader):
+    """definitions touch reads from a non-Python file, kept by blob id so a warm run reads no blob."""
+
+    name = "touch_extracted_defs"
+    code = ("rco.ci.touch",)
+
+    def build(self, path: str, data: bytes) -> list[list[str]]:
+        from rco.core.model import SourceFile
+        from rco.registry import lang_of, pick
+        lang = lang_of(path)
+        if not lang:
+            return []
+        defs: list[SymbolDef] = []
+        spec = pick(lang)
+        _walk_extracted(path, spec.extractor.extract(SourceFile(path=path, blob="", data=data)), "", defs)
+        return [[d.symbol, d.kind, d.unit_key] for d in defs]
+
+
 def _index_extracted_defs(head_src: Mapping[str, bytes], other_paths: Sequence[str]) -> list[SymbolDef]:
     from rco.core.model import SourceFile
+    from rco.core.sources import Sources
     from rco.registry import lang_of, pick
     defs: list[SymbolDef] = []
-    for p in other_paths:
-        lang = lang_of(p)
-        if not lang:
-            continue
+    paths = [p for p in other_paths if lang_of(p)]
+    if isinstance(head_src, Sources):
+        got = head_src.reader.like(_ExtractedDefsReader).get(head_src, paths)
+        for p in paths:
+            for sym, kind, key in got.get(p, ()):
+                defs.append(SymbolDef(p, sym, kind, key, None, None))
+        return defs
+    for p in paths:
         data = head_src.get(p)
         if data is None:
             continue
-        spec = pick(lang)
-        src = SourceFile(path=p, blob="", data=data)
-        _walk_extracted(p, spec.extractor.extract(src), "", defs)
+        spec = pick(lang_of(p))
+        _walk_extracted(p, spec.extractor.extract(SourceFile(path=p, blob="", data=data)), "", defs)
     return defs
 
 
+_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def _member_dots(name: str) -> str:
+    """Write language member separators as dots: Rust/PHP `Class::method` and Ruby `Class#method`."""
+    return name.replace("::", ".").replace("#", ".")
+
+
 def _split_query(query: str) -> tuple[str | None, str]:
-    if "::" in query:
-        qual, name = query.split("::", 1)
+    """Split `path:name` or `module:name` into (qualifier, name).
+
+    A single `:` that qualifies a file or module is split before `::`, so
+    `src/foo.rs:MyStruct::my_method` keeps the path as the qualifier. A Windows drive
+    colon (`C:\\src\\foo.rs:name`) is part of the path, not a qualifier separator.
+    A bare `Class::method` still splits on `::` (the caller falls back to `Class.method`
+    when the left side names no file or module). The name is returned with `::` and `#`
+    member separators written as dots.
+    """
+    q = query.strip()
+    start = 2 if _DRIVE_RE.match(q) else 0
+    i = start
+    while i < len(q):
+        if q[i] == ":":
+            if q.startswith("::", i):
+                i += 2
+                continue
+            return q[:i].strip(), _member_dots(q[i + 1:].strip())
+        i += 1
+    if "::" in q:
+        qual, name = q.split("::", 1)
         return qual.strip(), name.strip()
-    if ":" in query:
-        qual, name = query.split(":", 1)
-        return qual.strip(), name.strip()
-    return None, query.strip()
+    return None, _member_dots(q)
 
 
 def _matches_qualifier(defn: SymbolDef, qual: str) -> bool:
@@ -112,6 +170,12 @@ def _resolve_queries(queries: Sequence[str], defs: Sequence[SymbolDef]):
             hits = [d for d in pool if d.symbol == name]
             if not hits:
                 hits = [d for d in pool if d.kind == "method" and d.symbol.rsplit(".", 1)[-1] == name]
+            if not hits:
+                # paragraphs and data items are indexed under their program
+                # (PAY.CALC-TOTAL), so a bare paragraph or item name matches the leaf
+                # of a nested procedure or field.
+                hits = [d for d in pool if d.kind in ("procedure", "field")
+                        and "." in d.symbol and d.symbol.rsplit(".", 1)[-1] == name]
         # Drop duplicate (file, symbol, unit_key)
         seen_keys: set[tuple[str, str, str]] = set()
         uniq: list[SymbolDef] = []

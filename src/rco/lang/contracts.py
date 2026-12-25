@@ -129,9 +129,9 @@ CONTRACTS: dict[str, dict[str, str]] = {
         "n/a": f"vis class method field constant export route owns.routes deps test_functions {_DB} decorators",
     },
     "pyi": {
-        "required": "class function method field constant sig doc lines decorators",
+        "required": "class function method field constant sig doc lines decorators externals",
         "optional": "edges",
-        "n/a": f"vis export {_CLI_HTTP} entry_points deps test_functions {_DB} externals",
+        "n/a": f"vis export {_CLI_HTTP} entry_points deps test_functions {_DB}",
     },
     "sfc": {
         "required": "class field constant sig doc edges externals",
@@ -151,10 +151,10 @@ CONTRACTS: dict[str, dict[str, str]] = {
                "test_functions decorators externals",
     },
     "docker": {
-        "required": "class function field constant sig doc",
+        "required": "class function field constant sig doc externals",
         "planned": "lines entry_points",
         "optional": "edges",
-        "n/a": f"vis method export {_CLI_HTTP} deps test_functions {_DB} decorators externals",
+        "n/a": f"vis method export {_CLI_HTTP} deps test_functions {_DB} decorators",
     },
     "proto": {
         "required": "class field method sig doc edges",

@@ -38,7 +38,8 @@ def touch(repo: Path, symbols: Sequence[str], sha: str | None = None,
     # Read-once: fetch every uncached Python blob in one batch.
     nodes.prefetch_parse(head_src, py_paths, roots)
     other_paths = sorted(p for p in head_src if not affected._python(p))
-    defs = _index_defs(head_src, py_paths, roots) + _index_extracted_defs(head_src, other_paths)
+    defs = (_index_defs(head_src, py_paths, roots) + _index_extracted_defs(head_src, other_paths)
+           )
     matched, unmatched, ambiguous = _resolve_queries(symbols, defs)
 
     if not matched:

@@ -55,14 +55,17 @@ def doc_comment_blocks(path: str, text: str) -> list[tuple[int, int, str]]:
     name = lang_of(path)
     spec = _TABLE.get((ANY, name))
     if spec is None or spec.doc_comments is None:
-        return []
+        return _extra_doc_blocks(path, text, name)
     return doc_blocks(text, name, spec.doc_comments)
 
 
 def is_doc_comment_path(path: str) -> bool:
     """A source file whose doc comments rco.core.doclinks reads."""
-    spec = _TABLE.get((ANY, lang_of(path)))
-    return spec is not None and spec.doc_comments is not None
+    name = lang_of(path)
+    spec = _TABLE.get((ANY, name))
+    if spec is not None and spec.doc_comments is not None:
+        return True
+    return name in ("pyi", "proto", "graphql", "sfc")
 
 
 def is_dotted(path: str) -> bool:
@@ -116,3 +119,58 @@ def repo_type(paths: Iterable[str] = ()) -> str:
 def pick(lang: str, kind: str = ANY) -> Language:
     """The Language spec for a language in a repo of this type; the "any" entry otherwise."""
     return _TABLE.get((kind, lang)) or _TABLE[(ANY, lang)]
+
+
+def _extra_doc_blocks(path: str, text: str, name: str) -> list[tuple[int, int, str]]:
+    """Doc blocks of stub, schema and component files whose language has no comment style.
+
+    `.pyi` stubs document with Python docstrings, `.proto` with `//` and `/* */`, GraphQL
+    with `#` comments and description strings, and Vue, Svelte and Astro with the JSDoc
+    comments of their script blocks. Only the backtick names inside are read later.
+    """
+    low = path.lower()
+    if name == "pyi" or low.endswith(".pyi"):
+        return _pyi_docstrings(text)
+    if name == "proto":
+        return doc_blocks(text, "proto", DocStyle(("//",), ("/*",)))
+    if name == "graphql":
+        return _graphql_docs(text)
+    if name == "sfc":
+        from rco.lang.sfc.blocks import script_part
+        script, _ts = script_part(path, text)
+        return doc_blocks(script, "js", DocStyle(block=("/**",)))
+    return []
+
+
+def _pyi_docstrings(text: str) -> list[tuple[int, int, str]]:
+    import ast
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return []
+    out: list[tuple[int, int, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        body = node.body
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
+                and isinstance(body[0].value.value, str):
+            c = body[0].value
+            out.append((c.lineno, c.end_lineno or c.lineno, c.value))
+    return sorted(out)
+
+
+def _graphql_docs(text: str) -> list[tuple[int, int, str]]:
+    import re
+    out: list[tuple[int, int, str]] = []
+    for m in re.finditer(r'(?m)^[ \t]*"""[\s\S]*?"""|^[ \t]*"[^"\n]*"[ \t]*$|^[ \t]*#(?!import\b).*$', text):
+        raw = m.group(0).strip()
+        if raw.startswith('"""'):
+            body = raw[3:-3]
+        elif raw.startswith('"'):
+            body = raw[1:-1]
+        else:
+            body = raw[1:]
+        first = text.count("\n", 0, m.start()) + 1
+        out.append((first, first + raw.count("\n"), body.strip()))
+    return out

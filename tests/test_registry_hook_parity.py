@@ -31,12 +31,14 @@ NOT_APPLICABLE: dict[str, dict[str, str]] = {
         "cobol": "COBOL test files are whole programs, not named functions",
         "sfc": "Vue, Svelte and Astro test files take the JavaScript rule",
         "pyi": "stub files hold no test bodies",
+        "sql": "SQL test files are statements, not named test functions",
     },
     "doc_comments": {
         "css": NO_DOC_COMMENTS,
         "docker": NO_DOC_COMMENTS,
         "terraform": NO_DOC_COMMENTS,
         "cobol": "comment lines are not doc comments",
+        "sql": "schema comments are kept on the node by the extractor, not by a doc comment style",
     },
     "cli": {
         "css": "a style sheet has no command line",
@@ -46,6 +48,7 @@ NOT_APPLICABLE: dict[str, dict[str, str]] = {
         "pyi": "a stub file has no command line",
         "terraform": "a module has no command line",
         "cobol": "a COBOL program reads no flags",
+        "sql": "a schema has no command line",
     },
     "http": {
         "c": "the contract table marks route n/a for C and C++",
@@ -56,6 +59,7 @@ NOT_APPLICABLE: dict[str, dict[str, str]] = {
         "pyi": "a stub file has no routes",
         "terraform": "a module has no routes",
         "cobol": "a COBOL program has no routes",
+        "sql": "a schema has no routes",
         "sh": "a shell script has no routes",
     },
 }
@@ -66,11 +70,14 @@ DONE_ELSEWHERE: dict[str, dict[str, str]] = {
         "python": "narrowed with ast in rco.ci.nodes (pytest node IDs)",
         "go": "rco.ci.go_nodes",
         "js": "rco.ci.js_nodes",
-        "java": "rco.ci.java_nodes",
         "rust": "rco.ci.rust_nodes",
     },
     "doc_comments": {
         "python": "docstrings read with ast in rco.core.doclinks.mentions.docstring_mentions",
+        "pyi": "stub docstrings read in rco.registry.lookup._extra_doc_blocks",
+        "proto": "// and /* */ comments read in rco.registry.lookup._extra_doc_blocks",
+        "graphql": "# comments and description strings read in rco.registry.lookup._extra_doc_blocks",
+        "sfc": "script-block JSDoc read in rco.registry.lookup._extra_doc_blocks",
     },
     "cli": {},
     "http": {},
@@ -79,22 +86,10 @@ DONE_ELSEWHERE: dict[str, dict[str, str]] = {
 # hook -> language -> a real gap, still open (docs/languages.md, known gaps)
 OPEN_GAPS: dict[str, dict[str, str]] = {
     "test_fns": {
-        "sh": "a bats file is read as shell, so its @test cases are not functions yet",
     },
-    "doc_comments": {
-        "pyi": "docstrings of a stub file are not read yet",
-        "proto": "its // comments have no scanner lexer yet",
-        "graphql": "descriptions are strings, not comments, and are not read yet",
-        "sfc": "doc comments in the script block are not read yet",
-    },
-    "cli": {
-        "c": "getopt and argp parsers are not read yet",
-        "sh": "getopts and case parsers are not read yet",
-        "sfc": "the script block is not read by the JavaScript command extractor yet",
-    },
-    "http": {
-        "sfc": "the script block is not read by the JavaScript route extractor yet",
-    },
+    "doc_comments": {},
+    "cli": {},
+    "http": {},
 }
 
 

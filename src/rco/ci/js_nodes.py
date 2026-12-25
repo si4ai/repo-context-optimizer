@@ -203,7 +203,16 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
     names: set[str] = set()
     own: dict[str, set[str]] = {}
     saw_outside = False
+    component_whole = False  # a component change its template may reach: recall-biased, whole tests
     for p in changed:
+        lang = lang_of(p)
+        rule = pick(lang).script_change if lang else None
+        if rule is not None:  # a component: its script functions, recall-biased (rco.lang.sfc.select)
+            got, whole = rule(p, base_src.get(p), head_src.get(p), _funcs)
+            names |= got
+            if whole:
+                component_whole = True
+            continue
         if not p.endswith(_EXT):
             continue
         if is_js_test(p):
@@ -216,7 +225,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
                 names |= got
             elif base_src.get(p) != head_src.get(p):
                 saw_outside = True
-    if not names and saw_outside:
+    if (not names and saw_outside) or component_whole:
         from rco.ci.fn_nodes import WHOLE
         names.add(WHOLE + _JS)
     return names, own

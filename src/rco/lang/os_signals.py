@@ -148,6 +148,7 @@ JVM = OsSignals(
         r"\bFiles\.(?:createSymbolicLink|readSymbolicLink|setPosixFilePermissions)\b",
         r"\bPosixFilePermissions\b",
         r"@(?:[Ee]nabled|[Dd]isabled)OnOs\b",
+        r"\b(?:[Aa]ssumptions\.)?assume(?:True|False)\s*\([^\n]*(?:OperatingSystem|OS\.|os\.name|isWindows|isLinux|isMac)",
     ),
     spawn=(r"\bProcessBuilder\b|\bRuntime\.getRuntime\(\)\.exec\b",),
 )
@@ -245,7 +246,7 @@ _PHP_REQUIRES = (
 )
 _PHP_SETUP_SKIP = re.compile(
     r"function\s+(?:setUp|setUpBeforeClass)\s*\([^)]*\)\s*(?::\s*\w+\s*)?\{\s*"
-    r"if\s*\(\s*PHP_OS_FAMILY\s*(?P<op>===|!==|==|!=)\s*['\"](?P<os>Windows|Linux|Darwin)['\"]\s*\)\s*\{?\s*"
+    r"if\s*\(\s*PHP_OS_FAMILY\s*(?P<op>===|!==|==|!=)\s*['\"](?P<os>Windows|Linux|[Dd]arwin)['\"]\s*\)\s*\{?\s*"
     r"(?:\$this->|self::|static::)markTestSkipped\b")
 
 
@@ -380,6 +381,167 @@ def scan_spawn(lang: str, text: str) -> list[str]:
     return out
 
 
+
+_PY_DECORATED_TEST = re.compile(
+    r"(?m)^(?P<decs>(?:[ \t]*@[^\n]+\n)+)[ \t]*(?:async[ \t]+)?def[ \t]+(?P<name>test_\w+)\s*\(")
+_PY_PLAIN_TEST = re.compile(r"(?m)^[ \t]*(?:async[ \t]+)?def[ \t]+(?P<name>test_\w+)\s*\(")
+_PY_SKIPIF_OS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
+    (re.compile(rx), oses) for rx, oses in (
+        (r"skipif\([^\n]*?(?:sys\.platform|platform\.system\(\))\s*==\s*['\"](?:win32|Windows)['\"]", UNIX),
+        (r"skipif\([^\n]*?(?:sys\.platform|platform\.system\(\))\s*!=\s*['\"](?:win32|Windows)['\"]", frozenset((WINDOWS,))),
+        (r"skipif\([^\n]*?sys\.platform\s*==\s*['\"]darwin['\"]", frozenset((LINUX, WINDOWS))),
+        (r"skipif\([^\n]*?sys\.platform\s*!=\s*['\"]darwin['\"]", frozenset((MACOS,))),
+        (r"skipif\([^\n]*?sys\.platform\s*==\s*['\"]linux['\"]", frozenset((WINDOWS, MACOS))),
+        (r"skipif\([^\n]*?sys\.platform\s*!=\s*['\"]linux['\"]", frozenset((LINUX,))),
+        (r"skipif\([^\n]*?os\.name\s*==\s*['\"]nt['\"]", UNIX),
+        (r"skipif\([^\n]*?os\.name\s*!=\s*['\"]nt['\"]", frozenset((WINDOWS,))),
+        (r"skipif\([^\n]*?os\.name\s*==\s*['\"]posix['\"]", frozenset((WINDOWS,))),
+        (r"skipif\([^\n]*?os\.name\s*!=\s*['\"]posix['\"]", UNIX),
+    )
+)
+_JVM_TEST_METHOD = re.compile(
+    r"(?m)(?P<decs>(?:^[ \t]*@[^\n]+\n)+)[ \t]*(?:(?:public|private|protected|internal|open|final|suspend)[ \t]+)*(?:void|fun\b|\w+[ \t]+)\s*\w+\s*\(")
+_JVM_ONOS_ANY = re.compile(r"@(?P<kind>[Ee]nabled|[Dd]isabled)OnOs\s*\((?P<args>[^)]*)\)")
+_CS_TEST_METHOD = re.compile(
+    r"(?m)(?P<decs>(?:^[ \t]*\[[^\]]+\]\s*\n)+)[ \t]*(?:(?:public|private|protected|internal|static|async|virtual|override)[ \t]+)*[\w<>?]+\s+\w+\s*\(")
+_CS_METHOD_OS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
+    (re.compile(rx), oses) for rx, oses in (
+        (r"\[\s*SupportedOSPlatform\(\s*\"windows[\d.]*\"\s*\)\s*\]", frozenset((WINDOWS,))),
+        (r"\[\s*SupportedOSPlatform\(\s*\"linux\"\s*\)\s*\]", frozenset((LINUX,))),
+        (r"\[\s*SupportedOSPlatform\(\s*\"(?:macos|osx)[\d.]*\"\s*\)\s*\]", frozenset((MACOS,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.Windows\s*\)\s*\]", frozenset((WINDOWS,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.Linux\s*\)\s*\]", frozenset((LINUX,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.OSX\s*\)\s*\]", frozenset((MACOS,))),
+        (r"\[\s*PlatformSpecific\(\s*TestPlatforms\.AnyUnix\s*\)\s*\]", UNIX),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.Windows\s*,[^\]]*\]", UNIX),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.Linux\s*,[^\]]*\]", frozenset((WINDOWS, MACOS))),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.OSX\s*,[^\]]*\]", frozenset((LINUX, WINDOWS))),
+        (r"\[\s*SkipOnPlatform\(\s*TestPlatforms\.AnyUnix\s*,[^\]]*\]", frozenset((WINDOWS,))),
+    )
+)
+_PHP_METHOD = re.compile(
+    r"(?m)(?P<decs>(?:^[ \t]*(?:#\[[^\]]+\]|/\*\*[\s\S]*?\*/)[ \t]*\n)*)[ \t]*(?:public[ \t]+)?function[ \t]+(?P<name>\w+)\s*\(")
+_PHP_METHOD_OS = (
+    re.compile(r"#\[\s*RequiresOperatingSystemFamily\(\s*['\"](?P<os>Windows|Linux|[Dd]arwin)['\"]\s*\)\s*\]"),
+    re.compile(r"#\[\s*RequiresOperatingSystem\(\s*['\"](?P<os>Windows|Linux|[Dd]arwin)['\"]\s*\)\s*\]"),
+    re.compile(r"@requires\s+OS(?:FAMILY)?\s+(?P<os>Windows|Linux|[Dd]arwin|WINNT|WIN32)\b"),
+)
+_JS_TEST_CALL = re.compile(r"(?m)^[ \t]*(?:test|it)(?:\.(?P<mod>runIf|skipIf)\(\s*(?P<cond>[^)]+)\))?\s*\(")
+_JS_PLAT = re.compile(r"process\.platform\s*(?P<op>===?|!==?)\s*['\"](?P<os>win32|darwin|linux)['\"]")
+_JS_OS_MAP = {"win32": frozenset((WINDOWS,)), "darwin": frozenset((MACOS,)), "linux": frozenset((LINUX,))}
+_RB_IT = re.compile(r"(?m)^[ \t]*it\b(?P<head>[^\n]*)")
+
+
+def _method_only(lang: str, text: str) -> list[tuple[frozenset[str], str]]:
+    """per-method OS restriction when every test method in the file carries an OS marker.
+
+    precision-vs-recall tradeoff: recall-biased. We only restrict a file's OS set when
+    every recognized test method in the file has a known OS restriction, and we take the
+    union of those OS sets. If any test method is unmarked, the file stays unrestricted so
+    no cross-platform test is ever dropped.
+    """
+    sets: list[frozenset[str]] = []
+    label = ""
+    if lang == "python":
+        all_tests = [m.group("name") for m in _PY_PLAIN_TEST.finditer(text)]
+        if not all_tests:
+            return []
+        marked: dict[str, frozenset[str]] = {}
+        for m in _PY_DECORATED_TEST.finditer(text):
+            decs = m.group("decs")
+            for rx, oses in _PY_SKIPIF_OS:
+                hit = rx.search(decs)
+                if hit:
+                    marked[m.group("name")] = oses
+                    label = label or " ".join(hit.group(0).split())[:80]
+                    break
+        if len(marked) != len(all_tests):
+            return []
+        sets = list(marked.values())
+    elif lang in ("java", "kotlin"):
+        tests = [m for m in _JVM_TEST_METHOD.finditer(text)
+                 if re.search(r"@(?:Test|ParameterizedTest|RepeatedTest)\b", m.group("decs"))]
+        if not tests:
+            return []
+        for m in tests:
+            om = _JVM_ONOS_ANY.search(m.group("decs"))
+            if not om:
+                return []
+            names = re.findall(r"\b(WINDOWS|LINUX|MAC)\b", om.group("args"))
+            if not names or re.search(r"\b(?:AIX|SOLARIS|FREEBSD|OPENBSD|OTHER)\b", om.group("args")):
+                return []
+            named = frozenset().union(*(_JUNIT_OS[n] for n in names))
+            sets.append(named if om.group("kind").lower() == "enabled" else ALL - named)
+            label = label or " ".join(om.group(0).split())[:80]
+    elif lang == "csharp":
+        tests = [m for m in _CS_TEST_METHOD.finditer(text)
+                 if re.search(r"\[\s*(?:Fact|Theory|Test|TestMethod)\b", m.group("decs"))]
+        if not tests:
+            return []
+        for m in tests:
+            decs = m.group("decs")
+            found = None
+            for rx, oses in _CS_METHOD_OS:
+                hit = rx.search(decs)
+                if hit:
+                    found = oses
+                    label = label or " ".join(hit.group(0).split())[:80]
+                    break
+            if found is None:
+                return []
+            sets.append(found)
+    elif lang == "php":
+        tests = [m for m in _PHP_METHOD.finditer(text)
+                 if m.group("name").startswith("test") or re.search(r"#\[\s*Test\b|@test\b", m.group("decs"))]
+        if not tests:
+            return []
+        for m in tests:
+            decs = m.group("decs")
+            found = None
+            for rx in _PHP_METHOD_OS:
+                hit = rx.search(decs)
+                if hit and hit.group("os") in _PHP_OS:
+                    found = _PHP_OS[hit.group("os")]
+                    label = label or " ".join(hit.group(0).split())[:80]
+                    break
+            if found is None:
+                return []
+            sets.append(found)
+    elif lang in ("js", "sfc"):
+        tests = list(_JS_TEST_CALL.finditer(text))
+        if not tests:
+            return []
+        for m in tests:
+            if not m.group("mod"):
+                return []
+            pm = _JS_PLAT.search(m.group("cond") or "")
+            if not pm:
+                return []
+            named = _JS_OS_MAP[pm.group("os")]
+            cond_true = named if pm.group("op").startswith("=") else ALL - named
+            runs = cond_true if m.group("mod") == "runIf" else ALL - cond_true
+            sets.append(runs)
+            label = label or " ".join(m.group(0).split())[:80]
+    elif lang == "ruby":
+        tests = list(_RB_IT.finditer(text))
+        if not tests:
+            return []
+        for m in tests:
+            head = m.group("head")
+            if re.search(r",\s*(?:skip|unless):\s*Gem\.win_platform\?", head):
+                sets.append(UNIX)
+                label = label or "it skip/unless Gem.win_platform?"
+            elif re.search(r",\s*if:\s*Gem\.win_platform\?", head):
+                sets.append(frozenset((WINDOWS,)))
+                label = label or "it if Gem.win_platform?"
+            else:
+                return []
+    else:
+        return []
+    union = frozenset().union(*sets)
+    return [(union, f"all test methods: {label}")] if union != ALL else []
+
+
 def scan(lang: str, text: str) -> tuple[list[str], list[tuple[frozenset[str], str]]]:
     """(OS-sensitive reasons, [(OS set, only reason)]) of one file of language lang."""
     sig = BY_LANG.get(lang)
@@ -407,6 +569,8 @@ def scan(lang: str, text: str) -> tuple[list[str], list[tuple[frozenset[str], st
         only += _sh_only(text)
     elif lang == "c":
         only += _c_only(text)
+    if not only:
+        only += _method_only(lang, text)
     if lang in ("python", "pyi") and re.search(r"pytest\.mark\.os_sensitive\b", text):
         sens.append("pytest.mark.os_sensitive")
     return sens, only

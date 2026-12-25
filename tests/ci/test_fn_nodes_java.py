@@ -1,4 +1,4 @@
-"""Java test-function selection (used by select_nodes)."""
+"""Java test-function selection through the shared fn_nodes rule (used by select_nodes)."""
 from rco.ci.nodes import select_nodes
 
 

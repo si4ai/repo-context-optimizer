@@ -294,7 +294,11 @@ def _line_of(starts: list[int], pos: int) -> int:
 def _src_refs(path: str, data: bytes, targets: Iterable[Target]) -> dict[Target, set[int]]:
     lang = lang_of(path)
     text = textio.decode_outside(data)
-    code = scan(text, lang).code
+    s = scan(text, lang)
+    rule = pick(lang).test_fns if lang else None
+    # recall-biased: a reference inside a string interpolation (Ruby `#{...}`, Swift `\(...)`)
+    # is code that runs, so it counts as a caller (rco.lang.interp)
+    code = s.code if rule is None or rule.names_code is None else rule.names_code(s)
     starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
     flags = re.I if nocase(path) else 0
     out: dict[Target, set[int]] = defaultdict(set)

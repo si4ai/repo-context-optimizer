@@ -21,6 +21,8 @@ class RepoFacts:
         default_factory=dict)  # package.json directory -> its imports map: (#key, target repo paths)
     js_aliases: Mapping[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = field(
         default_factory=dict)  # tsconfig or jsconfig directory -> (baseUrl directory or "", (paths pattern, targets))
+    js_alias_scopes: Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]] = field(
+        default_factory=dict)  # tsconfig directory -> (include globs, exclude globs)
     go_modules: tuple[tuple[str, str], ...] = ()  # (module path, directory), longest first
     rust_crates: Mapping[str, str] = field(default_factory=dict)  # lib crate name (with _) -> its root file
     rust_roots: tuple[str, ...] = ()  # crate src root directories, longest first
@@ -65,6 +67,7 @@ class RepoFacts:
     pyi_files: tuple[str, ...] = ()  # every .pyi, for a file that runs a type checker
     gql_generated: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # codegen output -> .graphql inputs
     tf_decls: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)  # Terraform dir -> address -> files
+    sql_defs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # SQL table, view or routine -> the SQL files that define it
 
     @cached_property
     def _derived(self) -> dict[str, object]:
