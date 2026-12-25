@@ -256,3 +256,42 @@ def test_touch_python_callers_keep_their_unit_form(tmp_path: Path):
     res = touch.touch(repo, ["leaf"])
     assert res.callers and all(c.line == 0 and c.kind != "reference" for c in res.callers)
     assert all("line" not in c.to_obj() for c in res.callers)
+
+
+def test_touch_go_cross_file_package_callers_beyond_first_file(tmp_path: Path):
+    go_repo, _ = fixture.make_repo(tmp_path / "go-multi", {
+        "go.mod": "module shop\n\ngo 1.22\n",
+        "internal/store/memory.go": "package store\ntype MemoryStore struct{}\n",
+        "internal/store/price.go": 'package store\nfunc FormatPrice(cents int) string { return "$" }\n',
+        "internal/service/user.go": (
+            'package service\nimport "shop/internal/store"\n'
+            "func Describe() string { return store.FormatPrice(100) }\n"
+        ),
+        "cmd/shop/main.go": (
+            'package main\nimport "shop/internal/store"\n'
+            "func main() { _ = store.FormatPrice(50) }\n"
+        ),
+    })
+    res = touch.touch(go_repo, ["FormatPrice"])
+    assert [(c.file, c.line) for c in res.callers] == [
+        ("cmd/shop/main.go", 3),
+        ("internal/service/user.go", 3),
+    ]
+
+
+def test_touch_rust_double_colon_member_query(tmp_path: Path):
+    rs_repo, _ = fixture.make_repo(tmp_path / "rs-member", {
+        "Cargo.toml": '[package]\nname = "shop"\nversion = "0.1.0"\n',
+        "src/lib.rs": "pub mod store;\n",
+        "src/store.rs": (
+            "pub struct MemoryStore;\n"
+            "impl MemoryStore {\n"
+            "    pub fn find_by_id(&self, id: u64) -> bool { id > 0 }\n"
+            "}\n"
+        ),
+        "src/main.rs": "use shop::store::MemoryStore;\nfn main() { let s = MemoryStore; s.find_by_id(1); }\n",
+    })
+    res = touch.touch(rs_repo, ["MemoryStore::find_by_id"])
+    assert len(res.matched) == 1
+    assert res.matched[0].defn.file == "src/store.rs"
+    assert res.matched[0].defn.symbol == "MemoryStore.find_by_id"

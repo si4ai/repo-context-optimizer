@@ -40,30 +40,40 @@ def _go_externals(path: str, text: str, f: RepoFacts) -> set[str]:
 
 
 def _go(path: str, text: str, f: RepoFacts) -> set[str]:
-    specs = _specs(text)
+    """In-repo Go files that `path` depends on: every non-test .go file of each
+    imported package directory, plus same-package non-test .go files (excluding self).
+
+    Recall-biased for discovery and caller resolution: in Go, every non-test .go file
+    in a package directory shares one compilation unit, so importing a package makes
+    every exported symbol in every non-test file of that directory reachable.
+    """
+    pkg_files = _go_pkg_files(f.paths)
     hits: set[str] = set()
-    for spec in specs:
+    for spec in _specs(text):
         for mod, d in f.go_modules:
             if spec == mod or spec.startswith(mod + "/"):
                 rest = spec[len(mod):].lstrip("/")
                 target = rest if d == "." else (f"{d}/{rest}" if rest else d)
                 target = target or "."
-                first = _first_go_file(f.paths).get(target)
-                if first is not None:
-                    hits.add(first)
+                hits.update(pkg_files.get(target, ()))
                 break
+    here = dir_of(path)
+    for mate in pkg_files.get(here, ()):
+        if mate != path:
+            hits.add(mate)
+    hits.discard(path)
     return hits
 
 
 @functools.lru_cache(maxsize=4)
-def _first_go_file(paths: frozenset[str]) -> dict[str, str]:
-    """Directory -> its first non-test .go file in path order, built once per repo
-    path set instead of walking every path for every import spec."""
-    first: dict[str, str] = {}
+def _go_pkg_files(paths: frozenset[str]) -> dict[str, tuple[str, ...]]:
+    """Directory -> sorted non-test .go files in that package directory, built once per
+    repo path set instead of walking every path for every import spec."""
+    grouped: dict[str, list[str]] = {}
     for p in sorted(paths):
         if p.endswith(".go") and not p.endswith("_test.go"):
-            first.setdefault(dir_of(p), p)
-    return first
+            grouped.setdefault(dir_of(p), []).append(p)
+    return {d: tuple(files) for d, files in grouped.items()}
 
 
 def _go_dir_depth(d: str) -> int:
