@@ -19,8 +19,8 @@ from __future__ import annotations
 
 from typing import Mapping, Sequence
 
-from rco.ci import fn_nodes, go_nodes, java_nodes, js_nodes, rust_nodes
-from rco.registry import is_dotted, lang_of
+from rco.ci import fn_nodes, go_nodes, js_nodes, rust_nodes
+from rco.registry import is_dotted, lang_of, pick
 
 WHOLE = fn_nodes.WHOLE
 _UNNAMED_WHY = "no test function names a change"
@@ -29,14 +29,12 @@ _ROUNDS = 12
 _LANG_TESTS = (
     (go_nodes.is_go_test, go_nodes.pick_go_tests),
     (js_nodes.is_js_test, js_nodes.pick_js_tests),
-    (java_nodes.is_java_test, java_nodes.pick_java_tests),
     (rust_nodes.is_rust_test, rust_nodes.pick_rust_tests),
     (fn_nodes.is_fn_test, fn_nodes.pick_fn_tests),
 )
 
 _GO = lang_of("main.go")
 _JS = lang_of("main.js")
-_JAVA = lang_of("Main.java")
 _RUST = lang_of("lib.rs")
 
 
@@ -50,8 +48,11 @@ def _file_helpers(path: str, data: bytes) -> list[tuple[str, set[str]]]:
                 if not go_nodes.is_test_func(n)]
     if lang == _RUST:
         return [(n, rust_nodes.uses(body)) for n, body in rust_nodes._funcs(data).items()]
-    if lang == _JAVA:
-        return [(n, java_nodes.uses(body)) for n, body in java_nodes._methods(data).items()]
+    spec = pick(lang) if lang else None
+    if spec is not None and spec.script_text is not None:  # a component: its script's functions
+        from rco.core import textio
+        part = spec.script_text(path, textio.decode_outside(data))
+        return [(n, js_nodes.uses(body)) for n, body in js_nodes._funcs(textio.encode_outside(part), "a.js").items()]
     if fn_nodes.is_fn_file(path):
         idx = fn_nodes._index(path, data)
         if idx is not None:
@@ -89,7 +90,7 @@ def spread_lang_taint(seed_names: set[str], files: Sequence[str],
 
 def _is_parsed_non_py(path: str) -> bool:
     lang = lang_of(path)
-    return lang in (_JS, _GO, _RUST, _JAVA) or fn_nodes.is_fn_file(path)
+    return lang in (_JS, _GO, _RUST) or fn_nodes.is_fn_file(path)
 
 
 def select_non_python_tests(

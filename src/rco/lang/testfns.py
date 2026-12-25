@@ -37,6 +37,12 @@ class TestFns:
     __test__ = False
 
     spans: Callable[[Scan], list[Span]]
+    # the code mask with string-interpolation bodies visible, for languages whose strings
+    # interpolate (Ruby, Swift); None when the code mask already shows every name
+    names_code: Callable[[Scan], str] | None = None
+    # True when a file may reach a function without naming it (shell dynamic dispatch or a
+    # computed source path); its tests then run whole, since selection is recall-biased
+    unsure: Callable[[Scan], bool] | None = None
 
 
 # an attribute or annotation line: @Test, @Test("x"), [Fact], [Theory, InlineData(1)], #[Test]

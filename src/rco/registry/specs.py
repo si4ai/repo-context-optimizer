@@ -58,6 +58,7 @@ from rco.lang.kotlin.edges import _kt as kotlin_edges
 from rco.lang.kotlin.edges import _kt_externals as kotlin_externals
 from rco.lang.kotlin.edges import index as kotlin_index
 from rco.lang.kotlin.extract import KotlinExtractor
+from rco.lang.java.testfns import TEST_FNS as JAVA_TEST_FNS
 from rco.lang.kotlin.testfns import TEST_FNS as KOTLIN_TEST_FNS
 from rco.lang.php.edges import _php as php_edges
 from rco.lang.php.edges import _php_externals as php_externals
@@ -98,10 +99,12 @@ from rco.lang.rust.cli import RustCliExtractor
 from rco.lang.rust.http import RustHttpExtractor
 from rco.lang.rust.extract import RUST_EXT, RustExtractor
 from rco.lang.sfc.blocks import SFC_EXT
+from rco.lang.sfc.select import changed as sfc_changed, script_text as sfc_script_text
 from rco.lang.sfc.edges import _sfc as sfc_edges
 from rco.lang.sfc.edges import _sfc_externals as sfc_externals
 from rco.lang.sfc.edges import index as sfc_index
 from rco.lang.sfc.extract import SfcExtractor
+from rco.lang.sh.testfns import TEST_FNS as SH_TEST_FNS
 from rco.lang.sh.edges import TEST_PATTERNS as SH_TEST_PATTERNS
 from rco.lang.sh.edges import calls as sh_calls
 from rco.lang.sh.edges import edges as sh_edges
@@ -202,6 +205,7 @@ _SPECS: tuple[Language, ...] = (
         doc_comments=DOC_STYLES["java"],
         extractors=(JavaCliExtractor(), JavaHttpExtractor()),
         test_env=JVM_ENV,
+        test_fns=JAVA_TEST_FNS,
         is_test=TestPatterns(("stemsuffix:Test", "stemsuffix:Tests", "stemsuffix:IT",
                               "stemsuffix:TestCase", "stemprefix:Test", "dir:test", "dir:tests")),
         build_files=("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
@@ -318,6 +322,7 @@ _SPECS: tuple[Language, ...] = (
         decls=(r"^[ \t]*function\s+{n}\b", r"^[ \t]*{n}\s*\(\s*\)"), calls=sh_calls,
         fn_words={"sh": "function ", "powershell": "function "}, paren_decl=True,
         nocase_exts=(".ps1", ".psm1"), is_test=TestPatterns(SH_TEST_PATTERNS),
+        test_fns=SH_TEST_FNS,
     ),
     Language(
         # Vue, Svelte and Astro components: the JS/TS rules on their script part (rco.lang.sfc).
@@ -325,6 +330,8 @@ _SPECS: tuple[Language, ...] = (
         name="sfc", exts=SFC_EXT, extractor=SfcExtractor(), index=sfc_index, edges=sfc_edges, externals=sfc_externals,
         build_files=("svelte.config.*", "astro.config.*", "vue.config.*"),
         decls=JS_DECLS,
+        script_change=sfc_changed,
+        script_text=sfc_script_text,
         fn_words={"vue": "function ", "svelte": "function ", "astro": "function "},
     ),
     Language(
