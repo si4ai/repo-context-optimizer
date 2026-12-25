@@ -1,28 +1,3 @@
-"""symbol-level slices of the files rco suspects flags (for RCO 0.3.3).
-
-A file-level slice sends every flagged file whole to a reviewer. A symbol-level
-slice sends only the code around each finding:
-
-- a file of SMALL_FILE lines or fewer is sent whole;
-- in Python, the innermost function, method or class that holds the finding
-  line (from the ast module), plus the same-file functions that call it or
-  that it calls (1 hop), and the module's leading imports when they are short;
-- in another code file with braces (JavaScript, TypeScript, Go, Rust, Java and similar), the same, with
-  symbol spans read from the code mask of rco.lang.engine (strings and
-  comments blanked, brace depth known);
-- in any other file, or for a finding outside every symbol, WINDOW lines
-  either side of the finding.
-
-ranges that overlap or touch merge. A file keeps at most MAX_FILE_LINES lines
-and the whole slice at most MAX_TOTAL_LINES: 1-hop neighbours go first, then
-wide symbols shrink to a window around their findings. Every finding line
-stays in the slice. Output blocks are headed "=== path:start-end" with the
-file's own 1-based line numbers.
-
-    from rco.ci.suspect_slice import slice_texts
-    sl = slice_texts(texts, hits)          # texts: path -> text, hits: path -> [lines]
-    sl.text, sl.ranges, sl.lines
-"""
 from __future__ import annotations
 
 import ast
@@ -31,11 +6,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Sequence
 
-SMALL_FILE = 80
-WINDOW = 20
 HEADER_LINES = 40
-MAX_FILE_LINES = 400
-MAX_TOTAL_LINES = 4000
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,28 +16,6 @@ class Sym:
     start: int           # 1-based, inclusive (decorators and attributes above included)
     end: int
     calls: frozenset[str] = frozenset()
-
-
-@dataclass(slots=True)
-class Span:
-    start: int
-    end: int
-    hop: bool = False    # only a 1-hop neighbour put it here
-    hits: list[int] = field(default_factory=list)
-
-
-@dataclass(frozen=True, slots=True)
-class Slice:
-    mode: str
-    ranges: tuple[tuple[str, int, int], ...]
-    text: str
-
-    @property
-    def lines(self) -> int:
-        return sum(e - s + 1 for _, s, e in self.ranges)
-
-
-# ------------------------------------------------------------------ symbols
 
 
 def _above(lines: list[str], start: int) -> int:
@@ -117,15 +66,31 @@ def python_symbols(text: str) -> list[Sym] | None:
 
 
 _JS_FUNC = re.compile(r"\bfunction\b\s*\*?\s*([\w$]*)\s*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?\s*\(")
+
+
 _JS_ARROW = re.compile(r"([\w$]+)\s*=\s*(?:async\s+)?(?:\([^()]*\)|[\w$]+)\s*(?::\s*[^=]*?)?=>")
+
+
 _JS_METHOD = re.compile(r"(?:^|[\n;{}])\s*(?:(?:static|async|get|set|public|private|protected|readonly|override)\s+)*"
                         r"\*?\s*([\w$#]+)\s*(?:<[^<>]*>)?\s*\(")
+
+
 _JS_CLASS = re.compile(r"\b(?:class|interface|namespace)\s+([\w$]+)")
+
+
 _FN = re.compile(r"\b(?:fn|func|fun)\b")
+
+
 _TYPE = re.compile(r"\b(?:class|struct|impl|trait|interface|enum|object|record)\b")
+
+
 _C_FUNC = re.compile(r"(?:^|[\n;{}])\s*(?:[\w:~<>,\*&\[\]\s]+?\s[\*&]*|[\*&]+)([\w~]+)\s*\(")
+
+
 _NOT_NAME = frozenset({"if", "for", "while", "switch", "catch", "return", "sizeof", "new", "else", "do",
                        "foreach", "with", "when", "lock", "using", "match", "synchronized"})
+
+
 _CALL = re.compile(r"([\w$]+)\s*(?:::<[^>]*>)?\s*\(")
 
 
@@ -303,185 +268,3 @@ def header_end(path: str, text: str, symbols: Sequence[Sym] | None) -> int:
             continue
         break
     return end
-
-
-# ------------------------------------------------------------------ ranges
-
-
-def merge(ranges: Iterable[Span]) -> list[Span]:
-    out: list[Span] = []
-    for r in sorted(ranges, key=lambda r: (r.start, r.end)):
-        if out and r.start <= out[-1].end + 1:
-            last = out[-1]
-            last.end = max(last.end, r.end)
-            last.hop = last.hop and r.hop
-            last.hits = sorted(set(last.hits) | set(r.hits))
-        else:
-            out.append(Span(r.start, r.end, r.hop, list(r.hits)))
-    return out
-
-
-def _size(ranges: Sequence[Span]) -> int:
-    return sum(r.end - r.start + 1 for r in ranges)
-
-
-def _window(line: int, n: int, width: int = WINDOW) -> Span:
-    return Span(max(1, line - width), min(n, line + width), False, [line])
-
-
-def file_ranges(path: str, text: str, hits: Iterable[int], hops: bool = True) -> list[Span]:
-    """merged 1-based line ranges of one file's symbol-level slice for its finding lines."""
-    lines = text.split("\n")
-    n = len(lines) - 1 if lines and lines[-1] == "" else len(lines)
-    n = max(n, 1)
-    hits = sorted({min(max(1, h), n) for h in hits})
-    if n <= SMALL_FILE or not hits:
-        return [Span(1, n, False, hits)]
-    symbols = symbols_of(path, text)
-    ranges: list[Span] = []
-    chosen: list[Sym] = []
-    for h in hits:
-        holder = None
-        if symbols:
-            inside = [s for s in symbols if s.start <= h <= s.end and s.kind != "class"]
-            if not inside:
-                inside = [s for s in symbols if s.start <= h <= s.end]
-            holder = max(inside, key=lambda s: (s.start, -s.end), default=None)
-        if holder is None:
-            ranges.append(_window(h, n))
-        else:
-            ranges.append(Span(holder.start, holder.end, False, [h]))
-            chosen.append(holder)
-    if symbols and hops and chosen:
-        names = {s.name for s in chosen if s.name}
-        called = set().union(*(s.calls for s in chosen))
-        picked = {(s.start, s.end) for s in chosen}
-        for s in symbols:
-            if not s.name or (s.start, s.end) in picked or s.kind == "class":
-                continue
-            if s.name in called or (s.calls & names):
-                ranges.append(Span(s.start, s.end, True))
-                picked.add((s.start, s.end))
-    if symbols:
-        he = header_end(path, text, symbols)
-        if he:
-            ranges.append(Span(1, he))
-    ranges = merge(ranges)
-    return _cap_file(ranges, n)
-
-
-def _cap_file(ranges: list[Span], n: int) -> list[Span]:
-    if _size(ranges) <= MAX_FILE_LINES:
-        return ranges
-    ranges = merge([r for r in ranges if not r.hop])
-    if _size(ranges) <= MAX_FILE_LINES:
-        return ranges
-    out: list[Span] = []
-    for r in ranges:
-        if r.end - r.start + 1 > MAX_FILE_LINES // 2 and r.hits:
-            out += [Span(max(r.start, h - WINDOW), min(r.end, h + WINDOW), False, [h]) for h in r.hits]
-        elif r.end - r.start + 1 > MAX_FILE_LINES // 2:
-            continue  # a long header or neighbour with no finding
-        else:
-            out.append(r)
-    return merge(out)
-
-
-def slice_texts(texts: Mapping[str, str], hits: Mapping[str, Sequence[int]], mode: str = "symbols",
-                hops: bool = True, max_total: int = MAX_TOTAL_LINES) -> Slice:
-    """The slice of the files in hits (path -> finding lines), reading texts (path -> text) only.
-
-    mode "files" sends each flagged file whole (today's file-level slice); "symbols" cuts
-    each file to the symbols and windows around its findings."""
-    if mode not in ("files", "symbols"):
-        raise ValueError(f"slice mode is files or symbols, not {mode!r}")
-    per: dict[str, list[Span]] = {}
-    lines_of: dict[str, list[str]] = {}
-    for path in sorted(hits):
-        text = texts.get(path)
-        if text is None:
-            continue
-        lines_of[path] = text.split("\n")
-        n = len(lines_of[path]) - 1 if len(lines_of[path]) > 1 and lines_of[path][-1] == "" else len(lines_of[path])
-        if mode == "files":
-            per[path] = [Span(1, max(n, 1), False, sorted(hits[path]))]
-        else:
-            per[path] = file_ranges(path, text, hits[path], hops)
-    total = sum(_size(r) for r in per.values())
-    if mode == "symbols" and total > max_total:
-        for path in per:
-            per[path] = merge([r for r in per[path] if not r.hop])
-        total = sum(_size(r) for r in per.values())
-    if mode == "symbols" and total > max_total:
-        for path in per:
-            out = []
-            for r in per[path]:
-                if r.hits and r.end - r.start + 1 > 2 * WINDOW + 1:
-                    out += [Span(max(r.start, h - WINDOW // 2), min(r.end, h + WINDOW // 2), False, [h])
-                            for h in r.hits]
-                else:
-                    out.append(r)
-            per[path] = merge(out)
-    ranges = tuple((p, r.start, r.end) for p in sorted(per) for r in per[p])
-    blocks = []
-    for p, s, e in ranges:
-        body = "\n".join(lines_of[p][s - 1:e])
-        blocks.append(f"=== {p}:{s}-{e}\n{body}")
-    return Slice(mode, ranges, "\n".join(blocks) + ("\n" if blocks else ""))
-
-
-# ------------------------------------------------------------------ rco suspects --slice-mode
-
-
-SLICE_MODES = ("files", "symbols")
-
-
-def head_texts(repo, sha: str, paths: Iterable[str]) -> dict[str, str]:
-    """path -> text of the given paths at sha, read through gitread (once per blob per run)."""
-    from rco.ci.suspects import readable, text_of
-    from rco.core import gitread
-    from rco.core.sources import Sources
-    want = set(paths)
-    ents = [e for e in readable(gitread.ls_tree(repo, sha)) if e.path in want]
-    src = Sources(repo, ents)
-    src.fetch([e.path for e in ents])
-    out = {}
-    for e in ents:
-        t = text_of(src[e.path])
-        if t is not None:
-            out[e.path] = t
-    return out
-
-
-class SliceReport:
-    """A suspects report plus its slice: the report's own JSON keys and markdown, unchanged,
-    then slice_mode, slice_ranges and slice (JSON) or a "## slice" section (markdown)."""
-
-    def __init__(self, report, sl: Slice) -> None:
-        self.report = report
-        self.slice = sl
-
-    def to_obj(self) -> dict:
-        obj = self.report.to_obj()
-        obj["slice_mode"] = self.slice.mode
-        obj["slice_ranges"] = [{"path": p, "start": s, "end": e} for p, s, e in self.slice.ranges]
-        obj["slice"] = self.slice.text
-        return obj
-
-    def to_markdown(self) -> str:
-        md = self.report.to_markdown().rstrip("\n") + "\n"
-        if not self.slice.ranges:
-            return md + f"\n## slice ({self.slice.mode})\n\nno flagged file to slice\n"
-        return md + f"\n## slice ({self.slice.mode})\n\n```\n{self.slice.text}```\n"
-
-    def exit_code(self):
-        return self.report.exit_code()
-
-
-def with_slice(repo, report, mode: str) -> SliceReport:
-    """The report with the slice of its listed findings' files, read at the report's head."""
-    hits: dict[str, list[int]] = {}
-    for f in report.findings:
-        hits.setdefault(f.path, []).append(f.line)
-    texts = head_texts(repo, report.head, hits) if hits and report.head else {}
-    return SliceReport(report, slice_texts(texts, {p: h for p, h in hits.items() if p in texts}, mode))

