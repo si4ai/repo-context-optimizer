@@ -151,6 +151,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
                  head_src: Mapping[str, bytes]) -> tuple[set[str], dict[str, set[str]]]:
     names: set[str] = set()
     own: dict[str, set[str]] = {}
+    saw_outside = False
     for p in changed:
         if lang_of(p) != _JAVA:
             continue
@@ -161,6 +162,8 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
             if got:
                 names |= got
             elif base_src.get(p) != head_src.get(p):
-                from rco.ci.fn_nodes import WHOLE
-                names.add(WHOLE + _JAVA)
+                saw_outside = True
+    if not names and saw_outside:
+        from rco.ci.fn_nodes import WHOLE
+        names.add(WHOLE + _JAVA)
     return names, own

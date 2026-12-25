@@ -84,6 +84,11 @@ def spread_lang_taint(seed_names: set[str], files: Sequence[str],
     return names
 
 
+def _is_parsed_non_py(path: str) -> bool:
+    lang = lang_of(path)
+    return lang in (_JS, _GO, _RUST, _JAVA) or fn_nodes.is_fn_file(path)
+
+
 def select_non_python_tests(
     tests: Sequence[str],
     files: Sequence[str],
@@ -96,6 +101,11 @@ def select_non_python_tests(
 ) -> tuple[list[str], list[tuple[str, str]]]:
     """Narrow non-Python test files to `path::test_name` nodes with transitive taint."""
     tainted = spread_lang_taint(lang_names, files, head_src)
+    tests_set = set(tests)
+    has_opaque = any(
+        not is_dotted(p) and p not in tests_set and not _is_parsed_non_py(p)
+        for p in files
+    )
     out: list[str] = []
     whole: list[tuple[str, str]] = []
     picked_langs: set[str] = set()
@@ -116,8 +126,8 @@ def select_non_python_tests(
         if greason is None and picked:
             out += picked
             picked_langs.add(lang_of(t) or "")
-        elif greason is None or greason == _UNNAMED_WHY:
-            deferred_zero.append((t, lang_of(t) or "", greason or _UNNAMED_WHY))
+        elif greason is None:
+            deferred_zero.append((t, lang_of(t) or "", _UNNAMED_WHY))
         else:
             out.append(t)
             whole.append((t, greason))
@@ -133,7 +143,7 @@ def select_non_python_tests(
                 picked_langs.add(_RUST)
 
     for t, lang, reason in deferred_zero:
-        if not cautious and lang in picked_langs:
+        if not cautious and not has_opaque and lang in picked_langs:
             continue
         out.append(t)
         whole.append((t, reason))

@@ -102,6 +102,7 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
     """Changed func names across changed .go files, and per-test-file own changes."""
     names: set[str] = set()
     own: dict[str, set[str]] = {}
+    saw_outside = False
     for p in changed:
         if lang_of(p) != _GO:
             continue
@@ -112,6 +113,8 @@ def tainted_from(changed: list[str], base_src: Mapping[str, bytes],
             if got:
                 names |= got
             elif base_src.get(p) != head_src.get(p):
-                from rco.ci.fn_nodes import WHOLE
-                names.add(WHOLE + _GO)
+                saw_outside = True
+    if not names and saw_outside:
+        from rco.ci.fn_nodes import WHOLE
+        names.add(WHOLE + _GO)
     return names, own
