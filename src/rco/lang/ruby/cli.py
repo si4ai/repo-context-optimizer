@@ -107,7 +107,7 @@ def _commands(s) -> list[Node]:
 
 
 _OPTPARSE_ON = re.compile(r"\.on\s*\(([^\n)]+)\)")
-_RAKE_DESC = re.compile(r"""^[ \t]*desc\s+(["'])((?:\\.|(?!\1).)*)\1""", re.M)
+_RAKE_DESC = re.compile(r"""^[ \t]*desc\s+(?:"((?:\\.|[^"\\\n])*)"|'((?:\\.|[^'\\\n])*)')""", re.M)
 _RAKE_TASK = re.compile(r"""^[ \t]*task\s+(?::([\w-]+)|(["'])([\w:-]+)\2)""", re.M)
 _RAKE_NS = re.compile(r"""^[ \t]*namespace\s+(?::([\w-]+)|(["'])([\w:-]+)\2)\s+do\b""", re.M)
 
