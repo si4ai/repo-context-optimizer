@@ -20,13 +20,18 @@ from rco.core.docsync.constants import (
 )
 from rco.core.docsync.diff_scope import DiffScope
 
+# Modifiers may repeat in any order. const is both a modifier (Rust pub const fn) and a
+# declaration keyword (const NAME =); the group is greedy but backtracks, so a const,
+# let or var binding still matches its own alternative. leading or interleaved
+# attributes (@objc func x) are skipped too.
 # multi-language symbol declaration patterns matched against removed diff lines
 # so bare backtick renames/deletions are flagged with near-zero false positives.
 # The declaration keyword is anchored at the start of the stripped line, after optional
 # modifiers, so prose inside a line is never a declaration.
 _DECL_MODIFIERS = (
     r"(?:(?:export|default|public|private|protected|internal|static|final|abstract|"
-    r"async|unsafe|extern|open|override|pub(?:\([^)]*\))?)\s+)*"
+    r"async|unsafe|extern|open|override|sealed|partial|data|inline|suspend|const|declare|"
+    r"fileprivate|mutating|@[A-Za-z_][\w.]*(?:\([^)]*\))?|pub(?:\([^)]*\))?)\s+)*"
 )
 _REMOVED_DECL_RE = re.compile(
     r"^" + _DECL_MODIFIERS + r"(?:"
