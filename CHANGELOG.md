@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.8 - 2026-12-25
+
+### changed
+
+- Wave 1: `--help` for `rco` and each of the thirteen commands describes when to use it, with copy-pasteable examples, defaults, the output format, and errors. A usage error keeps its first stderr line and exit code 2, then prints one `rco.error/1` JSON line with the valid options, a suggestion, a concrete example fix, and a help pointer (#508).
+
+### fixed
+
+- Help examples run when copied, `--format` accepts any case, and `rco.error/1` examples are repaired from the caller's own arguments. README and `docs/commands.md` no longer say every command prints JSON by default (#509).
+- The `rco tset` help pointer names `rco tests --help`. A bad `rco fingerprint --call` is a usage error, and its JSON example is the working call. Help and error examples that name `origin/main` use `HEAD~1` when that ref is missing (#510).
+- Every `rco fingerprint` usage error puts the working call in the JSON example. Guide examples store a default-base placeholder and fill in `origin/main`, or `HEAD~1` when that ref is missing (#511).
+
 ## 0.4.7 - 2026-12-25
 
 ### changed

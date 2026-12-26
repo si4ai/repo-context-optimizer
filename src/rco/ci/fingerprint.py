@@ -216,7 +216,16 @@ def compute(args, repo: Path) -> Hashes:
         raise UsageError("give at least one --key or --keys-from")
     helper = Path(__file__).with_name("fingerprint_run.py")
     p = subprocess.run([sys.executable, "-I", str(helper), json.dumps(settings(args))],
-                       cwd=repo, stdout=subprocess.PIPE)
+                       cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if p.returncode != 0:
-        raise RuntimeError(f"{args.call} failed (exit {p.returncode})")
+        lines = [ln.strip() for ln in textio.decode_outside(p.stderr).splitlines() if ln.strip()]
+        last = lines[-1] if lines else f"exit {p.returncode}"
+        # a --call that names no module or function is a usage error, not an internal one
+        if last.startswith(("ModuleNotFoundError:", "ImportError:", "AttributeError:")) \
+                or last.endswith("is not a callable") or last == "ValueError: Empty module name":
+            where = " ".join(f"--path {d}" for d in args.path) or "no --path"
+            raise UsageError(f"--call {args.call}: {last} ({where}; --path DIR puts the code "
+                             "under DIR first on the import path). example: rco fingerprint "
+                             "--call operator:concat --key a --generate 3")
+        raise RuntimeError(f"{args.call} failed (exit {p.returncode}): {last}")
     return Hashes(json.loads(p.stdout))

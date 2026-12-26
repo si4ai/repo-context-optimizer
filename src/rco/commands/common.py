@@ -60,7 +60,7 @@ class Command:
         if not self.shared:
             return
         p.add_argument("--repo", default=".", help="git repository (default: .)")
-        p.add_argument("--format", action=_GivenFormat, choices=("markdown", "md", "json"),
+        p.add_argument("--format", action=_GivenFormat, type=str.lower, choices=("markdown", "md", "json"),
                        default=self.default_format,
                        help=f"output format (default: {self.default_format}); md is markdown")
         p.set_defaults(format_given=False)
@@ -135,3 +135,7 @@ def take_event() -> dict | None:
     got = _event.get()
     _event.set(None)
     return got
+
+# the CLI help guides and self-correcting usage errors live in rco.core.clihelp; rco.cli reaches
+# them through here, because rco.cli imports only the commands and the output helpers.
+from rco.core.clihelp import errors, guide  # noqa: E402,F401

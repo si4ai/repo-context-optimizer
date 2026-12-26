@@ -65,7 +65,7 @@ Devin injects the first 16 KiB. `rco init --agents` warns when a file is over
 The install line is the same everywhere:
 
 ```sh
-pip install repo-context-optimizer==0.4.7 && rco map --preload
+pip install repo-context-optimizer==0.4.8 && rco map --preload
 ```
 
 `rco map --preload` builds the store at `.rco/rco.db`, which is local to the
@@ -79,7 +79,7 @@ idempotent; `pip install` and `rco map --preload` both are. Commit
 [`examples/cursor-environment.json`](examples/cursor-environment.json):
 
 ```json
-{"install":"pip install repo-context-optimizer==0.4.7 && rco map --preload"}
+{"install":"pip install repo-context-optimizer==0.4.8 && rco map --preload"}
 ```
 
 Cursor reads `.cursor/environment.json` only when no saved environment

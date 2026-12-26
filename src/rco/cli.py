@@ -10,6 +10,7 @@ from typing import Sequence
 
 from rco import __version__
 from rco.commands import map as map_cmd, reports, tree
+from rco.commands.common import errors as usage_errors, guide
 from rco.commands.common import Spec, take_event
 from rco.core.output import Exit, UsageError, stderr
 
@@ -38,13 +39,14 @@ RENAMED: dict[str, str] = {"update": "rco map --preload", "live": "rco verify",
 
 
 def make_parser() -> argparse.ArgumentParser:
-    p = _Parser(prog="rco", description="Deterministic repo context for coding agents.")
+    p = _Parser(prog="rco", description="Deterministic repo context for coding agents.",
+                epilog=guide.render_epilog("rco"), formatter_class=guide.HelpFormatter)
     p.add_argument("--version", action="version", version=f"rco {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     for name, spec in ROUTES.items():
         sub.add_parser(name, help=spec.help, parents=[spec.parser()],
-                       epilog=(f"exit codes: 0 ok; {spec.exit_note}; 2 usage error; "
-                               "3 internal error") if spec.exit_note else None)
+                       formatter_class=guide.HelpFormatter,
+                       epilog=guide.render_epilog(name, spec.exit_note))
     return p
 
 
@@ -87,13 +89,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     start_wall = time.time()
     args = None
     code = int(Exit.INTERNAL)
+    av = list(argv) if argv is not None else sys.argv[1:]
     try:
         _refuse_renamed(argv)
         args = make_parser().parse_args(argv)
         code = int(run(args))
     except UsageError as e:
         text = str(e) if isinstance(e, _ParserError) else f"rco: {e}"
-        stderr(text)
+        stderr(usage_errors.render(text, make_parser(), av))
         code = int(Exit.USAGE)
     except SystemExit as e:  # --help / --version: not a run, no event
         return int(e.code or 0)

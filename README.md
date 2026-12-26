@@ -98,7 +98,7 @@ Why: one command (exit 1, the findings code) gives the order, the branch that ne
 
 ## Output format: Markdown for `rco map --for`, JSON for slicing
 
-Every command prints JSON by default (`--format json`), one object with named fields, so an agent reads only the fields it needs (`parts`, a signature, a line range) and skips the rest. `--format markdown` renders the same object. When an agent needs the entire context, Markdown is the smaller output: on this repo at `2d68c71`, `rco map --for src/rco/ci/plan.py` prints 68,054 bytes of JSON (20,770 tokens) and 33,880 bytes of Markdown (9,777 tokens); `rco forest` prints 75,673 bytes of JSON and 24,003 bytes of Markdown. `rco map --preload` prints a short Markdown summary of counts by default. The default follows who reads the output: `rco map --for FILE...` and `rco touch SYMBOL...`, which an agent reads whole before editing, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
+Most commands print JSON by default (`--format json`; `rco map --for FILE...`, `rco map --doc-sync` and `rco touch` print Markdown by default), one object with named fields, so an agent reads only the fields it needs (`parts`, a signature, a line range) and skips the rest. `--format markdown` renders the same object. When an agent needs the entire context, Markdown is the smaller output: on this repo at `2d68c71`, `rco map --for src/rco/ci/plan.py` prints 68,054 bytes of JSON (20,770 tokens) and 33,880 bytes of Markdown (9,777 tokens); `rco forest` prints 75,673 bytes of JSON and 24,003 bytes of Markdown. `rco map --preload` prints a short Markdown summary of counts by default. The default follows who reads the output: `rco map --for FILE...`, `rco map --doc-sync` and `rco touch SYMBOL...`, which an agent reads whole before editing, print compact Markdown by default; outputs meant for slicing by field (the whole-repo `rco map`, `rco map --list/--search/--get`, and the other commands) stay JSON by default. `--format json`, `--format markdown` or `--format md` overrides the default either way.
 
 Two things set rco apart from grep, ctags and other search tools:
 
@@ -118,6 +118,7 @@ Paste this block into the agent's instructions (AGENTS.md and similar files), or
 ### If you are an agent
 
 ## rco: look up the map before the code
+- Start with the help text (`--help`) of `rco`, or of one command such as `rco map`: each ends with when to use it, examples, defaults and the output rule. A usage error adds one JSON line on stderr with the valid options, the closest match and an example fix.
 - Run `rco map --preload` once per checkout.
 - Find code: `rco map --for FILE...` (Markdown by default) before you read it, or `rco map --get NAME` (`--search REGEX`, `--list [KIND|PATH]`). Do not read files top to bottom; open only the part you looked up.
 - If `built.behind` is not 0, run `rco map --preload` and map again; read files in `built.differs` directly.
