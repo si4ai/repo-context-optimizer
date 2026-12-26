@@ -17,7 +17,7 @@ def test_there_is_no_separate_validator_workflow():
 
 
 def test_readme_ledger_and_full_pytest_are_fold_only():
-    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full", "pytest_windows"}
+    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full", "pytest_os"}
     assert CFG["fold"]["base"] == "main" and CFG["fold"]["head_prefix"] == "release/"
     for name in ("readme_ledger", "pytest_full"):
         assert f"'{name}'" in JOBS[name]["if"]
@@ -54,5 +54,5 @@ def test_config_tamper_is_path_selected():
 
 def test_the_gate_waits_for_every_validator_job():
     needs = JOBS["ci_gate"]["needs"]
-    for name in ("readme_ledger", "pytest_full", "config_tamper", "pytest_macos"):
+    for name in ("readme_ledger", "pytest_full", "config_tamper", "pytest_macos", "pytest_os"):
         assert name in needs
