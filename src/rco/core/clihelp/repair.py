@@ -188,7 +188,7 @@ def plain_quote(argv: Sequence[str]) -> str:
 RANGE_VALUE_FLAGS = {"--ignore", "--passed", "--os", "--repo", "--format", "--out"}
 
 
-def _repo_of(argv: Sequence[str]) -> Path:
+def repo_of(argv: Sequence[str]) -> Path:
     for i, a in enumerate(argv):
         if a == "--repo" and i + 1 < len(argv):
             return Path(argv[i + 1])
@@ -220,7 +220,7 @@ def name_range_without_default_branch(example: list[str], argv: Sequence[str]) -
             return example
     from rco.core import gitread
     from rco.core.output import UsageError
-    repo = _repo_of(argv)
+    repo = repo_of(argv)
     try:
         gitread.default_branch(repo)
         return example
