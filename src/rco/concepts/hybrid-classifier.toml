@@ -1,0 +1,118 @@
+# rco_concepts on hybrid-classifier >= 0.2.0, packaged with rco.concepts.
+# locate it with: python -c "from rco.concepts.scorer import packaged_config_path as p; print(p())"
+# rows for hc train / hc eval / hc loop run are pre-rendered by
+# rco.concepts.signals.RcoSignalAdapter.to_text, so features.type = "text".
+# in-process serving registers the same adapter once on the hc catalog, and the
+# adapter is idempotent, so live repo items and pre-rendered rows give the same text.
+# artifact_dir and state_dir are relative to the working directory of the hc command.
+# split training and held-out rows by repository (group = repo id) so no repo,
+# item id, or identical text appears on both sides (zero leakage).
+#
+# precision-vs-recall tradeoff: rco is an agent discovery / context tool, so a missed
+# concept (false negative) hides files an agent needs, while an extra candidate
+# (false positive) is cheap to skim. default_profile = "recall" is recall-biased
+# (prefers false positives). "balanced" and "precision" are reported alongside.
+
+[runtime]
+artifact_dir = "artifacts"
+state_dir = "state"
+max_workers = 2
+env_id = "box-cpu"
+
+[encoder_cache]
+max_batch_size = 64
+max_wait_ms = 5
+embedding_cache = true
+
+[presets.recall]
+objective = "max_recall_at_precision_floor"
+precision_floor = 0.45
+gray_fallback = "accept"
+preferred_error = "false_positive"
+rationale = "discovery and agent context tools prefer extra candidates over missed relevant items."
+
+[presets.balanced]
+objective = "max_f1"
+gray_fallback = "undecided"
+preferred_error = "equal"
+rationale = "balanced operating point treats false positives and false negatives equally."
+
+[presets.precision]
+objective = "max_precision_at_recall_floor"
+recall_floor = 0.60
+gray_fallback = "reject"
+preferred_error = "false_negative"
+rationale = "trigger and wake filters prefer dropping uncertain events over burning tokens on false wakes."
+
+[classifiers.rco_concepts]
+labels = [
+  "api.conditional_request", "arch.client_server", "arch.mvc", "arch.pipeline",
+  "arch.plugin", "arch.repository", "cs.data_structures", "cs.ml",
+  "layer.api", "layer.build", "layer.cli", "layer.config", "layer.domain",
+  "layer.io", "layer.os", "layer.persistence", "layer.tests", "layer.ui",
+  "layer.util", "net.client", "net.http", "net.server", "net.transport",
+  "ood.inheritance", "ood.interface", "ood.state_machine", "ood.value_object",
+  "parse.ast", "parse.codegen", "parse.lexer", "parse.parser",
+  "pattern.adapter", "pattern.chain", "pattern.command", "pattern.decorator",
+  "pattern.factory", "pattern.observer", "pattern.proxy", "pattern.strategy",
+  "pattern.visitor", "scm.packaging", "scm.vcs", "se.metrics",
+  "se.microbenchmark", "se.release", "se.test_fixture", "ser.serialization",
+  "xcut.authn", "xcut.caching", "xcut.compat", "xcut.concurrency",
+  "xcut.errors", "xcut.i18n", "xcut.logging", "xcut.security", "xcut.validation",
+]
+default_profile = "recall"
+active_profiles = ["recall", "balanced", "precision"]
+preload = true
+
+[classifiers.rco_concepts.encoder]
+type = "hash_projection"
+encoder_id = "hash-proj-v1"
+revision = "1"
+device = "cpu"
+dtype = "float32"
+dims = 256
+
+[classifiers.rco_concepts.features]
+type = "text"
+
+[classifiers.rco_concepts.head]
+type = "linear_logistic"
+learning_rate = 0.2
+epochs = 80
+l2 = 0.01
+
+[classifiers.rco_concepts.profiles.recall]
+preset = "recall"
+low = 0.30
+high = 0.55
+
+[classifiers.rco_concepts.profiles.balanced]
+preset = "balanced"
+low = 0.40
+high = 0.65
+
+[classifiers.rco_concepts.profiles.precision]
+preset = "precision"
+low = 0.55
+high = 0.80
+
+# gray-zone escalations go to the file queue: hc writes requests/, a judge agent
+# (or the simulated gold oracle on a scratch copy) writes verdicts/.
+[classifiers.rco_concepts.judge]
+adapter = "file_queue"
+mode = "sync"
+queue_dir = "state/judge_queue"
+max_calls_per_run = 400
+max_concurrency = 4
+candidate_scope = "gray"
+budget_window = "cycle"
+
+# stage 1 mining: judge-verified gray-zone rows from the escalation log.
+# require_verdict = true is precision-biased: unverified gray guesses are skipped
+# so noisy labels do not enter training (prefers false negatives in mining).
+[[classifiers.rco_concepts.miners]]
+type = "escalation_log"
+path = "mined/escalations.jsonl"
+limit = 200
+only_escalated = true
+require_verdict = true

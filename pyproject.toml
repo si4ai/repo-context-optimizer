@@ -25,7 +25,7 @@ classifiers = [
 
 [project.optional-dependencies]
 tokens = ["tiktoken"]
-concepts = ["hybrid-classifier>=0.1.1"]
+concepts = ["hybrid-classifier>=0.2.0"]
 test = ["pyyaml==6.0.4"]
 
 [project.urls]
@@ -40,6 +40,9 @@ version = { attr = "rco.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+rco = ["concepts/*.toml"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

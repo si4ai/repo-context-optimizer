@@ -347,10 +347,20 @@ class RcoSignalAdapter:
             lines.append("externals=" + ",".join(externals))
         if tokens:
             lines.append("shape=" + ",".join(tokens))
+        rendered = "\n".join(lines)
         base_text = getattr(item, "text", "")
         if isinstance(base_text, str) and base_text.strip():
-            lines.append(base_text.strip())
-        return "\n".join(lines)
+            base = base_text.strip()
+            # idempotent: text that already starts with this item's rendered signal
+            # block (an earlier adapt_items pass, or a row pre-rendered by to_text
+            # for hc cli training) is returned unchanged instead of being prefixed
+            # with the signal block a second time.
+            if rendered and (base == rendered or base.startswith(rendered + "\n")):
+                return base
+            if rendered:
+                return rendered + "\n" + base
+            return base
+        return rendered
 
     def extract_signals(self, items: Sequence[Any]) -> list[dict[str, float]]:
         """extract deterministic numeric signal dictionaries for a batch of items."""
