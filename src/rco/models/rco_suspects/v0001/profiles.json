@@ -1,0 +1,41 @@
+{
+  "balanced": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.5,
+      "low": 0.4,
+      "source": "calibrated:val:balanced"
+    },
+    "gray_fallback": "undecided",
+    "name": "balanced",
+    "preferred_error": "equal",
+    "preset": "balanced",
+    "rationale": "Balanced operating point treats false positives and false negatives equally."
+  },
+  "precision": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.6,
+      "low": 0.4,
+      "source": "calibrated:val:precision"
+    },
+    "gray_fallback": "reject",
+    "name": "precision",
+    "preferred_error": "false_negative",
+    "preset": "precision",
+    "rationale": "CI blocking prefers letting an uncertain sample through to review over a false block."
+  },
+  "recall": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.7,
+      "low": 0.5,
+      "source": "calibrated:val:recall"
+    },
+    "gray_fallback": "accept",
+    "name": "recall",
+    "preferred_error": "false_positive",
+    "preset": "recall",
+    "rationale": "Audit and triage prefer extra samples to read over a missed malicious sample."
+  }
+}

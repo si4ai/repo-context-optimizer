@@ -303,11 +303,21 @@ class SuspectsCmd(ReportCommand):
         s.add_argument("--slice-mode", choices=("files", "symbols"), default=None,
                        help="also print the flagged files as an LLM-ready slice: whole files (files) "
                             "or only the symbols and lines around each finding (symbols)")
+        s.add_argument("--classifier-mode", choices=("off", "shadow"), default="off",
+                       help="shadow runs the bundled rco_suspects v0001 classifier beside the "
+                            "rule-based scan and appends one JSON line per run to the shadow log; "
+                            "the rule-based report stays the only decision and is unchanged "
+                            "(default: off). the classifier uses its recall profile: gray items "
+                            "count as malicious, preferring a false positive over a missed sample")
+        s.add_argument("--shadow-log", default=None, metavar="FILE",
+                       help="with --classifier-mode shadow, the JSONL file to append to "
+                            "(default: .rco/shadow/rco_suspects.jsonl under the repo)")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import suspects
         return suspects.suspects(repo_of(args), args.revs, args.diff, args.snapshot, args.ignore,
-                                 args.scope, args.min_confidence, args.strict, args.slice_mode)
+                                 args.scope, args.min_confidence, args.strict, args.slice_mode,
+                                 args.classifier_mode, args.shadow_log)
 
 
 class FingerprintCmd(ReportCommand):

@@ -29,6 +29,8 @@ KINDS = {"own", "named", "worktree", "git"}
 # the user names on the command line), worktree (a work-tree or host file, not a commit),
 # git (a git call that returns no file content)
 EXEMPT: dict[str, tuple[int, str, str]] = {
+    "models/rco_suspects/__init__.py": (2, "own", "the bundled rco_suspects model JSON shipped as package data"),
+    "models/rco_suspects/features.py": (1, "own", "the bundled rco_suspects feature schema shipped as package data"),
     "core/config.py": (1, "own", "rco.toml"),
     "core/sources.py": (1, "own", "rco's own source files, for the code hash of a cache key"),
     "core/textio.py": (1, "own", "read_outside: the helper the own and named reads share"),
