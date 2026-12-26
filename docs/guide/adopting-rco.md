@@ -34,7 +34,7 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
                     # add --ci-tests for CI that runs only the tests that matter, once per tree
 ```
 
-Output formats: `rco map --for` and `rco map --preload` print Markdown by default; the other commands, `rco init` included, print JSON by default. Add `--format md` when you want to read the whole report yourself.
+Output formats: the default follows who reads the output. `rco tree`, `rco forest`, `rco diff`, `rco merge-check`, `rco suspects`, `rco init`, `rco touch`, `rco map --for`, `rco map --doc-sync` and `rco map --preload` print Markdown by default; outputs meant for slicing by field or for scripts (`rco tests`, `rco verify`, `rco baseline`, `rco fingerprint`, the whole-repo `rco map`, and `rco map --list/--search/--get`) print JSON by default. Add `--json` (or `--format json`) when a script slices the report, and `--md` (or `--format md`) when you want to read the whole report yourself.
 
 `rco init` writes only files that are not there yet, and reports each one as wrote or kept:
 
