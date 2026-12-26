@@ -78,7 +78,7 @@ TOOLS: dict[str, tuple[str, dict[str, Any], str | None]] = {
                  "head": {"type": "string", "description": "with diff: head commit"},
                  "worktree": {"type": "boolean", "description": "read the working tree"},
                  "min_confidence": {"type": "string", "enum": ["low", "medium", "high"]}}),
-        None),
+        "json"),
     "rco_doc_sync": (
         "Two-way docs <-> code consistency across trees and forest (rco map --doc-sync). "
         "Also supports diff-scoped PR checks, strict exit code 1 on drift, and ignore globs. "

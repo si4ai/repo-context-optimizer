@@ -128,15 +128,15 @@ def _repo(tmp_path: Path) -> Path:
 
 def test_default_cli_output_is_unchanged_and_slice_mode_adds_keys(tmp_path, capsys):
     root = _repo(tmp_path)
-    assert cli.main(["suspects", "--repo", str(root)]) == 0
+    assert cli.main(["suspects", "--repo", str(root), "--json"]) == 0
     base = json.loads(capsys.readouterr().out)
     assert "slice" not in base and "slice_mode" not in base and "slice_ranges" not in base
-    assert cli.main(["suspects", "--repo", str(root), "--slice-mode", "symbols"]) == 0
+    assert cli.main(["suspects", "--repo", str(root), "--json", "--slice-mode", "symbols"]) == 0
     obj = json.loads(capsys.readouterr().out)
     assert {k: v for k, v in obj.items() if k not in ("slice", "slice_mode", "slice_ranges")} == base
     assert obj["slice_mode"] == "symbols" and obj["slice_ranges"]
     assert "=== app/a.py:" in obj["slice"] and "a * 99" not in obj["slice"]
-    assert cli.main(["suspects", "--repo", str(root), "--slice-mode", "files"]) == 0
+    assert cli.main(["suspects", "--repo", str(root), "--json", "--slice-mode", "files"]) == 0
     files = json.loads(capsys.readouterr().out)
     assert files["slice_mode"] == "files" and "a * 99" in files["slice"]
 
@@ -161,7 +161,7 @@ def test_slice_mode_works_with_diff(tmp_path, capsys, mode):
     root = _repo(tmp_path)
     fixture.git(root, "switch", "-q", "-c", "topic")
     fixture.commit(root, {"app/b.py": _py_big().replace("b = a + 7", f"b = {EVAL}")})
-    code = cli.main(["suspects", "--diff", "main", "topic", "--repo", str(root), "--slice-mode", mode])
+    code = cli.main(["suspects", "--diff", "main", "topic", "--repo", str(root), "--json", "--slice-mode", mode])
     assert code == 0
     obj = json.loads(capsys.readouterr().out)
     assert obj["mode"] == "diff" and obj["slice_mode"] == mode

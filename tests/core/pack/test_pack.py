@@ -148,8 +148,8 @@ def test_cli_default_is_json_and_markdown_is_the_same_object(tmp_path, capsys):
                      "--format", "markdown"]) == Exit.OK
     md = capsys.readouterr().out
     assert md == pack_markdown(pack_from_obj(out), "src/app/cli.py")
-    # card 1394: every command defaults to JSON
-    assert cli.main(["tree", "--repo", str(repo)]) == Exit.OK
+    # tree is read whole by an agent: Markdown by default, JSON with --json
+    assert cli.main(["tree", "--repo", str(repo), "--json"]) == Exit.OK
     assert json.loads(capsys.readouterr().out)["schema"] == "rco.map/1"
 
 

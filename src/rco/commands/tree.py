@@ -13,6 +13,7 @@ from rco.core.render import MapReport
 class Tree(Command):
     name = "tree"
     help = "print the Map (Trees) of a commit"
+    default_format = "markdown"  # an agent reads the tree whole
 
     def add_arguments(self, t: argparse.ArgumentParser) -> None:
         t.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
