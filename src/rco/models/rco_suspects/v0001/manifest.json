@@ -1,0 +1,29 @@
+{
+  "calibration": "platt",
+  "calibration_fit_split": "val",
+  "classifier": "rco_suspects",
+  "encoder_checkpoint": "projection_finetune.json",
+  "encoder_id": "proj-ft-v1",
+  "encoder_revision": "1",
+  "files": {
+    "calibrator.json": "88a73a85ae0ffa2a281b3da23ff404625fe1c7123f1c8e9540a144f879e3714d",
+    "head.json": "8b7a67d37d5ecf92d699e7e656bba35530bb229164dcabc9156b6faa8f6250ce",
+    "profiles.json": "470b84a717f841a57b3ecba9c247199beedd0290ede932873c263fe798a199f1",
+    "projection_finetune.json": "d2f02f08255f5f9454259f998cb54ad6c0a3cf23a8dc7012cae47354c36e4c16"
+  },
+  "head_type": "linear_logistic",
+  "labels": [
+    "malicious"
+  ],
+  "manifest_sha256": "c04f0f9b5c6a58144c4eafc066d9440a52afbd498cd0c8c74f4d868d39446abb",
+  "profiles": [
+    "balanced",
+    "precision",
+    "recall"
+  ],
+  "source": "hc search halving champion sh-r1-t000-8b47f8 (hc021_cpu_wave_1)",
+  "status": "promoted-candidate",
+  "train_items": 141,
+  "val_items": 36,
+  "version": "v0002"
+}
