@@ -8,6 +8,7 @@ an agent reads `rco --help` once and knows which command answers which repo ques
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 from dataclasses import dataclass
 
 
@@ -225,6 +226,39 @@ def guide_for(name: str) -> Guide:
     return GUIDES.get(name, GUIDES["rco"])
 
 
+def _resolves(repo: Path, rev: str) -> bool:
+    from rco.core import gitread
+    from rco.core.output import UsageError
+    try:
+        gitread.resolve(repo, rev)
+        return True
+    except (UsageError, OSError):
+        return False
+
+
+def fallback_base(repo: Path | None = None) -> str | None:
+    """None when origin/main names a commit here; else a base that does: HEAD~1, or HEAD
+    when HEAD has no parent. Help and error examples name origin/main, which a clone of
+    one branch (no origin/main) does not have."""
+    repo = Path(".") if repo is None else repo
+    if _resolves(repo, "origin/main"):
+        return None
+    return "HEAD~1" if _resolves(repo, "HEAD~1") else "HEAD"
+
+
+def live_example(example: str, repo: Path | None = None) -> str:
+    """example with each origin/main replaced by fallback_base() when origin/main is missing."""
+    if "origin/main" not in example:
+        return example
+    base = fallback_base(repo)
+    return example if base is None else example.replace("origin/main", base)
+
+
+def live_examples(name: str, repo: Path | None = None) -> tuple[str, ...]:
+    """the examples of one help page as they run in this checkout."""
+    return tuple(live_example(e, repo) for e in guide_for(name).examples)
+
+
 def render_epilog(name: str, exit_note: str = "") -> str:
     """the epilog text: the exit codes (when the command has an exit note), then the guide."""
     g = guide_for(name)
@@ -234,7 +268,7 @@ def render_epilog(name: str, exit_note: str = "") -> str:
     lines.append("when to use:")
     lines += [f"  {w}" for w in g.when]
     lines.append("examples:")
-    lines += [f"  {e}" for e in g.examples]
+    lines += [f"  {e}" for e in live_examples(name)]
     lines.append("defaults:")
     lines += [f"  {d}" for d in g.defaults]
     lines.append("output:")

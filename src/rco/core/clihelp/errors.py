@@ -16,6 +16,7 @@ import shlex
 from typing import Any, Sequence
 
 from rco.core.clihelp import repair
+from rco.core.clihelp import guide
 from rco.core.clihelp.guide import guide_for
 
 SCHEMA = "rco.error/1"
@@ -304,6 +305,9 @@ def improve(out: dict[str, Any], text: str, parser: argparse.ArgumentParser, arg
         alias = repair.repair_unknown_command(argv, commands)
         if alias:
             use(*alias)
+            fixed_cmd = alias[0][0]
+            if fixed_cmd in commands:
+                out["help"] = f"rco {fixed_cmd} --help"
             return out
         fit = _prefer_flag_fit(argv[0], commands, argv)
         if fit:
@@ -420,6 +424,10 @@ def improve(out: dict[str, Any], text: str, parser: argparse.ArgumentParser, arg
         use(fixed, out.get("did_you_mean"))
         return out
 
+    if cmd == "fingerprint" and "--call" in text:
+        # the caller's --call is the mistake: the example is the working fingerprint call
+        use(guide_for("fingerprint").example.split()[1:], None)
+        return out
     if cmd and out["example"] == guide_for(cmd).example:
         use(argv, out.get("did_you_mean"))
     elif not cmd and out["example"] == guide_for("rco").example and argv:
@@ -439,5 +447,7 @@ def render(text: str, parser: argparse.ArgumentParser, argv: Sequence[str]) -> s
     out = improve(payload(text, parser, argv), text, parser, argv)
     words = shlex.split(out["example"])
     if words[:1] == ["rco"]:
-        out["example"] = repair.plain_quote(repair.name_range_without_default_branch(words[1:], argv))
+        named = repair.name_range_without_default_branch(words[1:], argv)
+        repo = repair.repo_of(argv)
+        out["example"] = guide.live_example(repair.plain_quote(named), repo)
     return text + "\n" + json.dumps(out, sort_keys=True)

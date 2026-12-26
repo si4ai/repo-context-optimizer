@@ -221,7 +221,8 @@ def compute(args, repo: Path) -> Hashes:
         lines = [ln.strip() for ln in textio.decode_outside(p.stderr).splitlines() if ln.strip()]
         last = lines[-1] if lines else f"exit {p.returncode}"
         # a --call that names no module or function is a usage error, not an internal one
-        if last.startswith(("ModuleNotFoundError:", "ImportError:", "AttributeError:")) or                 last.endswith("is not a callable"):
+        if last.startswith(("ModuleNotFoundError:", "ImportError:", "AttributeError:")) \
+                or last.endswith("is not a callable") or last == "ValueError: Empty module name":
             where = " ".join(f"--path {d}" for d in args.path) or "no --path"
             raise UsageError(f"--call {args.call}: {last} ({where}; --path DIR puts the code "
                              "under DIR first on the import path). example: rco fingerprint "

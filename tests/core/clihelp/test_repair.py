@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 
-from rco.core.clihelp.guide import GUIDES
+from rco.core.clihelp.guide import GUIDES, live_examples
 from rco.core.output import Exit
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -72,7 +72,7 @@ def _documented_exit_1(args: list[str]) -> bool:
 
 @pytest.mark.parametrize("name", sorted(GUIDES))
 def test_every_help_example_runs_as_written(name, tmp_path):
-    for ex in GUIDES[name].examples:
+    for ex in live_examples(name):
         args = shlex.split(ex)
         assert args[0] == "rco", ex
         if args[1] in ("mcp", "init"):
@@ -131,3 +131,33 @@ def test_error_examples_never_end_in_a_flag_missing_its_value():
         obj = json.loads(p.stderr.splitlines()[1])
         words = shlex.split(obj["example"])
         assert words[-1] not in {"--out", "--os", "--onto", "--for", "--format", "--repo"}, obj
+
+
+def _error_json(argv: list[str]) -> dict:
+    p = _rco(argv)
+    assert p.returncode == Exit.USAGE, (argv, p.returncode, p.stderr)
+    return json.loads(p.stderr.splitlines()[1])
+
+
+def test_unknown_command_alias_help_names_the_repaired_command():
+    obj = _error_json(["tset", "--worktree"])
+    assert obj["did_you_mean"] == "rco tests" and obj["example"] == "rco tests --worktree"
+    assert obj["help"] == "rco tests --help", obj
+
+
+def test_bad_fingerprint_call_example_is_the_working_call():
+    for call in ("pkg.mod:normalize", ":concat", ":", "concat", "operator:nosuchfn"):
+        obj = _error_json(["fingerprint", "--call", call, "--key", "a"])
+        assert obj["example"] == "rco fingerprint --call operator:concat --key a --generate 3", (call, obj)
+        q = _rco(shlex.split(obj["example"])[1:])
+        assert q.returncode == 0, (call, q.stderr)
+
+
+def test_examples_naming_origin_main_fall_back_when_it_is_missing(tmp_path):
+    from rco.core.clihelp.guide import fallback_base, live_example
+    base = fallback_base(ROOT)
+    for name in GUIDES:
+        for ex in live_examples(name):
+            assert base is None or "origin/main" not in ex, (name, ex)
+    assert live_example("rco diff origin/main HEAD", ROOT) == (
+        "rco diff origin/main HEAD" if base is None else f"rco diff {base} HEAD")
