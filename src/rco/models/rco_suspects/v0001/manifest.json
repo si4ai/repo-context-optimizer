@@ -25,5 +25,5 @@
   "status": "promoted-candidate",
   "train_items": 141,
   "val_items": 36,
-  "version": "v0002"
+  "version": "v0001"
 }
