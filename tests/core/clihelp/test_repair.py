@@ -161,3 +161,33 @@ def test_examples_naming_origin_main_fall_back_when_it_is_missing(tmp_path):
             assert base is None or "origin/main" not in ex, (name, ex)
     assert live_example("rco diff origin/main HEAD", ROOT) == (
         "rco diff origin/main HEAD" if base is None else f"rco diff {base} HEAD")
+
+
+def test_every_fingerprint_usage_error_example_is_the_working_call():
+    cases = (
+        ["fingerprint", "--call", "pkg.mod:normalize"],  # no --key: the message does not name --call
+        ["fingerprint", "--call", "operator:concat"],
+        ["fingerprint"],
+        ["fingerprint", "--call", "operator:concat", "--key", "a", "--generate", "x"],
+        ["fingerprint", "--call", "operator:concat", "--key", "a", "--seed", "zz"],
+        ["fingerprint", "--call", "operator:concat", "--key", "a", "--bogus"],
+        ["fingerprint", "--call", "operator:concat", "--key", "a", "--format", "yaml"],
+    )
+    for argv in cases:
+        obj = _error_json(argv)
+        assert obj["example"] == "rco fingerprint --call operator:concat --key a --generate 3", (argv, obj)
+        q = _rco(shlex.split(obj["example"])[1:])
+        assert q.returncode == 0, (argv, q.stderr)
+
+
+def test_raw_guides_do_not_hardcode_origin_main():
+    from rco.core.clihelp.guide import fallback_base
+    for name, g in GUIDES.items():
+        for text in (*g.examples, g.example, *g.when):
+            assert "origin/main" not in text, (name, text)
+    base = fallback_base(ROOT)
+    want = "origin/main" if base is None else base
+    assert f"rco diff {want} HEAD" in live_examples("diff")
+    for name in GUIDES:
+        for ex in live_examples(name):
+            assert "DEFAULT_BASE" not in ex, (name, ex)

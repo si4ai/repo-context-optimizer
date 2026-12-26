@@ -424,8 +424,9 @@ def improve(out: dict[str, Any], text: str, parser: argparse.ArgumentParser, arg
         use(fixed, out.get("did_you_mean"))
         return out
 
-    if cmd == "fingerprint" and "--call" in text:
-        # the caller's --call is the mistake: the example is the working fingerprint call
+    if cmd == "fingerprint":
+        # a fingerprint usage error is about its own arguments (--call, --key, a bad value):
+        # the example is the working fingerprint call, never the failing argv
         use(guide_for("fingerprint").example.split()[1:], None)
         return out
     if cmd and out["example"] == guide_for(cmd).example:
@@ -445,6 +446,9 @@ def improve(out: dict[str, Any], text: str, parser: argparse.ArgumentParser, arg
 def render(text: str, parser: argparse.ArgumentParser, argv: Sequence[str]) -> str:
     """the original line, a newline, then the JSON line."""
     out = improve(payload(text, parser, argv), text, parser, argv)
+    if out.get("command") == "rco fingerprint":
+        # every fingerprint usage error suggests the working call, whichever repair ran
+        out["example"] = guide_for("fingerprint").example
     words = shlex.split(out["example"])
     if words[:1] == ["rco"]:
         named = repair.name_range_without_default_branch(words[1:], argv)

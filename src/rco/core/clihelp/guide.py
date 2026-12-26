@@ -29,6 +29,8 @@ FORMAT_RULE = (
     "output prints JSON by default. --format markdown (or md) and --format json override either."
 )
 
+# DEFAULT_BASE in examples and example fields stands for origin/main; live_example() fills it in,
+# using HEAD~1 (or HEAD) when origin/main does not name a commit in this checkout.
 GUIDES: dict[str, Guide] = {
     "rco": Guide(
         when=(
@@ -47,9 +49,9 @@ GUIDES: dict[str, Guide] = {
         examples=(
             "rco map --preload",
             "rco map --for src/rco/cli.py",
-            "rco diff origin/main HEAD",
-            "rco tests origin/main HEAD --list",
-            "rco merge-check HEAD --onto origin/main",
+            "rco diff DEFAULT_BASE HEAD",
+            "rco tests DEFAULT_BASE HEAD --list",
+            "rco merge-check HEAD --onto DEFAULT_BASE",
         ),
         defaults=(
             "run `rco map --preload` once per checkout; a plain read fills the store lazily.",
@@ -75,7 +77,7 @@ GUIDES: dict[str, Guide] = {
             "rco map --for src/rco/cli.py --format json",
             "rco map --get make_parser",
             "rco map --search '^parse'",
-            "rco map --doc-sync --diff origin/main --strict",
+            "rco map --doc-sync --diff DEFAULT_BASE --strict",
         ),
         defaults=(
             "SHA defaults to HEAD; --name defaults to main.",
@@ -111,16 +113,16 @@ GUIDES: dict[str, Guide] = {
             "docs left behind by a changed contract: --stale-docs (--doc-text prints the spans).",
         ),
         examples=(
-            "rco diff origin/main HEAD",
+            "rco diff DEFAULT_BASE HEAD",
             "rco diff --worktree",
-            "rco diff origin/main HEAD --stale-docs",
+            "rco diff DEFAULT_BASE HEAD --stale-docs",
         ),
         defaults=(
             "BASE defaults to the merge-base of the default branch and HEAD; HEAD defaults to HEAD.",
             "with --staged or --worktree, BASE defaults to HEAD.",
         ),
         output=("JSON by default; --format markdown for the whole report; --doc-text implies Markdown.",),
-        example="rco diff origin/main HEAD",
+        example="rco diff DEFAULT_BASE HEAD",
     ),
     "tests": Guide(
         when=(
@@ -132,8 +134,8 @@ GUIDES: dict[str, Guide] = {
             "skip a tree that already passed: --passed RECORD, with RECORD from `rco tests --record`.",
         ),
         examples=(
-            "rco tests origin/main HEAD",
-            "rco tests origin/main HEAD --list",
+            "rco tests DEFAULT_BASE HEAD",
+            "rco tests DEFAULT_BASE HEAD --list",
             "rco tests --worktree --list",
             "rco tests --os windows --list",
         ),
@@ -142,7 +144,7 @@ GUIDES: dict[str, Guide] = {
             "without --cautious, only the tests that directly reach the change.",
         ),
         output=("JSON by default; --format markdown for the whole report; --list prints one test per line as plain text, whatever --format says.",),
-        example="rco tests origin/main HEAD --list",
+        example="rco tests DEFAULT_BASE HEAD --list",
     ),
     "touch": Guide(
         when=("plan a change before a diff exists: callers, files and selected tests for a list of "
@@ -160,8 +162,8 @@ GUIDES: dict[str, Guide] = {
             "it does not rebase, push or block; git tells whether text merges, rco whether contracts fit.",
         ),
         examples=(
-            "rco merge-check HEAD --onto origin/main",
-            "rco merge-check --order HEAD origin/main --onto origin/main",
+            "rco merge-check HEAD --onto DEFAULT_BASE",
+            "rco merge-check --order HEAD DEFAULT_BASE --onto DEFAULT_BASE",
         ),
         defaults=(
             "--onto defaults to the default branch (origin/HEAD, main or master); pass --onto HEAD "
@@ -169,15 +171,15 @@ GUIDES: dict[str, Guide] = {
             "--order needs two or more BRANCH.",
         ),
         output=("JSON by default; --format markdown for the whole report.",),
-        example="rco merge-check HEAD --onto origin/main",
+        example="rco merge-check HEAD --onto DEFAULT_BASE",
     ),
     "suspects": Guide(
         when=("lines worth a second look: hidden code, backdoors, weakened checks; candidates, not a verdict.",
               "--diff reads only what a change adds."),
-        examples=("rco suspects", "rco suspects --diff origin/main HEAD", "rco suspects --worktree --min-confidence high"),
+        examples=("rco suspects", "rco suspects --diff DEFAULT_BASE HEAD", "rco suspects --worktree --min-confidence high"),
         defaults=("--min-confidence defaults to medium; REV defaults to HEAD.",),
         output=("JSON by default; --format markdown for the whole report.",),
-        example="rco suspects --diff origin/main HEAD",
+        example="rco suspects --diff DEFAULT_BASE HEAD",
     ),
     "baseline": Guide(
         when=("does rco help on this repo? per-commit token estimate of the outlined changed parts, "
@@ -247,11 +249,14 @@ def fallback_base(repo: Path | None = None) -> str | None:
 
 
 def live_example(example: str, repo: Path | None = None) -> str:
-    """example with each origin/main replaced by fallback_base() when origin/main is missing."""
-    if "origin/main" not in example:
-        return example
+    """example with each DEFAULT_BASE filled in: origin/main, or fallback_base() when
+    origin/main is missing. Error examples also pass through here, so a literal origin/main
+    the repair wrote or the caller typed gets the same fallback."""
     base = fallback_base(repo)
-    return example if base is None else example.replace("origin/main", base)
+    example = example.replace("DEFAULT_BASE", "origin/main" if base is None else base)
+    if base is not None:
+        example = example.replace("origin/main", base)
+    return example
 
 
 def live_examples(name: str, repo: Path | None = None) -> tuple[str, ...]:
