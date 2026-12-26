@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,67 @@ from rco.core.clihelp.guide import GUIDES, live_examples
 from rco.core.output import Exit
 
 ROOT = Path(__file__).resolve().parents[3]
+
+# fixture commits use a role identity, so the test does not depend on the host git config
+_GIT_ID = ("-c", "user.name=si4ai-builder[bot]",
+           "-c", "user.email=si4ai-builder[bot]@users.noreply.github.com",
+           "-c", "commit.gpgsign=false")
+
+
+def _git(repo: Path, *args: str) -> str:
+    p = subprocess.run(["git", *_GIT_ID, *args], cwd=repo, capture_output=True, text=True,
+                       check=True, timeout=300)
+    return p.stdout
+
+
+def _example_repo(source: Path, dest: Path) -> Path:
+    """an isolated copy of the files in source, with its own two-commit history: a code
+    commit on top of a first commit, and origin/main at the first commit.
+
+    the help examples run here, not in the checkout under test. the checkout's history is
+    not the examples' business: the fold's pytest_full checks out refs/pull/N/merge at
+    fetch-depth 1, where HEAD has no parent, so rco baseline finds no code commit with a
+    parent and the DEFAULT_BASE fallback is HEAD, which turns the merge-check --order
+    example into --order HEAD HEAD (not two distinct branches)."""
+    dest.mkdir()
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=source, capture_output=True,
+                            check=True, timeout=300).stdout
+    for raw in listed.split(b"\0"):
+        if not raw:
+            continue
+        rel = os.fsdecode(raw)
+        src = source / rel
+        if not src.is_file() or src.is_symlink():
+            continue
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest / rel)
+    _git(dest, "init", "-q")
+    _git(dest, "add", "-A")
+    _git(dest, "commit", "-q", "-m", "fixture: first commit")
+    cli = dest / "src" / "rco" / "cli.py"
+    with cli.open("a", encoding="utf-8") as fh:
+        fh.write("\n# fixture history: a code change for rco baseline\n")
+    _git(dest, "commit", "-q", "-a", "-m", "fixture: code change")
+    _git(dest, "update-ref", "refs/remotes/origin/main", "HEAD~1")
+    return dest
+
+
+def _check_examples(name: str, repo: Path) -> None:
+    for ex in live_examples(name, repo):
+        args = shlex.split(ex)
+        assert args[0] == "rco", ex
+        if args[1] in ("mcp", "init"):
+            continue  # mcp serves until stdin closes; init writes files into the checkout
+        # examples spell --format values in lowercase (--format markdown, --format json)
+        for i, a in enumerate(args):
+            if a == "--format" and i + 1 < len(args):
+                assert args[i + 1] == args[i + 1].lower(), ex
+            if a.startswith("--format="):
+                assert a == a.lower(), ex
+        p = _rco(args[1:], cwd=repo)
+        ok = p.returncode == 0 or (p.returncode == 1 and _documented_exit_1(args[1:]))
+        assert ok, (ex, p.returncode, p.stderr[-400:])
+        assert "traceback" not in p.stderr.lower(), ex
 
 # (id, argv) from the 34-case remeasure corpus (mill letter 8085). E29 (an uppercase --format value) is
 # accepted now, and E33 is not an error, so both are checked apart from the retry loop.
@@ -72,21 +134,27 @@ def _documented_exit_1(args: list[str]) -> bool:
 
 @pytest.mark.parametrize("name", sorted(GUIDES))
 def test_every_help_example_runs_as_written(name, tmp_path):
-    for ex in live_examples(name):
-        args = shlex.split(ex)
-        assert args[0] == "rco", ex
-        if args[1] in ("mcp", "init"):
-            continue  # mcp serves until stdin closes; init writes files into the checkout
-        # examples spell --format values in lowercase (--format markdown, --format json)
-        for i, a in enumerate(args):
-            if a == "--format" and i + 1 < len(args):
-                assert args[i + 1] == args[i + 1].lower(), ex
-            if a.startswith("--format="):
-                assert a == a.lower(), ex
-        p = _rco(args[1:])
-        ok = p.returncode == 0 or (p.returncode == 1 and _documented_exit_1(args[1:]))
-        assert ok, (ex, p.returncode, p.stderr[-400:])
-        assert "traceback" not in p.stderr.lower(), ex
+    _check_examples(name, _example_repo(ROOT, tmp_path / "examples"))
+
+
+def test_help_examples_run_when_the_checkout_is_a_shallow_non_code_tip(tmp_path):
+    """regression: baseline and merge-check examples pass when the checkout under test is a
+    depth-1 clone whose only commit changes no code (a version bump), as on the fold."""
+    bump = tmp_path / "bump"
+    _example_repo(ROOT, bump)
+    log = bump / "CHANGELOG.md"
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write("\n- fixture: a version bump entry\n")
+    _git(bump, "commit", "-q", "-a", "-m", "fixture: version bump")
+    shallow = tmp_path / "shallow"
+    _git(tmp_path, "clone", "-q", "--depth", "1", bump.as_uri(), str(shallow))
+    assert _git(shallow, "rev-parse", "--is-shallow-repository").strip() == "true"
+    assert _git(shallow, "rev-list", "--count", "HEAD").strip() == "1"
+    assert _git(shallow, "log", "-1", "--format=%s").strip() == "fixture: version bump"
+    assert "fixture: a version bump entry" in (shallow / "CHANGELOG.md").read_text()
+    repo = _example_repo(shallow, tmp_path / "examples")
+    for name in ("baseline", "merge-check"):
+        _check_examples(name, repo)
 
 
 def test_uppercase_format_is_accepted():
