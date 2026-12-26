@@ -84,7 +84,8 @@ def test_live_is_a_usage_error_naming_verify(tmp_path, capsys):
 def test_verify_help_lists_exactly_its_flags(capsys):
     assert cli.main(["verify", "--help"]) == Exit.OK
     flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
-    assert flags == {"--help", "--schema", "--openapi", "--help-text", "--repo", "--format", "--out"}
+    assert flags == {"--help", "--schema", "--openapi", "--help-text", "--repo", "--format", "--md", "--json",
+                      "--out"}
 
 
 def test_affected_is_a_usage_error_naming_tests(tmp_path, capsys):
@@ -99,7 +100,7 @@ def test_tests_help_lists_exactly_its_flags(capsys):
     assert cli.main(["tests", "--help"]) == Exit.OK
     flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
     assert flags == {"--help", "--staged", "--worktree", "--ignore", "--list", "--passed", "--cautious",
-                     "--record", "--full", "--os", "--explain", "--repo", "--format", "--out"}
+                     "--record", "--full", "--os", "--explain", "--repo", "--format", "--md", "--json", "--out"}
 
 
 def test_missing_branches_name_the_command(capsys):

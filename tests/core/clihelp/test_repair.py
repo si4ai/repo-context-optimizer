@@ -85,8 +85,8 @@ CORPUS = [
     ("E01", "--diff"),
     ("E02", "tests --diff"),
     ("E03", "tests --base origin/main"),
-    ("E04", "map --json"),
-    ("E05", "tests --json"),
+    ("E04", "map --markdown"),
+    ("E05", "tests --markdown"),
     ("E06", "mpa --for src/rco/cli.py"),
     ("E07", "tset --worktree"),
     ("E08", "forrest"),
@@ -194,7 +194,7 @@ def test_corpus_examples_fix_the_mistake_in_one_retry():
 
 
 def test_error_examples_never_end_in_a_flag_missing_its_value():
-    for argv in (["map", "--json"], ["tests", "--json"], ["map", "--lst"], ["merge-check", "--onto"]):
+    for argv in (["map", "--markdown"], ["tests", "--markdown"], ["map", "--lst"], ["merge-check", "--onto"]):
         p = _rco(argv)
         obj = json.loads(p.stderr.splitlines()[1])
         words = shlex.split(obj["example"])

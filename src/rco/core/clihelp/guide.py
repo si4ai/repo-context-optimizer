@@ -24,9 +24,12 @@ class Guide:
 
 
 FORMAT_RULE = (
-    "Markdown for whole-context reading, JSON for slicing: `rco map --for FILE...`, "
-    "`rco map --doc-sync` and `rco touch` print compact Markdown by default; every other "
-    "output prints JSON by default. --format markdown (or md) and --format json override either."
+    "Markdown for whole-context reading, JSON for slicing: `rco tree`, `rco forest`, `rco diff`, "
+    "`rco merge-check`, `rco suspects`, `rco init`, `rco touch`, `rco map --for FILE...` and "
+    "`rco map --doc-sync` print compact Markdown by default; outputs meant for slicing or scripts "
+    "(`rco tests`, `rco verify`, `rco baseline`, `rco fingerprint`, the whole-repo `rco map` and "
+    "`rco map --list/--search/--get/--clear/--doc-refs`) print JSON by default. "
+    "--format markdown (or md) and --format json, or the shorthands --md and --json, override either."
 )
 
 # DEFAULT_BASE in examples and example fields stands for origin/main; live_example() fills it in,
@@ -86,23 +89,23 @@ GUIDES: dict[str, Guide] = {
         ),
         output=(
             "with --for (and no --list/--search/--get/--doc-refs), or with --doc-sync or --doc-text: "
-            "Markdown by default. otherwise JSON by default. --format overrides.",
+            "Markdown by default. otherwise JSON by default. --format, --md or --json overrides.",
         ),
         example="rco map --for src/rco/cli.py",
     ),
     "tree": Guide(
         when=("public contracts of a module: `rco tree --for PATH`; the whole Map (Trees) of a commit "
               "without --for.",),
-        examples=("rco tree --for src/rco/cli.py", "rco tree HEAD --format markdown"),
+        examples=("rco tree --for src/rco/cli.py", "rco tree HEAD --json"),
         defaults=("SHA defaults to HEAD.",),
-        output=("JSON by default; --format markdown for the whole tree.",),
+        output=("Markdown by default (read whole); --json (or --format json) for JSON.",),
         example="rco tree --for src/rco/cli.py",
     ),
     "forest": Guide(
         when=("how the repo fits together: modules and the imports between them.",),
-        examples=("rco forest", "rco forest HEAD --format markdown"),
+        examples=("rco forest", "rco forest HEAD --json"),
         defaults=("SHA defaults to HEAD.",),
-        output=("JSON by default; --format markdown for the whole forest.",),
+        output=("Markdown by default (read whole); --json (or --format json) for JSON.",),
         example="rco forest",
     ),
     "diff": Guide(
@@ -121,7 +124,7 @@ GUIDES: dict[str, Guide] = {
             "BASE defaults to the merge-base of the default branch and HEAD; HEAD defaults to HEAD.",
             "with --staged or --worktree, BASE defaults to HEAD.",
         ),
-        output=("JSON by default; --format markdown for the whole report; --doc-text implies Markdown.",),
+        output=("Markdown by default (read whole); --json (or --format json) for JSON; --doc-text implies Markdown.",),
         example="rco diff DEFAULT_BASE HEAD",
     ),
     "tests": Guide(
@@ -143,7 +146,7 @@ GUIDES: dict[str, Guide] = {
             "BASE defaults to the merge-base of the default branch and HEAD; HEAD defaults to HEAD.",
             "without --cautious, only the tests that directly reach the change.",
         ),
-        output=("JSON by default; --format markdown for the whole report; --list prints one test per line as plain text, whatever --format says.",),
+        output=("JSON by default (sliced by field or read by scripts); --md (or --format markdown) for Markdown; --list prints one test per line as plain text, whatever --format says.",),
         example="rco tests DEFAULT_BASE HEAD --list",
     ),
     "touch": Guide(
@@ -170,7 +173,7 @@ GUIDES: dict[str, Guide] = {
             "on a detached checkout.",
             "--order needs two or more BRANCH.",
         ),
-        output=("JSON by default; --format markdown for the whole report.",),
+        output=("Markdown by default (read whole); --json (or --format json) for JSON.",),
         example="rco merge-check HEAD --onto DEFAULT_BASE",
     ),
     "suspects": Guide(
@@ -178,7 +181,7 @@ GUIDES: dict[str, Guide] = {
               "--diff reads only what a change adds."),
         examples=("rco suspects", "rco suspects --diff DEFAULT_BASE HEAD", "rco suspects --worktree --min-confidence high"),
         defaults=("--min-confidence defaults to medium; REV defaults to HEAD.",),
-        output=("JSON by default; --format markdown for the whole report.",),
+        output=("Markdown by default (read whole); --json (or --format json) for JSON.",),
         example="rco suspects --diff DEFAULT_BASE HEAD",
     ),
     "baseline": Guide(
@@ -186,7 +189,7 @@ GUIDES: dict[str, Guide] = {
               "or --grep for grep+ctags (--grep and --tasks need universal-ctags installed).",),
         examples=("rco baseline", "rco baseline --last 3"),
         defaults=("--last defaults to 10 (all with --since or --pr); --max-files defaults to 50.",),
-        output=("JSON by default; --format markdown for the whole report.",),
+        output=("JSON by default (sliced by field or read by scripts); --md (or --format markdown) for Markdown.",),
         example="rco baseline",
     ),
     "verify": Guide(
@@ -194,7 +197,7 @@ GUIDES: dict[str, Guide] = {
               "or saved `CMD --help` text.",),
         examples=("rco verify --schema tests/fixtures/sql_basic/db/schema.sql",),
         defaults=("SHA defaults to HEAD; give at least one of --schema, --openapi or --help-text.",),
-        output=("JSON by default; --format markdown for the whole report.",),
+        output=("JSON by default (sliced by field or read by scripts); --md (or --format markdown) for Markdown.",),
         example="rco verify --schema tests/fixtures/sql_basic/db/schema.sql",
     ),
     "fingerprint": Guide(
@@ -202,7 +205,7 @@ GUIDES: dict[str, Guide] = {
               "in rco.toml.",),
         examples=("rco fingerprint --call operator:concat --key a --generate 3",),
         defaults=("--seed defaults to 0; --max-pieces defaults to 40; --pieces-json defaults to [\"a\"].",),
-        output=("JSON by default; --format markdown for the whole report.",),
+        output=("JSON by default (sliced by field or read by scripts); --md (or --format markdown) for Markdown.",),
         example="rco fingerprint --call operator:concat --key a --generate 3",
     ),
     "init": Guide(
@@ -210,7 +213,7 @@ GUIDES: dict[str, Guide] = {
               "instruction files.",),
         examples=("rco init", "rco init --agents", "rco init --ci-tests"),
         defaults=("writes rco.toml and the CI workflow unless --no-config or --no-ci.",),
-        output=("JSON by default; --format markdown for the whole report.",),
+        output=("Markdown by default (read whole); --json (or --format json) for JSON.",),
         example="rco init --agents",
     ),
     "mcp": Guide(

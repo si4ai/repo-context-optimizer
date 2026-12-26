@@ -146,7 +146,7 @@ def test_reads_the_planned_list_from_stdin(tmp_path, capsys, monkeypatch):
     import io
     repo = _repo(tmp_path)
     monkeypatch.setattr("sys.stdin", io.StringIO("Planned files: core/io.py\n"))
-    code = cli.main(["merge-check", "core", "--planned", "-", "--onto", "main", "--repo", str(repo)])
+    code = cli.main(["merge-check", "core", "--planned", "-", "--onto", "main", "--repo", str(repo), "--json"])
     assert code == Exit.OK
     assert json.loads(capsys.readouterr().out)["hits"][0]["files"] == ["core/io.py"]
 

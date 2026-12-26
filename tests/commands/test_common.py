@@ -85,18 +85,22 @@ def test_report_command_skips_shared_flags_when_told():
     assert "file" in dests and "repo" not in dests and "format" not in dests
 
 
-def test_every_command_defaults_to_json():
-    """Card 1394: JSON is the default --format of every command; markdown stays an option."""
+def test_default_format_follows_the_primary_reader():
+    """Agent-read commands default to Markdown; slicing and script commands default to JSON.
+    Markdown stays an option everywhere, and so does JSON."""
     from rco.cli import ROUTES
+    agent_read = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch"}
     without = []
     for name, spec in ROUTES.items():
         fmt = [a for a in spec.parser()._actions if "--format" in a.option_strings]
         if not fmt:
             without.append(name)
             continue
-        expected = "markdown" if name == "touch" else "json"
+        expected = "markdown" if name in agent_read else "json"
         assert fmt[0].default == expected, name
         assert set(fmt[0].choices) == {"json", "markdown", "md"}, name  # md is markdown
+        shorts = {o for a in spec.parser()._actions for o in a.option_strings}
+        assert {"--md", "--json"} <= shorts, name
     assert without == []
 
 
@@ -108,7 +112,7 @@ def test_markdown_renders_the_same_object(repo, capsys):
     from rco.core.output import Exit
     root, base, head = repo
     for argv in (["tree"], ["forest"], ["diff", base, head], ["tests", base, head]):
-        code = cli.main([*argv, "--repo", str(root)])
+        code = cli.main([*argv, "--repo", str(root), "--json"])
         obj = json.loads(capsys.readouterr().out)
         assert code in (Exit.OK, Exit.FINDINGS) and isinstance(obj, dict), argv
         assert cli.main([*argv, "--repo", str(root), "--format", "markdown"]) == code

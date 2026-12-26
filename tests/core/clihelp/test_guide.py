@@ -31,7 +31,7 @@ def test_top_help_routes_the_workflow_questions(capsys):
     for cmd in ("rco map --for FILE...", "rco diff BASE HEAD", "rco tests BASE HEAD",
                 "rco map --doc-sync", "rco merge-check BRANCH --onto TARGET", "rco touch SYMBOL..."):
         assert cmd in text, cmd
-    assert "map --for FILE...`, `rco map --doc-sync` and `rco touch` print compact Markdown by default" in text
+    assert "print compact Markdown by default" in text and "`rco tree`" in text and "--md and --json" in text
 
 
 def test_exit_note_stays_in_help(capsys):

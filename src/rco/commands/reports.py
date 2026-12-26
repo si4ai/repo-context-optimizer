@@ -20,6 +20,7 @@ from rco.core.output import Exit, UsageError, emit
 class Diff(ReportCommand):
     name = "diff"
     help = "contract changes between two commits"
+    default_format = "markdown"  # an agent reads the report whole
     exit_note = ("exit 1 means contract changes were found, not an error: the report is "
                  "complete (exit 0 means no contract change)")
 
@@ -132,6 +133,7 @@ class Tests(ReportCommand):
 class InitCmd(Command):
     name = "init"
     help = "set up rco.toml, a CI report job and (with --hooks) a hook"
+    default_format = "markdown"  # an agent reads the report whole
 
     def add_arguments(self, i: argparse.ArgumentParser) -> None:
         i.add_argument("--hooks", action="store_true", help="also install a post-merge hook")
@@ -214,6 +216,7 @@ class MergeCheckCmd(ReportCommand):
     name = "merge-check"
     help = ("text conflicts and affected branches per branch; --order for a merge order; "
             "--planned for a claim-time overlap hint")
+    default_format = "markdown"  # an agent reads the report whole
     exit_note = ("exit 1 means text conflicts (or, with --order, pair findings) were found, "
                  "not an error: the report is complete")
 
@@ -261,6 +264,7 @@ class MergeCheckCmd(ReportCommand):
 class ForestCmd(Command):
     name = "forest"
     help = "print the computed Forest of a commit"
+    default_format = "markdown"  # an agent reads the report whole
 
     def add_arguments(self, f: argparse.ArgumentParser) -> None:
         f.add_argument("sha", nargs="?", default="HEAD", help="commit (default: HEAD)")
@@ -276,6 +280,7 @@ class ForestCmd(Command):
 class SuspectsCmd(ReportCommand):
     name = "suspects"
     help = "lines worth a second look: hidden code, backdoors, weakened checks (candidates, not a verdict)"
+    default_format = "markdown"  # an agent reads the report whole
 
     def add_arguments(self, s: argparse.ArgumentParser) -> None:
         s.add_argument("revs", nargs="*", metavar="REV",

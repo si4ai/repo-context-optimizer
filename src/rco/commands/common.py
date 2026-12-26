@@ -31,11 +31,21 @@ class Spec:
 
 
 class _GivenFormat(argparse.Action):
-    """The shared --format action, plus format_given=True once the flag is on the command line."""
+    """The shared --format action and its --md / --json shorthands, plus format_given=True
+    once one of them is on the command line. Two of them that ask for different formats
+    are a usage error; the same format twice is fine."""
+
+    SHORTHAND = {"--md": "markdown", "--json": "json"}
 
     def __call__(self, parser, namespace, values, option_string=None):
-        setattr(namespace, self.dest, "markdown" if values == "md" else values)
+        fmt = self.SHORTHAND.get(option_string) or ("markdown" if values == "md" else values)
+        asked = getattr(namespace, "format_flags", ())
+        if asked and namespace.format != fmt:
+            parser.error(f"{option_string} conflicts with {asked[-1]}: they ask for different "
+                         "output formats; pass one of --format, --md or --json")
+        setattr(namespace, self.dest, fmt)
         namespace.format_given = True
+        namespace.format_flags = (*asked, option_string)
 
 
 class Command:
@@ -49,7 +59,7 @@ class Command:
     name: str = ""
     help: str = ""
     shared: bool = True  # --repo, --format, --out
-    default_format: str = "json"  # every command defaults to JSON (card 1394)
+    default_format: str = "json"  # slicing and script commands; agent-read commands set "markdown"
     exit_note: str = ""  # what exit 1 means when it is a result, not an error (cards 1539, 1540)
 
     def add_arguments(self, p: argparse.ArgumentParser) -> None:
@@ -63,6 +73,11 @@ class Command:
         p.add_argument("--format", action=_GivenFormat, type=str.lower, choices=("markdown", "md", "json"),
                        default=self.default_format,
                        help=f"output format (default: {self.default_format}); md is markdown")
+        short = p.add_mutually_exclusive_group()
+        short.add_argument("--md", dest="format", nargs=0, action=_GivenFormat,
+                           help="same as --format markdown")
+        short.add_argument("--json", dest="format", nargs=0, action=_GivenFormat,
+                           help="same as --format json")
         p.set_defaults(format_given=False)
         p.add_argument("--out", type=Path, default=None, help="write the report to FILE")
 

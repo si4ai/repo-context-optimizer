@@ -176,13 +176,17 @@ class _Interp:
     def _default_shared(self, p: _P, fmt: str = "json") -> None:
         """The flags Command.add_shared adds; kept in lockstep by tests/lang/python/test_cli.py.
 
-        fmt is the class's default_format (json for every command, card 1394)."""
+        fmt is the class's default_format (markdown for the agent-read commands)."""
         c = self.cmd(p.path)
         c.flags.append(Node(Kind.FLAG, "--repo", sig="",
                             doc="git repository (default: .)", attrs=(("default", "'.'"),)))
         c.flags.append(Node(Kind.FLAG, "--format", sig='choices=["markdown","json"]',
                             doc=f"output format (default: {fmt})",
                             attrs=(("default", repr(fmt)),)))
+        c.flags.append(Node(Kind.FLAG, "--md", sig="",
+                            doc="same as --format markdown", attrs=()))
+        c.flags.append(Node(Kind.FLAG, "--json", sig="",
+                            doc="same as --format json", attrs=()))
         c.flags.append(Node(Kind.FLAG, "--out", sig="type=Path",
                             doc="write the report to FILE", attrs=(("default", "None"),)))
 

@@ -120,7 +120,7 @@ def test_a_batch_put_is_one_transaction(tmp_path, monkeypatch):
 
 
 def _diff_stale(capsys, root, base, head):
-    assert cli.main(["diff", base, head, "--repo", str(root), "--stale-docs"]) in (0, 1)
+    assert cli.main(["diff", base, head, "--repo", str(root), "--stale-docs", "--json"]) in (0, 1)
     return json.loads(capsys.readouterr().out)
 
 
