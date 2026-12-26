@@ -262,6 +262,8 @@ jobs:
       python_versions: '["3.12", "3.13"]'
       install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git 86c8d0199e066e45e4a4dea4524d9508fc7305a2 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
       rco_version: "0.4.8"
+      # macos pytest runs off-peak in macos-check.yml, never in ci_gate
+      run_macos: false
 
   # Build the sdist and wheel and run the installed wheel, so a v* tag
   # (release.yml) does not find a packaging break first.
