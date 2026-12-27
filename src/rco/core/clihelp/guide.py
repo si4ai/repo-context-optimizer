@@ -241,14 +241,25 @@ def _resolves(repo: Path, rev: str) -> bool:
         return False
 
 
+# one answer per resolved repo for this process: building the parser renders the
+# epilog of every command, and each example asked git again whether origin/main resolves
+# (about 77 git rev-parse spawns per rco run). git spawn is slow on windows, so the
+# help-example tests spent about 10 minutes there.
+_FALLBACK: dict[str, str | None] = {}
+
+
 def fallback_base(repo: Path | None = None) -> str | None:
     """None when origin/main names a commit here; else a base that does: HEAD~1, or HEAD
     when HEAD has no parent. Help and error examples name origin/main, which a clone of
     one branch (no origin/main) does not have."""
     repo = Path(".") if repo is None else repo
-    if _resolves(repo, "origin/main"):
-        return None
-    return "HEAD~1" if _resolves(repo, "HEAD~1") else "HEAD"
+    key = str(Path(repo).resolve())
+    if key not in _FALLBACK:
+        if _resolves(repo, "origin/main"):
+            _FALLBACK[key] = None
+        else:
+            _FALLBACK[key] = "HEAD~1" if _resolves(repo, "HEAD~1") else "HEAD"
+    return _FALLBACK[key]
 
 
 def live_example(example: str, repo: Path | None = None) -> str:
