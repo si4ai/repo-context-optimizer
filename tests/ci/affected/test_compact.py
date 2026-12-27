@@ -84,3 +84,21 @@ def test_json_stays_the_complete_selection(big, capsys):
     assert paged == js
     listed = _run(capsys, "tests", base, head, "--repo", str(root), "--list")[1]
     assert len(listed.split()) >= len(obj["tests"])
+
+
+def test_last_page_footer_names_its_slice_and_only_page_one_says_all_shown(big, capsys):
+    root, base, head = big
+    listed = _run(capsys, "tests", base, head, "--repo", str(root), "--list")[1].split()
+    n = len(listed)
+    _, last, _ = _run(capsys, "tests", base, head, "--repo", str(root), "--page", "3", "--limit", "12")
+    shown = [line for line in last.splitlines() if line.startswith("- " + chr(96))]
+    assert shown and "page 3 of 3" in last
+    foot = last.rstrip("\n").splitlines()[-1]
+    assert "all " not in foot
+    assert foot.startswith(f"end of list: page 3 of 3 (showing 25-{n} of {n});")
+    _, mid, _ = _run(capsys, "tests", base, head, "--repo", str(root), "--page", "2", "--limit", "12")
+    assert "more not shown" in mid and "all " not in mid.rstrip("\n").splitlines()[-1]
+    _, every, _ = _run(capsys, "tests", base, head, "--repo", str(root), "--all")
+    assert every.rstrip("\n").splitlines()[-1].startswith(f"all {n} shown;")
+    _, first, _ = _run(capsys, "tests", base, head, "--repo", str(root), "--limit", str(n))
+    assert first.rstrip("\n").splitlines()[-1].startswith(f"all {n} shown;")
