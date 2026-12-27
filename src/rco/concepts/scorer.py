@@ -189,6 +189,12 @@ class ConceptScorer:
     catalog: Any | None = None
     allow_judge: bool = False
     daemon_timeout_s: float = 15.0
+    # shadow mode, stage 1 (rco.models.rco_concepts.shadow): "shadow" logs the
+    # external rco_concepts candidate beside the live result; None reads
+    # RCO_CONCEPTS_CLASSIFIER_MODE (default off). the returned results never change.
+    shadow_mode: str | None = None
+    shadow_model: Path | None = None
+    shadow_log: Path | None = None
 
     @classmethod
     def from_rco_config(
@@ -339,7 +345,36 @@ class ConceptScorer:
         *,
         filter_config: FilterConfig | None = None,
     ) -> tuple[ConceptResult, ...]:
-        """score items deterministically with daemon -> in-process -> unavailable fallback."""
+        """score items deterministically with daemon -> in-process -> unavailable fallback.
+
+        in shadow mode the external rco_concepts candidate is logged beside the
+        result afterwards; the returned results are the live ones, unchanged.
+        """
+        results = self._score_live(items, filter_config=filter_config)
+        if items:
+            self._record_shadow(items, results)
+        return results
+
+    def _record_shadow(self, items: Sequence[Any], results: tuple[ConceptResult, ...]) -> None:
+        try:
+            from rco.models.rco_concepts import shadow
+            if shadow.resolve_mode(self.shadow_mode) != "shadow":
+                return
+            shadow.record_shadow(items, results, self.signal_adapter,
+                                 str(self.shadow_model) if self.shadow_model else None,
+                                 self.shadow_log)
+        except Exception as e:  # shadow must never change the live result
+            from rco.core import textio
+            textio.Output.stderr(f"rco concepts: shadow classifier skipped ({type(e).__name__}: {e}); "
+                                 "the live concept result is unchanged")
+
+    def _score_live(
+        self,
+        items: Sequence[Any],
+        *,
+        filter_config: FilterConfig | None = None,
+    ) -> tuple[ConceptResult, ...]:
+        """the live scoring path: daemon -> in-process -> unavailable fallback."""
         cfg = filter_config if filter_config is not None else self.filter_config
         if not items:
             return ()
