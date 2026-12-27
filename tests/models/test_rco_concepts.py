@@ -418,3 +418,25 @@ def test_map_shadow_reads_each_blob_at_most_once(repo, tmp_path, monkeypatch, ca
     capsys.readouterr()
     twice = {b: n for b, n in collections.Counter(reads).items() if n > 1}
     assert not twice, twice
+
+
+def test_encoder_load_draws_no_progress_bar_on_stderr(monkeypatch, capsys):
+    import os
+    import sys
+    import types
+
+    monkeypatch.delenv("TQDM_DISABLE", raising=False)
+    monkeypatch.delenv("HF_HUB_DISABLE_PROGRESS_BARS", raising=False)
+    fake = types.ModuleType("sentence_transformers")
+
+    class SentenceTransformer:
+        def __init__(self, *args, **kwargs):
+            # stands in for the transformers "Loading weights" tqdm bar
+            if os.environ.get("TQDM_DISABLE") != "1":
+                sys.stderr.write("Loading weights: 0%\n")
+
+    fake.SentenceTransformer = SentenceTransformer
+    monkeypatch.setitem(sys.modules, "sentence_transformers", fake)
+    monkeypatch.setattr(M, "_ENCODER", {})
+    M.sentence_transformer_embedder("some/encoder")
+    assert "Loading weights" not in capsys.readouterr().err

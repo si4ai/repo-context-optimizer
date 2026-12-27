@@ -92,6 +92,11 @@ class CompactTests:
                        "for the full selection.")
         elif start >= total and total:
             out.append(f"page {self.page} is past the end ({pages} pages): `{self.again} --page {pages}{flags}`.")
+        elif self.page > 1 and shown:
+            # a later page holds only its own slice, so it never says "all N shown"
+            out.append(f"end of list: page {self.page} of {pages} "
+                       f"(showing {start + 1}-{start + len(shown)} of {total}); "
+                       f"`{self.again} --json` gives the full selection.")
         else:
             out.append(f"all {total} shown; `{self.again} --json` gives the full selection.")
         return "\n".join(out) + "\n"

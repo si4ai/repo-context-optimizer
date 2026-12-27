@@ -166,6 +166,26 @@ def load_model(directory: Path | str | None = None) -> ConceptsModel:
 _ENCODER: dict[str, object] = {}
 
 
+def quiet_progress_bars() -> None:
+    """Keep the encoder load from drawing a "Loading weights" progress bar on stderr.
+
+    transformers draws that bar through tqdm while it loads the weights, even
+    with local_files_only. Shadow scoring is a side log, so its stderr stays
+    the one note rco prints itself. The switch is process-wide and stays off:
+    rco draws no progress bars of its own.
+    """
+    os.environ.setdefault("TQDM_DISABLE", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    try:
+        from transformers.utils import logging as hf_logging  # type: ignore[import-not-found]
+    except Exception:  # transformers absent or broken: the env flags still apply
+        return
+    try:
+        hf_logging.disable_progress_bar()
+    except Exception:
+        pass
+
+
 def sentence_transformer_embedder(model_name: str = ENCODER_NAME) -> EmbedFn:
     """An embedder over the locally cached encoder; raises EncoderUnavailable when it cannot load."""
     try:
@@ -174,6 +194,7 @@ def sentence_transformer_embedder(model_name: str = ENCODER_NAME) -> EmbedFn:
         raise EncoderUnavailable("sentence-transformers is not installed") from e
     model = _ENCODER.get(model_name)
     if model is None:
+        quiet_progress_bars()
         try:
             model = SentenceTransformer(model_name, device="cpu", revision=ENCODER_REVISION,
                                         local_files_only=True)
