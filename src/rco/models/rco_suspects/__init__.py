@@ -1,7 +1,7 @@
 """Pure-JSON scorer for the bundled rco_suspects shadow model (stage 1: shadow).
 
-The model is the verified hc 0.2.1 candidate checked in under
-rco/models/rco_suspects/v0001/: manifest.json, head.json, calibrator.json,
+The model is the cycle 3b candidate (hc rco_suspects v0004) checked in under
+rco/models/rco_suspects/v0004/: manifest.json, head.json, calibrator.json,
 profiles.json and projection_finetune.json. Scoring repeats what hc does for a
 dict_signals item, in the standard library only, so rco needs no
 hybrid-classifier install:
@@ -28,7 +28,7 @@ from pathlib import Path
 
 from rco.core import textio
 
-MODEL_VERSION = "v0001"
+MODEL_VERSION = "v0004"
 DEFAULT_PROFILE = "recall"
 _TOKEN_RE = re.compile(r"[a-zA-Z0-9_]+")
 _FILES = ("manifest.json", "head.json", "calibrator.json", "profiles.json", "projection_finetune.json")
@@ -107,7 +107,7 @@ def _read_json(path: Path) -> dict:
 
 
 def load_model(directory: Path | None = None) -> ShadowModel:
-    """Load and check the bundled v0001 JSON files. Raises ModelError."""
+    """Load and check the bundled v0004 JSON files. Raises ModelError."""
     d = directory or model_dir()
     for name in _FILES:
         if not (d / name).is_file():

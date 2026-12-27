@@ -91,3 +91,15 @@ def test_a_changed_file_is_read_and_its_stored_facts_are_not_reused(repo, reads,
     out = capsys.readouterr().out
     assert "sub" in out
     assert len(reads) <= 2, reads
+
+
+def test_suspects_shadow_mode_reads_each_blob_at_most_once(repo, reads, capsys):
+    """shadow scoring reuses the run's memoized blobs: no blob is read from git twice."""
+    root, _ = repo
+    code = cli.main(["suspects", "HEAD", "--repo", str(root), "--classifier-mode", "shadow",
+                     "--shadow-log", str(root.parent / "shadow.jsonl")])
+    capsys.readouterr()
+    assert code in (0, 1)
+    assert (root.parent / "shadow.jsonl").is_file()
+    twice = {b: n for b, n in collections.Counter(reads).items() if n > 1}
+    assert not twice, f"rco suspects --classifier-mode shadow read a blob more than once: {twice}"

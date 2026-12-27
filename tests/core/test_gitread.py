@@ -86,3 +86,14 @@ def test_diff_lines_reads_a_commit_not_the_worktree(tmp_path):
     head = fixture.commit(repo, {"a.py": "x = 2\n"})
     (repo / "a.py").write_text("x = 3\n")
     assert gitread.diff_lines(repo, base, head)["a.py"] == ((1,), ((1, "x = 1"),))
+
+
+def test_rcos_own_state_directory_is_not_a_working_tree_change(tmp_path):
+    repo, sha = fixture.make_repo(tmp_path / "r", {"a.py": "x = 1\n"})
+    (repo / ".rco" / "shadow").mkdir(parents=True)
+    (repo / ".rco" / "shadow" / "rco_concepts.jsonl").write_text("{}\n")
+    assert gitread.worktree_differs(repo, sha) == ()
+    (repo / "b.py").write_text("y = 1\n")
+    assert gitread.worktree_differs(repo, sha) == ("b.py",)
+    (repo / ".rcoignore").write_text("")
+    assert gitread.worktree_differs(repo, sha) == (".rcoignore", "b.py")

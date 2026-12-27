@@ -82,14 +82,14 @@ def test_each_tool_returns_its_command_output(tmp_path):
     ])
     want = [_cli(repo, "map", "--for", "pkg/a.py"),
             _cli(repo, "touch", "f"),
-            _cli(repo, "tests", "--worktree"),
+            _cli(repo, "tests", "--worktree", "--json"),  # tests: compact Markdown by default on the CLI; the MCP tool stays JSON
             _cli(repo, "suspects", "--json"),  # suspects: Markdown by default on the CLI; the MCP tool stays JSON
             _cli(repo, "map", "--doc-sync")]
     for g, w in zip(got, want):
         assert g["result"]["isError"] is False
         assert _steady(g["result"]["content"][0]["text"]) == w
     assert want[0].lstrip().startswith("#") and want[1].lstrip().startswith("#")  # Markdown
-    json.loads(want[2].splitlines()[0])  # tests: JSON by default
+    json.loads(want[2].splitlines()[0])  # tests over MCP: JSON
     json.loads(want[3].splitlines()[0])  # suspects over MCP: JSON
 
 

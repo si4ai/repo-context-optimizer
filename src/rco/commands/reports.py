@@ -56,6 +56,7 @@ class Diff(ReportCommand):
 
 class Tests(ReportCommand):
     name = "tests"
+    default_format = "markdown"  # an agent reads the selection whole; compact summary (card 1682)
     help = "tests that can see the changes between two commits"
 
     def add_arguments(self, a: argparse.ArgumentParser) -> None:
@@ -103,6 +104,15 @@ class Tests(ReportCommand):
                        help="with --os and --format markdown: the reason each test was kept "
                             "(marker, file name, annotation, direct OS API, or the test-side import "
                             "chain to one); JSON always has why")
+        a.add_argument("--page", type=int, default=None, metavar="N",
+                       help="Markdown summary: page of selected tests to show, 1-indexed (default: 1)")
+        a.add_argument("--limit", type=int, default=None, metavar="N",
+                       help="Markdown summary: selected tests per page (default: 20); 0 shows every one")
+        a.add_argument("--all", dest="show_all", action="store_true",
+                       help="Markdown summary: show every selected test (same as --limit 0)")
+        a.add_argument("--filter", dest="text", default=None, metavar="TEXT",
+                       help="Markdown summary: keep selected tests whose path or node ID contains TEXT "
+                            "(case-insensitive); the totals still count the whole selection")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import affected
@@ -126,8 +136,10 @@ class Tests(ReportCommand):
         return affected.AffectedReport(res, args.as_list)
 
     def run(self, args: argparse.Namespace) -> Exit:
+        from rco.ci.affected import compact
         # card 1394: --list stays one path per line for `pytest $(rco tests --list)`
-        return emit(self.report(args), "markdown" if args.as_list else args.format, args.out)
+        # card 1682: Markdown is a compact paged summary; JSON and --record stay complete
+        return compact.emit_tests(self.report(args), args)
 
 
 class InitCmd(Command):
@@ -304,7 +316,7 @@ class SuspectsCmd(ReportCommand):
                        help="also print the flagged files as an LLM-ready slice: whole files (files) "
                             "or only the symbols and lines around each finding (symbols)")
         s.add_argument("--classifier-mode", choices=("off", "shadow"), default="off",
-                       help="shadow runs the bundled rco_suspects v0001 classifier beside the "
+                       help="shadow runs the bundled rco_suspects v0004 classifier beside the "
                             "rule-based scan and appends one JSON line per run to the shadow log; "
                             "the rule-based report stays the only decision and is unchanged "
                             "(default: off). the classifier uses its recall profile: gray items "
@@ -403,6 +415,7 @@ class McpCmd(Command):
     def run(self, args: argparse.Namespace) -> Exit:
         from rco import mcp
         return Exit(mcp.serve())
+
 
 
 DIFF = Diff().spec()

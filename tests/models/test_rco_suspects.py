@@ -1,4 +1,4 @@
-"""rco suspects shadow classifier: bundled v0001 model, opt-in --classifier-mode shadow."""
+"""rco suspects shadow classifier: bundled v0004 model, opt-in --classifier-mode shadow."""
 from __future__ import annotations
 
 import hashlib
@@ -35,7 +35,7 @@ def _cli(root: Path, *args: str, capsys) -> tuple[int, str, str]:
     return code, out.out, out.err
 
 
-def test_bundled_v0001_loads_with_no_absolute_paths():
+def test_bundled_v0004_loads_with_no_absolute_paths():
     d = M.model_dir()
     names = sorted(p.name for p in d.iterdir())
     assert names == ["calibrator.json", "head.json", "manifest.json", "profiles.json",
@@ -52,6 +52,11 @@ def test_bundled_v0001_loads_with_no_absolute_paths():
         assert hashlib.sha256((d / name).read_bytes()).hexdigest() == want
     model = M.load_model()
     assert model.in_dims == 256 and len(model.projection) == 128
+    assert d.name == M.MODEL_VERSION == "v0004"
+    assert manifest["version"] == "v0004"
+    assert not (d.parent / "v0001").exists()
+    band = model.profiles["recall"]["default_band"]
+    assert band["low"] == band["high"] == 0.2797465062857749
     assert set(model.profiles) == {"balanced", "precision", "recall"}
 
 

@@ -89,7 +89,7 @@ def test_default_format_follows_the_primary_reader():
     """Agent-read commands default to Markdown; slicing and script commands default to JSON.
     Markdown stays an option everywhere, and so does JSON."""
     from rco.cli import ROUTES
-    agent_read = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch"}
+    agent_read = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch", "tests"}
     without = []
     for name, spec in ROUTES.items():
         fmt = [a for a in spec.parser()._actions if "--format" in a.option_strings]

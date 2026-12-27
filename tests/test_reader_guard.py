@@ -31,6 +31,7 @@ KINDS = {"own", "named", "worktree", "git"}
 EXEMPT: dict[str, tuple[int, str, str]] = {
     "models/rco_suspects/__init__.py": (2, "own", "the bundled rco_suspects model JSON shipped as package data"),
     "models/rco_suspects/features.py": (1, "own", "the bundled rco_suspects feature schema shipped as package data"),
+    "models/rco_concepts/__init__.py": (2, "own", "the bundled rco_concepts shadow model JSON and an override model directory"),
     "core/config.py": (1, "own", "rco.toml"),
     "core/sources.py": (1, "own", "rco's own source files, for the code hash of a cache key"),
     "core/textio.py": (1, "own", "read_outside: the helper the own and named reads share"),

@@ -210,8 +210,9 @@ def default_branch(repo: Path, hint: str = "") -> str:
 def worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
     """Paths where the working tree differs from sha: tracked changes plus untracked files.
 
-    Untracked files honour the standard excludes (.gitignore, info/exclude),
-    so .rco/ never shows up. Sorted, unique.
+    Untracked files honour the standard excludes (.gitignore, info/exclude).
+    rco's own state directory .rco/ (cache, shadow logs) never counts, even in
+    a repo whose .gitignore does not list it. Sorted, unique.
     """
     from rco.core import memo
     return memo.cached("worktree_differs", (str(Path(repo).resolve()), sha),
@@ -221,8 +222,13 @@ def worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
 def _worktree_differs(repo: Path, sha: str) -> tuple[str, ...]:
     out = _git(repo, "diff", "--name-only", "-z", "--no-renames", sha)
     new = _git(repo, "ls-files", "-z", "--others", "--exclude-standard")
-    return tuple(sorted({textio.decode_outside(p)
-                         for p in (*out.split(b"\0"), *new.split(b"\0")) if p}))
+    paths = (textio.decode_outside(p) for p in (*out.split(b"\0"), *new.split(b"\0")) if p)
+    return tuple(sorted({p for p in paths if not _own_state(p)}))
+
+
+def _own_state(path: str) -> bool:
+    """Whether path is rco's own state directory .rco/ or a file in it."""
+    return path == ".rco" or path.startswith(".rco/")
 
 
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
