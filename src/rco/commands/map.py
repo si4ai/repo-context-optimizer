@@ -84,6 +84,16 @@ class MapCommand(Command):
                        help="override global filter threshold in [0.0, 1.0] (beats --filter-preset and rco.toml)")
         k.add_argument("--class-threshold", action="append", default=[], metavar="CLASS=FLOAT",
                        help="per-class filter threshold override in [0.0, 1.0] (repeatable; highest precedence)")
+        k.add_argument("--classifier-mode", choices=("off", "shadow"), default=None,
+                       help="with --for, shadow scores the --for query and the candidate files with "
+                            "the bundled rco_concepts v0001 model (bge-base-en-v1.5 embeddings) and "
+                            "appends one JSON line per query and per file to the shadow log; the map, "
+                            "stdout and exit code stay unchanged (default: off, or "
+                            "RCO_CONCEPTS_CLASSIFIER_MODE). recall profile: gray labels count as "
+                            "accepted, preferring an extra candidate over a missed concept")
+        k.add_argument("--shadow-log", default=None, metavar="FILE",
+                       help="with shadow mode, the JSONL file to append to "
+                            "(default: .rco/shadow/rco_concepts.jsonl under the repo)")
 
     def run(self, args: argparse.Namespace) -> Exit:
         from rco.core import doclinks, externals, filters, maplookup, pack, update
@@ -96,11 +106,8 @@ class MapCommand(Command):
             return emit(update.map_store(repo, args.sha, args.preload, args.clear, args.name,
                                          lookup=q is not None or bool(args.for_paths)),
                         update.store_format(args.format, args.format_given, args.preload), args.out)
-        sha = resolve_sha(repo, args.sha)
-        if sha is None:
-            p = pack.empty_pack()
-        else:
-            p = pack.live_pack(repo, sha, args.for_paths, update.store_for_map(repo, sha), warn_unmatched_for)
+        from rco.models.rco_concepts.shadow import map_pack_with_shadow
+        sha, p = map_pack_with_shadow(repo, args, update.store_for_map, warn_unmatched_for)
         set_event(pack.event_fields(p))
         note_map(p, repo, args.for_paths)
         report = pack.PackReport(p, " ".join(args.for_paths or ()))

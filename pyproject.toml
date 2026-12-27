@@ -42,7 +42,7 @@ version = { attr = "rco.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-rco = ["concepts/*.toml", "models/rco_suspects/*.json", "models/rco_suspects/*/*.json", "models/rco_concepts/*.json"]
+rco = ["concepts/*.toml", "models/rco_suspects/*.json", "models/rco_suspects/*/*.json", "models/rco_concepts/*.json", "models/rco_concepts/*/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
