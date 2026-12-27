@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.10 - 2026-12-27
+
+### changed
+
+- `rco tests` prints a compact paged markdown summary by default; `--json` keeps the full selection (#528).
+- rco_concepts shadow mode now uses the bundled bge-base v0001 model, and `rco map --for` can log shadow predictions with `--classifier-mode shadow` and `--shadow-log FILE` (#527).
+- The bundled rco_suspects shadow model is v0004, and the README documents the classifiers (#526).
+- `rco_concepts` gains a fail-open shadow mode (#525).
+
 ## 0.4.9 - 2026-12-26
 
 ### changed
