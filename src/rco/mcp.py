@@ -68,7 +68,7 @@ TOOLS: dict[str, tuple[str, dict[str, Any], str | None]] = {
                               "description": "compare BASE (default HEAD) with the working tree"},
                  "staged": {"type": "boolean",
                             "description": "compare BASE (default HEAD) with the index"}}),
-        None),
+        "json"),
     "rco_suspects": (
         "Lines worth a second look: hidden code, backdoors, weakened checks; candidates, not "
         "a verdict (rco suspects). JSON by default.",

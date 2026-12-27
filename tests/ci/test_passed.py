@@ -177,7 +177,7 @@ def test_record_and_passed_on_the_command_line(tmp_path, capsys):
     assert rec == "-".join(("rco-passed-" + git(repo, "rev-parse", m + "^{tree}"),
                             s["b0"], s["h2"], "env" + passed.detect(repo, m).tag))
     queue = merge(repo, s["b0"], s["h2"])
-    assert cli.main(["tests", s["b0"], queue, "--passed", rec, "--repo", str(repo)]) == 0
+    assert cli.main(["tests", s["b0"], queue, "--passed", rec, "--repo", str(repo), "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["select"] == "none" and out["changed"] == []
     assert out["passed"]["mode"] == "skip"

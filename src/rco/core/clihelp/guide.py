@@ -26,8 +26,8 @@ class Guide:
 FORMAT_RULE = (
     "Markdown for whole-context reading, JSON for slicing: `rco tree`, `rco forest`, `rco diff`, "
     "`rco merge-check`, `rco suspects`, `rco init`, `rco touch`, `rco map --for FILE...` and "
-    "`rco map --doc-sync` print compact Markdown by default; outputs meant for slicing or scripts "
-    "(`rco tests`, `rco verify`, `rco baseline`, `rco fingerprint`, the whole-repo `rco map` and "
+    "`rco map --doc-sync` and `rco tests` (a compact paged summary) print compact Markdown by default; outputs meant for slicing or scripts "
+    "(`rco verify`, `rco baseline`, `rco fingerprint`, the whole-repo `rco map` and "
     "`rco map --list/--search/--get/--clear/--doc-refs`) print JSON by default. "
     "--format markdown (or md) and --format json, or the shorthands --md and --json, override either."
 )
@@ -146,7 +146,7 @@ GUIDES: dict[str, Guide] = {
             "BASE defaults to the merge-base of the default branch and HEAD; HEAD defaults to HEAD.",
             "without --cautious, only the tests that directly reach the change.",
         ),
-        output=("JSON by default (sliced by field or read by scripts); --md (or --format markdown) for Markdown; --list prints one test per line as plain text, whatever --format says.",),
+        output=("compact Markdown by default: the totals, one page of the selected tests (page 1, 20 items), and a last line saying how many are not shown and how to list them (--page N, --limit N, --limit 0 or --all, --filter TEXT); --json (or --format json) for the complete selection, which scripts and CI read; --list prints one test per line as plain text, whatever --format says. --record prints the pass record as JSON unless Markdown is asked for.",),
         example="rco tests DEFAULT_BASE HEAD --list",
     ),
     "touch": Guide(

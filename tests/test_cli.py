@@ -100,7 +100,8 @@ def test_tests_help_lists_exactly_its_flags(capsys):
     assert cli.main(["tests", "--help"]) == Exit.OK
     flags = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", capsys.readouterr().out))
     assert flags == {"--help", "--staged", "--worktree", "--ignore", "--list", "--passed", "--cautious",
-                     "--record", "--full", "--os", "--explain", "--repo", "--format", "--md", "--json", "--out"}
+                     "--record", "--full", "--os", "--explain", "--page", "--limit", "--all", "--filter",
+                     "--repo", "--format", "--md", "--json", "--out"}
 
 
 def test_missing_branches_name_the_command(capsys):

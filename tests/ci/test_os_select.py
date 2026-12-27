@@ -71,7 +71,7 @@ def _run(root, *args, capsys):
 
 
 def _json(root, *args, capsys):
-    code, out, err = _run(root, *args, capsys=capsys)
+    code, out, err = _run(root, *args, "--json", capsys=capsys)
     assert code == 0, err
     return json.loads(out)
 
@@ -127,7 +127,7 @@ def test_why_names_the_marker_api_or_chain(tmp_path, capsys):
     assert lin["why"]["tests/test_proc.py"] == "os-spawn: import subprocess"
     assert lin["why"]["calc/exec_test.go"].startswith("os-spawn: ")
     code, out, _ = _run(root, "--os", "windows", "--format", "markdown", "--explain", capsys=capsys)
-    assert code == 0 and "tests/test_shell.py: os-sensitive: direct: shell=True" in out
+    assert code == 0 and "`tests/test_shell.py`: os-sensitive: direct: shell=True" in out
     code, out, _ = _run(root, "--os", "windows", "--format", "markdown", capsys=capsys)
     assert "direct: shell=True" not in out
 

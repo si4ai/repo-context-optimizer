@@ -32,7 +32,7 @@ pytest $(rco tests --os windows --list)
 - `--explain` adds each test's reason to the Markdown report. JSON always
   carries `why`. `--explain` without `--os` is a usage error, and so is
   `--os` with `--record`.
-- Output is JSON by default, like `rco tests`; `--format md` gives Markdown.
+- Output is a compact Markdown summary by default, like `rco tests` (card 1682); `--json` gives the complete JSON.
 
 ## What each target OS runs
 
