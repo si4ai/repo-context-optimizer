@@ -1,0 +1,29 @@
+{
+  "calibration": "platt",
+  "calibration_fit_split": "oof_train_val_177",
+  "classifier": "rco_suspects",
+  "encoder_checkpoint": "projection_finetune.json",
+  "encoder_id": "proj-ft-v1",
+  "encoder_revision": "1",
+  "files": {
+    "calibrator.json": "d27aad84429cc039b59b1595a63f011d7e761d220ac597d04611d6142f1acbf7",
+    "head.json": "5f8e4bb00aa0b6412fbee90190e12296786664f67c7dc377068b0729b2cfb6e2",
+    "profiles.json": "38e19def952294132f496ea4c82385b7ab898880e2d32a07dc747b48d51dfd5f",
+    "projection_finetune.json": "f744c4c2e0609a0e68d8c797e3181ec4c45daee3e7e8c5b35812c5680478fc34"
+  },
+  "head_type": "linear_logistic",
+  "labels": [
+    "malicious"
+  ],
+  "manifest_sha256": "5411d6fc9c8095c7884814ca15e371ea7abc61614c1949404809d907caddff71",
+  "profiles": [
+    "balanced",
+    "precision",
+    "recall"
+  ],
+  "source": "cycle3b: projection_finetune dims=128 seed=2, linear_logistic lr=0.1 epochs=80 l2=0.0001, platt fit on 5-fold stratified OOF over train+val (177 rows), recall band from OOF (recall >= 0.96)",
+  "status": "promoted-candidate",
+  "train_items": 141,
+  "val_items": 36,
+  "version": "v0004"
+}

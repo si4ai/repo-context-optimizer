@@ -304,7 +304,7 @@ class SuspectsCmd(ReportCommand):
                        help="also print the flagged files as an LLM-ready slice: whole files (files) "
                             "or only the symbols and lines around each finding (symbols)")
         s.add_argument("--classifier-mode", choices=("off", "shadow"), default="off",
-                       help="shadow runs the bundled rco_suspects v0001 classifier beside the "
+                       help="shadow runs the bundled rco_suspects v0004 classifier beside the "
                             "rule-based scan and appends one JSON line per run to the shadow log; "
                             "the rule-based report stays the only decision and is unchanged "
                             "(default: off). the classifier uses its recall profile: gray items "
