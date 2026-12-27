@@ -160,9 +160,17 @@ def _rco(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
         code = 1
     return subprocess.CompletedProcess(
         ["rco", *args], code,
-        out_buf.getvalue().decode("utf-8", "replace"),
-        err_buf.getvalue().decode("utf-8", "replace"),
+        _universal_newlines(out_buf.getvalue()),
+        _universal_newlines(err_buf.getvalue()),
     )
+
+
+def _universal_newlines(data: bytes) -> str:
+    """decode captured bytes the way subprocess text mode does: \r\n and \r become \n.
+
+    on windows the CLI's stdout and stderr carry \r\n, and a plain utf-8 decode kept it,
+    so the in-process run no longer matched `python -m rco` captured with text=True."""
+    return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace", newline=None).read()
 
 
 def _documented_exit_1(args: list[str]) -> bool:
