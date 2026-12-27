@@ -254,7 +254,7 @@ def test_docs_select_nothing_and_config_runs_everything_whole(tmp_path, capsys):
     assert cli.main(["tests", "--repo", str(repo), s1, s2, "--list"]) == Exit.OK
     assert capsys.readouterr().out == "\n"
     s3 = fixture.commit(repo, {"pyproject.toml": "[tool.pytest.ini_options]\naddopts = '-x'\n"})
-    assert cli.main(["tests", "--repo", str(repo), s2, s3]) == Exit.OK  # card 1394: JSON default
+    assert cli.main(["tests", "--repo", str(repo), s2, s3, "--json"]) == Exit.OK  # card 1682: compact Markdown default
     obj = json.loads(capsys.readouterr().out)
     assert obj["select"] == "all" and obj["nodes"] == ["tests/test_lib.py"] and obj["whole"] == {}
 

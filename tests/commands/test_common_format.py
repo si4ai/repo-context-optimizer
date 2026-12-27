@@ -1,8 +1,8 @@
 """Output format defaults follow the primary reader, and --md / --json are shorthands for --format.
 
-An agent reads tree, forest, diff, merge-check, suspects and init whole, so they print
-Markdown by default; tests, verify, baseline and fingerprint are sliced or read by scripts,
-so they stay JSON by default. Every report command takes --format markdown|md|json and the
+An agent reads tree, forest, diff, merge-check, suspects, init and tests whole, so they print
+Markdown by default (tests as a compact paged summary, card 1682); verify, baseline and
+fingerprint are sliced or read by scripts, so they stay JSON by default. Every report command takes --format markdown|md|json and the
 shorthands --md and --json.
 """
 import json
@@ -11,7 +11,7 @@ import pytest
 
 from rco import cli
 
-MD_DEFAULT = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch"}
+MD_DEFAULT = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch", "tests"}
 
 
 def _argv(cmd: str, repo) -> list[str]:
@@ -68,7 +68,18 @@ def test_init_prints_markdown_by_default_and_json_with_json(repo, capsys):
     assert json.loads(capsys.readouterr().out)["schema"] == "rco.init/1"
 
 
-@pytest.mark.parametrize("cmd", ["tests", "baseline", "fingerprint"])
+def test_tests_prints_compact_markdown_by_default_and_json_with_json(repo, capsys):
+    argv = _argv("tests", repo)
+    cli.main(argv)
+    default = capsys.readouterr().out
+    assert default.startswith("# rco tests ") and not _is_json(default)
+    cli.main([*argv, "--md"])
+    assert capsys.readouterr().out == default
+    cli.main([*argv, "--json"])
+    assert _is_json(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("cmd", ["baseline", "fingerprint"])
 def test_script_commands_stay_json_by_default_and_take_md(cmd, repo, capsys):
     argv = _argv(cmd, repo)
     cli.main(argv)
