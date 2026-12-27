@@ -162,7 +162,7 @@ def _renamed(tmp_path, touch_readme: bool):
 
 def test_stale_docs_lists_the_untouched_span_of_a_removed_flag(tmp_path, capsys):
     root, base, head = _renamed(tmp_path, touch_readme=False)
-    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs", "--json"))
     stale = {s["key"]: s["docs"] for s in got["stale_docs"]}
     assert stale == {"flag:tool/cli.py:tool run --dry-run": [
         {"end": 3, "path": "README.md", "start": 3}, {"end": 5, "path": "docs/guide.md", "start": 5}]}
@@ -170,7 +170,7 @@ def test_stale_docs_lists_the_untouched_span_of_a_removed_flag(tmp_path, capsys)
 
 def test_stale_docs_drops_a_span_the_diff_touched(tmp_path, capsys):
     root, base, head = _renamed(tmp_path, touch_readme=True)
-    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs", "--json"))
     assert [d["path"] for s in got["stale_docs"] for d in s["docs"]] == ["docs/guide.md"]
 
 
@@ -179,7 +179,7 @@ def test_stale_docs_text_is_markdown_and_off_is_unchanged(tmp_path, capsys):
     md = _get(capsys, "diff", base, head, "--repo", str(root), "--doc-text")
     assert "## Docs this diff left untouched" in md
     assert "#### docs/guide.md:5-5\nUse `dry_run` or `--repo` here.\n" in md
-    plain = json.loads(_get(capsys, "diff", base, head, "--repo", str(root)))
+    plain = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--json"))
     assert "stale_docs" not in plain
 
 
@@ -211,7 +211,7 @@ def test_stale_docs_names_a_removed_member_of_an_inline_object_type(tmp_path, ca
     contract change, and the docs that name it are stale (vite server.warmup.ssrFiles)."""
     root, base = fixture.make_repo(tmp_path / "r", {"src/server.ts": TS_OPTS, "docs/server.md": TS_DOC})
     head = fixture.commit(root, {"src/server.ts": TS_OPTS.replace(b"    ssrFiles?: string[]\n", b"")})
-    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+    got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs", "--json"))
     assert [c["key"] for c in got["changes"]] == ["field:src/server.ts:ServerOptions.warmup.ssrFiles"]
     stale = {s["key"]: [(d["path"], d["start"]) for d in s["docs"]] for s in got["stale_docs"]}
     assert stale == {"field:src/server.ts:ServerOptions.warmup.ssrFiles": [
@@ -230,7 +230,7 @@ def test_stale_docs_links_a_name_in_a_fenced_code_example(tmp_path, capsys):
                        (SH_DOC_FENCED, [("docs/server.md", 5), ("docs/server.md", 7)])):
         root, base = fixture.make_repo(tmp_path / f"r{len(doc)}", {"src/server.ts": TS_OPTS, "docs/server.md": doc})
         head = fixture.commit(root, {"src/server.ts": TS_OPTS.replace(b"    ssrFiles?: string[]\n", b"")})
-        got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs"))
+        got = json.loads(_get(capsys, "diff", base, head, "--repo", str(root), "--stale-docs", "--json"))
         found = [(d["path"], d["start"]) for s in got["stale_docs"] for d in s["docs"]]
         assert found == spans
 

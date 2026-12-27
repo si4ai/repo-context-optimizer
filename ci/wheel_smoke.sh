@@ -30,7 +30,9 @@ expect() {  # expect CODE CMD...
 
 expect 0 "$rco" --version
 expect 0 "$rco" tree
-grep -q '"schema":"rco.map/1"' out.txt   # JSON by default (card 1394)
+grep -q '^# rco tree' out.txt   # tree: Markdown by default (read whole by an agent)
+expect 0 "$rco" tree --json
+grep -q '"schema":"rco.map/1"' out.txt   # --json is --format json
 expect 0 "$rco" tree --format markdown
 grep -q 'def run' out.txt
 expect 2 "$rco" check --selftest

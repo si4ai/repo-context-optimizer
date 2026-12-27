@@ -2,6 +2,8 @@
 every rco.error/1 line fixes the mistake in one retry."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shlex
@@ -85,8 +87,8 @@ CORPUS = [
     ("E01", "--diff"),
     ("E02", "tests --diff"),
     ("E03", "tests --base origin/main"),
-    ("E04", "map --json"),
-    ("E05", "tests --json"),
+    ("E04", "map --markdown"),
+    ("E05", "tests --markdown"),
     ("E06", "mpa --for src/rco/cli.py"),
     ("E07", "tset --worktree"),
     ("E08", "forrest"),
@@ -118,13 +120,57 @@ CORPUS = [
 ]
 
 
-def _rco(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
+def _rco_subprocess(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
     # the tree under test supplies rco: its src goes first on PYTHONPATH (CI sets none)
     src = str(ROOT / "src")
     prev = os.environ.get("PYTHONPATH")
     env = {**os.environ, "PYTHONPATH": src + (os.pathsep + prev if prev else "")}
     return subprocess.run([sys.executable, "-m", "rco", *args], cwd=cwd, capture_output=True,
                           text=True, timeout=300, env=env)
+
+
+def _rco(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
+    """run the rco CLI in this process, as `python -m rco` would in cwd.
+
+    these tests make over 100 rco calls, and each call builds the parser and runs git;
+    a fresh interpreter per call made the windows pytest_os fold job spend about 10
+    minutes in this file. the CLI writes through sys.stdout.buffer and sys.stderr.buffer,
+    so both streams are captured as bytes and decoded like subprocess text mode.
+    test_cli_entrypoint_matches_in_process_run keeps the real `python -m rco` path covered."""
+    from rco.cli import main
+
+    out_buf, err_buf = io.BytesIO(), io.BytesIO()
+    out = io.TextIOWrapper(out_buf, encoding="utf-8")
+    err = io.TextIOWrapper(err_buf, encoding="utf-8")
+    prev = Path.cwd()
+    os.chdir(cwd)
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(list(args))
+            except SystemExit as e:
+                code = e.code
+    finally:
+        os.chdir(prev)
+        out.flush()
+        err.flush()
+    if code is None:
+        code = 0
+    elif not isinstance(code, int):
+        code = 1
+    return subprocess.CompletedProcess(
+        ["rco", *args], code,
+        _universal_newlines(out_buf.getvalue()),
+        _universal_newlines(err_buf.getvalue()),
+    )
+
+
+def _universal_newlines(data: bytes) -> str:
+    """decode captured bytes the way subprocess text mode does: \r\n and \r become \n.
+
+    on windows the CLI's stdout and stderr carry \r\n, and a plain utf-8 decode kept it,
+    so the in-process run no longer matched `python -m rco` captured with text=True."""
+    return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace", newline=None).read()
 
 
 def _documented_exit_1(args: list[str]) -> bool:
@@ -194,7 +240,7 @@ def test_corpus_examples_fix_the_mistake_in_one_retry():
 
 
 def test_error_examples_never_end_in_a_flag_missing_its_value():
-    for argv in (["map", "--json"], ["tests", "--json"], ["map", "--lst"], ["merge-check", "--onto"]):
+    for argv in (["map", "--markdown"], ["tests", "--markdown"], ["map", "--lst"], ["merge-check", "--onto"]):
         p = _rco(argv)
         obj = json.loads(p.stderr.splitlines()[1])
         words = shlex.split(obj["example"])
@@ -259,3 +305,16 @@ def test_raw_guides_do_not_hardcode_origin_main():
     for name in GUIDES:
         for ex in live_examples(name):
             assert "DEFAULT_BASE" not in ex, (name, ex)
+
+
+def test_cli_entrypoint_matches_in_process_run():
+    """smoke: `python -m rco` as a subprocess agrees with the in-process CLI call."""
+    args = ["tset", "--worktree"]
+    sub = _rco_subprocess(args)
+    inp = _rco(args)
+    assert sub.returncode == inp.returncode == Exit.USAGE
+    assert sub.stderr.splitlines()[1] == inp.stderr.splitlines()[1]
+    ok_sub = _rco_subprocess(["--version"])
+    ok_inp = _rco(["--version"])
+    assert ok_sub.returncode == ok_inp.returncode == 0
+    assert ok_sub.stdout == ok_inp.stdout

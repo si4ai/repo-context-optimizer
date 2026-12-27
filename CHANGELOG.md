@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.9 - 2026-12-26
+
+### changed
+
+- Agent-read commands print compact Markdown by default, with `--md` and `--json` shorthands. Commands meant for slicing or scripts stay JSON by default (#517).
+- `rco_concepts` reports the hybrid-classifier 0.2.0 profile decision for the requested profile (#516).
+- `rco suspects --classifier-mode shadow` scores the bundled rco_suspects v0001 classifier beside the rule-based scan. The rule-based report stays the decision (#519).
+- Shared `pytest_os` gate is wired, and macOS pytest stays out of that blocking gate (#515, #518).
+
+### fixed
+
+- Docs describe the Markdown defaults instead of saying JSON is the default for every command, and the bundled suspects model manifest names v0001 (#520).
+
 ## 0.4.8 - 2026-12-25
 
 ### changed

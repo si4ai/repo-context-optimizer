@@ -1,6 +1,6 @@
 # adopting rco from T0 to TN
 
-Written against rco 0.4.8 and its thirteen commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. All thirteen are in the 0.4.8 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
+Written against rco 0.4.9 and its thirteen commands: `map`, `tree`, `forest`, `diff`, `tests`, `touch`, `merge-check`, `suspects`, `baseline`, `verify`, `fingerprint`, `init` and `mcp`. All thirteen are in the 0.4.9 CLI (see [fingerprint](#narrowing-shared-code-with-an-output-fingerprint-optional)); if you install a different version, check its CHANGELOG first.
 
 This guide answers three questions for any repository: what to set up, where it goes, and why. It covers each stage of a repo's life, from setup (T0) to steady state (TN), for each repo type and each release approach. For the repository around rco (settings, rulesets, pinned Actions, reports), see [GitHub setup](../github-setup.md). That page also has four optional CI patterns for rco 0.2.0 or later, each labelled with when it applies: selective pytest with `rco tests`, job-level path selection with an always-running gate, slow whole-repo checks only when a release branch folds into main, and auto-merge only when the target requires those always-running checks.
 
@@ -34,7 +34,7 @@ rco init            # add --hooks for the post-merge hook; add --metrics to uplo
                     # add --ci-tests for CI that runs only the tests that matter, once per tree
 ```
 
-Output formats: `rco map --for` and `rco map --preload` print Markdown by default; the other commands, `rco init` included, print JSON by default. Add `--format md` when you want to read the whole report yourself.
+Output formats: the default follows who reads the output. `rco tree`, `rco forest`, `rco diff`, `rco merge-check`, `rco suspects`, `rco init`, `rco touch`, `rco map --for`, `rco map --doc-sync` and `rco map --preload` print Markdown by default; outputs meant for slicing by field or for scripts (`rco tests`, `rco verify`, `rco baseline`, `rco fingerprint`, the whole-repo `rco map`, and `rco map --list/--search/--get`) print JSON by default. Add `--json` (or `--format json`) when a script slices the report, and `--md` (or `--format md`) when you want to read the whole report yourself.
 
 `rco init` writes only files that are not there yet, and reports each one as wrote or kept:
 
@@ -117,9 +117,9 @@ Details: [test selection](test-selection.md#scope-not-language) and [`rco finger
 
 ## capability legend
 
-Codes are used in every table and diagram. Shipped = in the 0.4.8 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
+Codes are used in every table and diagram. Shipped = in the 0.4.9 CLI or wheel. NOT SHIPPED = planned in the [roadmap](../design/roadmap.md) or design docs.
 
-### shipped in 0.4.8
+### shipped in 0.4.9
 
 | Code | Command | what it answers | Exit codes |
 |---|---|---|---|

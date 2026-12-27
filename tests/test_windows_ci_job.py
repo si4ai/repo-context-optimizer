@@ -134,26 +134,27 @@ def test_pytest_windows_job_runs_os_selection_and_blocks_into_main():
     # Windows runs on a fold into main and on a v* tag, not on other merges into main.
     assert "pytest_windows" not in plan({"pytest": "true", "pytest_windows": "true"}, into_main)
     assert "pytest_windows" not in plan({"pytest": "true"}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
-    assert "pytest_windows" in plan({"pytest": "true"}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.3.7"})
+    assert "pytest_os" in plan({"pytest": "true"}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.3.7"})
     planned = plan({"pytest": "true", "pytest_windows": "true"}, fold)
-    assert "pytest_windows" in planned
-    # pytest_macos is dropped from the plan until hosted macos runners are reliable.
+    assert "pytest_os" in planned
+    # Legacy pytest_windows / pytest_macos jobs are superseded by shared pytest_os.
+    assert "pytest_windows" not in planned
     assert "pytest_macos" not in planned
-    assert "- pytest_windows" in jobs["ci_gate"]
+    assert "- pytest_os" in jobs["ci_gate"]
 
-    def needs(windows):
+    def needs(os_res):
         n = {"select": {"result": "success"}, "pytest": {"result": "success"}}
-        n.update({j: {"result": "success"} for j in planned if j != "pytest_windows"})
-        if windows:
-            n["pytest_windows"] = {"result": windows}
+        n.update({j: {"result": "success"} for j in planned if j != "pytest_os"})
+        if os_res:
+            n["pytest_os"] = {"result": os_res}
         return n
-    # On a fold into main, a red, skipped or missing Windows job fails the gate.
+    # On a fold into main, a red, skipped or missing pytest_os job fails the gate.
     assert judge(needs("success"), planned) == []
-    assert "pytest_windows is failure, expected success" in judge(needs("failure"), planned)
-    assert "pytest_windows is skipped, expected success" in judge(needs("skipped"), planned)
+    assert "pytest_os is failure, expected success" in judge(needs("failure"), planned)
+    assert "pytest_os is skipped, expected success" in judge(needs("skipped"), planned)
     assert judge(needs(None), planned)
-    # Into a release branch a skipped Windows job is expected.
+    # Into a release branch a skipped pytest_os job is expected.
     rel = plan({"pytest": "true"}, card)
-    n = {"select": {"result": "success"}, "pytest_windows": {"result": "skipped"}}
+    n = {"select": {"result": "success"}, "pytest_os": {"result": "skipped"}}
     n.update({j: {"result": "success"} for j in rel})
     assert judge(n, rel) == []
