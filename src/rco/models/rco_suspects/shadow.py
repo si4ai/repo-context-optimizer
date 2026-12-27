@@ -1,7 +1,7 @@
 """shadow mode, stage 1, for rco suspects: --classifier-mode shadow.
 
 The rule-based rco suspects stays the only decision maker. When shadow mode is
-on, the bundled rco_suspects v0001 model scores the same scanned tree beside
+on, the bundled rco_suspects v0004 model scores the same scanned tree beside
 it, and one JSON line per run is appended to the shadow log:
 
   {"input_hash", "status_quo_decision", "classifier_pred", "confidence", "latency_ms"}

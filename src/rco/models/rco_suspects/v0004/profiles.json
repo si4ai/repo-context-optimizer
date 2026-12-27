@@ -2,9 +2,9 @@
   "balanced": {
     "class_bands": {},
     "default_band": {
-      "high": 0.5,
-      "low": 0.4,
-      "source": "calibrated:val:balanced"
+      "high": 0.55,
+      "low": 0.45,
+      "source": "calibrated:oof_train_val:balanced"
     },
     "gray_fallback": "undecided",
     "name": "balanced",
@@ -15,9 +15,9 @@
   "precision": {
     "class_bands": {},
     "default_band": {
-      "high": 0.6,
-      "low": 0.4,
-      "source": "calibrated:val:precision"
+      "high": 0.75,
+      "low": 0.55,
+      "source": "calibrated:oof_train_val:precision"
     },
     "gray_fallback": "reject",
     "name": "precision",
@@ -28,9 +28,9 @@
   "recall": {
     "class_bands": {},
     "default_band": {
-      "high": 0.7,
-      "low": 0.5,
-      "source": "calibrated:val:recall"
+      "high": 0.2797465062857749,
+      "low": 0.2797465062857749,
+      "source": "calibrated:oof_train_val:recall_target_0.96"
     },
     "gray_fallback": "accept",
     "name": "recall",

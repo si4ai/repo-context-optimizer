@@ -160,6 +160,13 @@ Every command and flag, what it does and what it is for, and `rco suspects` (lin
 
 What it lists, what it cannot find, and how well it works: [docs/readme-commands.md](docs/readme-commands.md#rco-suspects-lines-worth-a-second-look).
 
+## Classifiers
+
+Two hybrid-classifier candidates run in shadow mode (stage 1 of the classifier rollout: shadow, then active, then default). In shadow mode a candidate scores beside the current decision and logs its prediction; it never changes what rco returns.
+
+- `rco_suspects`: shadow mode, active candidate `v0004`, checked in as pure JSON under `src/rco/models/rco_suspects/v0004/`. It runs inside `rco suspects` when `--classifier-mode shadow` is given (the default is `off`), and appends one JSON line per run to `.rco/shadow/rco_suspects.jsonl`. Scoring uses the standard library only, so core rco stays dependency-free. It is recall-biased: a missed genuine suspect (false negative) is worse than an extra sample to read (false positive), so it decides with its recall profile. It does not alter live `rco suspects` output yet. Promotion gate: it must match or beat the deterministic `rco suspects` on `si4ai/rco-suspects-eval`.
+- `rco_concepts`: shadow mode, external candidate loaded from the directory named by `RCO_CONCEPTS_SHADOW_MODEL` (not bundled, because its head is over the 100 KB budget for a bundled model). It runs on `rco.concepts.ConceptScorer.score` when shadow mode is on (`shadow_mode="shadow"` or `RCO_CONCEPTS_CLASSIFIER_MODE=shadow`). `rco.concepts` is library-only today: no `rco` command calls it, so it sees no CLI traffic until concept scoring is wired into a command. It is recall-biased: a missed concept hides files an agent needs, while an extra candidate is cheap to skim. It does not alter live results.
+
 ## Languages: details
 
 Per language: what the map holds, which imports become edges, which files count as tests, what a `--passed` record tells apart, and measured savings: [docs/languages.md](docs/languages.md).
