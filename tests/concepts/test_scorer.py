@@ -230,6 +230,26 @@ def test_profile_selection_follows_concepts_preset():
     assert set(precision[0].accepted_labels) <= set(balanced[0].accepted_labels) <= set(recall[0].accepted_labels)
 
 
+def test_override_cutoff_accepts_a_score_equal_to_the_cutoff():
+    """boundary: an explicit rco cutoff accepts score >= cutoff, so a score equal to the
+    cutoff is accepted and a score just below it is rejected."""
+    scores = {"src/a.py": {"auth": 0.5, "cli": 0.4999, "db": 0.25, "web": 0.2501}}
+    scorer = ConceptScorer(catalog=_FakeCatalog(scores))
+    items = items_from_paths(["src/a.py"])
+
+    glob = scorer.score(items, filter_config=FilterConfig(threshold=0.5))
+    assert glob[0].decisions == {"auth": "accept", "cli": "reject", "db": "reject", "web": "reject"}
+    assert glob[0].accepted_labels == ("auth",)
+
+    per_class = scorer.score(
+        items,
+        filter_config=FilterConfig(threshold=0.9, overrides={"db": 0.25, "web": 0.25}),
+    )
+    assert per_class[0].decisions["db"] == "accept"
+    assert per_class[0].decisions["web"] == "accept"
+    assert per_class[0].decisions["auth"] == "reject"
+
+
 def test_toml_concepts_threshold_override_replaces_hc_band():
     toml_text = """
 [filters]
