@@ -86,7 +86,8 @@ class MapCommand(Command):
                        help="per-class filter threshold override in [0.0, 1.0] (repeatable; highest precedence)")
         k.add_argument("--classifier-mode", choices=("off", "shadow"), default=None,
                        help="with --for, shadow scores the --for query and the candidate files with "
-                            "the bundled rco_concepts v0001 model (bge-base-en-v1.5 embeddings) and "
+                            "the bundled rco_concepts v0002 model (cycle 10 CPU blend, standard library "
+                            "only; RCO_CONCEPTS_SHADOW_MODEL overrides the model directory) and "
                             "appends one JSON line per query and per file to the shadow log; the map, "
                             "stdout and exit code stay unchanged (default: off, or "
                             "RCO_CONCEPTS_CLASSIFIER_MODE). recall profile: gray labels count as "

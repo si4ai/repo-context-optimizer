@@ -1,9 +1,9 @@
 """shadow mode, stage 1, for rco concepts.
 
-Two hooks log the bundled rco_concepts v0001 model (bge-base-en-v1.5 embeddings
-plus a linear logistic head) beside the live result:
+Two hooks log a bundled rco_concepts model beside the live result:
 
-- ConceptScorer.score (library): one JSON line per item.
+- ConceptScorer.score (library): rco_concepts v0001 (bge-base-en-v1.5 embeddings
+  plus a linear logistic head), one JSON line per item.
 - rco map --for (CLI): with --classifier-mode shadow, or
   RCO_CONCEPTS_CLASSIFIER_MODE=shadow, one JSON line for the --for query and one
   per candidate file of the map.
@@ -25,7 +25,12 @@ is logged as "unscored" instead of reading its files again. The map hook runs
 inside the same per-run memo scope as the map build, so a blob the map read is
 served from that cache, and each blob is read from git at most once per run.
 
-Precision vs recall: the model decides with its recall profile (band 0.35 to
+The map hook uses the cycle 10 CPU blend (v0002), which needs only the standard
+library and decides with band 0.30 to 0.35, gray labels accepted. Its rows also
+carry cycle_id. An explicit RCO_CONCEPTS_SHADOW_MODEL may name a cycle 10 bundle
+or a legacy v0001-layout bundle.
+
+Precision vs recall: the library model decides with its recall profile (band 0.35 to
 0.55, gray labels accepted), so it prefers an extra candidate over a missed
 concept, the same recall bias as the live rco [concepts] default.
 """
@@ -210,7 +215,12 @@ def map_shadow_rows(repo: Path, sha: str, for_paths: Sequence[str], pack: Any,
     from rco.models import rco_concepts as M
 
     t0 = time.perf_counter()
-    model = M.load_model(None)
+    from rco.models.rco_concepts import cycle10
+
+    if embedder is not None:
+        model = M.load_model(None)
+    else:
+        model = cycle10.load_map_model()
     sources = forest.read_sources(repo, sha)
     all_paths = sorted(sources.keys())
     fors, candidates, live_selected = map_candidates(pack, for_paths, all_paths)
@@ -218,18 +228,27 @@ def map_shadow_rows(repo: Path, sha: str, for_paths: Sequence[str], pack: Any,
     items = {it.id: it for it in items_from_paths(candidates)}
     texts = [adapter.to_text(items[p]) for p in candidates]
     query = " ".join(for_paths)
-    scored = M.score_texts(model, [query, *texts], embedder)
+    extra: dict = {}
+    if isinstance(model, cycle10.Cycle10Model):
+        signals = adapter.extract_signals([items[p] for p in candidates])
+        metadata: list[dict | None] = [None] + [
+            {"kind": items[p].kind, "signals": sig} for p, sig in zip(candidates, signals)
+        ]
+        scored = cycle10.score_map(model, [query, *texts], metadata)
+        extra = {"cycle_id": model.cycle_id}
+    else:
+        scored = M.score_texts(model, [query, *texts], embedder)
     q_score, f_scores = scored[0], scored[1:]
     q_labels = set(q_score.accepted)
     name = _model_name(model)
     rows = [_row("map-for:" + query, query, live_selected, q_score, t0, "query", name,
-                 {"query": query, "sha": sha})]
+                 {"query": query, "sha": sha, **extra})]
     for path, text, s in zip(candidates, texts, f_scores):
         overlap = sorted(q_labels & set(s.accepted))
         status = "selected" if path in live_selected else "not_selected"
         rows.append(_row("map-file:" + path, text, status, s, t0, "file", name,
                          {"path": path, "query": query, "sha": sha, "overlap": overlap,
-                          "concept_match": bool(overlap), "for_path": path in fors}))
+                          "concept_match": bool(overlap), "for_path": path in fors, **extra}))
     return rows
 
 
