@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -175,7 +175,7 @@ jobs:
       keys: ${{ steps.reuse.outputs.keys }}
     steps:
       - id: reuse
-        uses: si4ai/.github/.github/actions/reuse-pass@f12898f0bbd9240281945838583a566658aa6c6e
+        uses: si4ai/.github/.github/actions/reuse-pass@346761020eac05711b38354000ab715bdab256a5
         with:
           jobs: "pytest package"
           python-version: "3.12"
@@ -208,7 +208,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -281,7 +281,7 @@ jobs:
       # record the v2 input-hash fingerprint so a later run can reuse this pass
       - id: reuse_key
         if: success()
-        uses: si4ai/.github/.github/actions/reuse-key@f12898f0bbd9240281945838583a566658aa6c6e
+        uses: si4ai/.github/.github/actions/reuse-key@346761020eac05711b38354000ab715bdab256a5
         with:
           job: pytest
           input-hash: "true"
@@ -320,7 +320,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -352,7 +352,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -371,10 +371,10 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_os')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@346761020eac05711b38354000ab715bdab256a5
     with:
       python_versions: '["3.12", "3.13"]'
-      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git f12898f0bbd9240281945838583a566658aa6c6e && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
+      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git 346761020eac05711b38354000ab715bdab256a5 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
       rco_version: "0.4.8"
       # macos pytest runs off-peak in macos-check.yml, never in ci_gate
       run_macos: false
@@ -403,7 +403,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -428,7 +428,7 @@ jobs:
       # record the v2 input-hash fingerprint so a later run can reuse this pass
       - id: reuse_key
         if: success()
-        uses: si4ai/.github/.github/actions/reuse-key@f12898f0bbd9240281945838583a566658aa6c6e
+        uses: si4ai/.github/.github/actions/reuse-key@346761020eac05711b38354000ab715bdab256a5
         with:
           job: package
           input-hash: "true"
@@ -513,7 +513,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -607,7 +607,7 @@ jobs:
       pull-requests: read
     # rco_reports: the contract notice and the contract diff / affected-test
     # reports, run with this tree's rco (shared workflow, opt-in input).
-    uses: si4ai/.github/.github/workflows/hygiene.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/hygiene.yml@346761020eac05711b38354000ab715bdab256a5
     with:
       strict: true
       rco_reports: true
@@ -622,7 +622,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/pr_text.yml@346761020eac05711b38354000ab715bdab256a5
 
   # RCO-only fold checks (verify/validator/README.md), part of Validator's
   # Pass. readme_ledger runs SPIN first (~7 min) and then the README claims;
@@ -687,7 +687,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -761,7 +761,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/codeql.yml@346761020eac05711b38354000ab715bdab256a5
     with:
       languages: '["python"]'
 
@@ -771,7 +771,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/codeql.yml@346761020eac05711b38354000ab715bdab256a5
     with:
       languages: '["actions"]'
 
@@ -782,7 +782,7 @@ jobs:
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pack')
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pack.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/pack.yml@346761020eac05711b38354000ab715bdab256a5
     with:
       dist_name: repo-context-optimizer
       cli: rco
@@ -799,7 +799,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@f12898f0bbd9240281945838583a566658aa6c6e
+    uses: si4ai/.github/.github/workflows/validator.yml@346761020eac05711b38354000ab715bdab256a5
 
   # Lint every workflow file (pinned actionlint, checked by sha256).
   actionlint:
@@ -991,7 +991,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: f12898f0bbd9240281945838583a566658aa6c6e
+          ref: 346761020eac05711b38354000ab715bdab256a5
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
