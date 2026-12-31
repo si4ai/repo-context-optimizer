@@ -47,10 +47,10 @@ jobs:
   pytest_os:
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@ce36831669928f05c40cbd53e29bb8ef7e13d560
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@f12898f0bbd9240281945838583a566658aa6c6e
     with:
       python_versions: ${{ inputs.python_versions || '["3.12", "3.13"]' }}
-      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git ce36831669928f05c40cbd53e29bb8ef7e13d560 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
+      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git f12898f0bbd9240281945838583a566658aa6c6e && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
       rco_version: "0.4.8"
       force_full: ${{ github.event_name == 'schedule' || inputs.scope == 'full' }}
       run_windows: ${{ github.event_name == 'schedule' || inputs.os == 'all' || inputs.os == 'windows' }}

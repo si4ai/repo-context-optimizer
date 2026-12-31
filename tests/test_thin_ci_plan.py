@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
 OS_JOBS = {"pytest_os"}
 DROPPED_JOBS = {"pytest_windows", "pytest_macos"}
-SHARED_PIN = "ce36831669928f05c40cbd53e29bb8ef7e13d560"
+SHARED_PIN = "f12898f0bbd9240281945838583a566658aa6c6e"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
