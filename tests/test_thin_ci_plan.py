@@ -18,6 +18,9 @@ GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
 OS_JOBS = {"pytest_os"}
 DROPPED_JOBS = {"pytest_windows", "pytest_macos"}
 SHARED_PIN = "86c8d0199e066e45e4a4dea4524d9508fc7305a2"
+# the shared release build and publish-pypi action (si4ai/.github main, #71):
+# ci_gate fingerprint check, no test rerun at the tag
+RELEASE_PIN = "00f4315618851028ddf4c5562ea800741abc630e"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
@@ -64,7 +67,11 @@ def test_every_shared_checkout_and_call_uses_the_synced_pin():
     assert "ci.yml" in found
     refs = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert refs.count("repository: si4ai/.github") >= 1
-    wrong = {name: sorted(pins) for name, pins in found.items() if pins != {SHARED_PIN}}
+    wrong = {}
+    for name, pins in found.items():
+        expected = {SHARED_PIN, RELEASE_PIN} if name == "release.yml" else {SHARED_PIN}
+        if pins != expected:
+            wrong[name] = sorted(pins)
     assert not wrong, wrong
 
 
