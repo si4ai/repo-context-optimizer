@@ -1,7 +1,14 @@
 # manual os-specific pytest workflow via si4ai/.github.
+# the off-peak schedule catches up windows and linux arm64 runs that
+# ci deferred when an os runner could not start. macos has its own
+# off-peak run in macos-check.yml.
+# neither scheduled nor manual runs here are part of ci_gate.
 name: pytest-os
 
 on:
+  schedule:
+    # 10:00 utc = 2:00 am pt (3:00 am pdt)
+    - cron: "0 10 * * *"
   workflow_dispatch:
     inputs:
       os:
@@ -27,6 +34,11 @@ on:
         type: string
         required: false
         default: '["3.12", "3.13"]'
+      defer_unavailable:
+        description: "defer without failing if an os runner cannot be acquired before start"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -35,12 +47,13 @@ jobs:
   pytest_os:
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@86c8d0199e066e45e4a4dea4524d9508fc7305a2
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@f12898f0bbd9240281945838583a566658aa6c6e
     with:
-      python_versions: ${{ inputs.python_versions }}
-      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git 86c8d0199e066e45e4a4dea4524d9508fc7305a2 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
+      python_versions: ${{ inputs.python_versions || '["3.12", "3.13"]' }}
+      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git f12898f0bbd9240281945838583a566658aa6c6e && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
       rco_version: "0.4.8"
-      force_full: ${{ inputs.scope == 'full' }}
-      run_windows: ${{ inputs.os == 'all' || inputs.os == 'windows' }}
-      run_macos: ${{ inputs.os == 'all' || inputs.os == 'macos' }}
-      run_linux_arm64: ${{ inputs.os == 'all' || inputs.os == 'linux_arm64' }}
+      force_full: ${{ github.event_name == 'schedule' || inputs.scope == 'full' }}
+      run_windows: ${{ github.event_name == 'schedule' || inputs.os == 'all' || inputs.os == 'windows' }}
+      run_macos: ${{ github.event_name != 'schedule' && (inputs.os == 'all' || inputs.os == 'macos') }}
+      run_linux_arm64: ${{ github.event_name == 'schedule' || inputs.os == 'all' || inputs.os == 'linux_arm64' }}
+      defer_unavailable: ${{ github.event_name == 'workflow_dispatch' && inputs.defer_unavailable || false }}

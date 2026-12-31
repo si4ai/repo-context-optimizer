@@ -24,7 +24,7 @@ jobs:
       contents: read
       actions: read
       checks: read
-    uses: si4ai/.github/.github/workflows/release_build.yml@00f4315618851028ddf4c5562ea800741abc630e
+    uses: si4ai/.github/.github/workflows/release_build.yml@f12898f0bbd9240281945838583a566658aa6c6e
     with:
       timeout_minutes: 10
       shared_tools: dot-si4ai-tools
@@ -49,7 +49,7 @@ jobs:
     permissions:
       contents: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/release_pass_gate.yml@86c8d0199e066e45e4a4dea4524d9508fc7305a2
+    uses: si4ai/.github/.github/workflows/release_pass_gate.yml@f12898f0bbd9240281945838583a566658aa6c6e
 
   publish_pypi:
     if: github.event_name == 'push'
@@ -62,4 +62,4 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: si4ai/.github/actions/publish-pypi@00f4315618851028ddf4c5562ea800741abc630e
+      - uses: si4ai/.github/actions/publish-pypi@f12898f0bbd9240281945838583a566658aa6c6e

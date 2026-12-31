@@ -9,10 +9,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_PIN = "86c8d0199e066e45e4a4dea4524d9508fc7305a2"
-# the shared release build and publish-pypi action (si4ai/.github main, #71):
-# ci_gate fingerprint check, no test rerun at the tag
-RELEASE_PIN = "00f4315618851028ddf4c5562ea800741abc630e"
+SHARED_PIN = "f12898f0bbd9240281945838583a566658aa6c6e"
 HYGIENE = "si4ai/.github/.github/workflows/hygiene.yml@" + SHARED_PIN
 _USES_RE = re.compile(r"uses:\s*si4ai/\.github/\S+@([0-9a-f]{40})")
 
@@ -35,12 +32,9 @@ def test_every_shared_call_uses_one_pin():
         for pin in _USES_RE.findall(path.read_text(encoding="utf-8"))
     }
     assert pins, "no si4ai/.github call found"
-    release = {pin for name, pin in pins if name == "release.yml"}
-    assert release == {SHARED_PIN, RELEASE_PIN}, sorted(pins)
-    others = {pin for name, pin in pins if name != "release.yml"}
-    assert others == {SHARED_PIN}, sorted(pins)
+    assert {pin for _name, pin in pins} == {SHARED_PIN}, sorted(pins)
     jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
-    assert jobs["build"]["uses"] == "si4ai/.github/.github/workflows/release_build.yml@" + RELEASE_PIN
+    assert jobs["build"]["uses"] == "si4ai/.github/.github/workflows/release_build.yml@" + SHARED_PIN
     assert "ci" not in jobs
     assert jobs["build"].get("with", {}).get("ci_check", "passed") == "passed"
 
