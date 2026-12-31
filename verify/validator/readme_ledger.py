@@ -202,8 +202,9 @@ def _select_outputs(t: Path):
         sel = (wf.get("jobs") or {}).get("select") or {}
         if "ci/test_select.py" not in json.dumps(sel):
             continue
-        # plan is the gate plan (ci/gate_plan.py), not a job flag
-        out |= set(sel.get("outputs") or {}) - {"plan"}
+        # plan is the gate plan (ci/gate_plan.py), and scope_mode is the
+        # reuse fingerprint scope; neither is a job flag
+        out |= set(sel.get("outputs") or {}) - {"plan", "scope_mode"}
     return out
 
 

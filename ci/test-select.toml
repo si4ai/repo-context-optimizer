@@ -86,5 +86,21 @@ paths = [
 ]
 jobs = ["hidden_code_report"]
 
-
-
+# per-job input hashes (si4ai/.github tools/reuse_pass.py, v2 keys). a job
+# reuses an earlier pass only when none of these files changed. the same
+# globs decide the split codeql flags: codeql_python runs when python
+# inputs change, codeql_actions when a workflow or action file changes,
+# and a docs-only change runs neither. selection favors recall: a missed
+# input would reuse a stale pass, while an extra file only reruns a job.
+[job_inputs]
+pytest = [
+  "src/**", "tests/**", "tools/**", "ci/**", "verify/**", "pyproject.toml",
+  "conftest.py", ".gitattributes", "MANIFEST.in", ".github/workflows/**",
+]
+package = [
+  "src/**", "pyproject.toml", "MANIFEST.in", "LICENSE", "README.md",
+  "ci/check_dist.py", "ci/wheel_smoke.sh", ".github/workflows/ci.yml",
+  ".github/workflows/release.yml",
+]
+codeql_python = ["src/**", "tests/**", "tools/**", "pyproject.toml"]
+codeql_actions = [".github/workflows/**", ".github/actions/**"]

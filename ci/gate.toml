@@ -4,8 +4,10 @@
 # until it can run reliably on hosted macos runners (the job stays in
 # ci.yml, unplanned); readme_ledger, pytest_full and config_tamper (the
 # validator checks) are this repo's own fold jobs.
-always = ["hygiene", "role_trailer_report", "codeql", "pack", "actionlint", "protocol_select"]
-flagged = ["pytest", "package", "config_tamper"]
+# reuse looks up earlier passes on v2 input hashes; codeql is split by
+# language and planned only when its inputs changed (flagged).
+always = ["reuse", "hygiene", "role_trailer_report", "pack", "actionlint", "protocol_select"]
+flagged = ["pytest", "package", "config_tamper", "codeql_python", "codeql_actions"]
 into_main = ["validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
 tag = ["pytest", "pytest_os", "package", "pytest_full"]
