@@ -23,9 +23,13 @@ sys.path.insert(0, str(ROOT))
 
 import os  # noqa: E402
 
-# The shared si4ai/.github scanner, placed at .si4ai-tools/ by the workflow
-# (or SI4AI_TOOLS); this repo keeps no copy.
+# The shared si4ai/.github scanner: SI4AI_TOOLS, then .si4ai-tools/, then
+# .si4ai-github/tools/ (si4ai/.github ci-core.yml); this repo keeps no copy.
 _SHARED = Path(os.environ.get("SI4AI_TOOLS") or ROOT / ".si4ai-tools")
+if not os.environ.get("SI4AI_TOOLS") and not (_SHARED / "check_hygiene.py").is_file():
+    _core = ROOT / ".si4ai-github" / "tools"
+    if (_core / "check_hygiene.py").is_file():
+        _SHARED = _core
 sys.path.insert(0, str(_SHARED))
 import check_hygiene as hygiene  # noqa: E402
 
