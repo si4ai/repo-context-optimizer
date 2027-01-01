@@ -96,7 +96,8 @@ class Command:
     def _run_once(self, args: argparse.Namespace) -> Exit:
         """run inside one memo.scope(), so gitread reads each blob from git at most once
         per run, whichever module asks for it (card 1574)."""
-        from rco.core import memo
+        from rco.core import budget, memo
+        budget.clear()
         with memo.scope():
             return self.run(args)
 

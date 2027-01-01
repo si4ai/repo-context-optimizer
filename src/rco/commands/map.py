@@ -92,12 +92,15 @@ class MapCommand(Command):
                             "stdout and exit code stay unchanged (default: shadow, or "
                             "RCO_CONCEPTS_CLASSIFIER_MODE; pass off to opt out). recall profile: gray labels count as "
                             "accepted, preferring an extra candidate over a missed concept")
+        k.add_argument("--max-tokens", type=int, default=None, metavar="N",
+                       help="cap the report at N tokens; when it is larger, print compact path:line pointers instead (Markdown, or JSON with --format json). Default: [output] max_tokens in rco.toml, otherwise no cap. 0 disables the cap")
         k.add_argument("--shadow-log", default=None, metavar="FILE",
                        help="with shadow mode, the JSONL file to append to "
-                            "(default: .rco/shadow/rco_concepts.jsonl under the repo)")
+                            "(default: .rco/shadow/rco_concepts.jsonl under the repo when .rco/ exists, otherwise $XDG_CACHE_HOME/rco/shadow/rco_concepts.jsonl, or ~/.cache/rco/shadow/rco_concepts.jsonl when XDG_CACHE_HOME is unset)")
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import doclinks, externals, filters, maplookup, pack, update
+        from rco.core import budget, doclinks, externals, filters, maplookup, pack, update
+        budget.activate(args)
         q = maplookup.query(args.list_key, args.search, args.get)
         repo = repo_of(args)
         filters.check_cli_filters(repo, preset=args.filter_preset, threshold=args.threshold, class_thresholds=args.class_threshold)

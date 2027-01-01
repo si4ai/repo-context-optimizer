@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_PIN = "016fbd07505c1b05c1032a843bffa6e7ccf8f7e6"
+SHARED_PIN = "e5426707b395539b8ff8d7dfde1b31bff4077995"
 HYGIENE = "si4ai/.github/.github/workflows/hygiene.yml@" + SHARED_PIN
 _USES_RE = re.compile(r"uses:\s*si4ai/\.github/\S+@([0-9a-f]{40})")
 

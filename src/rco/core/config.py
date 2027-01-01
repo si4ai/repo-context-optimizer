@@ -73,6 +73,7 @@ class Config:
     tests_readers: tuple["Readers", ...] = ()  # [[tests.readers]]
     filters: FilterConfig = field(default_factory=FilterConfig)  # [filters]
     concepts: FilterConfig = field(default_factory=FilterConfig)  # [concepts] (inherits [filters])
+    max_tokens: int | None = None  # [output] max_tokens; None means no ceiling
 
 
 @dataclass(frozen=True)
@@ -136,9 +137,10 @@ def parse(text: str, top: Path | None = None) -> Config:
         raise UsageError(f"{CONFIG_FILE}: [docs] ignore must be a list of globs")
     filters_cfg = _filters_section(doc)
     concepts_cfg = _concepts_section(doc, filters_cfg)
+    max_tokens = _output_max_tokens(doc)
     return Config(backend.strip(), dict(store), tuple(ignore), top, comps, add, cautious, fps,
                   tuple(docs_ignore), tests_os_smoke=tuple(smoke), tests_readers=readers,
-                  filters=filters_cfg, concepts=concepts_cfg)
+                  filters=filters_cfg, concepts=concepts_cfg, max_tokens=max_tokens)
 
 
 def _filters_section(doc: dict) -> FilterConfig:
@@ -264,3 +266,18 @@ def open_store(repo: Path, create: bool):
     if not isinstance(store, Store):
         raise UsageError(f"backend {cfg.backend!r} did not return a Store")
     return store
+
+
+def _output_max_tokens(doc: dict) -> int | None:
+    """[output] max_tokens: a non-negative integer, or absent."""
+    if "output" not in doc:
+        return None
+    sec = doc["output"]
+    if not isinstance(sec, dict):
+        raise UsageError(f"{CONFIG_FILE}: [output] must be a table")
+    if "max_tokens" not in sec:
+        return None
+    n = sec["max_tokens"]
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+        raise UsageError(f"{CONFIG_FILE}: [output] max_tokens must be an integer >= 0")
+    return n

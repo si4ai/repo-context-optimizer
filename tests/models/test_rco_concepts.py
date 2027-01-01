@@ -251,6 +251,8 @@ def test_adapter_text_is_used_when_item_carries_none(tmp_path, monkeypatch, tiny
 
 @pytest.mark.parametrize("failure", ["absent_model", "corrupt_model", "bad_mode", "unwritable_log", "no_encoder"])
 def test_shadow_failure_is_fail_open(tmp_path, monkeypatch, capsys, tiny, failure):
+    from rco.models.rco_concepts import shadow
+    monkeypatch.setattr(shadow, "_skip_noted", False)
     monkeypatch.chdir(tmp_path)
     items = [Item("a.py", RENDERED)]
     base = ConceptScorer().score(items)

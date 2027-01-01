@@ -108,6 +108,8 @@ def emit(report: Report, fmt: Literal["markdown", "json"], out: Path | None) -> 
     """Render the report to stdout (out=None) or atomically to out; return its exit code."""
     code = Exit(report.exit_code())
     data = render(report, fmt)
+    from rco.core import budget
+    data = budget.apply(data, fmt, report)
     if out is None:
         textio.Output.stdout(data)
     else:
