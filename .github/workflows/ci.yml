@@ -1,5 +1,5 @@
 # Thin CI caller delegating common checks to si4ai/.github ci-core.yml.
-# Pinned to si4ai/.github 5e6ca1e758c6caf598e508f8ccf95707f35ee77c, the same sha as
+# Pinned to si4ai/.github b523c43d96c7800e094cf3d51fc5b2b3b8203d56, the same sha as
 # pr_text.yml and pytest-os.yml. Also keeps the rco-specific jobs:
 # hidden_code_report, role_trailer_report, update_store, readme_ledger,
 # pytest_full, config_tamper, protocol_select and protocol_conformance.
@@ -41,12 +41,15 @@ jobs:
       pull-requests: read
       statuses: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/ci-core.yml@5e6ca1e758c6caf598e508f8ccf95707f35ee77c
+    uses: si4ai/.github/.github/workflows/ci-core.yml@b523c43d96c7800e094cf3d51fc5b2b3b8203d56
     with:
       dist_name: repo-context-optimizer
       cli: rco
       packages: rco
       src: src
+      # pyproject.toml requires Python >=3.12
+      python_version: "3.12"
+      python_versions: '["3.12", "3.13"]'
       # check_pack is report only, as the former pack job was (strict: false)
       pack_strict: false
       # the contract notice and the contract diff / affected-test reports,
@@ -134,7 +137,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 5e6ca1e758c6caf598e508f8ccf95707f35ee77c
+          ref: b523c43d96c7800e094cf3d51fc5b2b3b8203d56
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -279,7 +282,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 5e6ca1e758c6caf598e508f8ccf95707f35ee77c
+          ref: b523c43d96c7800e094cf3d51fc5b2b3b8203d56
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -508,7 +511,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 5e6ca1e758c6caf598e508f8ccf95707f35ee77c
+          ref: b523c43d96c7800e094cf3d51fc5b2b3b8203d56
           path: .si4ai-github
           persist-credentials: false
       - name: judge caller gate

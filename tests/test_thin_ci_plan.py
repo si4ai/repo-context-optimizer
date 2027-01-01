@@ -7,6 +7,7 @@ ref reverted, and the Dependabot pip group removed.
 """
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -18,7 +19,7 @@ GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
 # macOS and Linux ARM64 run off-peak in pytest-os.yml, outside ci_gate
 OS_JOBS = {"pytest_os"}
 DROPPED_JOBS = {"pytest_windows", "pytest_macos"}
-SHARED_PIN = "5e6ca1e758c6caf598e508f8ccf95707f35ee77c"
+SHARED_PIN = "b523c43d96c7800e094cf3d51fc5b2b3b8203d56"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
@@ -77,3 +78,12 @@ def test_dependabot_groups_pip_and_actions_updates():
     groups = {u["package-ecosystem"]: u.get("groups") for u in cfg["updates"]}
     assert groups["pip"] == {"pip": {"patterns": ["*"]}}
     assert groups["github-actions"] == {"actions": {"patterns": ["*"]}}
+
+
+def test_shared_ci_runs_only_supported_python_versions():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["requires-python"] == ">=3.12"
+    core = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]["core"]
+    assert core["with"]["python_version"] == "3.12"
+    assert json.loads(core["with"]["python_versions"]) == ["3.12", "3.13"]
+    assert GATE["python_matrix"] == ["pytest_py313"]

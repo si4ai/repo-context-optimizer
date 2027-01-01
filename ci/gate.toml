@@ -21,6 +21,9 @@ event_jobs.push = ["update_store"]
 # here so the drift check sees it, and never planned by the planner.
 flag_events.protocol_conformance.only = []
 
+# Full matrix keeps the default Linux job (Python 3.12) and adds Python 3.13.
+python_matrix = ["pytest_py313"]
+
 [fold]
 jobs = ["readme_ledger", "pytest_full"]
 base = "main"
