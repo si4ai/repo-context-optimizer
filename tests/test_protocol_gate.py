@@ -35,7 +35,9 @@ def _patterns() -> list[str]:
 
 def test_protocol_select_always_runs_and_reports_run():
     job = JOBS["protocol_select"]
-    assert "if" not in job and "needs" not in job
+    # planned on every event (ci/gate.toml always), after the shared core job
+    assert job["needs"] == "core"
+    assert "'protocol_select'" in job["if"]
     assert job["outputs"]["run"] == "${{ steps.filter.outputs.run }}"
 
 

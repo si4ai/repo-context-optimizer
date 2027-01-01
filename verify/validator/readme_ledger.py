@@ -126,11 +126,12 @@ def hidden_code_every_event(t: Path):
     if "pull_request" not in on: probs.append("no pull_request trigger")
     if "push" not in on: probs.append("no push trigger")
     needs = job.get("needs")
-    if needs != "select" and needs != ["select"]:
-        probs.append(f"job needs {needs!r}, want select")
+    # the thin caller (ci-core.yml) plans in its core job; the older ci.yml planned in select
+    if needs not in ("select", ["select"], "core", ["core"]):
+        probs.append(f"job needs {needs!r}, want select or core")
     cond = str(job.get("if") or "")
     # the gate plan (ci/gate_plan.py) names the job; the older select output flag also counts
-    planned = "needs.select.outputs.plan" in cond and "'hidden_code_report'" in cond
+    planned = ("needs.select.outputs.plan" in cond or "needs.core.outputs.plan" in cond) and "'hidden_code_report'" in cond
     if not planned and "needs.select.outputs.hidden_code_report == 'true'" not in cond:
         probs.append(f"job if is {cond!r}, want path-selected on hidden_code_report")
     toml_jobs = _map_jobs(t)
@@ -199,7 +200,17 @@ def _select_outputs(t: Path):
     out = set()
     for p in sorted((t / ".github/workflows").glob("*.yml")):
         wf = yaml.safe_load(p.read_text()) or {}
-        sel = (wf.get("jobs") or {}).get("select") or {}
+        jobs = wf.get("jobs") or {}
+        core = jobs.get("core") or {}
+        if "ci-core.yml@" in str(core.get("uses", "")):
+            # the shared ci-core select reads ci/test-select.toml and sets the
+            # same job flags ci/test_select.py KNOWN_JOBS named
+            import sys
+            sys.path.insert(0, str(t))
+            from ci.test_select import KNOWN_JOBS
+            out |= set(KNOWN_JOBS)
+            continue
+        sel = jobs.get("select") or {}
         if "ci/test_select.py" not in json.dumps(sel):
             continue
         # plan is the gate plan (ci/gate_plan.py), and scope_mode is the
@@ -239,6 +250,8 @@ def _select_gap(toml_jobs, select_outputs):
 def ci_green_and_selects(t: Path):
     ci = _ci(t)
     sel = json.dumps(ci["jobs"].get("select", {}))
+    core_uses = str((ci["jobs"].get("core") or {}).get("uses", ""))
+    thin = "ci-core.yml@" in core_uses
     toml_jobs = _map_jobs(t)
     # Compare the path map to the union of select outputs across
     # workflows, minus main-only jobs such as pytest_windows. Those
@@ -246,7 +259,11 @@ def ci_green_and_selects(t: Path):
     # they are not path-selected.
     select_outputs = _select_outputs(t)
     probs = []
-    if "ci/test_select.py" not in sel: probs.append("select job does not run ci/test_select.py")
+    if thin:
+        if not (t / "ci/test-select.toml").is_file():
+            probs.append("ci/test-select.toml is missing")
+    elif "ci/test_select.py" not in sel:
+        probs.append("select job does not run ci/test_select.py")
     gap = _select_gap(toml_jobs, select_outputs)
     if gap:
         probs.append(gap)

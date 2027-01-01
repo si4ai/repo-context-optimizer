@@ -9,20 +9,19 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_PIN = "346761020eac05711b38354000ab715bdab256a5"
+SHARED_PIN = "5e6ca1e758c6caf598e508f8ccf95707f35ee77c"
 HYGIENE = "si4ai/.github/.github/workflows/hygiene.yml@" + SHARED_PIN
 _USES_RE = re.compile(r"uses:\s*si4ai/\.github/\S+@([0-9a-f]{40})")
 
 
 def test_one_hygiene_job_is_strict_and_runs_the_rco_reports():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-    calls = [name for name, job in jobs.items() if job.get("uses") == HYGIENE]
-    # the shared scanner runs once per event, not once strict and once report-only
-    assert calls == ["hygiene"]
-    # strict: identifier findings fail the gate; rco_reports: the contract
-    # reports run with this tree's rco
-    assert jobs["hygiene"]["with"] == {"strict": True, "rco_reports": True}
-    assert "hygiene" in jobs["ci_gate"]["needs"]
+    # the shared ci-core.yml runs the strict hygiene scan once per event
+    assert "ci-core.yml@" + SHARED_PIN in jobs["core"]["uses"]
+    assert not [name for name, job in jobs.items() if job.get("uses") == HYGIENE]
+    # rco_reports: the contract reports run with this tree's rco
+    assert jobs["core"]["with"]["rco_reports"] is True
+    assert "core" in jobs["ci_gate"]["needs"]
 
 
 def test_every_shared_call_uses_one_pin():

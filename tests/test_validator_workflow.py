@@ -17,7 +17,7 @@ def test_there_is_no_separate_validator_workflow():
 
 
 def test_readme_ledger_and_full_pytest_are_fold_only():
-    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full", "pytest_os"}
+    assert set(CFG["fold"]["jobs"]) == {"readme_ledger", "pytest_full"}
     assert CFG["fold"]["base"] == "main" and CFG["fold"]["head_prefix"] == "release/"
     for name in ("readme_ledger", "pytest_full"):
         assert f"'{name}'" in JOBS[name]["if"]
@@ -37,22 +37,25 @@ def test_spin_runs_on_card_prs_only_in_the_path_filtered_protocol_job():
     assert sum("verify/spin/run.sh" in r for r in runs) == 1
     step = JOBS["protocol_conformance"]["steps"]
     assert any("verify/spin/run.sh" in str(s.get("run", "")) for s in step)
-    assert JOBS["protocol_conformance"]["if"] == "needs.protocol_select.outputs.run == 'true'"
-    assert JOBS["protocol_conformance"]["needs"] == "protocol_select"
+    cond = " ".join(JOBS["protocol_conformance"]["if"].split())
+    assert cond.endswith("needs.protocol_select.outputs.run == 'true'")
+    assert JOBS["protocol_conformance"]["needs"] == ["core", "protocol_select"]
     assert "protocol_select" in CFG["always"]
     needs = JOBS["ci_gate"]["needs"]
     assert "protocol_select" in needs and "protocol_conformance" in needs
-    judge = [s for s in JOBS["ci_gate"]["steps"] if s.get("name") == "Judge the plan"]
-    assert len(judge) == 1 and judge[0]["run"] == "python3 ci/protocol_gate.py"
+    judge = [s for s in JOBS["ci_gate"]["steps"] if s.get("name") == "judge caller gate"]
+    assert len(judge) == 1 and judge[0]["run"] == "python3 ci/protocol_gate.py --caller"
 
 
 def test_config_tamper_is_path_selected():
     assert "config_tamper" in CFG["flagged"]
     assert "'config_tamper'" in JOBS["config_tamper"]["if"]
-    assert "python ci/test_select.py --from-env" in CI.read_text(encoding="utf-8")
+    # path selection now runs in the shared ci-core.yml select job
+    assert "ci-core.yml@" in JOBS["core"]["uses"]
+    assert "needs.core.outputs.plan" in JOBS["config_tamper"]["if"]
 
 
 def test_the_gate_waits_for_every_validator_job():
     needs = JOBS["ci_gate"]["needs"]
-    for name in ("readme_ledger", "pytest_full", "config_tamper", "pytest_macos", "pytest_os"):
+    for name in ("core", "readme_ledger", "pytest_full", "config_tamper"):
         assert name in needs

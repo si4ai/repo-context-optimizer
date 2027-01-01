@@ -77,7 +77,10 @@ def test_the_reports_run_in_the_shared_hygiene_workflow():
     jobs = _jobs(text)
     assert "notice_report" not in jobs
     assert "diff_affected_report" not in jobs
-    body = jobs["hygiene"]
+    assert "hygiene" not in jobs
+    # the shared ci-core.yml hygiene job runs the reports when asked
+    body = jobs["core"]
+    assert "ci-core.yml@" in body
     assert "rco_reports: true" in body
     assert "pull-requests: read" in body
 

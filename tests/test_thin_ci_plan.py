@@ -15,20 +15,24 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
+# macOS and Linux ARM64 run off-peak in pytest-os.yml, outside ci_gate
 OS_JOBS = {"pytest_os"}
 DROPPED_JOBS = {"pytest_windows", "pytest_macos"}
-SHARED_PIN = "346761020eac05711b38354000ab715bdab256a5"
+SHARED_PIN = "5e6ca1e758c6caf598e508f8ccf95707f35ee77c"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
     assert not OS_JOBS & set(GATE["into_main"])
-    assert OS_JOBS <= set(GATE["fold"]["jobs"])
+    assert not OS_JOBS & set(GATE["fold"]["jobs"])
     assert GATE["fold"]["base"] == "main"
     assert GATE["fold"]["head_prefix"] == "release/"
 
 
 def test_os_jobs_are_planned_on_v_tags():
-    assert OS_JOBS <= set(GATE["tag"])
+    assert not OS_JOBS & set(GATE["tag"])
+    daily = (ROOT / ".github" / "workflows" / "pytest-os.yml").read_text(encoding="utf-8")
+    assert "daily_os_check: true" in daily
+    assert not (ROOT / ".github" / "workflows" / "macos-check.yml").exists()
 
 
 def test_dropped_os_jobs_are_not_planned_anywhere():

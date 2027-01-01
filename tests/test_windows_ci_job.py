@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -93,40 +95,23 @@ def test_pytest_windows_runs_on_every_merge_into_main():
     }
     assert targets_main(main_queue)
     assert "pytest_windows" in apply_event_jobs({"pytest"}, main_queue)
-    assert "MQ_BASE_REF:" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    # the merge-queue base ref is read by the shared ci-core.yml select job
+    core = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["core"]
+    assert "ci-core.yml@" in core["uses"]
 
 
 def test_pytest_windows_job_runs_os_selection_and_blocks_into_main():
     text = CI.read_text(encoding="utf-8")
     jobs = _jobs(text)
-    assert "pytest_windows" in jobs
-    body = jobs["pytest_windows"]
-    assert "runs-on: windows-latest" in body
-    assert "continue-on-error" not in body
-    assert "shell: bash" in body
-    assert 'python-version: "3.12"' in body
-    assert "Run the tests rco tests --os windows selects" in body
-    assert "run: python ci/run_selected_tests.py --os windows" in body
-    # never a bare pytest: an empty selection would make it run the whole suite
-    assert "\n        run: pytest\n" not in body
-    mac = jobs["pytest_macos"]
-    assert "runs-on: macos-latest" in mac
-    assert "continue-on-error" not in mac
-    assert "run: python ci/run_selected_tests.py --os macos" in mac
-    assert "\n        run: pytest\n" not in mac
-    assert "needs: select" in body
-    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_windows')" in body
-    assert "persist-credentials: false" in body
-    assert SHA.search(body)
-    assert not FLOATING.search(body)
-    for action in ("checkout", "setup-python"):
-        assert re.search(rf"actions/{action}@[0-9a-f]{{40}}", body)
-    select = jobs["select"]
-    assert "pytest_windows: ${{ steps.select.outputs.pytest_windows }}" in select
-    assert "PR_BASE_REF:" in select
-    assert "PR_HEAD_REF:" in select
-    assert "MQ_BASE_REF:" in select
-    # The plan carries the select flag; ci_gate needs pytest_windows.
+    # Windows runs in the shared ci-core.yml; no blocking OS job stays here,
+    # and macOS and Linux ARM64 run off-peak in pytest-os.yml.
+    assert "ci-core.yml@" in jobs["core"]
+    for name in ("pytest_windows", "pytest_macos", "pytest_os", "select"):
+        assert name not in jobs
+    assert not (ROOT / ".github" / "workflows" / "macos-check.yml").exists()
+    assert SHA.search(text)
+    assert not FLOATING.search(text)
+    # The plan carries the select flag; ci_gate needs the core caller.
     card = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.2.2"}
     into_main = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"}
     fold = dict(into_main, PR_HEAD_REF="release/0.3.7")
@@ -134,27 +119,11 @@ def test_pytest_windows_job_runs_os_selection_and_blocks_into_main():
     # Windows runs on a fold into main and on a v* tag, not on other merges into main.
     assert "pytest_windows" not in plan({"pytest": "true", "pytest_windows": "true"}, into_main)
     assert "pytest_windows" not in plan({"pytest": "true"}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
-    assert "pytest_os" in plan({"pytest": "true"}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.3.7"})
+    tag = plan({"pytest": "true"}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.3.7"})
+    assert "pytest_os" not in tag
     planned = plan({"pytest": "true", "pytest_windows": "true"}, fold)
-    assert "pytest_os" in planned
+    assert "pytest_os" not in planned
     # Legacy pytest_windows / pytest_macos jobs are superseded by shared pytest_os.
     assert "pytest_windows" not in planned
     assert "pytest_macos" not in planned
-    assert "- pytest_os" in jobs["ci_gate"]
-
-    def needs(os_res):
-        n = {"select": {"result": "success"}, "pytest": {"result": "success"}}
-        n.update({j: {"result": "success"} for j in planned if j != "pytest_os"})
-        if os_res:
-            n["pytest_os"] = {"result": os_res}
-        return n
-    # On a fold into main, a red, skipped or missing pytest_os job fails the gate.
-    assert judge(needs("success"), planned) == []
-    assert "pytest_os is failure, expected success" in judge(needs("failure"), planned)
-    assert "pytest_os is skipped, expected success" in judge(needs("skipped"), planned)
-    assert judge(needs(None), planned)
-    # Into a release branch a skipped pytest_os job is expected.
-    rel = plan({"pytest": "true"}, card)
-    n = {"select": {"result": "success"}, "pytest_os": {"result": "skipped"}}
-    n.update({j: {"result": "success"} for j in rel})
-    assert judge(n, rel) == []
+    assert "- core" in jobs["ci_gate"]
