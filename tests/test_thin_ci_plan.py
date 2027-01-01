@@ -87,3 +87,8 @@ def test_shared_ci_runs_only_supported_python_versions():
     assert core["with"]["python_version"] == "3.12"
     assert json.loads(core["with"]["python_versions"]) == ["3.12", "3.13"]
     assert GATE["python_matrix"] == ["pytest_py313"]
+    # The shared jobs need the test extra (PyYAML), and hidden_code always runs.
+    extra = core["with"]["install_extra"]
+    assert extra in project["project"]["optional-dependencies"]
+    assert extra == "test"
+    assert "hidden_code" in GATE["always"]

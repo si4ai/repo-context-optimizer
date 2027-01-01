@@ -49,6 +49,7 @@ jobs:
       src: src
       # pyproject.toml requires Python >=3.12
       python_version: "3.12"
+      install_extra: test
       python_versions: '["3.12", "3.13"]'
       # check_pack is report only, as the former pack job was (strict: false)
       pack_strict: false

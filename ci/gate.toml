@@ -6,7 +6,7 @@
 # macOS and Linux ARM64 checks run off-peak in pytest-os.yml, outside ci_gate.
 # reuse looks up earlier passes on v2 input hashes; codeql is split by
 # language and planned only when its inputs changed (flagged).
-always = ["reuse", "hygiene", "role_trailer_report", "pack", "actionlint", "protocol_select"]
+always = ["reuse", "hygiene", "hidden_code", "role_trailer_report", "pack", "actionlint", "protocol_select"]
 flagged = ["pytest", "config_tamper", "codeql_python", "codeql_actions"]
 into_main = ["validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
