@@ -1,4 +1,4 @@
-"""Cross-language unsafe deserialization detection (card 1709).
+"""Cross-language unsafe deserialization detection.
 
 Verifies positive hits and safe-loader negatives across Python, JS/TS, Java,
 PHP, Ruby, C#/.NET, Go, and Rust.

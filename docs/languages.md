@@ -276,7 +276,7 @@ These are real gaps (the technique applies and is missing). They are listed so t
 4. External-import rule for COBOL (`COPY` of out-of-repo copybooks). Done through 0.4.7: every other language with static edges, including `.pyi`, CSS, Protocol Buffers, GraphQL, Terraform, Docker and shell/PowerShell.
 5. Closed in 0.4.7: bats `@test` / pester `*.Tests.ps1` test-function selection and bats `load` edges; Java on shared `fn_nodes`; `tsconfig` workspace package `extends` and `include`/`exclude` scoping; `go.work` module-to-module `replace`; per-method OS markers and JUnit `assumeTrue` guards; C/C++ `getopt`, shell `getopts`, Ruby `OptionParser` and `Rake`, Java `JAX-RS`, Kotlin `ktor` and Vue/Svelte/Astro `<script>` CLI/HTTP extractors; SQL as a registry language.
 10. Signature and doc depth that stays uneven after 0.3.10, each with its reason: Ruby has no types, so a sig is parameter names (an `attr_*` field shows its macro); shell declares no parameters, so its sig is what the body reads; a Compose service and a stub-file member carry no doc line; an options-API Vue prop has no type; COBOL paragraphs and sections have no sig; a SQL procedure sig is partial; CSS has no sig (n/a); decorators and annotations are kept only for Python, stub files and Rust.
-### Unsafe deserialization (`rco suspects`, card 1709)
+### Unsafe deserialization (`rco suspects`)
 
 The `deserialize` rule (sign 1, `medium` confidence) scans line shapes across languages without branching on file suffix, with same-line vetoes for known-safe options:
 
@@ -290,3 +290,8 @@ The `deserialize` rule (sign 1, `medium` confidence) scans line shapes across la
 | C# / .NET | `BinaryFormatter`, `SoapFormatter`, `NetDataContractSerializer`, `LosFormatter`, `ObjectStateFormatter`, `SimpleTypeResolver`, `TypeNameHandling.All` / `Auto` / `Objects` / `Arrays` | `System.Text.Json.JsonSerializer.Deserialize`, `JsonConvert.DeserializeObject` (default), `TypeNameHandling.None` | High precision: every flagged type or enum value enables arbitrary type instantiation. |
 | Rust | `rkyv::from_bytes_unchecked`, `rkyv::archived_root` / `archived_root_mut`, `rkyv::access_unchecked` | `serde_json::from_str`, `bincode::deserialize`, validating `rkyv::from_bytes` / `rkyv::access` | Standard `serde` deserializers are memory-safe and do not execute arbitrary code; only unchecked zero-copy APIs that bypass validation are flagged. |
 | Go | *(none in `deserialize`; dynamic native loading via `plugin.Open` is in `dyn-import`)* | `encoding/json`, `encoding/xml`, `encoding/gob` | Go stdlib deserializers have no arbitrary gadget/constructor execution; flagging `gob.NewDecoder` would add high noise for a DoS-only risk, so it is intentionally omitted. |
+
+Line-based limits of `deserialize`:
+
+- An unsafe `yaml.load` is not flagged when the same line also contains a safe loader (`SafeLoader`, `CSafeLoader`, `BaseLoader` or `CBaseLoader`), because the safe-option veto looks at the whole line.
+- A call split immediately after the opening parenthesis is not flagged, because the pattern requires a non-space argument on the same line as `(`.

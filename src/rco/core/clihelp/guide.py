@@ -80,7 +80,7 @@ GUIDES: dict[str, Guide] = {
             "rco map --for src/rco/cli.py --format json",
             "rco map --get make_parser",
             "rco map --search '^parse'",
-            "rco map --doc-sync --diff DEFAULT_BASE --strict",
+            "rco map --doc-sync --diff DEFAULT_BASE",
         ),
         defaults=(
             "SHA defaults to HEAD; --name defaults to main.",
