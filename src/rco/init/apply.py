@@ -35,6 +35,9 @@ CONFIG_TEXT = """\
 # Tunable filters (docs/design/filters.md). Defaults to recall (threshold 0.30):
 # agent discovery prefers false positives over false negatives, so defaults
 # keep recall high. Use balanced (0.50) for f1 scoring or precision (0.70) for ci gates.
+# [output]
+# max_tokens = 0             # token ceiling for rco map and rco diff; 0 or unset means no cap
+
 # [filters]
 # preset = "recall"             # recall | balanced | precision
 # threshold = 0.30              # optional global override in [0.0, 1.0]

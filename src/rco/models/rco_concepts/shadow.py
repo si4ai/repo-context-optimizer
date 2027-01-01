@@ -51,6 +51,7 @@ ENV_MODEL = "RCO_CONCEPTS_SHADOW_MODEL"
 ENV_LOG = "RCO_CONCEPTS_SHADOW_LOG"
 FIELDS = ("input_hash", "status_quo_decision", "classifier_pred", "confidence", "latency_ms")
 _RENDERED = ("id=", "paths=", "langs=", "symbols=", "edges=", "externals=", "shape=")
+_skip_noted = False
 
 
 def resolve_mode(mode: str | None) -> str:
@@ -179,8 +180,11 @@ def record_shadow(items: Sequence[Any], results: Sequence[Any], adapter: Any | N
         rows = shadow_rows(items, results, adapter, model_dir)
         _append(log_path(given_log), rows)
     except Exception as e:  # shadow must never change the live result
-        textio.Output.stderr(f"rco concepts: shadow classifier skipped ({type(e).__name__}: {e}); "
-                             "the live concept result is unchanged")
+        global _skip_noted
+        if not _skip_noted:
+            _skip_noted = True
+            textio.Output.stderr(f"rco concepts: shadow classifier skipped ({type(e).__name__}: {e}); "
+                                 "the live concept result is unchanged")
 
 
 # --- rco map --for -------------------------------------------------------------

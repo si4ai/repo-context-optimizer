@@ -15,6 +15,7 @@ Two signals came from dataset labels rather than sample bytes:
 from __future__ import annotations
 
 import ast
+from collections import Counter
 import json
 import math
 import re
@@ -67,9 +68,7 @@ def entropy(data: bytes) -> float:
     if not data:
         return 0.0
     n = len(data)
-    freq: dict[int, int] = {}
-    for b in data:
-        freq[b] = freq.get(b, 0) + 1
+    freq = Counter(data)
     return round(-sum((c / n) * math.log2(c / n) for c in freq.values()), 6)
 
 
@@ -107,6 +106,7 @@ def tree_members(repo: Path, sha: str, skip) -> list[tuple[str, bytes]]:
     ents = [e for e in readable(gitread.ls_tree(repo, sha)) if not matches(e.path, skip)]
     from rco.core.sources import Sources
     sources = Sources(repo, ents)
+    sources.fetch(e.path for e in ents)
     return [(e.path, sources[e.path]) for e in ents]
 
 

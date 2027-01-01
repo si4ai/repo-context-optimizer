@@ -41,6 +41,8 @@ class Diff(ReportCommand):
         d.add_argument("--doc-text", action="store_true",
                        help="with --stale-docs, print those spans once, verbatim, as Markdown "
                             "(implies --stale-docs and --format markdown)")
+        d.add_argument("--max-tokens", type=int, default=None, metavar="N",
+                       help="cap the report at N tokens; when it is larger, print compact path:line pointers instead (Markdown, or JSON with --format json). Default: [output] max_tokens in rco.toml, otherwise no cap. 0 disables the cap")
 
     def report(self, args: argparse.Namespace):
         from rco.core import diff, doclinks
@@ -49,7 +51,8 @@ class Diff(ReportCommand):
                                    args.stale_docs, args.doc_text)
 
     def run(self, args: argparse.Namespace) -> Exit:
-        from rco.core import doclinks
+        from rco.core import budget, doclinks
+        budget.activate(args)
         fmt = doclinks.out_format(args.format, args.doc_text)
         return self.emit(self.report(args), fmt, args.out)
 
@@ -324,7 +327,7 @@ class SuspectsCmd(ReportCommand):
                             "preferring a false positive over a missed sample")
         s.add_argument("--shadow-log", default=None, metavar="FILE",
                        help="with --classifier-mode shadow, the JSONL file to append to "
-                            "(default: .rco/shadow/rco_suspects.jsonl under the repo)")
+                            "(default: .rco/shadow/rco_suspects.jsonl under the repo when .rco/ exists, otherwise $XDG_CACHE_HOME/rco/shadow/rco_suspects.jsonl, or ~/.cache/rco/shadow/rco_suspects.jsonl when XDG_CACHE_HOME is unset)")
 
     def report(self, args: argparse.Namespace):
         from rco.ci import suspects
