@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_PIN = "86c8d0199e066e45e4a4dea4524d9508fc7305a2"
+SHARED_PIN = "346761020eac05711b38354000ab715bdab256a5"
 HYGIENE = "si4ai/.github/.github/workflows/hygiene.yml@" + SHARED_PIN
 _USES_RE = re.compile(r"uses:\s*si4ai/\.github/\S+@([0-9a-f]{40})")
 
@@ -33,6 +33,10 @@ def test_every_shared_call_uses_one_pin():
     }
     assert pins, "no si4ai/.github call found"
     assert {pin for _name, pin in pins} == {SHARED_PIN}, sorted(pins)
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    assert jobs["build"]["uses"] == "si4ai/.github/.github/workflows/release_build.yml@" + SHARED_PIN
+    assert "ci" not in jobs
+    assert jobs["build"].get("with", {}).get("ci_check", "passed") == "passed"
 
 
 def test_publish_waits_for_the_release_pass_gate():
