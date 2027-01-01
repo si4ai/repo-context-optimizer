@@ -33,6 +33,7 @@ def test_the_suspect_readers_are_views_of_the_reader(tmp_path):
 
 def test_a_stored_tree_scan_reads_no_blob(tmp_path, monkeypatch):
     monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+    monkeypatch.setenv("RCO_SUSPECTS_CLASSIFIER_MODE", "off")
     root, _ = fixture.make_repo(tmp_path / "r", FILES)
     first = suspects.suspects(root, [], False, None, [], [], "low", False)
     assert first.findings
@@ -44,6 +45,7 @@ def test_a_stored_tree_scan_reads_no_blob(tmp_path, monkeypatch):
 
 def test_a_stored_diff_scan_reads_no_blob(tmp_path, monkeypatch):
     monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+    monkeypatch.setenv("RCO_SUSPECTS_CLASSIFIER_MODE", "off")
     root, base = fixture.make_repo(tmp_path / "r", FILES)
     head = fixture.commit(root, {"app/v.py": "def view(request):\n    return 1\n",
                                  "app/q.py": "import os\nos.system('x')\n"})
@@ -58,6 +60,7 @@ def test_a_stored_diff_scan_reads_no_blob(tmp_path, monkeypatch):
 def test_one_file_edit_in_rust_repo_reads_only_changed_blob(tmp_path, monkeypatch):
     """Card 1603 (W2): editing one file in a Rust+Ruby repo reads only that 1 blob, not every .rs/.rb file."""
     monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+    monkeypatch.setenv("RCO_SUSPECTS_CLASSIFIER_MODE", "off")
     rust_files = {
         "Cargo.toml": '[package]\nname = "demo"\nversion = "0.1.0"\n',
         "build.rs": "fn main() {}\n",
