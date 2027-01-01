@@ -23,6 +23,16 @@ Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
 | `rco_suspects` | `v0004` (bundled JSON, recall profile) | `rco suspects` | `shadow` ON (fail-open, non-blocking) | `.rco/shadow/rco_suspects.jsonl` (if `.rco/` exists) else `$XDG_CACHE_HOME/rco/shadow/rco_suspects.jsonl` | `--classifier-mode off` or `RCO_SUSPECTS_CLASSIFIER_MODE=off` |
 | `rco_concepts` | `v0002` CPU blend (CLI) / `v0001` (library), recall profile | `rco map --for` and `ConceptScorer.score` | `shadow` ON (fail-open, non-blocking) | `.rco/shadow/rco_concepts.jsonl` (if `.rco/` exists) else `$XDG_CACHE_HOME/rco/shadow/rco_concepts.jsonl` | `--classifier-mode off` or `RCO_CONCEPTS_CLASSIFIER_MODE=off` |
 
+## CLI telemetry
+
+Default ON: each CLI invocation appends one local JSONL event to `${XDG_STATE_HOME:-~/.local/state}/aed/telemetry.jsonl` (Windows: `%LOCALAPPDATA%\aed\telemetry.jsonl`, else `~\.local\state\aed\telemetry.jsonl`). No network transmission.
+
+Set `AED_TELEMETRY_PATH=off` (also `0`, `false`, `none`) to disable, or `AED_TELEMETRY_PATH=<path>` to write elsewhere (first non-empty entry when separated by the OS path separator).
+Write failures are silent and do not change stdout, stderr, or exit codes.
+
+Event fields: `ts`, `tool`, `tool_version`, `cmd`, `exit_code`, `duration_ms`, `shown_bytes`, `raw_bytes`, `agent`, `host`.
+The command field contains only the command name, never its arguments. The agent field is `AED_AGENT`, else `MILL_DESK`, else empty.
+
 ## Install
 
 ```
@@ -212,7 +222,7 @@ Known gaps found by the 0.2.4 remeasure (card 1497), as of 0.2.5:
 - Fixed in 0.2.5: `rco map --doc-refs` was silent on a planned ripgrep flag rename (`--max-columns-preview`): it reports flags the docs name that a command lacks, not where a flag is mentioned, and a Rust CLI that declares flags through its own trait (ripgrep's `name_long()`) yields no flag contracts (card 1544).
 - `rco diff` lists public contracts only, in every language: an added or removed private method (a Ruby method under `private`, a Python `_name`) shows only in the body-only line, which says to read `git diff` for that file. Listing private names is a design change, not a fix, so it is not in 0.2.4 (card 1538).
 - Fixed in 0.3.0: `rco tests --list` on Django (task S4-dj) selects the direct set by default: 2 of 641 test files for the measured change, and it includes `template_tests.filter_tests.test_slugify` without `--cautious`. The 0.2.4 remeasure saw 19 of 641 and missed that test, which reaches the change only through an import chain; 0.3.0 recognizes test classes on bases such as Django's `SimpleTestCase`, follows aliased imports, and stops a directory walk from spreading a shared method name (card 1546).
-- `rco map --for` on a large file used to print a lot: 72,357 bytes of markdown for vite's `packages/vite/src/node/server/hmr.ts`. Since 0.3.3 it outlines only the imported symbols the `--for` files name, and its Forest holds the owning modules and the modules of the imported files. rco writes it to stdout and writes nothing outside the checkout except its facts cache (`$XDG_CACHE_HOME/rco/facts.db`, else `~/.cache/rco/facts.db`); an agent harness that spills long output to a file can hide it. Narrow it with `rco map --get NAME` (card 1564).
+- `rco map --for` on a large file used to print a lot: 72,357 bytes of markdown for vite's `packages/vite/src/node/server/hmr.ts`. Since 0.3.3 it outlines only the imported symbols the `--for` files name, and its Forest holds the owning modules and the modules of the imported files. rco writes it to stdout and writes nothing outside the checkout except its local CLI telemetry and its facts cache (`$XDG_CACHE_HOME/rco/facts.db`, else `~/.cache/rco/facts.db`); an agent harness that spills long output to a file can hide it. Narrow it with `rco map --get NAME` (card 1564).
 
 ## Measured with agents: the 0.2.4 remeasure
 

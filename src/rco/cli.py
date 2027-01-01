@@ -12,6 +12,7 @@ from rco import __version__
 from rco.commands import map as map_cmd, reports, tree
 from rco.commands.common import errors as usage_errors, guide
 from rco.commands.common import Spec, take_event
+from rco.measure import telemetry
 from rco.core.output import Exit, UsageError, stderr
 
 
@@ -84,6 +85,7 @@ def _refuse_renamed(argv: Sequence[str] | None) -> None:
         raise UsageError(f"`rco {av[0]}` is gone; use `{RENAMED[av[0]]}`")
 
 
+@telemetry.recorded(ROUTES)
 def main(argv: Sequence[str] | None = None) -> int:
     t0 = time.monotonic()
     start_wall = time.time()
