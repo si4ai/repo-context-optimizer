@@ -7,6 +7,7 @@ ref reverted, and the Dependabot pip group removed.
 """
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -15,20 +16,24 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
+# macOS and Linux ARM64 run off-peak in pytest-os.yml, outside ci_gate
 OS_JOBS = {"pytest_os"}
 DROPPED_JOBS = {"pytest_windows", "pytest_macos"}
-SHARED_PIN = "346761020eac05711b38354000ab715bdab256a5"
+SHARED_PIN = "016fbd07505c1b05c1032a843bffa6e7ccf8f7e6"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
     assert not OS_JOBS & set(GATE["into_main"])
-    assert OS_JOBS <= set(GATE["fold"]["jobs"])
+    assert not OS_JOBS & set(GATE["fold"]["jobs"])
     assert GATE["fold"]["base"] == "main"
     assert GATE["fold"]["head_prefix"] == "release/"
 
 
 def test_os_jobs_are_planned_on_v_tags():
-    assert OS_JOBS <= set(GATE["tag"])
+    assert not OS_JOBS & set(GATE["tag"])
+    daily = (ROOT / ".github" / "workflows" / "pytest-os.yml").read_text(encoding="utf-8")
+    assert "daily_os_check: true" in daily
+    assert not (ROOT / ".github" / "workflows" / "macos-check.yml").exists()
 
 
 def test_dropped_os_jobs_are_not_planned_anywhere():
@@ -73,3 +78,17 @@ def test_dependabot_groups_pip_and_actions_updates():
     groups = {u["package-ecosystem"]: u.get("groups") for u in cfg["updates"]}
     assert groups["pip"] == {"pip": {"patterns": ["*"]}}
     assert groups["github-actions"] == {"actions": {"patterns": ["*"]}}
+
+
+def test_shared_ci_runs_only_supported_python_versions():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["requires-python"] == ">=3.12"
+    core = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]["core"]
+    assert core["with"]["python_version"] == "3.12"
+    assert json.loads(core["with"]["python_versions"]) == ["3.12", "3.13"]
+    assert GATE["python_matrix"] == ["pytest_py313"]
+    # The shared jobs need the test extra (PyYAML), and hidden_code always runs.
+    extra = core["with"]["install_extra"]
+    assert extra in project["project"]["optional-dependencies"]
+    assert extra == "test"
+    assert "hidden_code" in GATE["always"]

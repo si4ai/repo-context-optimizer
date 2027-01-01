@@ -75,3 +75,38 @@ def test_smoke_script_is_executable_and_strict():
     else:
         assert sh.stat().st_mode & 0o111
     assert "set -euo pipefail" in text and "expect 0" in text
+
+@pytest.mark.parametrize("present,override,expected", [
+    ([".si4ai-github/tools"], None, ".si4ai-github/tools"),
+    ([".si4ai-tools"], None, ".si4ai-tools"),
+    ([".si4ai-tools", ".si4ai-github/tools"], None, ".si4ai-tools"),
+    ([".si4ai-tools", ".si4ai-github/tools", "custom"], "custom", "custom"),
+    ([".si4ai-tools", ".si4ai-github/tools"], "missing", None),
+    ([], None, None),
+])
+def test_check_dist_shared_tools_search_paths(tmp_path, present, override, expected):
+    (tmp_path / "ci").mkdir()
+    script = tmp_path / "ci" / "check_dist.py"
+    script.write_bytes((ROOT / "ci" / "check_dist.py").read_bytes())
+    for rel in present:
+        tools = tmp_path / rel
+        tools.mkdir(parents=True)
+        (tools / "check_hygiene.py").write_text("", encoding="utf-8")
+    env = dict(os.environ)
+    env.pop("SI4AI_TOOLS", None)
+    env.pop("PYTHONPATH", None)
+    if override is not None:
+        env["SI4AI_TOOLS"] = str(tmp_path / override)
+    code = (
+        "import pathlib, runpy, sys; "
+        "m = runpy.run_path(sys.argv[1]); "
+        "print(pathlib.Path(m['hygiene'].__file__).resolve().parent)"
+    )
+    p = subprocess.run([sys.executable, "-B", "-c", code, str(script)],
+                       cwd=tmp_path, env=env, capture_output=True, text=True)
+    if expected is None:
+        assert p.returncode != 0
+        assert "ModuleNotFoundError: No module named 'check_hygiene'" in p.stderr
+    else:
+        assert p.returncode == 0, p.stderr
+        assert p.stdout.strip() == str((tmp_path / expected).resolve())

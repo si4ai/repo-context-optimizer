@@ -19,6 +19,10 @@ judge unchanged:
   selected: red.
 - protocol_select not success: red (the shared judge sees it).
 
+ci.yml ci_gate of the thin caller runs `python3 ci/protocol_gate.py
+--caller`: the same plan adjustment, then the shared `judge --caller`,
+which checks core_ok and only the custom jobs in ci_gate.needs.
+
 Reads NEEDS and PLAN as the shared judge does. Exit 2 when NEEDS is not
 JSON or the shared judge is missing.
 """
@@ -63,6 +67,11 @@ def plan_with_protocol(raw_plan: str, needs: dict) -> str:
 
 
 def main() -> int:
+    args = sys.argv[1:]
+    if args not in ([], ["--caller"]):
+        print("usage: protocol_gate.py [--caller]", file=sys.stderr)
+        return 2
+
     raw_needs = os.environ.get("NEEDS") or "{}"
     try:
         needs = json.loads(raw_needs)
@@ -78,7 +87,10 @@ def main() -> int:
     env = dict(os.environ)
     env["PLAN"] = plan_with_protocol(os.environ.get("PLAN") or "", needs)
     print("protocol_select run:", "true" if selected(needs) else "false")
-    return subprocess.run([sys.executable, str(SHARED_JUDGE), "judge"], env=env, check=False).returncode
+    cmd = [sys.executable, str(SHARED_JUDGE), "judge"]
+    if args == ["--caller"]:
+        cmd.append("--caller")
+    return subprocess.run(cmd, env=env, check=False).returncode
 
 
 if __name__ == "__main__":

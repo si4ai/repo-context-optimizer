@@ -395,8 +395,9 @@ def test_queue_lookup_reads_the_pr_heads_record_in_both_workflows(tmp_path):
     rec = pr_record(tmp_path, repo, s["b0"], s["h2"])
     root = Path(__file__).resolve().parents[2]
     from rco.init import tests_workflow_text
-    flows = {"rco-tests.yml": tests_workflow_text("main"),
-             "ci.yml": (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")}
+    # this repo's ci.yml delegates pytest to the shared ci-core.yml, which
+    # reuses passes by v2 input hash instead of the rco-passed records
+    flows = {"rco-tests.yml": tests_workflow_text("main")}
     for name, text in flows.items():
         assert "pull-requests: read" in text, name
         script = lookup_script(text)
