@@ -89,8 +89,8 @@ class MapCommand(Command):
                             "the bundled rco_concepts v0002 model (cycle 10 CPU blend, standard library "
                             "only; RCO_CONCEPTS_SHADOW_MODEL overrides the model directory) and "
                             "appends one JSON line per query and per file to the shadow log; the map, "
-                            "stdout and exit code stay unchanged (default: off, or "
-                            "RCO_CONCEPTS_CLASSIFIER_MODE). recall profile: gray labels count as "
+                            "stdout and exit code stay unchanged (default: shadow, or "
+                            "RCO_CONCEPTS_CLASSIFIER_MODE; pass off to opt out). recall profile: gray labels count as "
                             "accepted, preferring an extra candidate over a missed concept")
         k.add_argument("--shadow-log", default=None, metavar="FILE",
                        help="with shadow mode, the JSONL file to append to "

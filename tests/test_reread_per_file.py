@@ -69,6 +69,8 @@ def _run(root, argv, capsys):
 
 @pytest.mark.parametrize("case", list(CASES))
 def test_a_one_file_change_reads_only_that_file(repo, reads, case, capsys, tmp_path, monkeypatch):
+    monkeypatch.setenv("RCO_SUSPECTS_CLASSIFIER_MODE", "off")
+    monkeypatch.setenv("RCO_CONCEPTS_CLASSIFIER_MODE", "off")
     root, base, x = repo
     sub = {"B": base, "X": x}
     before, after = CASES[case]

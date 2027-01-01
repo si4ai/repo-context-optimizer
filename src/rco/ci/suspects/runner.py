@@ -87,7 +87,7 @@ def text_of(data: bytes | None) -> str | None:
 
 def suspects(repo: Path, revs: list[str], diff: bool, snapshot: str | None, ignore: list[str],
              scope: list[str], min_confidence: str, strict: bool, slice_mode: str | None = None,
-             classifier_mode: str = "off", shadow_log: str | None = None):
+             classifier_mode: str | None = None, shadow_log: str | None = None):
     """The report for one tree (`rco suspects [REV]`) or one change (`--diff [BASE [HEAD]]`)."""
     t0 = time.perf_counter()
     if min_confidence not in R.CONF_ORDER:
@@ -116,13 +116,15 @@ def suspects(repo: Path, revs: list[str], diff: bool, snapshot: str | None, igno
     rep = SuspectsReport(mode, base, head, min_confidence, scanned, skipped, shown,
                          len(found) - len(shown), strict, time.perf_counter() - t0)
     textio.Output.stderr(f"rco suspects: {counted(scanned, 'file')} read, {counted(len(shown), 'finding')} ({rep.hidden} lower) in {rep.seconds:.3f}s")
-    if classifier_mode not in ("off", "shadow"):
-        raise UsageError(f"--classifier-mode is off or shadow, not {classifier_mode!r}")
-    if shadow_log and classifier_mode != "shadow":
+    from rco.models.rco_suspects import shadow as suspect_shadow
+    try:
+        resolved_mode = suspect_shadow.resolve_mode(classifier_mode)
+    except ValueError as e:
+        raise UsageError(str(e)) from e
+    if shadow_log and resolved_mode != "shadow":
         raise UsageError("--shadow-log needs --classifier-mode shadow")
-    if classifier_mode == "shadow":
-        from rco.models.rco_suspects.shadow import record_shadow
-        record_shadow(repo, rep, ignore, shadow_log)
+    if resolved_mode == "shadow":
+        suspect_shadow.record_shadow(repo, rep, ignore, shadow_log)
     if slice_mode is None:
         return rep
     from rco.ci import suspect_slice

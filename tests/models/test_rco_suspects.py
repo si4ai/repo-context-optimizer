@@ -82,14 +82,26 @@ def test_manifest_rejects_an_absolute_checkpoint(tmp_path):
         M.load_model(d)
 
 
-def test_default_suspects_is_unchanged_and_writes_no_shadow_log(tmp_path, capsys):
+def test_default_suspects_runs_shadow_and_matches_off(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+    monkeypatch.delenv(shadow.ENV_MODE, raising=False)
+    monkeypatch.delenv(shadow.ENV_LOG, raising=False)
     root = _repo(tmp_path)
     code, out, _ = _cli(root, capsys=capsys)
     code2, out2, _ = _cli(root, "--classifier-mode", "off", capsys=capsys)
     assert code == code2 == 0
     assert out == out2
     assert json.loads(out)["findings"]
+    # Without .rco/ in repo, default shadow writes under the XDG cache dir (never dirties checkout)
     assert not (root / ".rco").exists()
+    cache_log = tmp_path / "shadow" / "rco_suspects.jsonl"
+    assert cache_log.is_file()
+    assert len(cache_log.read_text(encoding="utf-8").splitlines()) == 1
+    # Env opt-out skips shadow logging
+    monkeypatch.setenv(shadow.ENV_MODE, "off")
+    code3, out3, _ = _cli(root, capsys=capsys)
+    assert code3 == 0 and out3 == out
+    assert len(cache_log.read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_shadow_mode_keeps_status_quo_output_and_writes_the_five_fields(tmp_path, capsys):
@@ -114,15 +126,16 @@ def test_shadow_mode_keeps_status_quo_output_and_writes_the_five_fields(tmp_path
 
 def test_shadow_default_log_is_under_dot_rco(tmp_path, capsys):
     root = _repo(tmp_path)
-    _, base, _ = _cli(root, capsys=capsys)
+    (root / ".rco").mkdir()
+    _, base, _ = _cli(root, "--classifier-mode", "off", capsys=capsys)
     _, out, _ = _cli(root, "--classifier-mode", "shadow", capsys=capsys)
     assert out == base
     assert (root / shadow.DEFAULT_LOG).is_file()
 
 
-def test_shadow_log_without_shadow_mode_is_a_usage_error(tmp_path, capsys):
+def test_shadow_log_with_off_mode_is_a_usage_error(tmp_path, capsys):
     root = _repo(tmp_path)
-    code, _, err = _cli(root, "--shadow-log", str(tmp_path / "x.jsonl"), capsys=capsys)
+    code, _, err = _cli(root, "--classifier-mode", "off", "--shadow-log", str(tmp_path / "x.jsonl"), capsys=capsys)
     assert code == 2
     assert "--shadow-log needs --classifier-mode shadow" in err
 

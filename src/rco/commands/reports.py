@@ -315,12 +315,13 @@ class SuspectsCmd(ReportCommand):
         s.add_argument("--slice-mode", choices=("files", "symbols"), default=None,
                        help="also print the flagged files as an LLM-ready slice: whole files (files) "
                             "or only the symbols and lines around each finding (symbols)")
-        s.add_argument("--classifier-mode", choices=("off", "shadow"), default="off",
+        s.add_argument("--classifier-mode", choices=("off", "shadow"), default=None,
                        help="shadow runs the bundled rco_suspects v0004 classifier beside the "
                             "rule-based scan and appends one JSON line per run to the shadow log; "
                             "the rule-based report stays the only decision and is unchanged "
-                            "(default: off). the classifier uses its recall profile: gray items "
-                            "count as malicious, preferring a false positive over a missed sample")
+                            "(default: shadow, or RCO_SUSPECTS_CLASSIFIER_MODE; pass off to opt out). "
+                            "the classifier uses its recall profile: gray items count as malicious, "
+                            "preferring a false positive over a missed sample")
         s.add_argument("--shadow-log", default=None, metavar="FILE",
                        help="with --classifier-mode shadow, the JSONL file to append to "
                             "(default: .rco/shadow/rco_suspects.jsonl under the repo)")

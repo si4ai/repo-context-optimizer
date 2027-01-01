@@ -182,11 +182,12 @@ def test_encoder_absent_raises_encoder_unavailable(monkeypatch):
 # ---------------------------------------------------------------- scorer hook
 
 
-def test_default_scorer_writes_no_shadow_log(tmp_path, monkeypatch):
+def test_default_scorer_is_fail_open_and_opt_out_writes_no_shadow_log(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
     monkeypatch.delenv(shadow.ENV_MODE, raising=False)
     items = [Item("a.py", RENDERED)]
-    base = ConceptScorer().score(items)
+    base = ConceptScorer(shadow_mode="off").score(items)
     assert ConceptScorer(shadow_mode="off", shadow_model=str(tmp_path)).score(items) == base
     assert not (tmp_path / ".rco").exists()
 
@@ -214,6 +215,7 @@ def test_shadow_mode_keeps_live_results_and_logs_one_row_per_item(tmp_path, monk
 
 def test_env_knobs_enable_shadow(tmp_path, monkeypatch, tiny):
     monkeypatch.chdir(tmp_path)
+    (tmp_path / ".rco").mkdir()
     monkeypatch.setenv(shadow.ENV_MODE, "shadow")
     monkeypatch.setenv(shadow.ENV_LOG, "env.jsonl")
     ConceptScorer().score([Item("a.py", RENDERED)])
@@ -355,16 +357,17 @@ def test_map_shadow_task_text_scores_every_code_file(repo, tmp_path, monkeypatch
     assert {r["path"] for r in rows if r["kind"] == "file"} >= set(FILES)
 
 
-def test_map_shadow_env_enables_and_default_off_writes_nothing(repo, tmp_path, monkeypatch, capsys, tiny):
+def test_map_shadow_default_on_and_opt_out(repo, tmp_path, monkeypatch, capsys, tiny):
     monkeypatch.chdir(tmp_path)
+    (repo / ".rco").mkdir()
     monkeypatch.delenv(shadow.ENV_MODE, raising=False)
-    _map(repo, capsys=capsys)
-    assert not (repo / shadow.DEFAULT_LOG).exists()
-    monkeypatch.setenv(shadow.ENV_MODE, "shadow")
     _map(repo, capsys=capsys)
     rows = _rows(repo / shadow.DEFAULT_LOG)
     assert rows[0]["kind"] == "query"
     _map(repo, "--classifier-mode", "off", capsys=capsys)
+    assert len(_rows(repo / shadow.DEFAULT_LOG)) == len(rows)
+    monkeypatch.setenv(shadow.ENV_MODE, "off")
+    _map(repo, capsys=capsys)
     assert len(_rows(repo / shadow.DEFAULT_LOG)) == len(rows)
 
 
@@ -389,9 +392,10 @@ def test_map_shadow_without_encoder_is_fail_open(repo, tmp_path, monkeypatch, ca
     assert not log.exists()
 
 
-def test_map_shadow_log_without_shadow_is_a_usage_error(repo, tmp_path, monkeypatch, capsys):
+def test_map_shadow_log_with_off_is_a_usage_error(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.delenv(shadow.ENV_MODE, raising=False)
-    code = cli.main(["map", "--for", "pkg/use.py", "--repo", str(repo), "--shadow-log", str(tmp_path / "x.jsonl")])
+    code = cli.main(["map", "--for", "pkg/use.py", "--repo", str(repo), "--classifier-mode", "off",
+                     "--shadow-log", str(tmp_path / "x.jsonl")])
     capsys.readouterr()
     assert code == 2
 
