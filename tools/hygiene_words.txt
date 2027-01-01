@@ -1920,3 +1920,10 @@ liability
 licensor
 patent
 warranty
+arrays
+decode
+feature
+gson
+psych
+unmarshal
+unpickler
