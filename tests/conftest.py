@@ -3,6 +3,14 @@ import os
 
 import pytest
 
+# Isolate collection-time subprocesses too; some tests copy the environment at import.
+os.environ["AED_TELEMETRY_PATH"] = "off"
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cli_telemetry(monkeypatch):
+    monkeypatch.setenv("AED_TELEMETRY_PATH", "off")
+
 
 @pytest.fixture(autouse=True)
 def _isolate_facts_db(tmp_path_factory, monkeypatch):

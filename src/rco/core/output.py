@@ -109,9 +109,12 @@ def emit(report: Report, fmt: Literal["markdown", "json"], out: Path | None) -> 
     code = Exit(report.exit_code())
     data = render(report, fmt)
     from rco.core import budget
+    original = data
     data = budget.apply(data, fmt, report)
     if out is None:
         textio.Output.stdout(data)
+        from rco.measure import telemetry
+        telemetry.record_report(original, data)
     else:
         write_atomic(Path(out), data)
         note(f"wrote {out} ({len(data)} bytes)")
