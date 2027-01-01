@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.12 - 2027-01-01
+
+### added
+
+- shadow: default shadow mode ON for rco_suspects and rco_concepts + agent-first README
+- suspects: cross-language unsafe deserialization detection (#540)
+
+### security & provenance
+
+- **rco security scan:** version `0.4.8`; outcome `not recorded` (findings: not recorded)
+- **scan classifiers:** none
+- **hc / hc-runtime:** version `hc 0.2.4`; verification `not recorded`
+- **shipped classifier bundles:** `rco_concepts` (id=`v0001`, manifest_sha256=`9c73ccd270b73bc10ba67512770f1d9b6671c0bcba5d9378c8c460128732bd96`, mode=`not recorded`); `rco_concepts` (id=`v0002`, manifest_sha256=`f2495b8f3c991034e62cf5393b51e42bfd80f9a66447fd50b414304f192fc2df`, mode=`not recorded`); `rco_suspects` (id=`v0004`, manifest_sha256=`5411d6fc9c8095c7884814ca15e371ea7abc61614c1949404809d907caddff71`, mode=`not recorded`)
+
 ## 0.4.11 - 2026-12-31
 
 ### changed

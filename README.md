@@ -1,8 +1,27 @@
 # repo-context-optimizer
 
-Gives coding agents a token-dense map of any repo: signatures, what a change touches, and which tests to run. No model or keys needed.
+`repo-context-optimizer` (`rco`) gives coding agents a token-dense map of any repository: extracting public signatures, tracking what a change touches, selecting affected tests, and flagging suspect code patterns locally with no LLM or API keys required. It reads git objects directly and pairs deterministic rules with fail-open shadow classifiers that log telemetry without changing output or exit codes.
 
 Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
+
+## Agent quick reference
+
+| Command | Default format | Exit codes | Primary use |
+|---|---|---|---|
+| `rco map --for FILE...` | Markdown (`--json`) | `0` ok, `2` usage | signatures of target files + imported symbols only |
+| `rco map --get NAME` | JSON (`--format markdown`) | `0` ok, `2` usage | exact definition signature and path lookup |
+| `rco diff [BASE [HEAD]]` | Markdown (`--json`) | `0` clean, `1` contract changes, `2` usage | public contract diff and callers |
+| `rco tests [BASE [HEAD]] [--list]` | Markdown (`--json`) | `0` ok, `2` usage | affected tests for a change (`--passed` for CI caching) |
+| `rco merge-check BRANCH...` | Markdown (`--json`) | `0` clean, `1` overlaps, `2` usage | cross-branch overlap check (`--order` for merge order) |
+| `rco suspects [REV \| --diff]` | Markdown (`--json`) | `0` ok, `1` with `--strict` + findings, `2` usage | candidate security/hidden-code scan (11 signs) |
+| `rco touch SYMBOL...` | Markdown (`--json`) | `0` ok, `2` usage | callers and tests referencing a symbol |
+
+## Classifiers
+
+| Classifier | Model | Where it runs | Default mode | Shadow log path | Opt-out |
+|---|---|---|---|---|---|
+| `rco_suspects` | `v0004` (bundled JSON, recall profile) | `rco suspects` | `shadow` ON (fail-open, non-blocking) | `.rco/shadow/rco_suspects.jsonl` (if `.rco/` exists) else `$XDG_CACHE_HOME/rco/shadow/rco_suspects.jsonl` | `--classifier-mode off` or `RCO_SUSPECTS_CLASSIFIER_MODE=off` |
+| `rco_concepts` | `v0002` CPU blend (CLI) / `v0001` (library), recall profile | `rco map --for` and `ConceptScorer.score` | `shadow` ON (fail-open, non-blocking) | `.rco/shadow/rco_concepts.jsonl` (if `.rco/` exists) else `$XDG_CACHE_HOME/rco/shadow/rco_concepts.jsonl` | `--classifier-mode off` or `RCO_CONCEPTS_CLASSIFIER_MODE=off` |
 
 ## Install
 

@@ -41,6 +41,7 @@ RUNS = {
 
 @pytest.mark.parametrize("case", list(RUNS))
 def test_a_warm_store_reads_no_blob(repo, case, capsys, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("RCO_CONCEPTS_CLASSIFIER_MODE", "off")
     root, base, x = repo
     before, _ = RUNS[case]
     sub = {"B": base, "X": x}
@@ -55,6 +56,7 @@ def test_a_warm_store_reads_no_blob(repo, case, capsys, monkeypatch):  # noqa: F
 
 @pytest.mark.parametrize("case", list(RUNS))
 def test_a_one_file_change_reads_at_most_two_blobs(repo, case, capsys, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("RCO_CONCEPTS_CLASSIFIER_MODE", "off")
     root, base, x = repo
     before, after = RUNS[case]
     sub = {"B": base, "X": x}

@@ -118,20 +118,27 @@ def test_shadow_logs_query_and_files_with_extracted_signals(repo, tmp_path, monk
         assert row["overlap"] == sorted(set(rows[0]["classifier_pred"]) & set(row["classifier_pred"]))
 
 
-def test_default_off_and_unconfigured_environment(repo, tmp_path, monkeypatch, capsys):
+def test_default_on_opt_out_and_unconfigured_environment(repo, tmp_path, monkeypatch, capsys):
     def unexpected(*args, **kwargs):
         raise AssertionError("shadow scoring ran while disabled")
 
     with monkeypatch.context() as m:
         for name in (shadow.ENV_MODE, shadow.ENV_MODEL, shadow.ENV_LOG):
             m.delenv(name, raising=False)
-        base = _call(repo, capsys)
+        m.setenv("RCO_FACTS_DB", str(tmp_path / "facts.db"))
+        base = _call(repo, capsys, "--classifier-mode", "off")
+        # Default is shadow ON and writes to XDG cache when .rco/ is absent
+        got_default = _call(repo, capsys)
+        assert got_default[:2] == base[:2]
+        assert not (repo / shadow.DEFAULT_LOG).exists()
+        cache_log = tmp_path / "shadow" / "rco_concepts.jsonl"
+        assert cache_log.is_file()
+        assert _rows(cache_log)[0]["model"] == "rco_concepts/v0002"
+        # opt-out via CLI flag or env var prevents shadow scoring
         m.setattr(cycle10, "load_map_model", unexpected)
-        assert _call(repo, capsys) == base
         assert _call(repo, capsys, "--classifier-mode", "off") == base
-        m.setenv(shadow.ENV_MODE, "")
+        m.setenv(shadow.ENV_MODE, "off")
         assert _call(repo, capsys) == base
-    assert not (repo / shadow.DEFAULT_LOG).exists()
 
     # An explicitly empty model override is unconfigured: use the bundled model.
     monkeypatch.setenv(shadow.ENV_MODE, "shadow")

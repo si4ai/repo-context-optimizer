@@ -15,7 +15,7 @@ Each line holds:
 
 The live results, stdout and exit code never change. A shadow failure (encoder
 not installed or not cached, unreadable model, unwritable log) prints one
-stderr note and leaves the result as is. The default mode is off.
+stderr note and leaves the result as is. The default mode is shadow (pass --classifier-mode off or RCO_CONCEPTS_CLASSIFIER_MODE=off to opt out).
 
 No duplicate reads: the library hook scores the adapter text of each item. When
 the scorer has a signal adapter, its text is rendered through that adapter,
@@ -55,7 +55,7 @@ _RENDERED = ("id=", "paths=", "langs=", "symbols=", "edges=", "externals=", "sha
 
 def resolve_mode(mode: str | None) -> str:
     if mode is None:
-        mode = os.environ.get(ENV_MODE) or "off"
+        mode = os.environ.get(ENV_MODE) or "shadow"
     if mode not in MODES:
         raise ValueError(f"concepts shadow mode is off or shadow, not {mode!r}")
     return mode
@@ -158,9 +158,12 @@ def log_path(given: str | Path | None, repo: Path | None = None) -> Path:
     if env:
         p = Path(env)
         return p if p.is_absolute() else Path.cwd() / p
-    if repo is not None:
+    if repo is not None and (repo / ".rco").is_dir():
         return repo / DEFAULT_LOG
-    return Path.cwd() / DEFAULT_LOG
+    if repo is None and (Path.cwd() / ".rco").is_dir():
+        return Path.cwd() / DEFAULT_LOG
+    from rco.store import facts
+    return facts.default_path().parent / "shadow" / "rco_concepts.jsonl"
 
 
 def _append(path: Path, rows: Sequence[dict]) -> None:

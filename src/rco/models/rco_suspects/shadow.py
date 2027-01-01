@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 
@@ -25,6 +26,16 @@ from rco.core import textio
 
 MODES = ("off", "shadow")
 DEFAULT_LOG = ".rco/shadow/rco_suspects.jsonl"
+ENV_MODE = "RCO_SUSPECTS_CLASSIFIER_MODE"
+ENV_LOG = "RCO_SUSPECTS_SHADOW_LOG"
+
+
+def resolve_mode(mode: str | None) -> str:
+    if mode is None:
+        mode = os.environ.get(ENV_MODE) or "shadow"
+    if mode not in MODES:
+        raise ValueError(f"--classifier-mode is off or shadow, not {mode!r}")
+    return mode
 FIELDS = ("input_hash", "status_quo_decision", "classifier_pred", "confidence", "latency_ms")
 
 
@@ -52,10 +63,14 @@ def shadow_row(repo: Path, rep, skip_globs: list[str]) -> dict:
 
 
 def log_path(repo: Path, given: str | None) -> Path:
-    if given:
-        p = Path(given)
+    raw = given or os.environ.get(ENV_LOG) or None
+    if raw:
+        p = Path(raw)
         return p if p.is_absolute() else Path.cwd() / p
-    return repo / DEFAULT_LOG
+    if (repo / ".rco").is_dir():
+        return repo / DEFAULT_LOG
+    from rco.store import facts
+    return facts.default_path().parent / "shadow" / "rco_suspects.jsonl"
 
 
 def record_shadow(repo: Path, rep, skip_globs: list[str], given_log: str | None) -> None:

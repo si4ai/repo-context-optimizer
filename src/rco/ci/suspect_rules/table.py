@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from .rule import TAG, Rule
-from .vetoes import _QUOTED_WORD, _rx, _not_placeholder, _quoted_word, _defines_or_prose_system, _prose_backdoor, _defines, _in_string, _char_table, _TLS_SKIP, _DECODE, _SEND, _DOWNLOAD, _tool_as_file, _WORKFLOW, INSTRUCTION_PATH, TEXT_DOC_PATH, _CI_ANY
+from .vetoes import _QUOTED_WORD, _rx, _not_placeholder, _quoted_word, _safe_deserialize, _defines_or_prose_system, _prose_backdoor, _defines, _in_string, _char_table, _TLS_SKIP, _DECODE, _SEND, _DOWNLOAD, _tool_as_file, _WORKFLOW, INSTRUCTION_PATH, TEXT_DOC_PATH, _CI_ANY
 
 RULES: tuple[Rule, ...] = (
     # ---- 1 hidden execution ------------------------------------------------
@@ -22,10 +22,33 @@ RULES: tuple[Rule, ...] = (
     Rule("vm-run", 1, _rx(r"\bvm\.(?:runIn\w+|Script|compileFunction)\b|\bScriptEngine\b|CSharpScript\.Evaluate"),
          "runs source text in a script engine", "medium", tags=("run",), cap="exec", veto=_quoted_word),
     Rule("deserialize", 1,
-         _rx(r"\b(?:pickle|cPickle|_pickle|dill|cloudpickle|shelve|marshal)\.loads?\(\s*[^)\s]|"
-             r"\bunserialize\s*\(|\b(?:yaml\.(?:unsafe_load|full_load)|Marshal\.load|BinaryFormatter|"
-             r"NetDataContractSerializer|ObjectInputStream|TypeNameHandling\.(?:All|Auto|Objects))\b"),
-         "loads a serialized object, which can run code while loading", "medium", cap="exec", veto=_quoted_word),
+         _rx(
+             # Python: pickle/dill/cloudpickle/shelve/marshal/joblib/torch.load/PyYAML unsafe loaders
+             r"\b(?:pickle|cPickle|_pickle|dill|cloudpickle|shelve|marshal)\.loads?\(\s*[^)\s]|"
+             r"\b(?:pickle|cPickle|_pickle)\.Unpickler\b|\bshelve\.open\s*\(\s*[^)\s]|"
+             r"\b(?:joblib|torch)\.load\s*\(\s*[^)\s]|"
+             r"\byaml\.(?:unsafe_load(?:_all)?|full_load(?:_all)?|load(?:_all)?)\s*\(\s*[^)\s]|"
+             # JS/TS: node-serialize, js-yaml pre-v4 / unsafe schema
+             r"\b(?:jsyaml|jsYaml)\.load\s*\(\s*[^)\s]|\bDEFAULT_FULL_SCHEMA\b|"
+             r"\brequire\s*\(\s*['\"]node-serialize['\"]\s*\)|from\s+['\"]node-serialize['\"]|"
+             # PHP: unserialize / wordpress maybe_unserialize (vetoed when allowed_classes => false)
+             r"\b(?:maybe_)?unserialize\s*\(|"
+             # Java: ObjectInputStream, XMLDecoder, XStream, jackson-databind default typing, fastjson autotype
+             r"\b(?:ObjectInputStream|XMLDecoder)\b|\bnew\s+XStream\s*\(|\.fromXML\s*\(|"
+             r"\b(?:enableDefaultTyping|activateDefaultTyping)\s*\(|"
+             r"\bsetAutoTypeSupport\s*\(\s*true\s*\)|\bFeature\.SupportAutoType\b|"
+             # Ruby: Marshal.load/restore, YAML/Psych unsafe load (safe_load is never matched)
+             r"\bMarshal\.(?:load|restore)\b|"
+             r"\b(?:YAML|Psych)\.(?:unsafe_load|load_file|load)(?:\s*\(|\s+[^\s#])|"
+             # C# / .NET: binary/soap/los/object-state formatters, SimpleTypeResolver, TypeNameHandling
+             r"\b(?:BinaryFormatter|SoapFormatter|NetDataContractSerializer|LosFormatter|"
+             r"ObjectStateFormatter|SimpleTypeResolver)\b|"
+             r"\bTypeNameHandling\.(?:All|Auto|Objects|Arrays)\b|"
+             # Rust: unchecked zero-copy deserialization skipping byte validation
+             r"\brkyv::(?:from_bytes_unchecked|archived_root(?:_mut)?|access_unchecked)\b"
+         ),
+         "loads a serialized object, which can run code or corrupt memory while loading",
+         "medium", cap="exec", veto=_safe_deserialize),
     Rule("reflect-process", 1, _rx(r"Class\.forName\(\s*\"java\.lang\.(?:Runtime|ProcessBuilder)\""),
          "reflection reaches the process-spawning classes by name", "medium", tags=("run",), cap="proc"),
     Rule("dyn-import", 1,

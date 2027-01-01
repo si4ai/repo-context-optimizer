@@ -158,3 +158,20 @@ TEXT_DOC_PATH = _rx(
 
 
 _CI_ANY = r"(?:^|/)(?:\.github/|\.gitlab-ci\.|\.circleci/|azure-pipelines\.|Jenkinsfile|Makefile|[^/]*\.mk$|Dockerfile)"
+_SAFE_YAML_LOADER = _rx(r"\b(?:C?SafeLoader|C?BaseLoader)\b")
+_SAFE_TORCH_WEIGHTS = _rx(r"\bweights_only\s*=\s*True\b")
+_SAFE_PHP_UNSERIALIZE = _rx(r"['\"]allowed_classes['\"]\s*=>\s*false\b", re.IGNORECASE)
+
+
+def _safe_deserialize(m: re.Match[str], line: str) -> bool:
+    """Veto quoted-word table entries and safe deserialization options on the same line."""
+    if _quoted_word(m, line):
+        return True
+    hit = m.group(0)
+    if hit.startswith(("yaml.load", "jsyaml.load", "jsYaml.load")):
+        return bool(_SAFE_YAML_LOADER.search(line))
+    if hit.startswith("torch.load"):
+        return bool(_SAFE_TORCH_WEIGHTS.search(line))
+    if hit.lower().startswith(("unserialize", "maybe_unserialize")):
+        return bool(_SAFE_PHP_UNSERIALIZE.search(line))
+    return False

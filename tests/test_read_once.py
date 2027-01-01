@@ -65,9 +65,11 @@ def test_each_command_reads_each_blob_at_most_once(repo, reads, argv, capsys):
 
 
 @pytest.mark.parametrize("argv", COMMANDS, ids=" ".join)
-def test_a_warm_facts_store_reads_no_blob(repo, reads, argv, capsys):
+def test_a_warm_facts_store_reads_no_blob(repo, reads, argv, capsys, monkeypatch):
     """Card 1582: a second run of the same command, with the facts store filled by the first,
     reads no blob from git: every fact a command takes from a file is kept by blob id."""
+    monkeypatch.setenv("RCO_SUSPECTS_CLASSIFIER_MODE", "off")
+    monkeypatch.setenv("RCO_CONCEPTS_CLASSIFIER_MODE", "off")
     root, _ = repo
     code = cli.main([*argv, "--repo", str(root)])
     assert code in (0, 1)
