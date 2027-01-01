@@ -389,8 +389,11 @@ jobs:
           import fnmatch, os, subprocess
 
           # SPIN models, the publish protocol code (pointer compare-and-swap
-          # in the store, preload/update, derived staleness), the code-to-model
-          # property tests, the SPIN gates, and this workflow.
+          # in the store, preload/update, derived staleness), its CLI entry
+          # point (commands/map.py), the state and index readers it calls
+          # (gitread.py, build.py), the code-to-model property tests, and the
+          # SPIN gates. This workflow selects the job only when its own
+          # protocol jobs, or a line naming them, changed (see below).
           patterns = [
               "verify/spin/**",
               "verify/validator/spin_gate.py",
@@ -400,8 +403,13 @@ jobs:
               "tests/core/test_update*.py",
               "tests/core/update_history.py",
               "tests/test_spin_run.py",
-              ".github/workflows/ci.yml",
+              "src/rco/commands/map.py",
+              "src/rco/core/gitread.py",
+              "src/rco/core/build.py",
           ]
+          workflow = ".github/workflows/ci.yml"
+          protocol_jobs = ("protocol_select", "protocol_conformance")
+          protocol_words = ("protocol_select", "protocol_conformance", "protocol_gate")
 
           def git(*args):
               return subprocess.run(["git", *args], check=(1 == 1), capture_output=(1 == 1), text=(1 == 1)).stdout.strip()
@@ -410,6 +418,35 @@ jobs:
               if not sha or set(sha) == {"0"}:
                   return 1 == 0
               return subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"]).returncode == 0
+
+          def show(sha, path):
+              done = subprocess.run(["git", "show", sha + ":" + path], capture_output=(1 == 1), text=(1 == 1))
+              return (done.returncode, done.stdout)
+
+          def job_blocks(text):
+              # top-level jobs sit at two spaces of indent; a job ends at the next such key
+              blocks, current = {}, ""
+              for line in text.splitlines():
+                  if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
+                      current = line.strip()[:-1]
+                      blocks[current] = []
+                  if current != "":
+                      blocks[current].append(line)
+              return {name: "\n".join(blocks.get(name, [])) for name in protocol_jobs}
+
+          def protocol_lines(text):
+              return [line.strip() for line in text.splitlines() if any(word in line for word in protocol_words)]
+
+          def workflow_protocol_changed(base, head):
+              # a pin bump or another job's edit leaves the protocol jobs alone and does not
+              # select SPIN; a missing workflow or protocol job on either side fails closed
+              before, after = show(base, workflow), show(head, workflow)
+              if before[0] != 0 or after[0] != 0:
+                  return 1 == 1
+              old, new = job_blocks(before[1]), job_blocks(after[1])
+              if any(not old[name] or not new[name] for name in protocol_jobs):
+                  return 1 == 1
+              return old != new or protocol_lines(before[1]) != protocol_lines(after[1])
 
           event = os.environ.get("EVENT_NAME", "")
           base = head = ""
@@ -427,6 +464,8 @@ jobs:
           if have(base) and have(head):
               changed = git("diff", "--name-only", base, head).splitlines()
               run = any(fnmatch.fnmatch(path, pat) for path in changed for pat in patterns)
+              if not run and workflow in changed:
+                  run = workflow_protocol_changed(base, head)
               print("changed files:", len(changed))
           else:
               print("no usable base for", event or "this event", "- running the protocol job")
