@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.11 - 2026-12-31
+
+### changed
+
+- `rco map --for` shadow mode uses the bundled rco_concepts cycle 10 CPU blend (v0002) (#536).
+
 ## 0.4.10 - 2026-12-27
 
 ### changed
