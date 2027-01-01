@@ -1,0 +1,268 @@
+"""conformance.toml: a strictly declarative manifest.
+
+The manifest maps each protocol to its model, code, state stores, invariants,
+tests, concurrency and fault tests, bypass allowlist and fingerprint. It never
+names a command: keys or values that would run a shell, eval, or any program
+are rejected, as are unknown keys, absolute paths and paths that leave the repo.
+"""
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import PurePosixPath
+
+from rco.conform.spec import EXPECTATIONS, Check, ProtocolSpec, SpecTransition
+
+MODES = ("enforced", "shadow", "legacy")
+DEFAULT_MANIFEST = "conformance.toml"
+
+TOP_KEYS = {"version", "protocol"}
+PROTOCOL_KEYS = {
+    "mode", "backend", "model", "code", "state_stores", "invariants", "tests",
+    "concurrency_tests", "fault_tests", "bypass_allowlist", "fingerprint",
+    "states", "transitions", "checks",
+}
+TRANSITION_KEYS = {"id", "from", "to", "operation", "anchors"}
+CHECK_KEYS = {"id", "expect"}
+ALLOW_KEYS = {"path", "reason"}
+
+# keys that would make the manifest execute something
+EXEC_KEYS = {
+    "command", "commands", "cmd", "run", "exec", "execute", "shell", "script",
+    "eval", "argv", "args", "hook", "hooks", "pre", "post", "entrypoint",
+    "program", "binary", "interpreter", "subprocess",
+}
+# values that carry shell syntax
+SHELL_VALUE = re.compile(r"(\$\(|\$\{|\x60|\||;|&&|\|\||>|<|\n|\r)")
+EXEC_VALUE = re.compile(
+    r"^\s*(eval|exec|sh|bash|zsh|cmd|powershell|pwsh|python[0-9.]*|perl|ruby|node)\b(\s|$)",
+    re.IGNORECASE,
+)
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
+class ManifestError(ValueError):
+    """The manifest is invalid or unsafe; the CLI exits 2."""
+
+
+@dataclass(frozen=True)
+class AllowEntry:
+    path: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class ProtocolDecl:
+    name: str
+    mode: str
+    backend: str
+    model: str
+    code: tuple[str, ...] = ()
+    state_stores: tuple[str, ...] = ()
+    invariants: tuple[str, ...] = ()
+    tests: tuple[str, ...] = ()
+    concurrency_tests: tuple[str, ...] = ()
+    fault_tests: tuple[str, ...] = ()
+    bypass_allowlist: tuple[AllowEntry, ...] = ()
+    fingerprint: str = ""
+    spec: ProtocolSpec = field(default_factory=lambda: ProtocolSpec(""))
+
+    @property
+    def fault_pairing(self) -> tuple[str, ...]:
+        """Concurrency and fault tests paired with this protocol. Matching logical
+        transitions does not prove isolation, crash or retry safety."""
+        return (*self.concurrency_tests, *self.fault_tests)
+
+
+@dataclass(frozen=True)
+class Manifest:
+    version: int
+    protocols: tuple[ProtocolDecl, ...]
+
+    def protocol(self, name: str) -> ProtocolDecl | None:
+        for p in self.protocols:
+            if p.name == name:
+                return p
+        return None
+
+
+def _where(protocol: str, key: str) -> str:
+    return f"protocol.{protocol}.{key}" if protocol else key
+
+
+def _scan(value: object, where: str) -> None:
+    """reject execution keys and shell syntax anywhere in the document."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if str(key).lower() in EXEC_KEYS:
+                raise ManifestError(f"{where}.{key}: conformance.toml is declarative; "
+                                    "keys that run a command are not allowed")
+            _scan(item, f"{where}.{key}" if where else str(key))
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            _scan(item, f"{where}[{i}]")
+    elif isinstance(value, str):
+        if SHELL_VALUE.search(value) or EXEC_VALUE.search(value):
+            raise ManifestError(f"{where}: shell syntax or a command string is not allowed")
+
+
+def _unknown(table: dict, allowed: set[str], where: str) -> None:
+    extra = sorted(set(table) - allowed)
+    if extra:
+        raise ManifestError(f"{where}: unknown key(s): {', '.join(extra)}")
+
+
+def _path(value: object, where: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ManifestError(f"{where}: expected a non-empty repo-relative path")
+    p = PurePosixPath(value)
+    if p.is_absolute() or ".." in p.parts or "\\" in value or re.match(r"^[A-Za-z]:", value):
+        raise ManifestError(f"{where}: path must be relative and stay inside the repo: {value}")
+    return value
+
+
+def _paths(table: dict, key: str, protocol: str) -> tuple[str, ...]:
+    value = table.get(key, [])
+    where = _where(protocol, key)
+    if not isinstance(value, list):
+        raise ManifestError(f"{where}: expected a list of paths")
+    return tuple(_path(v, where) for v in value)
+
+
+def _strings(table: dict, key: str, protocol: str) -> tuple[str, ...]:
+    value = table.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+        raise ManifestError(f"{_where(protocol, key)}: expected a list of non-empty strings")
+    return tuple(value)
+
+
+def _allowlist(table: dict, protocol: str) -> tuple[AllowEntry, ...]:
+    value = table.get("bypass_allowlist", [])
+    where = _where(protocol, "bypass_allowlist")
+    if not isinstance(value, list):
+        raise ManifestError(f"{where}: expected a list of {{path, reason}} tables")
+    out = []
+    for i, item in enumerate(value):
+        if not isinstance(item, dict):
+            raise ManifestError(f"{where}[{i}]: expected a table with path and reason")
+        _unknown(item, ALLOW_KEYS, f"{where}[{i}]")
+        reason = item.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ManifestError(f"{where}[{i}]: every allowlist entry needs a reason")
+        out.append(AllowEntry(_path(item.get("path"), f"{where}[{i}].path"), reason.strip()))
+    return tuple(out)
+
+
+def _transitions(table: dict, protocol: str) -> tuple[SpecTransition, ...]:
+    value = table.get("transitions", [])
+    where = _where(protocol, "transitions")
+    if not isinstance(value, list):
+        raise ManifestError(f"{where}: expected a list of tables")
+    out, seen = [], set()
+    for i, item in enumerate(value):
+        if not isinstance(item, dict):
+            raise ManifestError(f"{where}[{i}]: expected a table")
+        _unknown(item, TRANSITION_KEYS, f"{where}[{i}]")
+        tid = item.get("id")
+        if not isinstance(tid, str) or not NAME.match(tid):
+            raise ManifestError(f"{where}[{i}].id: expected a stable id")
+        if tid in seen:
+            raise ManifestError(f"{where}[{i}].id: duplicate transition id {tid}")
+        seen.add(tid)
+        ends = []
+        for key in ("from", "to", "operation"):
+            v = item.get(key)
+            if not isinstance(v, str) or not v:
+                raise ManifestError(f"{where}[{i}].{key}: expected a non-empty string")
+            ends.append(v)
+        anchors = item.get("anchors", [])
+        if not isinstance(anchors, list):
+            raise ManifestError(f"{where}[{i}].anchors: expected a list")
+        out.append(SpecTransition(tid, ends[0], ends[1], ends[2],
+                              tuple(_path_anchor(a, f"{where}[{i}].anchors") for a in anchors)))
+    return tuple(out)
+
+
+def _path_anchor(value: object, where: str) -> str:
+    """An anchor is path or path:symbol; the path part stays inside the repo."""
+    if not isinstance(value, str) or not value:
+        raise ManifestError(f"{where}: expected path or path:symbol")
+    path, _, symbol = value.partition(":")
+    _path(path, where)
+    return value if not symbol else f"{path}:{symbol}"
+
+
+def _checks(table: dict, protocol: str) -> tuple[Check, ...]:
+    value = table.get("checks", [])
+    where = _where(protocol, "checks")
+    if not isinstance(value, list):
+        raise ManifestError(f"{where}: expected a list of tables")
+    out = []
+    for i, item in enumerate(value):
+        if not isinstance(item, dict):
+            raise ManifestError(f"{where}[{i}]: expected a table")
+        _unknown(item, CHECK_KEYS, f"{where}[{i}]")
+        cid = item.get("id")
+        expect = item.get("expect", "pass")
+        if not isinstance(cid, str) or not cid:
+            raise ManifestError(f"{where}[{i}].id: expected a non-empty string")
+        if expect not in EXPECTATIONS:
+            raise ManifestError(f"{where}[{i}].expect: expected one of {', '.join(EXPECTATIONS)}")
+        out.append(Check(cid, expect))
+    return tuple(out)
+
+
+def _protocol(name: str, table: object) -> ProtocolDecl:
+    if not NAME.match(name):
+        raise ManifestError(f"protocol.{name}: invalid protocol name")
+    if not isinstance(table, dict):
+        raise ManifestError(f"protocol.{name}: expected a table")
+    _unknown(table, PROTOCOL_KEYS, f"protocol.{name}")
+    mode = table.get("mode", "shadow")
+    if mode not in MODES:
+        raise ManifestError(f"protocol.{name}.mode: expected one of {', '.join(MODES)}")
+    backend = table.get("backend", "")
+    if not isinstance(backend, str) or (backend and not NAME.match(backend)):
+        raise ManifestError(f"protocol.{name}.backend: expected a backend name")
+    model = table.get("model", "")
+    if model:
+        model = _path(model, f"protocol.{name}.model")
+    if mode == "enforced" and (not backend or not model):
+        raise ManifestError(f"protocol.{name}: an enforced protocol needs backend and model")
+    fingerprint = table.get("fingerprint", "")
+    if not isinstance(fingerprint, str):
+        raise ManifestError(f"protocol.{name}.fingerprint: expected a string")
+    invariants = _strings(table, "invariants", name)
+    spec = ProtocolSpec(name, _strings(table, "states", name), _transitions(table, name),
+                        invariants, _checks(table, name))
+    return ProtocolDecl(
+        name=name, mode=mode, backend=backend, model=model,
+        code=_paths(table, "code", name),
+        state_stores=_strings(table, "state_stores", name),
+        invariants=invariants,
+        tests=_paths(table, "tests", name),
+        concurrency_tests=_paths(table, "concurrency_tests", name),
+        fault_tests=_paths(table, "fault_tests", name),
+        bypass_allowlist=_allowlist(table, name),
+        fingerprint=fingerprint,
+        spec=spec,
+    )
+
+
+def loads(text: str) -> Manifest:
+    """Parse and validate manifest text."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise ManifestError(f"conformance.toml: invalid TOML: {e}") from None
+    _scan(data, "")
+    _unknown(data, TOP_KEYS, "conformance.toml")
+    version = data.get("version", 1)
+    if version != 1:
+        raise ManifestError(f"version: unsupported manifest version {version!r}")
+    table = data.get("protocol", {})
+    if not isinstance(table, dict):
+        raise ManifestError("protocol: expected a table of protocols")
+    protocols = tuple(_protocol(name, body) for name, body in sorted(table.items()))
+    return Manifest(int(version), protocols)

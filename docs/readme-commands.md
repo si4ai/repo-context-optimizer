@@ -49,6 +49,7 @@ flowchart LR
 | `rco init` | writes `rco.toml` and a CI report job, keeping any file that exists, Markdown by default (`--json` for JSON) | one-step setup |
 | `--agents` | writes the [agent block](../README.md#using-rco-with-an-agent) from the README into `AGENTS.md` and similar files, and the MCP client config `.mcp.json` (plus `.cursor/mcp.json` when `.cursor/` exists) that starts `rco mcp` | pointing agents at the map, and letting tool-calling agents reach rco |
 | `rco mcp` | serves `rco map --for`, `rco touch`, `rco tests`, `rco suspects` and `rco map --doc-sync` as MCP tools over stdin/stdout (JSON-RPC, standard library only) | agents that call tools instead of shell commands |
+| `rco conform` | checks code-to-model conformance from a declarative `conformance.toml`; prints failures only, Markdown by default (`--json` for JSON); exit 1 on a conformance failure, a tool error on an enforced protocol, or a manifest weakening against `--base` | checking that code still follows its modeled protocol |
 | `--hooks` / `--remove-hooks` | adds or removes a post-merge hook that preloads the map | keeping the cache warm locally |
 | `--metrics` | adds a CI step that runs `baseline --pr` and uploads the report | tracking savings per pull request |
 | `--ci-tests` | writes `.github/workflows/rco-tests.yml`: pytest on what `rco tests` selects, records each green tree, reads earlier records back | CI that runs only the tests that matter, once per tree |

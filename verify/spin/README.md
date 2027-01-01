@@ -1,6 +1,6 @@
 # SPIN model of `rco map --preload` (was `rco update`), lazy fill and `rco map --clear`
 
-On a card pull request, a merge-queue entry, or a push, CI runs this model in the `protocol_conformance` job only when a protocol path changed (`verify/spin/**`, the publish-protocol code, its property tests, or `.github/workflows/ci.yml`); the `protocol_select` job decides, and `ci_gate` counts a skip as green only when no protocol path changed (card 1633). Validator also runs it once per fold, as part of the Pass, via `verify/validator/spin_gate.py` in the `readme_ledger` job (a pull request from `release/**` into `main`, or `workflow_dispatch`).
+On a card pull request, a merge-queue entry, or a push, CI runs this model in the `protocol_conformance` job only when a protocol path changed (`verify/spin/**`, the publish-protocol code and the files it reads through, `src/rco/commands/map.py`, `src/rco/core/gitread.py` and `src/rco/core/build.py`, its property tests, or a change to the protocol jobs or their wiring in `.github/workflows/ci.yml`; a workflow edit that leaves those alone, such as a shared-workflow pin bump, does not select it); the `protocol_select` job decides, and `ci_gate` counts a skip as green only when no protocol path changed (card 1633). Validator also runs it once per fold, as part of the Pass, via `verify/validator/spin_gate.py` in the `readme_ledger` job (a pull request from `release/**` into `main`, or `workflow_dispatch`).
 
 This is a model of the publish protocol described in `../../docs/design/`, in the files `fingerprints.md`, `incremental-update.md` and `verification.md` (the sections "Fingerprints", "Incremental update after each merge" and "Verification" of the old README). The protocol was first modelled before any code existed; its code is now `src/rco/core/update.py`.
 
@@ -45,7 +45,7 @@ Variants:
 
 These are from a full run of `./run.sh`. "States" is the number of states stored by the plain run; a failing run stops at the first error.
 
-Last run: 2026-11-29 against `release/0.1.9` at `b6ca0f4`, with 51 checks, every one as expected, and the same state counts as before the map cells were added.
+Last run: 2027-01-01 against `release/0.5.0` at `4464fd4`, with Spin 6.5.1, 51 checks, every one as expected (24 PASS, 27 FAIL, each matching its expectation), exit 0, and the same state counts as the recorded results.
 
 | property | a | b | b-cas | fixed |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ The shortest trail for each failure is in `results/<variant>-P<n>/trail-events.t
 
 ## map --preload, --clear and lazy fill (cards 1388, 1403)
 
-Last run: 2026-11-29 against `release/0.1.9` at `b6ca0f4`, with `./run.sh`. The results are in `results/map-summary.txt`.
+Last run: 2027-01-01 against `release/0.5.0` at `4464fd4`, with `./run.sh` and Spin 6.5.1: 27 checks, every one as expected (20 PASS, 7 FAIL), exit 0. The results are in `results/map-summary.txt`.
 
 What these cells add to the preload model:
 

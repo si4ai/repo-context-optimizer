@@ -15,6 +15,7 @@ Bugs and requests: https://github.com/si4ai/repo-context-optimizer/issues
 | `rco merge-check BRANCH...` | Markdown (`--json`) | `0` clean, `1` overlaps, `2` usage | cross-branch overlap check (`--order` for merge order) |
 | `rco suspects [REV \| --diff]` | Markdown (`--json`) | `0` ok, `1` with `--strict` + findings, `2` usage | candidate security/hidden-code scan (11 signs) |
 | `rco touch SYMBOL...` | Markdown (`--json`) | `0` ok, `2` usage | callers and tests referencing a symbol |
+| `rco conform [--base REV] [--protocol NAME]` | Markdown, failures only (`--json`) | `0` clean, `1` conformance failure, tool error on an enforced protocol, or manifest weakening, `2` usage or invalid manifest | code-to-model conformance from a declarative `conformance.toml` |
 
 ## Classifiers
 
