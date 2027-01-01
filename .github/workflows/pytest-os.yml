@@ -52,10 +52,10 @@ jobs:
       actions: read
       checks: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@016fbd07505c1b05c1032a843bffa6e7ccf8f7e6
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@273486fb337df9ab6973f674f700e2bf89e7ef99
     with:
       python_versions: ${{ inputs.python_versions || '["3.12", "3.13"]' }}
-      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git 016fbd07505c1b05c1032a843bffa6e7ccf8f7e6 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
+      install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git 273486fb337df9ab6973f674f700e2bf89e7ef99 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
       rco_version: "0.4.8"
       daily_os_check: true
       force_full: ${{ github.event_name == 'schedule' || inputs.scope == 'full' }}
