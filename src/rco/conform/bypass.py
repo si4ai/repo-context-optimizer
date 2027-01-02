@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from rco.conform import manifest as mf
 from rco.conform.adapters import CodeAnchor
@@ -21,7 +21,12 @@ from rco.conform.mapping import anchor_index, covered
 from rco.conform.results import Finding, Status
 
 SKIP_DIRS = {".git", ".hg", ".venv", "venv", "node_modules", "__pycache__", ".tox", ".mypy_cache",
-             ".rco-conform-cache", "tests", "test"}
+             ".rco-conform-cache", "tests", "test", "docs", "doc"}
+
+
+def is_skipped(rel: str) -> bool:
+    """True when a repo-relative path sits inside a skipped directory (tests, docs, caches)."""
+    return bool(set(PurePosixPath(rel).parts[:-1]) & SKIP_DIRS)
 
 
 @dataclass(frozen=True)

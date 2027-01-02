@@ -102,7 +102,7 @@ One command computes merge order, rebase needs, and conflicting pairs instead of
 | `rco touch SYMBOL...` | Markdown (`--json`) | `0` ok, `2` usage | callers, files, and tests referencing a symbol before editing |
 | `rco merge-check BRANCH...` | Markdown (`--json`) | `0` clean, `1` overlaps, `2` usage | cross-branch overlap check (`--order` for merge order) |
 | `rco suspects [REV \| --diff]` | Markdown (`--json`) | `0` ok, `1` with `--strict` + findings, `2` usage | candidate security/hidden-code scan (11 deterministic signs) |
-| `rco conform [check-ci\|replay] [--base REV] [--protocol NAME] [--tier pr\|release]` | Markdown, failures only (`--json`) | `0` clean, `1` conformance/trace/contract/CI failure or weakening, `2` usage/invalid manifest | declarative code-to-model conformance (`spin`, `tlc`, zero-install `spec_table`), static mapping & bypass scan, runtime JSONL trace replay & edge coverage, cross-repo contracts, and `check-ci` path-filter verification |
+| `rco conform [check-ci\|replay] [--base REV] [--protocol NAME] [--tier pr\|release]` | Markdown, failures only (`--json`) | `0` clean, `1` conformance/trace/contract/CI failure or weakening, `2` usage/invalid manifest | declarative code-to-model conformance (`spin` with `ltl`/`cc_defines`/`fairness`/`non_progress`/`assertions_only`/`memory_gib`, `tlc`, zero-install `spec_table`), static mapping & bypass scan, runtime JSONL trace replay & edge coverage, cross-repo contracts, and fail-closed `check-ci` path-filter verification |
 | `rco baseline [--grep]` / `rco init` / `rco mcp` | JSON / Markdown / JSON-RPC | `0` ok, `2` usage | estimate repo token savings, wire AGENTS.md / CI workflows, or serve MCP tools |
 
 ### Output defaults and token ceiling

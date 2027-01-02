@@ -26,7 +26,10 @@ class ConformCommand(Command):
                        metavar="check-ci|replay",
                        help="check-ci: verify CI path filters; replay: replay JSONL traces and report edge coverage")
         p.add_argument("--manifest", default="conformance.toml", metavar="FILE",
-                       help="declarative manifest, relative to --repo (default: conformance.toml)")
+                       help="declarative manifest, relative to --repo (default: conformance.toml); "
+                            "SPIN checks support ltl (-N), cc_defines (gcc -D), fairness (-f), "
+                            "non_progress (-l/-DNP), assertions_only (-E), and memory_gib; "
+                            "[ci] supports include_callers, selected=/run= selectors, and ci/test-select.toml")
         p.add_argument("--base", default=None, metavar="REV",
                        help="report manifest weakenings against this revision; in the pr tier, "
                             "run only protocols changed since it")

@@ -24,6 +24,12 @@ class Check:
     id: str
     expect: str = "pass"
     kind: str = "auto"  # auto, safety or liveness: how the verifier searches
+    ltl: str = ""  # named SPIN ltl/never claim (-N <name>)
+    fairness: bool = False  # weak fairness (-f)
+    non_progress: bool = False  # non-progress cycle search (-l, compiles with -DNP)
+    assertions_only: bool = False  # ignore invalid end states (-E)
+    cc_defines: tuple[str, ...] = ()  # compiler-only -D flags passed to gcc, not spin
+    memory_gib: float | None = None  # optional per-check address-space cap in GiB
 
 
 @dataclass(frozen=True)
