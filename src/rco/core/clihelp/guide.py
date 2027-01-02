@@ -216,6 +216,30 @@ GUIDES: dict[str, Guide] = {
         output=("Markdown by default (read whole); --json (or --format json) for JSON.",),
         example="rco init --agents",
     ),
+    "conform": Guide(
+        when=("does the code still follow its modeled protocol? reads a declarative conformance.toml "
+              "that maps each protocol to its model, code, invariants and tests; the manifest never runs commands.",
+              "--base REV also reports manifest weakenings: a mode drop, a new bypass allowlist entry, a fingerprint change.",),
+        examples=("rco conform", "rco conform --base DEFAULT_BASE", "rco conform --tier release", "rco conform check-ci",
+                  "rco conform --log conform.log"),
+        defaults=("manifest defaults to conformance.toml in --repo; every protocol is checked unless --protocol NAME.",
+                  "modes: enforced (failures and tool errors fail), shadow (reported in the log only), legacy (skipped).",
+                  "backend spin: runs spin, gcc and pan with fixed argv; defines = ['NAME=VALUE'] are model defines; "
+                  "a check id pN sets -DPROP=N; expect = 'violation' requires a counterexample; kind = safety|liveness|auto.",
+                  "--tier pr (default): with --base, only protocols changed since it, cached results reused; "
+                  "--tier release: every protocol, no cache. A missing binary, crash, timeout or non-exhaustive search is tool_error.",
+                  "check-ci: fails when CI path filters (workflow paths/paths-ignore or a selector job writing run=) miss a watched file; "
+                  "[ci] workflows = [...] and jobs = [...] name where the filter lives.",
+                  "backend tlc: runs TLC on the .tla model and its .cfg (a mutant .cfg resolves to the module beside or above it); "
+                  "a check id naming an invariant is judged by the property TLC reports violated.",
+                  "static checks: transition anchors resolve to code, enums, guards and state writes map to anchored symbols, "
+                  "a pinned fingerprint matches the normalized code (formatting, comments and docstrings ignored), "
+                  "an enforced protocol with code or state stores declares concurrency_tests or fault_tests, "
+                  "and writes to state_stores outside anchored symbols fail unless bypass_allowlist names path or path::symbol with a reason; stale entries fail.",),
+        output=("Markdown by default, failures only (protocol, file or symbol, expected vs actual); a clean run prints nothing. "
+                "--json (or --format json) prints one object with failures and weakenings. The full log goes to --log FILE.",),
+        example="rco conform --base DEFAULT_BASE",
+    ),
     "mcp": Guide(
         when=("serve rco to agents over MCP on stdin/stdout (map --for, touch, tests, suspects).",),
         examples=("rco mcp", "rco mcp --stdio"),

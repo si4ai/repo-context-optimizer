@@ -11,7 +11,7 @@ import pytest
 
 from rco import cli
 
-MD_DEFAULT = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch", "tests"}
+MD_DEFAULT = {"tree", "forest", "diff", "merge-check", "suspects", "init", "touch", "tests", "conform"}
 
 
 def _argv(cmd: str, repo) -> list[str]:

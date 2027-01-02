@@ -23,7 +23,13 @@ PACKAGES = {p.name for p in (SRC / "lang").iterdir() if (p / "__init__.py").is_f
 IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang.fn_words} | PACKAGES
 EXTS = {e for lang in LANGUAGES for e in (*lang.exts, *lang.nocase_exts)}
 EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times, reason)
+    ("conform/traces.py", "ts"): (1, "the conform run-record timestamp key, not TypeScript"),
+    ("conform/check_ci.py", ".sql"): (1, "the SQL file suffix that picks SQL state-store files for CI trigger coverage"),
+    ("conform/python_ast.py", "python"): (1, "the CodeAdapter.language id matched against rco.registry lang_of, so conform names no suffix"),
+    ("conform/sql.py", "sql"): (1, "the CodeAdapter.language id matched against rco.registry lang_of, so conform names no suffix"),
+    ("conform/tla.py", "java"): (1, "the java executable that runs TLC, not a source language branch"),
     ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
+    ("measure/telemetry.py", "ts"): (1, "the telemetry.jsonl timestamp key, not TypeScript"),
     ("prose/derive/words.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
     ("ci/live.py", "rco.lang.sql.extract"): (1, "rco verify --schema reads a SQL schema dump"),
     ("ci/live.py", ".sql"): (1, "the synthetic path of a SQL schema dump given on the command line, not a repo file"),

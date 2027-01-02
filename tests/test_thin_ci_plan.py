@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
 # macOS and Linux ARM64 run off-peak in pytest-os.yml, outside ci_gate
 OS_JOBS = {"pytest_os"}
-DROPPED_JOBS = {"pytest_windows", "pytest_macos"}
-SHARED_PIN = "e5426707b395539b8ff8d7dfde1b31bff4077995"
+DROPPED_JOBS = {"pytest_macos"}
+SHARED_PIN = "556b96ddce5af859aaa845233f15ca4c65db5f35"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
@@ -34,6 +34,16 @@ def test_os_jobs_are_planned_on_v_tags():
     daily = (ROOT / ".github" / "workflows" / "pytest-os.yml").read_text(encoding="utf-8")
     assert "daily_os_check: true" in daily
     assert not (ROOT / ".github" / "workflows" / "macos-check.yml").exists()
+
+
+def test_pytest_windows_is_required_on_folds_and_tags():
+    assert "pytest_windows" in GATE["fold"]["jobs"]
+    assert "pytest_windows" in GATE["tag"]
+    # The fold and tag plans are the only places that require Windows tests.
+    others = [GATE.get(k, []) for k in ("always", "flagged", "into_main", "into_release")]
+    others += list(GATE.get("event_jobs", {}).values())
+    for jobs in others:
+        assert "pytest_windows" not in jobs
 
 
 def test_dropped_os_jobs_are_not_planned_anywhere():

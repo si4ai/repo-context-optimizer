@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Sequence
 
 from rco import __version__
-from rco.commands import map as map_cmd, reports, tree
+from rco.commands import conform, map as map_cmd, reports, tree
 from rco.commands.common import errors as usage_errors, guide
 from rco.commands.common import Spec, take_event
+from rco.measure import telemetry
 from rco.core.output import Exit, UsageError, stderr
 
 
@@ -30,7 +31,7 @@ ROUTES: dict[str, Spec] = {
     "tree": tree.TREE, "diff": reports.DIFF, "tests": reports.TESTS,
     "init": reports.INIT, "verify": reports.VERIFY, "map": map_cmd.MAP,
     "baseline": reports.BASELINE, "merge-check": reports.MERGE_CHECK,
-    "forest": reports.FOREST, "suspects": reports.SUSPECTS, "fingerprint": reports.FINGERPRINT, "touch": reports.TOUCH, "mcp": reports.MCP,
+    "forest": reports.FOREST, "suspects": reports.SUSPECTS, "fingerprint": reports.FINGERPRINT, "touch": reports.TOUCH, "mcp": reports.MCP, "conform": conform.CONFORM,
 }
 # a folded or renamed command -> the command that does its work now; the old name is a usage
 # error that names the new one (no alias).
@@ -84,6 +85,7 @@ def _refuse_renamed(argv: Sequence[str] | None) -> None:
         raise UsageError(f"`rco {av[0]}` is gone; use `{RENAMED[av[0]]}`")
 
 
+@telemetry.recorded(ROUTES)
 def main(argv: Sequence[str] | None = None) -> int:
     t0 = time.monotonic()
     start_wall = time.time()
