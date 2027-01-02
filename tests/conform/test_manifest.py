@@ -85,3 +85,64 @@ def test_schema_rejects_unsafe_or_invalid_manifests(bad, needle):
     assert needle in str(e.value)
 
 
+
+
+def test_schema_parses_spin_options_and_ci_include_callers():
+    doc = '''
+version = 1
+
+[ci]
+workflows = [".github/workflows/ci.yml"]
+jobs = ["protocol_conformance"]
+include_callers = true
+
+[protocol.gov]
+mode = "enforced"
+backend = "spin"
+model = "verify/gov.pml"
+defines = ["N=2"]
+cc_defines = ["COLLAPSE", "NFAIR=3"]
+memory_gib = 12
+
+[[protocol.gov.checks]]
+id = "gl2"
+expect = "violation"
+kind = "liveness"
+ltl = "gl2"
+fairness = true
+non_progress = false
+assertions_only = false
+cc_defines = ["EXTRA=1"]
+memory_gib = 8.5
+'''
+    m = mf.loads(doc)
+    assert m.ci.include_callers is True
+    p = m.protocol("gov")
+    assert p is not None
+    assert p.defines == ("N=2",)
+    assert p.cc_defines == ("COLLAPSE", "NFAIR=3")
+    assert p.memory_gib == 12.0
+    c = p.spec.checks[0]
+    assert c.ltl == "gl2"
+    assert c.fairness is True
+    assert c.non_progress is False
+    assert c.assertions_only is False
+    assert c.cc_defines == ("EXTRA=1",)
+    assert c.memory_gib == 8.5
+
+
+@pytest.mark.parametrize("bad, needle", [
+    ('[protocol.p]\nchecks = [{ id = "c", ltl = "bad-name" }]\n', "ltl"),
+    ('[protocol.p]\nchecks = [{ id = "c", fairness = "yes" }]\n', "boolean"),
+    ('[protocol.p]\nchecks = [{ id = "c", non_progress = 1 }]\n', "boolean"),
+    ('[protocol.p]\nchecks = [{ id = "c", assertions_only = "no" }]\n', "boolean"),
+    ('[protocol.p]\ncc_defines = ["BAD DEFINE"]\n', "NAME=VALUE"),
+    ('[protocol.p]\nmemory_gib = 0\n', "positive number"),
+    ('[protocol.p]\nmemory_gib = true\n', "positive number"),
+    ('[protocol.p]\nchecks = [{ id = "c", memory_gib = -2 }]\n', "positive number"),
+    ('[ci]\ninclude_callers = "yes"\n', "boolean"),
+])
+def test_schema_rejects_invalid_spin_and_ci_options(bad, needle):
+    with pytest.raises(mf.ManifestError) as e:
+        mf.loads(bad)
+    assert needle in str(e.value)

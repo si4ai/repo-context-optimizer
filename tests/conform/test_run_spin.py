@@ -136,3 +136,52 @@ def test_run_record_written_for_spin_run(tmp_path, monkeypatch):
     assert cli.main(["conform", "--repo", str(repo)]) == Exit.OK
     records = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
     assert any(r.get("schema") == "rco.conform.run/1" and r.get("pass", 0) >= 1 for r in records)
+
+
+@needs_spin
+def test_pr_tier_catches_new_python_bypass_file(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("AED_TELEMETRY_PATH", "off")
+    manifest = '''
+version = 1
+
+[protocol.hold_proto]
+mode = "enforced"
+backend = "spin"
+model = "verify/safe.pml"
+code = ["src/safe.py"]
+state_stores = ["hold"]
+tests = ["src/safe.py"]
+concurrency_tests = ["src/safe.py"]
+
+[[protocol.hold_proto.checks]]
+id = "p1"
+expect = "pass"
+'''
+    repo = _repo(tmp_path, manifest=manifest)
+    (repo / "src" / "sneaky_bypass.py").write_text(
+        'def clear(cur):\n    cur.execute("UPDATE hold SET desk_id = NULL")\n',
+        encoding="utf-8",
+    )
+    code = cli.main(["conform", "--repo", str(repo), "--base", "HEAD", "--tier", "pr"])
+    assert code == Exit.FINDINGS
+    out = capsys.readouterr().out
+    assert "bypass" in out and "sneaky_bypass.py" in out
+
+
+@needs_spin
+def test_shadow_mode_logs_model_failure_details_and_cache_preserves_exhaustive(tmp_path, monkeypatch):
+    monkeypatch.setenv("AED_TELEMETRY_PATH", "off")
+    repo = _repo(tmp_path, model=BAD)
+    log = tmp_path / "shadow.log"
+    assert cli.main(["conform", "--repo", str(repo), "--protocol", "other", "--log", str(log)]) == Exit.OK
+    text = log.read_text(encoding="utf-8")
+    assert "shadow other: check" in text and "counterexample" in text
+
+    # Cached PR run preserves exhaustive True and depth
+    repo_ok = _repo(tmp_path / "ok")
+    log1 = tmp_path / "run1.log"
+    log2 = tmp_path / "run2.log"
+    assert cli.main(["conform", "--repo", str(repo_ok), "--protocol", "safe", "--log", str(log1)]) == Exit.OK
+    assert cli.main(["conform", "--repo", str(repo_ok), "--protocol", "safe", "--log", str(log2)]) == Exit.OK
+    text2 = log2.read_text(encoding="utf-8")
+    assert "cached 1" in text2 and "exhaustive True" in text2 and "depth None" not in text2

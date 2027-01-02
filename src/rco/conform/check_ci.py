@@ -2,28 +2,28 @@
 
 The watched files of a protocol are the files conformance.toml declares for it
 (model and its includes, code, tests, concurrency and fault tests, anchors) plus
-what rco's import graph adds: the direct callers (files that import a declared
-code file) and the direct dependencies of declared code files. SQL state stores
-count too: a .sql file that names a declared state store, and a .sql file named
-by a declared code file.
+direct dependencies from rco's import graph (and direct callers when
+[ci] include_callers = true). SQL state stores count too: a non-doc SQL file
+that names a declared state store, and a SQL file named by a declared code file.
 
 The CI trigger is read from the workflow files: the on.<event>.paths and
-paths-ignore filters, and an in-workflow selector job (a job that writes
-run=true/false to GITHUB_OUTPUT) whose path patterns are the string literals
-that look like paths or globs. A watched file that no pattern selects is a
+paths-ignore filters, an in-workflow selector job (a job that writes
+run=true/false or selected=true/false to GITHUB_OUTPUT), or ci/test-select.toml
+rules referenced by the workflow. A watched file that no pattern selects is a
 miss: a change to it would skip the protocol checks. Anything the analysis
-cannot read (a missing declared file, an unparsable workflow, a selector with
-no patterns, a dynamic pattern) fails closed.
+cannot read (a missing declared file, an unparsable workflow, a missing or
+unreadable named job, a workflow with no readable path filter or selector, or a
+dynamic pattern) fails closed.
 """
 from __future__ import annotations
 
 import fnmatch
 import re
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-
-from rco.conform import manifest as mf
+from rco.conform import bypass, manifest as mf
 from rco.conform.results import Finding, RunSummary, Status
 from rco.conform.spin import model_files
 from rco.core import reader, textio
@@ -32,10 +32,12 @@ from rco.core.output import Exit
 EVENTS = ("pull_request", "pull_request_target", "push", "merge_group")
 GLOB_CHARS = set("*?[")
 PATHLIKE = re.compile(r"^[A-Za-z0-9_.\-/*?\[\]]+$")
-STRING = re.compile(r"\"([^\"\n]+)\"|'([^'\n]+)'")
+STRING = re.compile(r'\"([^\"\n]+)\"|\'([^\'\n]+)\'')
 SQL_NAME = re.compile(r"[A-Za-z0-9_./-]+\.sql\b")
 OUTPUT_WRITE = re.compile(r"GITHUB_OUTPUT")
-RUN_FLAG = re.compile(r"\brun=")
+RUN_FLAG = re.compile(r"\b(?:run|selected)=")
+PLAN_JOB = re.compile(r"outputs\.plan[^\n]*?['\"]([A-Za-z0-9_.-]+)['\"]")
+TEST_SELECT_REF = re.compile(r"[A-Za-z0-9_./-]*test-select\.toml")
 
 
 @dataclass
@@ -59,7 +61,7 @@ class PathFilter:
 
     workflow: str
     where: str
-    patterns: tuple[str, ...] | None  # None: no filter, always runs
+    patterns: tuple[str, ...] | None  # None: no filter or uncertain
     ignore: tuple[str, ...] = ()
     uncertain: str = ""
 
@@ -104,11 +106,11 @@ def derive(repo: Path, manifest: mf.Manifest, manifest_path: str) -> Derived:
     out = Derived()
     graph = _import_graph(repo, files)
     reverse: dict[str, set[str]] = {}
-    if graph is not None:
+    if graph is not None and manifest.ci.include_callers:
         for src, deps in graph.items():
             for dep in deps:
                 reverse.setdefault(dep, set()).add(src)
-    sql_files = [f for f in files if _is_sql(f)]
+    sql_files = [f for f in files if _is_sql(f) and not bypass.is_skipped(f)]
     for decl in manifest.protocols:
         if decl.mode == "legacy":
             continue
@@ -154,10 +156,15 @@ def derive(repo: Path, manifest: mf.Manifest, manifest_path: str) -> Derived:
                                          "graph analysis failed", Status.TOOL_ERROR))
         else:
             for c in sorted(code_files):
-                for caller in sorted(reverse.get(c, ())):
-                    watched.add(caller)
-                    reasons.setdefault(caller, set()).add(f"caller of {c}")
+                if manifest.ci.include_callers:
+                    for caller in sorted(reverse.get(c, ())):
+                        if bypass.is_skipped(caller):
+                            continue
+                        watched.add(caller)
+                        reasons.setdefault(caller, set()).add(f"caller of {c}")
                 for dep in graph.get(c, ()):
+                    if bypass.is_skipped(dep):
+                        continue
                     watched.add(dep)
                     reasons.setdefault(dep, set()).add(f"dependency of {c}")
         stores = [s for s in decl.state_stores if s]
@@ -184,7 +191,6 @@ def derive(repo: Path, manifest: mf.Manifest, manifest_path: str) -> Derived:
         out.watched[decl.name] = watched
         out.reasons[decl.name] = reasons
     return out
-
 
 
 def _unquote(value: str) -> str:
@@ -224,8 +230,43 @@ def _inline_items(value: str) -> tuple[str, ...]:
     return (_unquote(value),) if value else ()
 
 
-def workflow_triggers(text: str, rel: str, jobs_wanted: tuple[str, ...]) -> list[PathFilter]:
-    """path filters of one workflow: on.<event>.paths / paths-ignore, and selector jobs."""
+def _load_test_select_rules(repo: Path | None, workflow_text: str) -> tuple[str, dict[str, tuple[str, ...]]]:
+    """Load [[rule]] job -> path patterns from ci/test-select.toml when referenced or paired with ci-core."""
+    if repo is None:
+        return "", {}
+    candidates = list(dict.fromkeys(TEST_SELECT_REF.findall(workflow_text)))
+    if not candidates and ("ci-core.yml" in workflow_text or "outputs.plan" in workflow_text):
+        candidates = ["ci/test-select.toml"]
+    for rel in candidates:
+        path = repo / rel
+        if not path.is_file():
+            continue
+        try:
+            data = tomllib.loads(textio.decode_outside(reader.read_file(path)))
+        except (OSError, tomllib.TOMLDecodeError):
+            return rel, {}
+        rules = data.get("rule", [])
+        if not isinstance(rules, list):
+            return rel, {}
+        by_job: dict[str, list[str]] = {}
+        for rule in rules:
+            if not isinstance(rule, dict):
+                continue
+            r_paths = rule.get("paths", [])
+            r_jobs = rule.get("jobs", [])
+            if not isinstance(r_paths, list) or not isinstance(r_jobs, list):
+                continue
+            clean_paths = [p for p in r_paths if isinstance(p, str) and p]
+            for j in r_jobs:
+                if isinstance(j, str) and j:
+                    by_job.setdefault(j, []).extend(clean_paths)
+        return rel, {j: tuple(dict.fromkeys(ps)) for j, ps in by_job.items() if ps}
+    return "", {}
+
+
+def workflow_triggers(text: str, rel: str, jobs_wanted: tuple[str, ...],
+                      repo: Path | None = None) -> list[PathFilter]:
+    """path filters of one workflow: on.<event>.paths / paths-ignore, selector jobs, or test-select.toml."""
     lines = text.splitlines()
     out: list[PathFilter] = []
     found = False
@@ -274,27 +315,44 @@ def workflow_triggers(text: str, rel: str, jobs_wanted: tuple[str, ...]) -> list
                 elif name:
                     jobs[name].append(sub)
             break
+
+    select_rel, select_rules = _load_test_select_rules(repo, text)
+    matched_jobs: set[str] = set()
+
     for name, body in jobs.items():
         if jobs_wanted and name not in jobs_wanted:
             continue
         text_body = "\n".join(body)
-        if not (OUTPUT_WRITE.search(text_body) and RUN_FLAG.search(text_body)):
+        if OUTPUT_WRITE.search(text_body) and RUN_FLAG.search(text_body):
+            found = True
+            matched_jobs.add(name)
+            pats, dynamic = _selector_patterns(text_body)
+            if dynamic or not pats:
+                out.append(PathFilter(rel, f"jobs.{name}", None,
+                                      uncertain=dynamic or "selector job has no readable path patterns"))
+            else:
+                out.append(PathFilter(rel, f"jobs.{name}", pats))
             continue
-        found = True
-        pats, dynamic = _selector_patterns(text_body)
-        if dynamic or not pats:
-            out.append(PathFilter(rel, f"jobs.{name}", None,
-                               uncertain=dynamic or "selector job has no readable path patterns"))
-        else:
-            out.append(PathFilter(rel, f"jobs.{name}", pats))
-    if not found and not jobs_wanted:
-        out.append(PathFilter(rel, "workflow", None))
-    if jobs_wanted and not found:
-        missing = [j for j in jobs_wanted if j not in jobs]
-        if missing:
-            out.append(PathFilter(rel, "jobs", None, uncertain=f"job(s) not found: {', '.join(missing)}"))
-        else:
-            out.append(PathFilter(rel, "jobs", None, uncertain="named job is not a readable path selector"))
+        if select_rules and name in select_rules and (jobs_wanted or PLAN_JOB.search(text_body)):
+            found = True
+            matched_jobs.add(name)
+            out.append(PathFilter(rel, f"{select_rel}:{name}", select_rules[name]))
+
+    if jobs_wanted:
+        unmatched = [j for j in jobs_wanted if j not in matched_jobs]
+        if unmatched:
+            missing = [j for j in unmatched if j not in jobs]
+            present = [j for j in unmatched if j in jobs]
+            if missing:
+                out.append(PathFilter(rel, "jobs", None, uncertain=f"job(s) not found: {', '.join(missing)}"))
+            if present:
+                out.append(PathFilter(rel, "jobs", None,
+                                      uncertain=f"named job is not a readable path selector: {', '.join(present)}"))
+    elif not found:
+        out.append(PathFilter(
+            rel, "workflow", None,
+            uncertain="no readable path filter or selector job found (declare [ci] jobs or on.<event>.paths)",
+        ))
     return out
 
 
@@ -333,7 +391,7 @@ def triggers(repo: Path, ci: mf.CiDecl) -> list[PathFilter]:
         except OSError:
             out.append(PathFilter(rel, "workflow", None, uncertain="workflow unreadable"))
             continue
-        out += workflow_triggers(text, rel, ci.jobs)
+        out += workflow_triggers(text, rel, ci.jobs, repo=repo)
     return out
 
 
@@ -350,6 +408,8 @@ def selects(trigger: PathFilter, path: str) -> bool:
 
 def check(repo: Path, manifest: mf.Manifest, manifest_path: str) -> tuple[list[Finding], Derived, list[PathFilter]]:
     derived = derive(repo, manifest, manifest_path)
+    if not derived.watched:
+        return list(derived.uncertain), derived, []
     trigs = triggers(repo, manifest.ci)
     findings = list(derived.uncertain)
     for t in trigs:
@@ -364,6 +424,7 @@ def check(repo: Path, manifest: mf.Manifest, manifest_path: str) -> tuple[list[F
                 findings.append(Finding(protocol, f, "ci trigger", "selected by a workflow path filter",
                                         f"missed ({why})", Status.COUNTEREXAMPLE))
     return findings, derived, trigs
+
 
 @dataclass
 class CiOutcome:

@@ -101,3 +101,14 @@ def test_scan_lists_every_write(tmp_path):
         ("db/jobs.sql", "jobs_claim"), ("db/jobs.sql", "sneaky"),
         ("src/jobs.py", "claim"), ("src/sneak.py", "sneak")]
     assert "src/jobs.py" in bypass.repo_files(repo)
+
+
+def test_docs_directory_is_excluded_from_bypass_scan(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "docs" / "examples").mkdir(parents=True)
+    (repo / "docs" / "examples" / "copy.sql").write_text(
+        "CREATE PROCEDURE doc_copy() BEGIN UPDATE jobs SET state = 'done'; END;\n",
+        encoding="utf-8",
+    )
+    writes = bypass.scan(repo, _decl())
+    assert all(not w.path.startswith("docs/") for w in writes)

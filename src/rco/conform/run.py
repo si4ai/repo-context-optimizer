@@ -1,8 +1,9 @@
 """One conform run: load the manifest, compare it with the base, ask backends.
 
 tiers: the pr tier (default) runs only the protocols a change since --base touched
-(declared files, model includes, callers, dependencies, SQL state stores) and reuses
-cached verifier results keyed by (model hash, verifier version, flags). The release
+(declared files, model includes, dependencies, SQL state stores, and any changed
+non-doc source file that writes to a declared state store) and reuses cached
+verifier results keyed by (model hash, verifier version, flags). The release
 tier runs every protocol and ignores the cache. Both tiers search exhaustively; a
 search that is not exhaustive is a tool_error.
 """
@@ -77,7 +78,7 @@ def _check_code(decl: mf.ProtocolDecl, repo: Path, summary: RunSummary, notes: l
 
 
 def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry,
-                    summary: RunSummary) -> ProtocolSpec | None:
+                    summary: RunSummary, notes: list[str]) -> ProtocolSpec | None:
     if decl.mode == "legacy":
         summary.skipped.append(decl.name)
         return None
@@ -93,7 +94,7 @@ def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry
     else:
         try:
             spec = backend.extract_spec(repo / decl.model)
-            # the manifest's checks (id, expectation, kind) are what the backend must verify
+            # the manifest's checks (id, expectation, kind, ltl, runtime/compiler options)
             spec = dataclasses.replace(spec, name=decl.name,
                                        checks=decl.spec.checks or spec.checks)
             extracted_spec = spec
@@ -114,6 +115,9 @@ def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry
             summary.failed += 1
         if decl.mode == "enforced":
             summary.findings.append(finding)
+        else:
+            suffix = f" [{result.detail}]" if result.detail else ""
+            notes.append("shadow " + finding.markdown()[2:] + suffix)
     return extracted_spec
 
 
@@ -220,12 +224,23 @@ def changed_since(repo: Path, base: str) -> set[str] | None:
 
 
 def touched_protocols(repo: Path, head: mf.Manifest, manifest_path: str, changed: set[str]) -> set[str] | None:
-    """protocols whose watched files changed; None when the analysis is uncertain (run all)."""
+    """protocols whose watched files changed, or whose declared state stores are written by a
+    changed non-doc source file; None when the analysis is uncertain (run all)."""
     from rco.conform import check_ci
     derived = check_ci.derive(repo, head, manifest_path)
     if derived.uncertain:
         return None
-    return {name for name, files in derived.watched.items() if files & changed}
+    touched = {name for name, files in derived.watched.items() if files & changed}
+    scannable = [rel for rel in sorted(changed) if not bypass.is_skipped(rel)]
+    if scannable:
+        for decl in head.protocols:
+            if decl.mode == "legacy" or decl.name in touched or not decl.state_stores:
+                continue
+            for rel in scannable:
+                if bypass.writes_in(repo, rel, decl.state_stores):
+                    touched.add(decl.name)
+                    break
+    return touched
 
 
 def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
@@ -273,7 +288,10 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
         backend = backends.get(decl.backend) if decl.backend else None
         if isinstance(backend, SpinAdapter):
             backend.defines = decl.defines
-        extracted = _check_protocol(decl, repo, backends, summary)
+            backend.cc_defines = decl.cc_defines
+            backend.memory_gib = decl.memory_gib
+            backend.last_capability = None
+        extracted = _check_protocol(decl, repo, backends, summary, notes)
         if decl.mode != "legacy":
             merged = _merged_spec(decl, extracted)
             if files is None and decl.state_stores:

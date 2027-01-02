@@ -67,14 +67,23 @@ def test_selector_patterns_cover_declared_files_and_callers(tmp_path):
     assert findings == [], [f.markdown() for f in findings]
 
 
-def test_missed_caller_fails(tmp_path):
+def test_missed_caller_fails_when_opted_in(tmp_path):
+    manifest = MANIFEST.replace('jobs = ["protocol_select"]\n', 'jobs = ["protocol_select"]\ninclude_callers = true\n')
+    repo = _repo(tmp_path, manifest=manifest)
+    narrow = SELECTOR.replace('              "pkg/cli.py",\n', "")
+    (repo / ".github" / "workflows" / "ci.yml").write_text(narrow, encoding="utf-8")
+    findings, derived, _ = check_ci.check(repo, mf.loads(manifest), "conformance.toml")
+    assert "pkg/cli.py" in derived.watched["publish"]
+    assert [f.where for f in findings] == ["pkg/cli.py"]
+
+
+def test_callers_are_not_watched_by_default(tmp_path):
     repo = _repo(tmp_path)
-    findings, derived, _ = check_ci.check(repo, mf.loads(MANIFEST), "conformance.toml")
     narrow = SELECTOR.replace('              "pkg/cli.py",\n', "")
     (repo / ".github" / "workflows" / "ci.yml").write_text(narrow, encoding="utf-8")
     findings, derived, _ = check_ci.check(repo, mf.loads(MANIFEST), "conformance.toml")
-    assert "pkg/cli.py" in derived.watched["publish"]
-    assert [f.where for f in findings] == ["pkg/cli.py"]
+    assert "pkg/cli.py" not in derived.watched["publish"]
+    assert findings == [], [f.markdown() for f in findings]
 
 
 def test_workflow_paths_filter_and_paths_ignore(tmp_path):
@@ -123,3 +132,54 @@ def test_cli_check_ci(tmp_path, capsys, monkeypatch):
     assert body["schema"] == "rco.conform.check-ci/1"
     assert code in (Exit.OK, Exit.FINDINGS)
     assert cli.main(["conform", "check-ci", "--repo", str(repo / "missing")]) == Exit.USAGE
+
+
+def test_selected_output_format_is_recognized(tmp_path):
+    wf = SELECTOR.replace('out.write("run="', 'out.write("selected="')
+    repo = _repo(tmp_path, workflow=wf)
+    findings, _, trigs = check_ci.check(repo, mf.loads(MANIFEST), "conformance.toml")
+    assert trigs[0].where == "jobs.protocol_select"
+    assert findings == [], [f.markdown() for f in findings]
+
+
+def test_test_select_toml_rules_are_read(tmp_path):
+    wf = '''
+on:
+  pull_request:
+jobs:
+  core:
+    uses: si4ai/.github/.github/workflows/ci-core.yml@deadbeef
+  protocol_conformance:
+    needs: core
+    if: contains(fromJSON(needs.core.outputs.plan || '[]'), 'protocol_conformance')
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+'''
+    manifest = MANIFEST.replace('jobs = ["protocol_select"]', 'jobs = ["protocol_conformance"]')
+    repo = _repo(tmp_path, workflow=wf, manifest=manifest)
+    (repo / "ci").mkdir()
+    (repo / "ci" / "test-select.toml").write_text(
+        '[[rule]]\npaths = ["verify/**", "pkg/src/update.py", "tests/test_update.py", "conformance.toml"]\n'
+        'jobs = ["protocol_conformance"]\n',
+        encoding="utf-8",
+    )
+    findings, _, trigs = check_ci.check(repo, mf.loads(manifest), "conformance.toml")
+    assert trigs[0].where == "ci/test-select.toml:protocol_conformance"
+    assert findings == [], [f.markdown() for f in findings]
+
+
+def test_empty_jobs_without_path_filter_fails_closed(tmp_path):
+    wf = '''
+on:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
+'''
+    manifest = MANIFEST.replace('jobs = ["protocol_select"]\n', "")
+    repo = _repo(tmp_path, workflow=wf, manifest=manifest)
+    findings, _, _ = check_ci.check(repo, mf.loads(manifest), "conformance.toml")
+    assert any(f.status.value == "tool_error" for f in findings)

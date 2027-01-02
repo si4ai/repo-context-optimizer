@@ -7,6 +7,7 @@ are rejected, as are unknown keys, absolute paths and paths that leave the repo.
 """
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -21,16 +22,20 @@ TOP_KEYS = {"version", "protocol", "ci", "contract"}
 PROTOCOL_KEYS = {
     "mode", "backend", "model", "code", "state_stores", "invariants", "tests",
     "concurrency_tests", "fault_tests", "bypass_allowlist", "fingerprint",
-    "states", "transitions", "checks", "defines",
+    "states", "transitions", "checks", "defines", "cc_defines", "memory_gib",
     "traces", "min_edge_coverage", "gate_uncovered_edges", "initial_states",
 }
 TRANSITION_KEYS = {"id", "from", "to", "operation", "anchors"}
-CHECK_KEYS = {"id", "expect", "kind"}
-CI_KEYS = {"workflows", "jobs"}
+CHECK_KEYS = {
+    "id", "expect", "kind", "ltl", "fairness", "non_progress",
+    "assertions_only", "cc_defines", "memory_gib",
+}
+CI_KEYS = {"workflows", "jobs", "include_callers"}
 CONTRACT_KEYS = {"version", "role", "protocol", "peer", "spec"}
 CONTRACT_ROLES = ("provider", "consumer", "peer")
 KINDS = ("auto", "safety", "liveness")
 DEFINE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.+-]+)?$")
+LTL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ALLOW_KEYS = {"path", "reason"}
 
 # keys that would make the manifest execute something
@@ -73,6 +78,8 @@ class ProtocolDecl:
     bypass_allowlist: tuple[AllowEntry, ...] = ()
     fingerprint: str = ""
     defines: tuple[str, ...] = ()
+    cc_defines: tuple[str, ...] = ()
+    memory_gib: float | None = None
     traces: tuple[str, ...] = ()
     min_edge_coverage: float | None = None
     gate_uncovered_edges: bool = False
@@ -93,6 +100,7 @@ class CiDecl:
 
     workflows: tuple[str, ...] = ()
     jobs: tuple[str, ...] = ()
+    include_callers: bool = False
 
 
 @dataclass(frozen=True)
@@ -175,6 +183,25 @@ def _strings(table: dict, key: str, protocol: str) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _bool(table: dict, key: str, where: str, default: bool = False) -> bool:
+    value = table.get(key, default)
+    if not isinstance(value, bool):
+        raise ManifestError(f"{where}.{key}: expected a boolean")
+    return value
+
+
+def _memory_gib(table: dict, where: str) -> float | None:
+    value = table.get("memory_gib")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ManifestError(f"{where}.memory_gib: expected a positive number")
+    out = float(value)
+    if not math.isfinite(out) or out <= 0.0:
+        raise ManifestError(f"{where}.memory_gib: expected a positive number")
+    return out
+
+
 def _allowlist(table: dict, protocol: str) -> tuple[AllowEntry, ...]:
     value = table.get("bypass_allowlist", [])
     where = _where(protocol, "bypass_allowlist")
@@ -238,19 +265,36 @@ def _checks(table: dict, protocol: str) -> tuple[Check, ...]:
         raise ManifestError(f"{where}: expected a list of tables")
     out = []
     for i, item in enumerate(value):
+        item_where = f"{where}[{i}]"
         if not isinstance(item, dict):
-            raise ManifestError(f"{where}[{i}]: expected a table")
-        _unknown(item, CHECK_KEYS, f"{where}[{i}]")
+            raise ManifestError(f"{item_where}: expected a table")
+        _unknown(item, CHECK_KEYS, item_where)
         cid = item.get("id")
         expect = item.get("expect", "pass")
         if not isinstance(cid, str) or not cid:
-            raise ManifestError(f"{where}[{i}].id: expected a non-empty string")
+            raise ManifestError(f"{item_where}.id: expected a non-empty string")
         if expect not in EXPECTATIONS:
-            raise ManifestError(f"{where}[{i}].expect: expected one of {', '.join(EXPECTATIONS)}")
+            raise ManifestError(f"{item_where}.expect: expected one of {', '.join(EXPECTATIONS)}")
         kind = item.get("kind", "auto")
         if kind not in KINDS:
-            raise ManifestError(f"{where}[{i}].kind: expected one of {', '.join(KINDS)}")
-        out.append(Check(cid, expect, kind))
+            raise ManifestError(f"{item_where}.kind: expected one of {', '.join(KINDS)}")
+        ltl = item.get("ltl", "")
+        if not isinstance(ltl, str) or (ltl and not LTL_NAME.match(ltl)):
+            raise ManifestError(f"{item_where}.ltl: expected a valid SPIN claim identifier")
+        fairness = _bool(item, "fairness", item_where)
+        non_progress = _bool(item, "non_progress", item_where)
+        assertions_only = _bool(item, "assertions_only", item_where)
+        cc_defs = _defines(item, "", key="cc_defines", where=f"{item_where}.cc_defines")
+        mem_gib = _memory_gib(item, item_where)
+        out.append(Check(
+            cid, expect, kind,
+            ltl=ltl,
+            fairness=fairness,
+            non_progress=non_progress,
+            assertions_only=assertions_only,
+            cc_defines=cc_defs,
+            memory_gib=mem_gib,
+        ))
     return tuple(out)
 
 
@@ -296,6 +340,8 @@ def _protocol(name: str, table: object) -> ProtocolDecl:
         bypass_allowlist=_allowlist(table, name),
         fingerprint=fingerprint,
         defines=_defines(table, name),
+        cc_defines=_defines(table, name, key="cc_defines"),
+        memory_gib=_memory_gib(table, f"protocol.{name}"),
         traces=_paths(table, "traces", name),
         min_edge_coverage=min_cov,
         gate_uncovered_edges=gate_uncov,
@@ -304,16 +350,16 @@ def _protocol(name: str, table: object) -> ProtocolDecl:
     )
 
 
-def _defines(table: dict, protocol: str) -> tuple[str, ...]:
-    """model build defines, NAME or NAME=VALUE; passed as -DNAME=VALUE, never as a command."""
-    value = table.get("defines", [])
-    where = _where(protocol, "defines")
+def _defines(table: dict, protocol: str, key: str = "defines", where: str | None = None) -> tuple[str, ...]:
+    """model or compiler defines, NAME or NAME=VALUE; passed as -DNAME=VALUE, never as a command."""
+    value = table.get(key, [])
+    loc = where or _where(protocol, key)
     if not isinstance(value, list):
-        raise ManifestError(f"{where}: expected a list of NAME=VALUE strings")
+        raise ManifestError(f"{loc}: expected a list of NAME=VALUE strings")
     out = []
     for i, item in enumerate(value):
         if not isinstance(item, str) or not DEFINE.match(item):
-            raise ManifestError(f"{where}[{i}]: expected NAME or NAME=VALUE")
+            raise ManifestError(f"{loc}[{i}]: expected NAME or NAME=VALUE")
         out.append(item)
     return tuple(out)
 
@@ -354,7 +400,8 @@ def _ci(table: object) -> CiDecl:
     jobs = table.get("jobs", [])
     if not isinstance(jobs, list) or not all(isinstance(j, str) and NAME.match(j) for j in jobs):
         raise ManifestError("ci.jobs: expected a list of job names")
-    return CiDecl(tuple(_path(w, "ci.workflows") for w in workflows), tuple(jobs))
+    include_callers = _bool(table, "include_callers", "ci", default=False)
+    return CiDecl(tuple(_path(w, "ci.workflows") for w in workflows), tuple(jobs), include_callers)
 
 
 def loads(text: str) -> Manifest:
