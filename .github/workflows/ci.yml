@@ -1,5 +1,5 @@
 # Thin CI caller delegating common checks to si4ai/.github ci-core.yml.
-# Pinned to si4ai/.github 032ae8481503508dc7bac157f5fc24d5147239e6, the same sha as
+# Pinned to si4ai/.github 25cff75ab5d19a17d44fcf5b0f872456ab01f523, the same sha as
 # pr_text.yml and pytest-os.yml. Also keeps the rco-specific jobs:
 # hidden_code_report, role_trailer_report, update_store, readme_ledger,
 # pytest_full and config_tamper.
@@ -41,7 +41,7 @@ jobs:
       pull-requests: read
       statuses: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/ci-core.yml@032ae8481503508dc7bac157f5fc24d5147239e6
+    uses: si4ai/.github/.github/workflows/ci-core.yml@25cff75ab5d19a17d44fcf5b0f872456ab01f523
     with:
       dist_name: repo-context-optimizer
       cli: rco
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 032ae8481503508dc7bac157f5fc24d5147239e6
+          ref: 25cff75ab5d19a17d44fcf5b0f872456ab01f523
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -283,7 +283,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 032ae8481503508dc7bac157f5fc24d5147239e6
+          ref: 25cff75ab5d19a17d44fcf5b0f872456ab01f523
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -377,7 +377,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 032ae8481503508dc7bac157f5fc24d5147239e6
+          ref: 25cff75ab5d19a17d44fcf5b0f872456ab01f523
           path: .si4ai-github
           persist-credentials: false
       - name: judge caller gate

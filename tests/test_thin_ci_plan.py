@@ -19,7 +19,7 @@ GATE = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
 # macOS and Linux ARM64 run off-peak in pytest-os.yml, outside ci_gate
 OS_JOBS = {"pytest_os"}
 DROPPED_JOBS = {"pytest_macos"}
-SHARED_PIN = "032ae8481503508dc7bac157f5fc24d5147239e6"
+SHARED_PIN = "25cff75ab5d19a17d44fcf5b0f872456ab01f523"
 
 
 def test_os_jobs_are_not_planned_on_every_merge_into_main():
