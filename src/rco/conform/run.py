@@ -17,6 +17,8 @@ from rco.conform import manifest as mf, traces, weaken
 from rco.conform import cache as cache_mod
 from rco.conform.adapters import BACKENDS, BackendRegistry
 from rco.conform.spin import SpinAdapter
+from rco.conform.tla import TlaAdapter
+from rco.conform import bypass, mapping
 from rco.conform.results import CheckResult, Finding, RunSummary, Status
 from rco.core import reader, textio
 from rco.core.output import Exit, UsageError, write_atomic
@@ -38,6 +40,34 @@ def _git_show(repo: Path, rev: str, path: str) -> str | None:
 def _rev_exists(repo: Path, rev: str) -> bool:
     done = textio.run_outside(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", rev + "^{commit}"])
     return done.returncode == 0
+
+
+def _check_code(decl: mf.ProtocolDecl, repo: Path, summary: RunSummary, notes: list[str],
+               files: list[str] | None) -> None:
+    """static code checks: anchors, mapping, fingerprint, pairing and bypass writes."""
+    if not (decl.code or decl.state_stores or decl.spec.transitions):
+        return
+    try:
+        findings, _ = mapping.check_code(repo, decl)
+        found_bypass = bypass.check_bypass(repo, decl, files)
+    except Exception as e:  # noqa: BLE001 - a checker crash fails closed
+        findings, found_bypass = [Finding(decl.name, "code", "static", "static checks run",
+                                          type(e).__name__, Status.TOOL_ERROR)], []
+    for f in findings:
+        if f.where == "fingerprint":
+            summary.drift += 1
+        if f.status is Status.TOOL_ERROR:
+            summary.tool_errors += 1
+        else:
+            summary.failed += 1
+    summary.bypass += sum(1 for f in found_bypass if f.where == "bypass")
+    for f in [*findings, *found_bypass]:
+        if f in found_bypass:
+            summary.failed += 1
+        if decl.mode == "enforced":
+            summary.findings.append(f)
+        else:
+            notes.append("shadow " + f.markdown()[2:])
 
 
 def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry,
@@ -82,10 +112,12 @@ TIERS = ("pr", "release")
 
 
 def default_backends(repo: Path, tier: str = "pr") -> BackendRegistry:
-    """the built-in backends: spin, with the tier's cache policy."""
+    """the built-in backends: spin (with the tier's cache policy) and tlc."""
     registry = BackendRegistry()
     cache = cache_mod.ResultCache(cache_mod.cache_dir(repo), enabled=(tier != "release"))
     registry.register("spin", SpinAdapter(tier=tier, cache=cache))
+    registry.register("tlc", TlaAdapter(tier=tier))
+    registry.register("tla", TlaAdapter(tier=tier))
     return registry
 
 
@@ -145,6 +177,7 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
             touched = touched_protocols(repo, head, manifest_path, changed)
     summary = RunSummary()
     notes: list[str] = []
+    files: list[str] | None = None
     for decl in head.protocols:
         if only and decl.name != only:
             continue
@@ -156,14 +189,24 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
         if isinstance(backend, SpinAdapter):
             backend.defines = decl.defines
         _check_protocol(decl, repo, backends, summary)
+        if decl.mode != "legacy":
+            if files is None and decl.state_stores:
+                files = bypass.repo_files(repo)
+            _check_code(decl, repo, summary, notes, files)
         if isinstance(backend, SpinAdapter):
             cap = backend.capabilities()
             notes.append(f"{decl.name}: spin {cap.verifier_version or '?'} flags {' '.join(cap.flags)} "
                          f"depth {cap.search_depth} exhaustive {cap.exhaustive} "
                          f"runs {backend.runs} cached {backend.hits}")
+        elif isinstance(backend, TlaAdapter):
+            cap = backend.capabilities()
+            notes.append(f"{decl.name}: tlc {cap.verifier_version or '?'} flags {' '.join(cap.flags)} "
+                         f"exhaustive {cap.exhaustive} runs {backend.runs}")
+        if decl.code and decl.mode != "legacy":
+            notes.append(f"{decl.name}: code fingerprint {mapping.code_fingerprint(repo, decl) or '-'}")
     weakenings = [w for w in weaken.compare(base_manifest, head) if not only or w.protocol == only]
     summary.drift = len(weakenings)
-    summary.bypass = sum(len(p.bypass_allowlist) for p in head.protocols)
+    summary.bypass += sum(len(p.bypass_allowlist) for p in head.protocols)
     failed = bool(summary.findings or weakenings)
     log_lines = [
         f"manifest: {manifest_path}",

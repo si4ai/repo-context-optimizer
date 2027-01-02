@@ -26,6 +26,8 @@ mode = "enforced"
 backend = "spin"
 model = "verify/safe.pml"
 code = ["src/safe.py"]
+tests = ["src/safe.py"]
+concurrency_tests = ["src/safe.py"]
 
 [[protocol.safe.checks]]
 id = "p1"
