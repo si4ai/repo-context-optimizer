@@ -5,6 +5,7 @@ import argparse
 import contextlib
 
 import errno
+import io
 import json
 import os
 import socket
@@ -268,14 +269,16 @@ def test_unwritable_path_does_not_change_cli(tmp_path, env, repo, kind):
 def test_write_errors_are_silent(tmp_path, monkeypatch, capsys, code):
     path = tmp_path / "events.jsonl"
     monkeypatch.setenv("AED_TELEMETRY_PATH", str(path))
-    real_open = os.open
+    from rco.measure import events as event_log
+    real_open = event_log._open_append
 
-    def fail(file, flags, *args, **kwargs):
+    def fail(file):
+        # Every platform opens the telemetry file through this helper.
         if os.fspath(file) == os.fspath(path):
             raise OSError(code, os.strerror(code))
-        return real_open(file, flags, *args, **kwargs)
+        return real_open(file)
 
-    monkeypatch.setattr(os, "open", fail)
+    monkeypatch.setattr(event_log, "_open_append", fail)
     before = sys.stdout
     assert cli.main(["--version"]) == 0
     assert sys.stdout is before
@@ -357,3 +360,25 @@ def test_mcp_records_nested_commands_separately(tmp_path, env, repo):
     assert rows[-1]["shown_bytes"] == len(p.stdout)
     assert [r["cmd"] for r in rows] == ["rco map", "rco mcp"]
     assert rows[0]["shown_bytes"] > 0
+
+
+def test_default_windows_stdout_counts_crlf(tmp_path, monkeypatch):
+    path = tmp_path / "events.jsonl"
+    monkeypatch.setenv("AED_TELEMETRY_PATH", str(path))
+    monkeypatch.setattr(telemetry, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="utf-8", newline="\r\n")
+    monkeypatch.setattr(sys, "__stdout__", stream)
+
+    def command(argv=None):
+        sys.stdout.write("first\nsecond\n")
+        sys.stdout.flush()
+        sys.stdout.buffer.write(b"binary\n")
+        return 0
+
+    with contextlib.redirect_stdout(stream):
+        assert telemetry.recorded({"map": None})(command)(["map"]) == 0
+    stream.flush()
+    data = buffer.getvalue()
+    assert data == b"first\r\nsecond\r\nbinary\n"
+    assert events(path)[0]["shown_bytes"] == len(data)
