@@ -1,12 +1,22 @@
-"""One conform run: load the manifest, compare it with the base, ask backends."""
+"""One conform run: load the manifest, compare it with the base, ask backends.
+
+tiers: the pr tier (default) runs only the protocols a change since --base touched
+(declared files, model includes, callers, dependencies, SQL state stores) and reuses
+cached verifier results keyed by (model hash, verifier version, flags). The release
+tier runs every protocol and ignores the cache. Both tiers search exhaustively; a
+search that is not exhaustive is a tool_error.
+"""
 from __future__ import annotations
 
+import dataclasses
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 from rco.conform import manifest as mf, traces, weaken
+from rco.conform import cache as cache_mod
 from rco.conform.adapters import BACKENDS, BackendRegistry
+from rco.conform.spin import SpinAdapter
 from rco.conform.results import CheckResult, Finding, RunSummary, Status
 from rco.core import reader, textio
 from rco.core.output import Exit, UsageError, write_atomic
@@ -46,6 +56,9 @@ def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry
     else:
         try:
             spec = backend.extract_spec(repo / decl.model)
+            # the manifest's checks (id, expectation, kind) are what the backend must verify
+            spec = dataclasses.replace(spec, name=decl.name,
+                                       checks=decl.spec.checks or spec.checks)
             results = list(backend.run_checks(spec, repo / decl.model))
         except Exception as e:  # noqa: BLE001 - a backend crash fails closed
             results = [CheckResult(decl.name, "backend", Status.TOOL_ERROR,
@@ -65,9 +78,44 @@ def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry
             summary.findings.append(finding)
 
 
+TIERS = ("pr", "release")
+
+
+def default_backends(repo: Path, tier: str = "pr") -> BackendRegistry:
+    """the built-in backends: spin, with the tier's cache policy."""
+    registry = BackendRegistry()
+    cache = cache_mod.ResultCache(cache_mod.cache_dir(repo), enabled=(tier != "release"))
+    registry.register("spin", SpinAdapter(tier=tier, cache=cache))
+    return registry
+
+
+def changed_since(repo: Path, base: str) -> set[str] | None:
+    """paths changed between the merge base of base and the working tree, or None when unknown."""
+    done = textio.run_outside(["git", "-C", str(repo), "merge-base", base, "HEAD"])
+    start = textio.decode_outside(done.stdout).strip() if done.returncode == 0 else base
+    done = textio.run_outside(["git", "-C", str(repo), "diff", "--name-only", "-z", start])
+    if done.returncode != 0:
+        return None
+    names = {n for n in textio.decode_outside(done.stdout).split("\0") if n}
+    extra = textio.run_outside(["git", "-C", str(repo), "ls-files", "-z", "--others", "--exclude-standard"])
+    if extra.returncode == 0:
+        names |= {n for n in textio.decode_outside(extra.stdout).split("\0") if n}
+    return names
+
+
+def touched_protocols(repo: Path, head: mf.Manifest, manifest_path: str, changed: set[str]) -> set[str] | None:
+    """protocols whose watched files changed; None when the analysis is uncertain (run all)."""
+    from rco.conform import check_ci
+    derived = check_ci.derive(repo, head, manifest_path)
+    if derived.uncertain:
+        return None
+    return {name for name, files in derived.watched.items() if files & changed}
+
+
 def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
-            backends: BackendRegistry | None = None) -> RunOutcome:
-    backends = BACKENDS if backends is None else backends
+            backends: BackendRegistry | None = None, tier: str = "pr") -> RunOutcome:
+    if backends is None:
+        backends = BACKENDS if BACKENDS.names() else default_backends(repo, tier)
     path = repo / manifest_path
     if not path.is_file():
         raise UsageError(f"manifest not found: {manifest_path} (add a declarative conformance.toml "
@@ -90,11 +138,29 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
             except mf.ManifestError as e:
                 raise UsageError(f"{manifest_path} at {base}: {e}") from None
 
+    touched: set[str] | None = None
+    if base and tier == "pr" and not only:
+        changed = changed_since(repo, base)
+        if changed is not None:
+            touched = touched_protocols(repo, head, manifest_path, changed)
     summary = RunSummary()
+    notes: list[str] = []
     for decl in head.protocols:
         if only and decl.name != only:
             continue
+        if touched is not None and decl.name not in touched and decl.mode != "legacy":
+            summary.skipped.append(decl.name)
+            notes.append(f"{decl.name}: skipped, unchanged since {base} (pr tier)")
+            continue
+        backend = backends.get(decl.backend) if decl.backend else None
+        if isinstance(backend, SpinAdapter):
+            backend.defines = decl.defines
         _check_protocol(decl, repo, backends, summary)
+        if isinstance(backend, SpinAdapter):
+            cap = backend.capabilities()
+            notes.append(f"{decl.name}: spin {cap.verifier_version or '?'} flags {' '.join(cap.flags)} "
+                         f"depth {cap.search_depth} exhaustive {cap.exhaustive} "
+                         f"runs {backend.runs} cached {backend.hits}")
     weakenings = [w for w in weaken.compare(base_manifest, head) if not only or w.protocol == only]
     summary.drift = len(weakenings)
     summary.bypass = sum(len(p.bypass_allowlist) for p in head.protocols)
@@ -103,7 +169,9 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
         f"manifest: {manifest_path}",
         f"protocols checked: {', '.join(summary.checked) or '-'}",
         f"protocols skipped: {', '.join(summary.skipped) or '-'}",
+        f"tier: {tier}",
         f"pass {summary.passed} fail {summary.failed} tool_error {summary.tool_errors}",
+        *notes,
         *(f.markdown() for f in summary.findings),
         *(w.markdown() for w in weakenings),
     ]
@@ -111,9 +179,9 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
 
 
 def run_cli(repo: Path, manifest_path: str, base: str | None, only: str | None,
-            fmt: str, out: Path | None, log: Path | None) -> Exit:
+            fmt: str, out: Path | None, log: Path | None, tier: str = "pr") -> Exit:
     start = time.perf_counter()
-    outcome = conform(repo, manifest_path, base, only)
+    outcome = conform(repo, manifest_path, base, only, tier=tier)
     text = render(outcome, fmt)
     if out is None:
         textio.Output.stdout(text)

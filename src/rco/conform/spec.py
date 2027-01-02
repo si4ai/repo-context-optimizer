@@ -23,6 +23,7 @@ class Check:
 
     id: str
     expect: str = "pass"
+    kind: str = "auto"  # auto, safety or liveness: how the verifier searches
 
 
 @dataclass(frozen=True)

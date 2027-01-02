@@ -17,14 +17,17 @@ from rco.conform.spec import EXPECTATIONS, Check, ProtocolSpec, SpecTransition
 MODES = ("enforced", "shadow", "legacy")
 DEFAULT_MANIFEST = "conformance.toml"
 
-TOP_KEYS = {"version", "protocol"}
+TOP_KEYS = {"version", "protocol", "ci"}
 PROTOCOL_KEYS = {
     "mode", "backend", "model", "code", "state_stores", "invariants", "tests",
     "concurrency_tests", "fault_tests", "bypass_allowlist", "fingerprint",
-    "states", "transitions", "checks",
+    "states", "transitions", "checks", "defines",
 }
 TRANSITION_KEYS = {"id", "from", "to", "operation", "anchors"}
-CHECK_KEYS = {"id", "expect"}
+CHECK_KEYS = {"id", "expect", "kind"}
+CI_KEYS = {"workflows", "jobs"}
+KINDS = ("auto", "safety", "liveness")
+DEFINE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.+-]+)?$")
 ALLOW_KEYS = {"path", "reason"}
 
 # keys that would make the manifest execute something
@@ -66,6 +69,7 @@ class ProtocolDecl:
     fault_tests: tuple[str, ...] = ()
     bypass_allowlist: tuple[AllowEntry, ...] = ()
     fingerprint: str = ""
+    defines: tuple[str, ...] = ()
     spec: ProtocolSpec = field(default_factory=lambda: ProtocolSpec(""))
 
     @property
@@ -76,9 +80,19 @@ class ProtocolDecl:
 
 
 @dataclass(frozen=True)
+class CiDecl:
+    """where the CI trigger lives: workflow files and the job names whose path filter
+    decides whether the protocol checks run. Empty means every workflow file."""
+
+    workflows: tuple[str, ...] = ()
+    jobs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Manifest:
     version: int
     protocols: tuple[ProtocolDecl, ...]
+    ci: CiDecl = CiDecl()
 
     def protocol(self, name: str) -> ProtocolDecl | None:
         for p in self.protocols:
@@ -209,7 +223,10 @@ def _checks(table: dict, protocol: str) -> tuple[Check, ...]:
             raise ManifestError(f"{where}[{i}].id: expected a non-empty string")
         if expect not in EXPECTATIONS:
             raise ManifestError(f"{where}[{i}].expect: expected one of {', '.join(EXPECTATIONS)}")
-        out.append(Check(cid, expect))
+        kind = item.get("kind", "auto")
+        if kind not in KINDS:
+            raise ManifestError(f"{where}[{i}].kind: expected one of {', '.join(KINDS)}")
+        out.append(Check(cid, expect, kind))
     return tuple(out)
 
 
@@ -246,8 +263,38 @@ def _protocol(name: str, table: object) -> ProtocolDecl:
         fault_tests=_paths(table, "fault_tests", name),
         bypass_allowlist=_allowlist(table, name),
         fingerprint=fingerprint,
+        defines=_defines(table, name),
         spec=spec,
     )
+
+
+def _defines(table: dict, protocol: str) -> tuple[str, ...]:
+    """model build defines, NAME or NAME=VALUE; passed as -DNAME=VALUE, never as a command."""
+    value = table.get("defines", [])
+    where = _where(protocol, "defines")
+    if not isinstance(value, list):
+        raise ManifestError(f"{where}: expected a list of NAME=VALUE strings")
+    out = []
+    for i, item in enumerate(value):
+        if not isinstance(item, str) or not DEFINE.match(item):
+            raise ManifestError(f"{where}[{i}]: expected NAME or NAME=VALUE")
+        out.append(item)
+    return tuple(out)
+
+
+def _ci(table: object) -> CiDecl:
+    if table is None:
+        return CiDecl()
+    if not isinstance(table, dict):
+        raise ManifestError("ci: expected a table")
+    _unknown(table, CI_KEYS, "ci")
+    workflows = table.get("workflows", [])
+    if not isinstance(workflows, list):
+        raise ManifestError("ci.workflows: expected a list of paths")
+    jobs = table.get("jobs", [])
+    if not isinstance(jobs, list) or not all(isinstance(j, str) and NAME.match(j) for j in jobs):
+        raise ManifestError("ci.jobs: expected a list of job names")
+    return CiDecl(tuple(_path(w, "ci.workflows") for w in workflows), tuple(jobs))
 
 
 def loads(text: str) -> Manifest:
@@ -265,4 +312,4 @@ def loads(text: str) -> Manifest:
     if not isinstance(table, dict):
         raise ManifestError("protocol: expected a table of protocols")
     protocols = tuple(_protocol(name, body) for name, body in sorted(table.items()))
-    return Manifest(int(version), protocols)
+    return Manifest(int(version), protocols, _ci(data.get("ci")))

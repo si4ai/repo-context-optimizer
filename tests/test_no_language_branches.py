@@ -24,6 +24,7 @@ IDS = {lang.name for lang in LANGUAGES} | {k for lang in LANGUAGES for k in lang
 EXTS = {e for lang in LANGUAGES for e in (*lang.exts, *lang.nocase_exts)}
 EXEMPT: dict[tuple[str, str], tuple[int, str]] = {  # (file, constant) -> (times, reason)
     ("conform/traces.py", "ts"): (1, "the conform run-record timestamp key, not TypeScript"),
+    ("conform/check_ci.py", ".sql"): (1, "the SQL file suffix that picks SQL state-store files for CI trigger coverage"),
     ("measure/events.py", "ts"): (1, "the events.jsonl timestamp key, not TypeScript"),
     ("measure/telemetry.py", "ts"): (1, "the telemetry.jsonl timestamp key, not TypeScript"),
     ("prose/derive/words.py", "go"): (1, "a word _KW never counts as a call (Go's go statement among them)"),
