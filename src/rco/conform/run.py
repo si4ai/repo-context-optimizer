@@ -18,7 +18,9 @@ from rco.conform import cache as cache_mod
 from rco.conform.adapters import BACKENDS, BackendRegistry
 from rco.conform.spin import SpinAdapter
 from rco.conform.tla import TlaAdapter
-from rco.conform import bypass, mapping
+from rco.conform.spec_table import SpecTableAdapter
+from rco.conform import advisory, bypass, contracts, mapping, replay
+from rco.conform.spec import ProtocolSpec
 from rco.conform.results import CheckResult, Finding, RunSummary, Status
 from rco.core import reader, textio
 from rco.core.output import Exit, UsageError, write_atomic
@@ -43,7 +45,7 @@ def _rev_exists(repo: Path, rev: str) -> bool:
 
 
 def _check_code(decl: mf.ProtocolDecl, repo: Path, summary: RunSummary, notes: list[str],
-               files: list[str] | None) -> None:
+               files: list[str] | None, classifier_mode: str | None = None) -> None:
     """static code checks: anchors, mapping, fingerprint, pairing and bypass writes."""
     if not (decl.code or decl.state_stores or decl.spec.transitions):
         return
@@ -68,16 +70,21 @@ def _check_code(decl: mf.ProtocolDecl, repo: Path, summary: RunSummary, notes: l
             summary.findings.append(f)
         else:
             notes.append("shadow " + f.markdown()[2:])
+    # Optional shadow-only advisory plugin: strictly non-blocking and fail-open.
+    adv_items = advisory.run_shadow(repo, decl, found_bypass, mode=classifier_mode)
+    for item in adv_items:
+        notes.append(f"advisory {decl.name}: {item.kind} {item.where} ({item.verdict}, {item.score:.2f})")
 
 
 def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry,
-                    summary: RunSummary) -> None:
+                    summary: RunSummary) -> ProtocolSpec | None:
     if decl.mode == "legacy":
         summary.skipped.append(decl.name)
-        return
+        return None
     summary.checked.append(decl.name)
     backend = backends.get(decl.backend) if decl.backend else None
     results: list[CheckResult]
+    extracted_spec: ProtocolSpec | None = None
     if backend is None:
         detail = f"no backend {decl.backend!r}" if decl.backend else "no backend declared"
         results = [CheckResult(decl.name, "backend", Status.TOOL_ERROR, detail=detail)]
@@ -89,6 +96,7 @@ def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry
             # the manifest's checks (id, expectation, kind) are what the backend must verify
             spec = dataclasses.replace(spec, name=decl.name,
                                        checks=decl.spec.checks or spec.checks)
+            extracted_spec = spec
             results = list(backend.run_checks(spec, repo / decl.model))
         except Exception as e:  # noqa: BLE001 - a backend crash fails closed
             results = [CheckResult(decl.name, "backend", Status.TOOL_ERROR,
@@ -106,6 +114,78 @@ def _check_protocol(decl: mf.ProtocolDecl, repo: Path, backends: BackendRegistry
             summary.failed += 1
         if decl.mode == "enforced":
             summary.findings.append(finding)
+    return extracted_spec
+
+
+def _merged_spec(decl: mf.ProtocolDecl, extracted: ProtocolSpec | None) -> ProtocolSpec:
+    if extracted is None:
+        return decl.spec
+    return ProtocolSpec(
+        name=decl.name,
+        states=decl.spec.states or extracted.states,
+        transitions=decl.spec.transitions or extracted.transitions,
+        invariants=decl.spec.invariants or extracted.invariants,
+        checks=decl.spec.checks or extracted.checks,
+    )
+
+
+def _check_traces(decl: mf.ProtocolDecl, spec: ProtocolSpec, repo: Path,
+                  summary: RunSummary, notes: list[str]) -> None:
+    if not decl.traces:
+        return
+    res = replay.replay_files(
+        spec,
+        [repo / p for p in decl.traces],
+        initial_states=decl.initial_states or None,
+        min_coverage=decl.min_edge_coverage,
+    )
+    notes.append(
+        f"{decl.name}: trace replay {res.events} events, "
+        f"edge coverage {res.coverage_pct:.2f}% ({len(res.covered_edges)}/{len(res.model_edges)})"
+    )
+    for f in res.findings:
+        if f.status is Status.TOOL_ERROR:
+            summary.tool_errors += 1
+        else:
+            summary.failed += 1
+        if decl.mode == "enforced":
+            summary.findings.append(f)
+        else:
+            notes.append("shadow " + f.markdown()[2:])
+    if res.ok:
+        summary.passed += 1
+
+
+def _check_contracts(head: mf.Manifest, decl: mf.ProtocolDecl, spec: ProtocolSpec,
+                     repo: Path, summary: RunSummary, notes: list[str]) -> None:
+    for cdecl in head.contracts:
+        if cdecl.protocol != decl.name:
+            continue
+        cpath = repo / cdecl.spec
+        if not cpath.is_file():
+            findings = [Finding(decl.name, "contract", cdecl.name,
+                                f"contract file {cdecl.spec}", "missing", Status.TOOL_ERROR)]
+        else:
+            try:
+                cspec = contracts.load_contract(cpath)
+                findings = contracts.verify_contract(spec, cspec, role=cdecl.role,
+                                                     expected_version=cdecl.version)
+            except contracts.ContractError as exc:
+                findings = [Finding(decl.name, "contract", cdecl.name,
+                                    "valid contract spec", str(exc), Status.TOOL_ERROR)]
+        if not findings:
+            summary.passed += 1
+            notes.append(f"{decl.name}: contract {cdecl.name} v{cdecl.version} ({cdecl.role}) ok")
+            continue
+        for f in findings:
+            if f.status is Status.TOOL_ERROR:
+                summary.tool_errors += 1
+            else:
+                summary.failed += 1
+            if decl.mode == "enforced":
+                summary.findings.append(f)
+            else:
+                notes.append("shadow " + f.markdown()[2:])
 
 
 TIERS = ("pr", "release")
@@ -118,6 +198,10 @@ def default_backends(repo: Path, tier: str = "pr") -> BackendRegistry:
     registry.register("spin", SpinAdapter(tier=tier, cache=cache))
     registry.register("tlc", TlaAdapter(tier=tier))
     registry.register("tla", TlaAdapter(tier=tier))
+    table = SpecTableAdapter()
+    registry.register("spec_table", table)
+    registry.register("table", table)
+    registry.register("spectable", table)
     return registry
 
 
@@ -145,7 +229,8 @@ def touched_protocols(repo: Path, head: mf.Manifest, manifest_path: str, changed
 
 
 def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
-            backends: BackendRegistry | None = None, tier: str = "pr") -> RunOutcome:
+            backends: BackendRegistry | None = None, tier: str = "pr",
+            classifier_mode: str | None = None) -> RunOutcome:
     if backends is None:
         backends = BACKENDS if BACKENDS.names() else default_backends(repo, tier)
     path = repo / manifest_path
@@ -188,11 +273,14 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
         backend = backends.get(decl.backend) if decl.backend else None
         if isinstance(backend, SpinAdapter):
             backend.defines = decl.defines
-        _check_protocol(decl, repo, backends, summary)
+        extracted = _check_protocol(decl, repo, backends, summary)
         if decl.mode != "legacy":
+            merged = _merged_spec(decl, extracted)
             if files is None and decl.state_stores:
                 files = bypass.repo_files(repo)
-            _check_code(decl, repo, summary, notes, files)
+            _check_code(decl, repo, summary, notes, files, classifier_mode=classifier_mode)
+            _check_traces(decl, merged, repo, summary, notes)
+            _check_contracts(head, decl, merged, repo, summary, notes)
         if isinstance(backend, SpinAdapter):
             cap = backend.capabilities()
             notes.append(f"{decl.name}: spin {cap.verifier_version or '?'} flags {' '.join(cap.flags)} "
@@ -222,9 +310,10 @@ def conform(repo: Path, manifest_path: str, base: str | None, only: str | None,
 
 
 def run_cli(repo: Path, manifest_path: str, base: str | None, only: str | None,
-            fmt: str, out: Path | None, log: Path | None, tier: str = "pr") -> Exit:
+            fmt: str, out: Path | None, log: Path | None, tier: str = "pr",
+            classifier_mode: str | None = None) -> Exit:
     start = time.perf_counter()
-    outcome = conform(repo, manifest_path, base, only, tier=tier)
+    outcome = conform(repo, manifest_path, base, only, tier=tier, classifier_mode=classifier_mode)
     text = render(outcome, fmt)
     if out is None:
         textio.Output.stdout(text)

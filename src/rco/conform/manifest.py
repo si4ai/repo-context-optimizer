@@ -17,15 +17,18 @@ from rco.conform.spec import EXPECTATIONS, Check, ProtocolSpec, SpecTransition
 MODES = ("enforced", "shadow", "legacy")
 DEFAULT_MANIFEST = "conformance.toml"
 
-TOP_KEYS = {"version", "protocol", "ci"}
+TOP_KEYS = {"version", "protocol", "ci", "contract"}
 PROTOCOL_KEYS = {
     "mode", "backend", "model", "code", "state_stores", "invariants", "tests",
     "concurrency_tests", "fault_tests", "bypass_allowlist", "fingerprint",
     "states", "transitions", "checks", "defines",
+    "traces", "min_edge_coverage", "gate_uncovered_edges", "initial_states",
 }
 TRANSITION_KEYS = {"id", "from", "to", "operation", "anchors"}
 CHECK_KEYS = {"id", "expect", "kind"}
 CI_KEYS = {"workflows", "jobs"}
+CONTRACT_KEYS = {"version", "role", "protocol", "peer", "spec"}
+CONTRACT_ROLES = ("provider", "consumer", "peer")
 KINDS = ("auto", "safety", "liveness")
 DEFINE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.+-]+)?$")
 ALLOW_KEYS = {"path", "reason"}
@@ -70,6 +73,10 @@ class ProtocolDecl:
     bypass_allowlist: tuple[AllowEntry, ...] = ()
     fingerprint: str = ""
     defines: tuple[str, ...] = ()
+    traces: tuple[str, ...] = ()
+    min_edge_coverage: float | None = None
+    gate_uncovered_edges: bool = False
+    initial_states: tuple[str, ...] = ()
     spec: ProtocolSpec = field(default_factory=lambda: ProtocolSpec(""))
 
     @property
@@ -89,10 +96,27 @@ class CiDecl:
 
 
 @dataclass(frozen=True)
+class ContractDecl:
+    name: str
+    version: str
+    role: str
+    protocol: str
+    spec: str
+    peer: str = ""
+
+
+@dataclass(frozen=True)
 class Manifest:
     version: int
     protocols: tuple[ProtocolDecl, ...]
     ci: CiDecl = CiDecl()
+    contracts: tuple[ContractDecl, ...] = ()
+
+    def contract(self, name: str) -> ContractDecl | None:
+        for c in self.contracts:
+            if c.name == name:
+                return c
+        return None
 
     def protocol(self, name: str) -> ProtocolDecl | None:
         for p in self.protocols:
@@ -253,6 +277,14 @@ def _protocol(name: str, table: object) -> ProtocolDecl:
     invariants = _strings(table, "invariants", name)
     spec = ProtocolSpec(name, _strings(table, "states", name), _transitions(table, name),
                         invariants, _checks(table, name))
+    min_cov = table.get("min_edge_coverage")
+    if min_cov is not None:
+        if isinstance(min_cov, bool) or not isinstance(min_cov, (int, float)) or not (0.0 <= float(min_cov) <= 100.0):
+            raise ManifestError(f"protocol.{name}.min_edge_coverage: expected a number between 0 and 100")
+        min_cov = float(min_cov)
+    gate_uncov = table.get("gate_uncovered_edges", False)
+    if not isinstance(gate_uncov, bool):
+        raise ManifestError(f"protocol.{name}.gate_uncovered_edges: expected a boolean")
     return ProtocolDecl(
         name=name, mode=mode, backend=backend, model=model,
         code=_paths(table, "code", name),
@@ -264,6 +296,10 @@ def _protocol(name: str, table: object) -> ProtocolDecl:
         bypass_allowlist=_allowlist(table, name),
         fingerprint=fingerprint,
         defines=_defines(table, name),
+        traces=_paths(table, "traces", name),
+        min_edge_coverage=min_cov,
+        gate_uncovered_edges=gate_uncov,
+        initial_states=_strings(table, "initial_states", name),
         spec=spec,
     )
 
@@ -280,6 +316,30 @@ def _defines(table: dict, protocol: str) -> tuple[str, ...]:
             raise ManifestError(f"{where}[{i}]: expected NAME or NAME=VALUE")
         out.append(item)
     return tuple(out)
+
+
+def _contract(name: str, table: object, known_protos: set[str]) -> ContractDecl:
+    if not NAME.match(name):
+        raise ManifestError(f"contract.{name}: invalid contract name")
+    if not isinstance(table, dict):
+        raise ManifestError(f"contract.{name}: expected a table")
+    _unknown(table, CONTRACT_KEYS, f"contract.{name}")
+    version = table.get("version")
+    if isinstance(version, int) and not isinstance(version, bool):
+        version = str(version)
+    if not isinstance(version, str) or not version:
+        raise ManifestError(f"contract.{name}.version: expected a non-empty version string")
+    role = table.get("role", "peer")
+    if role not in CONTRACT_ROLES:
+        raise ManifestError(f"contract.{name}.role: expected one of {', '.join(CONTRACT_ROLES)}")
+    protocol = table.get("protocol")
+    if not isinstance(protocol, str) or protocol not in known_protos:
+        raise ManifestError(f"contract.{name}.protocol: must name a declared protocol")
+    spec_path = _path(table.get("spec"), f"contract.{name}.spec")
+    peer = table.get("peer", "")
+    if not isinstance(peer, str):
+        raise ManifestError(f"contract.{name}.peer: expected a string")
+    return ContractDecl(name=name, version=version, role=role, protocol=protocol, spec=spec_path, peer=peer)
 
 
 def _ci(table: object) -> CiDecl:
@@ -312,4 +372,9 @@ def loads(text: str) -> Manifest:
     if not isinstance(table, dict):
         raise ManifestError("protocol: expected a table of protocols")
     protocols = tuple(_protocol(name, body) for name, body in sorted(table.items()))
-    return Manifest(int(version), protocols, _ci(data.get("ci")))
+    ctable = data.get("contract", {})
+    if not isinstance(ctable, dict):
+        raise ManifestError("contract: expected a table of contracts")
+    known_protos = {p.name for p in protocols}
+    contracts = tuple(_contract(name, body, known_protos) for name, body in sorted(ctable.items()))
+    return Manifest(int(version), protocols, _ci(data.get("ci")), contracts)
