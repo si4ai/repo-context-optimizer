@@ -123,7 +123,10 @@ def test_pytest_windows_job_runs_os_selection_and_blocks_into_main():
     assert "pytest_os" not in tag
     planned = plan({"pytest": "true", "pytest_windows": "true"}, fold)
     assert "pytest_os" not in planned
-    # Legacy pytest_windows / pytest_macos jobs are superseded by shared pytest_os.
-    assert "pytest_windows" not in planned
+    # macOS runs off-peak; the shared pytest_windows job still blocks folds and tags.
+    assert "pytest_windows" in planned
+    assert "pytest_windows" in plan({}, fold)
+    assert "pytest_windows" in tag
     assert "pytest_macos" not in planned
+    assert "pytest_macos" not in tag
     assert "- core" in jobs["ci_gate"]
