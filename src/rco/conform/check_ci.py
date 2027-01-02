@@ -124,8 +124,12 @@ def derive(repo: Path, manifest: mf.Manifest, manifest_path: str) -> Derived:
                     out.uncertain.append(Finding(decl.name, "ci", decl.model,
                                                  "model includes inside the repo", str(inc), Status.TOOL_ERROR))
         for group, label in ((decl.code, "code"), (decl.tests, "tests"),
-                             (decl.concurrency_tests, "concurrency test"), (decl.fault_tests, "fault test")):
+                             (decl.concurrency_tests, "concurrency test"), (decl.fault_tests, "fault test"),
+                             (decl.traces, "trace")):
             declared += [(p, label) for p in group]
+        for cdecl in manifest.contracts:
+            if cdecl.protocol == decl.name:
+                declared.append((cdecl.spec, "contract"))
         for t in decl.spec.transitions:
             for a in t.anchors:
                 declared.append((a.partition(":")[0], "anchor"))
