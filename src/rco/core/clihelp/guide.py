@@ -220,10 +220,16 @@ GUIDES: dict[str, Guide] = {
         when=("does the code still follow its modeled protocol? reads a declarative conformance.toml "
               "that maps each protocol to its model, code, invariants and tests; the manifest never runs commands.",
               "--base REV also reports manifest weakenings: a mode drop, a new bypass allowlist entry, a fingerprint change.",),
-        examples=("rco conform", "rco conform --base DEFAULT_BASE", "rco conform --log conform.log"),
+        examples=("rco conform", "rco conform --base DEFAULT_BASE", "rco conform --tier release", "rco conform check-ci",
+                  "rco conform --log conform.log"),
         defaults=("manifest defaults to conformance.toml in --repo; every protocol is checked unless --protocol NAME.",
                   "modes: enforced (failures and tool errors fail), shadow (reported in the log only), legacy (skipped).",
-                  "no verifier backend ships yet: an enforced protocol without its backend is a tool error (fail closed).",),
+                  "backend spin: runs spin, gcc and pan with fixed argv; defines = ['NAME=VALUE'] are model defines; "
+                  "a check id pN sets -DPROP=N; expect = 'violation' requires a counterexample; kind = safety|liveness|auto.",
+                  "--tier pr (default): with --base, only protocols changed since it, cached results reused; "
+                  "--tier release: every protocol, no cache. A missing binary, crash, timeout or non-exhaustive search is tool_error.",
+                  "check-ci: fails when CI path filters (workflow paths/paths-ignore or a selector job writing run=) miss a watched file; "
+                  "[ci] workflows = [...] and jobs = [...] name where the filter lives.",),
         output=("Markdown by default, failures only (protocol, file or symbol, expected vs actual); a clean run prints nothing. "
                 "--json (or --format json) prints one object with failures and weakenings. The full log goes to --log FILE.",),
         example="rco conform --base DEFAULT_BASE",

@@ -52,13 +52,22 @@ class CheckResult:
 
     @property
     def ok(self) -> bool:
-        """A check is ok only when it passed and the search was exhaustive."""
-        return self.status is Status.PASS and self.exhaustive
+        """A check is ok only when the search was exhaustive and the result matches the
+        expectation: pass when a pass is expected, counterexample when a violation is
+        expected (a mutant that must fail its property)."""
+        if not self.exhaustive or self.status is Status.TOOL_ERROR:
+            return False
+        if self.expected == "violation":
+            return self.status is Status.COUNTEREXAMPLE
+        return self.status is Status.PASS
 
     def finding(self) -> Finding | None:
         if self.ok:
             return None
-        status = self.status if self.status is not Status.PASS else Status.TOOL_ERROR
+        if not self.exhaustive or self.status is Status.TOOL_ERROR:
+            status = Status.TOOL_ERROR
+        else:
+            status = Status.COUNTEREXAMPLE
         actual = self.status.value if self.exhaustive else f"{self.status.value}, not exhaustive"
         return Finding(self.protocol, "check", self.check, self.expected, actual, status)
 
