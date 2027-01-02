@@ -6,7 +6,7 @@
 # macOS and Linux ARM64 checks run off-peak in pytest-os.yml, outside ci_gate.
 # reuse looks up earlier passes on v2 input hashes; codeql is split by
 # language and planned only when its inputs changed (flagged).
-always = ["reuse", "hygiene", "hidden_code", "role_trailer_report", "pack", "actionlint", "protocol_select"]
+always = ["reuse", "hygiene", "hidden_code", "role_trailer_report", "pack", "actionlint"]
 flagged = ["pytest", "config_tamper", "codeql_python", "codeql_actions"]
 into_main = ["validator"]
 # a v* tag push (release.yml calls ci.yml): the full suites again
@@ -16,10 +16,6 @@ event_jobs.pull_request = ["pr_text"]
 # ci/test-select.toml), not again on merge_group, push to main, or a tag
 flag_events.hidden_code_report.only = ["pull_request"]
 event_jobs.push = ["update_store"]
-
-# protocol_conformance runs only when protocol_select selects it; declared
-# here so the drift check sees it, and never planned by the planner.
-flag_events.protocol_conformance.only = []
 
 # Full matrix keeps the default Linux job (Python 3.12) and adds Python 3.13.
 python_matrix = ["pytest_py313"]

@@ -30,21 +30,27 @@ def test_ci_yml_has_no_spin_job():
     assert "needs.select.outputs.spin" not in text
 
 
-def test_spin_runs_on_card_prs_only_in_the_path_filtered_protocol_job():
-    """Card 1633: verify/spin/run.sh runs in protocol_conformance, gated by protocol_select."""
-    text = CI.read_text(encoding="utf-8")
-    runs = [str(s.get("run", "")) for job in JOBS.values() for s in job.get("steps", []) or []]
-    assert sum("verify/spin/run.sh" in r for r in runs) == 1
-    step = JOBS["protocol_conformance"]["steps"]
-    assert any("verify/spin/run.sh" in str(s.get("run", "")) for s in step)
-    cond = " ".join(JOBS["protocol_conformance"]["if"].split())
-    assert cond.endswith("needs.protocol_select.outputs.run == 'true'")
-    assert JOBS["protocol_conformance"]["needs"] == ["core", "protocol_select"]
-    assert "protocol_select" in CFG["always"]
-    needs = JOBS["ci_gate"]["needs"]
-    assert "protocol_select" in needs and "protocol_conformance" in needs
+def test_spin_runs_in_the_shared_protocol_job():
+    """Core runs rco conform on conformance.toml; the caller has no protocol job of its own."""
+    manifest = tomllib.loads((ROOT / "conformance.toml").read_text(encoding="utf-8"))
+    protocols = manifest["protocol"]
+    assert "rco_update" in protocols
+    for decl in protocols.values():
+        assert decl["mode"] == "enforced"
+        assert decl["backend"] == "spin"
+        assert decl["model"] == "verify/spin/rco_update.pml"
+        assert (ROOT / decl["model"]).is_file()
+        assert decl["checks"]
+        for path in [*decl["code"], *decl["tests"], *decl["concurrency_tests"], *decl["fault_tests"]]:
+            assert (ROOT / path).is_file(), path
+    assert "ci-core.yml@" in JOBS["core"]["uses"]
+    for name in ("protocol_select", "protocol_conformance"):
+        assert name not in JOBS
+        assert name not in JOBS["ci_gate"]["needs"]
+        assert name not in CFG["always"]
+        assert name not in CFG.get("flag_events", {})
     judge = [s for s in JOBS["ci_gate"]["steps"] if s.get("name") == "judge caller gate"]
-    assert len(judge) == 1 and judge[0]["run"] == "python3 ci/protocol_gate.py --caller"
+    assert len(judge) == 1 and judge[0]["run"] == "python3 .si4ai-github/tools/gate_plan.py judge --caller"
 
 
 def test_config_tamper_is_path_selected():
