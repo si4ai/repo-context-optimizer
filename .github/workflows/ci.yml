@@ -1,8 +1,8 @@
 # Thin CI caller delegating common checks to si4ai/.github ci-core.yml.
-# Pinned to si4ai/.github 556b96ddce5af859aaa845233f15ca4c65db5f35, the same sha as
+# Pinned to si4ai/.github 25cff75ab5d19a17d44fcf5b0f872456ab01f523, the same sha as
 # pr_text.yml and pytest-os.yml. Also keeps the rco-specific jobs:
 # hidden_code_report, role_trailer_report, update_store, readme_ledger,
-# pytest_full, config_tamper, protocol_select and protocol_conformance.
+# pytest_full and config_tamper.
 # Drift is checked deterministically by: si4ai ci check-drift
 name: ci
 
@@ -41,7 +41,7 @@ jobs:
       pull-requests: read
       statuses: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/ci-core.yml@556b96ddce5af859aaa845233f15ca4c65db5f35
+    uses: si4ai/.github/.github/workflows/ci-core.yml@25cff75ab5d19a17d44fcf5b0f872456ab01f523
     with:
       dist_name: repo-context-optimizer
       cli: rco
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 556b96ddce5af859aaa845233f15ca4c65db5f35
+          ref: 25cff75ab5d19a17d44fcf5b0f872456ab01f523
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -283,7 +283,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 556b96ddce5af859aaa845233f15ca4c65db5f35
+          ref: 25cff75ab5d19a17d44fcf5b0f872456ab01f523
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -351,181 +351,9 @@ jobs:
           python3 verify/validator/config_tamper.py --base "$base" --head "$head"
 
 
-  # In-workflow path filter for the protocol job (card 1633, the pattern of
-  # hybrid-classifier protocol_select). This job always runs and always
-  # reports, so an unrelated change gets a finished skip of
-  # protocol_conformance, never a missing check. Base and head follow
-  # ci/test_select.py: pull_request uses the merge base of base and head,
-  # merge_group uses merge_group.base_sha..head_sha, push uses before..sha.
-  # No usable base (first push, workflow_dispatch, tag via workflow_call)
-  # runs the job. It is planned on every event (ci/gate.toml always).
-  protocol_select:
-    needs: core
-    if: >-
-      needs.core.outputs.pre_ci_ok == 'true' &&
-      contains(fromJSON(needs.core.outputs.plan || '[]'), 'protocol_select')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      run: ${{ steps.filter.outputs.run }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: select the protocol job by changed paths
-        id: filter
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          MQ_BASE: ${{ github.event.merge_group.base_sha }}
-          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import fnmatch, os, subprocess
-
-          # SPIN models, the publish protocol code (pointer compare-and-swap
-          # in the store, preload/update, derived staleness), its CLI entry
-          # point (commands/map.py), the state and index readers it calls
-          # (gitread.py, build.py), the code-to-model property tests, and the
-          # SPIN gates. This workflow selects the job only when its own
-          # protocol jobs, or a line naming them, changed (see below).
-          patterns = [
-              "verify/spin/**",
-              "verify/validator/spin_gate.py",
-              "src/rco/core/update.py",
-              "src/rco/core/forest_model.py",
-              "src/rco/store/**",
-              "tests/core/test_update*.py",
-              "tests/core/update_history.py",
-              "tests/test_spin_run.py",
-              "src/rco/commands/map.py",
-              "src/rco/core/gitread.py",
-              "src/rco/core/build.py",
-          ]
-          workflow = ".github/workflows/ci.yml"
-          protocol_jobs = ("protocol_select", "protocol_conformance")
-          protocol_words = ("protocol_select", "protocol_conformance", "protocol_gate")
-
-          def git(*args):
-              return subprocess.run(["git", *args], check=(1 == 1), capture_output=(1 == 1), text=(1 == 1)).stdout.strip()
-
-          def have(sha):
-              if not sha or set(sha) == {"0"}:
-                  return 1 == 0
-              return subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"]).returncode == 0
-
-          def show(sha, path):
-              done = subprocess.run(["git", "show", sha + ":" + path], capture_output=(1 == 1), text=(1 == 1))
-              return (done.returncode, done.stdout)
-
-          def job_blocks(text):
-              # top-level jobs sit at two spaces of indent; a job ends at the next such key
-              blocks, current = {}, ""
-              for line in text.splitlines():
-                  if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
-                      current = line.strip()[:-1]
-                      blocks[current] = []
-                  if current != "":
-                      blocks[current].append(line)
-              return {name: "\n".join(blocks.get(name, [])) for name in protocol_jobs}
-
-          def protocol_lines(text):
-              return [line.strip() for line in text.splitlines() if any(word in line for word in protocol_words)]
-
-          def workflow_protocol_changed(base, head):
-              # a pin bump or another job's edit leaves the protocol jobs alone and does not
-              # select SPIN; a missing workflow or protocol job on either side fails closed
-              before, after = show(base, workflow), show(head, workflow)
-              if before[0] != 0 or after[0] != 0:
-                  return 1 == 1
-              old, new = job_blocks(before[1]), job_blocks(after[1])
-              if any(not old[name] or not new[name] for name in protocol_jobs):
-                  return 1 == 1
-              return old != new or protocol_lines(before[1]) != protocol_lines(after[1])
-
-          event = os.environ.get("EVENT_NAME", "")
-          base = head = ""
-          if event == "pull_request":
-              head = os.environ.get("PR_HEAD", "")
-              pr_base = os.environ.get("PR_BASE", "")
-              if have(pr_base) and have(head):
-                  base = git("merge-base", pr_base, head)
-          elif event == "merge_group":
-              base, head = os.environ.get("MQ_BASE", ""), os.environ.get("MQ_HEAD", "")
-          elif event == "push":
-              base, head = os.environ.get("PUSH_BEFORE", ""), os.environ.get("PUSH_SHA", "")
-
-          run = 1 == 1
-          if have(base) and have(head):
-              changed = git("diff", "--name-only", base, head).splitlines()
-              run = any(fnmatch.fnmatch(path, pat) for path in changed for pat in patterns)
-              if not run and workflow in changed:
-                  run = workflow_protocol_changed(base, head)
-              print("changed files:", len(changed))
-          else:
-              print("no usable base for", event or "this event", "- running the protocol job")
-          print("protocol job selected:", run)
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write("run=" + ("true" if run else "false") + "\n")
-          PY
-
-  # SPIN model (verify/spin/run.sh, every cell against its expectation) plus
-  # the code-to-protocol tests: the SPIN properties P1 to P7 on the real
-  # update, preload/--clear, and the run.sh exit-code tests. Runs only when
-  # protocol_select reports a protocol path changed. The fold keeps its own
-  # SPIN run in readme_ledger (verify/validator/spin_gate.py).
-  protocol_conformance:
-    needs: [core, protocol_select]
-    if: >-
-      needs.core.outputs.pre_ci_ok == 'true' &&
-      needs.protocol_select.result == 'success' &&
-      needs.protocol_select.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Install Spin
-        run: |
-          set -euo pipefail
-          # spin comes from the Ubuntu archive. The runner image also lists
-          # packages.microsoft.com, and a 403 from that unrelated source makes
-          # apt-get update exit 100. Drop it, and retry the update once.
-          if ! sudo apt-get update; then
-            grep -rl 'packages\.microsoft\.com' /etc/apt/sources.list.d/ 2>/dev/null \
-              | xargs -r sudo rm -f || true
-            sudo apt-get update
-          fi
-          sudo apt-get install -y spin gcc
-      - name: SPIN protocol model
-        run: |
-          set -euo pipefail
-          test -f verify/spin/run.sh
-          bash verify/spin/run.sh
-      - name: code-to-protocol conformance tests
-        run: |
-          set -euo pipefail
-          pip install pytest==9.2.0 pyyaml==6.0.3
-          pip install -e .
-          pytest \
-            tests/test_spin_run.py \
-            tests/core/test_update_props.py \
-            tests/core/test_update_preload.py
-
-
   # The required check. Red unless the ci-core caller succeeded (core_ok)
   # and every custom job matches the plan (si4ai/.github tools/gate_plan.py
-  # judge --caller). protocol_conformance is added to the plan when
-  # protocol_select selected it (ci/protocol_gate.py --caller).
+  # judge --caller).
   # Runs on cancel too, so a cancelled run never leaves a stale green.
   ci_gate:
     needs:
@@ -536,8 +364,6 @@ jobs:
       - readme_ledger
       - pytest_full
       - config_tamper
-      - protocol_select
-      - protocol_conformance
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -551,7 +377,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 556b96ddce5af859aaa845233f15ca4c65db5f35
+          ref: 25cff75ab5d19a17d44fcf5b0f872456ab01f523
           path: .si4ai-github
           persist-credentials: false
       - name: judge caller gate
@@ -560,7 +386,7 @@ jobs:
           PLAN: ${{ needs.core.outputs.plan }}
           CORE_OK: ${{ needs.core.outputs.core_ok }}
           GH_TOKEN: ${{ github.token }}
-        run: python3 ci/protocol_gate.py --caller
+        run: python3 .si4ai-github/tools/gate_plan.py judge --caller
       - name: check PR text
         if: always() && !cancelled() && github.event_name == 'merge_group'
         env:

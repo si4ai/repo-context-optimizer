@@ -1,1 +1,501 @@
 version = 1
+
+# Every cell of verify/spin/run.sh, with the same variant flags, bounds and
+# expected results. Defines apply to a whole protocol, so each variant and
+# crash/duplicate bound is its own entry. rco_update is the fixed publish protocol.
+# Every entry watches the same code and tests so the pr tier reruns all variants.
+
+[protocol.rco_update]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "pass", kind = "safety" },
+  { id = "p3", expect = "pass", kind = "safety" },
+  { id = "p6", expect = "pass", kind = "liveness" },
+]
+
+[[protocol.rco_update.transitions]]
+id = "publish"
+from = "pending"
+to = "published"
+operation = "publish"
+anchors = ["src/rco/core/update.py:update"]
+
+[[protocol.rco_update.transitions]]
+id = "lazy_fill"
+from = "missing"
+to = "stored"
+operation = "fill"
+anchors = ["src/rco/core/update.py:fill"]
+
+[[protocol.rco_update.transitions]]
+id = "clear"
+from = "published"
+to = "cleared"
+operation = "clear"
+anchors = ["src/rco/core/update.py:map_store"]
+
+[protocol.rco_update_a]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=0", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "violation", kind = "safety" },
+  { id = "p2", expect = "violation", kind = "safety" },
+  { id = "p3", expect = "violation", kind = "safety" },
+  { id = "p6", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_a_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=0", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "violation", kind = "safety" },
+  { id = "p7", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_a_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=0", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_b]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=1", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "violation", kind = "safety" },
+  { id = "p2", expect = "violation", kind = "safety" },
+  { id = "p3", expect = "violation", kind = "safety" },
+  { id = "p6", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_b_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=1", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "violation", kind = "safety" },
+  { id = "p7", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_b_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=1", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_bcas]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "violation", kind = "safety" },
+  { id = "p3", expect = "violation", kind = "safety" },
+  { id = "p6", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+  { id = "p7", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_fixed_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+  { id = "p7", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_fixed_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_bcas_touch]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "pass", kind = "safety" },
+  { id = "p3", expect = "violation", kind = "safety" },
+  { id = "p6", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_touch_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=0", "QAFTER=0", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+  { id = "p7", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_touch_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=0", "QAFTER=0", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_bcas_derived]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=1", "QAFTER=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "violation", kind = "safety" },
+  { id = "p3", expect = "pass", kind = "safety" },
+  { id = "p6", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_derived_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=1", "QAFTER=0", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+  { id = "p7", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_derived_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=1", "QAFTER=0", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_bcas_qafter]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=0", "QAFTER=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "violation", kind = "safety" },
+  { id = "p3", expect = "violation", kind = "safety" },
+  { id = "p6", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_qafter_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=0", "QAFTER=1", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+  { id = "p7", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_bcas_qafter_no_dup]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=0", "STALE=0", "QAFTER=1", "MAXCRASH=1", "MAXDUP=0"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p5", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_code010]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "PCRASH=1", "QFROM=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p8", expect = "violation", kind = "liveness" },
+]
+
+[protocol.rco_update_code1318]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "PCRASH=1", "QFROM=2", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p8", expect = "pass", kind = "liveness" },
+]
+
+[protocol.rco_update_code019]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "pass", kind = "safety" },
+  { id = "p9", expect = "pass", kind = "safety" },
+  { id = "p10", expect = "pass", kind = "safety" },
+  { id = "p11", expect = "violation", kind = "safety" },
+  { id = "p12", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_code019_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=0", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_design_noclear]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "pass", kind = "safety" },
+  { id = "p9", expect = "pass", kind = "safety" },
+  { id = "p10", expect = "pass", kind = "safety" },
+  { id = "p11", expect = "pass", kind = "safety" },
+  { id = "p12", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_design_noclear_no_crash]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "MAXCRASH=0", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p4", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_design]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "CLEAR=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p1", expect = "pass", kind = "safety" },
+  { id = "p2", expect = "pass", kind = "safety" },
+  { id = "p9", expect = "pass", kind = "safety" },
+  { id = "p10", expect = "pass", kind = "safety" },
+  { id = "p12", expect = "pass", kind = "safety" },
+]
+
+[protocol.rco_update_clear_on_019]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=0", "CLEAR=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p2", expect = "violation", kind = "safety" },
+  { id = "p9", expect = "pass", kind = "safety" },
+  { id = "p10", expect = "pass", kind = "safety" },
+  { id = "p12", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_mut_partial]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "CLEAR=1", "RPARTIAL=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p9", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_mut_lazyptr]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "CLEAR=1", "LAZYPTR=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p10", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_mut_lazyorder]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "CLEAR=1", "LAZYORD=1", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p12", expect = "violation", kind = "safety" },
+]
+
+[protocol.rco_update_mut_clearsplit]
+mode = "enforced"
+backend = "spin"
+model = "verify/spin/rco_update.pml"
+defines = ["GUARD=2", "TOUCH=1", "STALE=1", "QAFTER=1", "NU=1", "PROSE=0", "READER=1", "LAZY=1", "TXCHECK=1", "CLEAR=1", "CLEARATOM=0", "MAXCRASH=1", "MAXDUP=1"]
+code = ["src/rco/core/update.py", "src/rco/core/forest_model.py", "src/rco/store/__init__.py", "src/rco/store/conformance.py", "src/rco/store/facts.py", "src/rco/store/sqlite.py", "src/rco/commands/map.py", "src/rco/core/gitread.py", "src/rco/core/build.py"]
+tests = ["tests/test_spin_run.py", "tests/core/test_update.py", "tests/core/test_update_facts.py", "tests/core/test_update_rebuild.py", "tests/core/update_history.py"]
+concurrency_tests = ["tests/core/test_update_preload.py", "tests/core/test_update_process.py"]
+fault_tests = ["tests/core/test_update_props.py"]
+checks = [
+  { id = "p2", expect = "violation", kind = "safety" },
+]
