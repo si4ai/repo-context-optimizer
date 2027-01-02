@@ -52,7 +52,7 @@ jobs:
       actions: read
       checks: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@e5426707b395539b8ff8d7dfde1b31bff4077995
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@556b96ddce5af859aaa845233f15ca4c65db5f35
     with:
       python_versions: ${{ inputs.python_versions || '["3.12", "3.13"]' }}
       install_cmd: 'pip install -e . pytest==9.2.0 pyyaml==6.0.4 && rm -rf .si4ai-github .si4ai-tools && git init -q .si4ai-github && git -C .si4ai-github fetch -q --depth 1 https://github.com/si4ai/.github.git e5426707b395539b8ff8d7dfde1b31bff4077995 && git -C .si4ai-github checkout -q FETCH_HEAD && mv .si4ai-github/tools .si4ai-tools && rm -rf .si4ai-github'
