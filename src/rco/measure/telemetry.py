@@ -68,6 +68,9 @@ class _Counter:
         written = self.stream.write(value)
         try:
             part = value if written is None else value[:written]
+            if os.name == "nt" and self.stream is sys.__stdout__:
+                # default Windows stdout translates each newline to CRLF.
+                part = part.replace("\n", "\r\n")
             n = len(textio.display_bytes(part))
             self.shown += n
         except Exception:  # noqa: BLE001 - counting never changes output
