@@ -229,7 +229,13 @@ GUIDES: dict[str, Guide] = {
                   "--tier pr (default): with --base, only protocols changed since it, cached results reused; "
                   "--tier release: every protocol, no cache. A missing binary, crash, timeout or non-exhaustive search is tool_error.",
                   "check-ci: fails when CI path filters (workflow paths/paths-ignore or a selector job writing run=) miss a watched file; "
-                  "[ci] workflows = [...] and jobs = [...] name where the filter lives.",),
+                  "[ci] workflows = [...] and jobs = [...] name where the filter lives.",
+                  "backend tlc: runs TLC on the .tla model and its .cfg (a mutant .cfg resolves to the module beside or above it); "
+                  "a check id naming an invariant is judged by the property TLC reports violated.",
+                  "static checks: transition anchors resolve to code, enums, guards and state writes map to anchored symbols, "
+                  "a pinned fingerprint matches the normalized code (formatting, comments and docstrings ignored), "
+                  "an enforced protocol with code or state stores declares concurrency_tests or fault_tests, "
+                  "and writes to state_stores outside anchored symbols fail unless bypass_allowlist names path or path::symbol with a reason; stale entries fail.",),
         output=("Markdown by default, failures only (protocol, file or symbol, expected vs actual); a clean run prints nothing. "
                 "--json (or --format json) prints one object with failures and weakenings. The full log goes to --log FILE.",),
         example="rco conform --base DEFAULT_BASE",
